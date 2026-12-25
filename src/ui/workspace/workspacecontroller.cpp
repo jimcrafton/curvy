@@ -873,6 +873,7 @@ namespace curvy {
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
                 commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
+                commands_->menuEntry("tool.focus", "Focus tool"),
                 commands_->menuEntry("view.cameraEffects", "Effects in Camera view"),
                 commands_->menuEntry("camera.parallax", "Show parallax"),
                 commands_->menuEntry("camera.add", "New camera")};

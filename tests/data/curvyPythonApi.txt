@@ -86,14 +86,24 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
   curvy.Camera.__repr__: instancemethod
     | __repr__(self: curvy.Camera) -> str
   curvy.Camera._pybind11_conduit_v1_: instancemethod
+  curvy.Camera.aperture: property(get/set)
+    | How wide the lens is open, in points (0: everything is sharp): a layer D away is blurred over a radius of aperture / 2 * abs(D - focus) / D points.
   curvy.Camera.artboard: property(get/set)
     | The Artboard it looks at.
+  curvy.Camera.blade_rotation: property(get/set)
+    | The turn of that shape in degrees, clockwise; at 0 a corner points up.
+  curvy.Camera.blades: property(get/set)
+    | The corners of the lens opening, which bright points out of focus take the shape of: 0 (round) or 3 to 12.
+  curvy.Camera.blur_level: property(get/set)
+    | Percent of the blur (100; at least 0).
   curvy.Camera.center: property(get/set)
     | (x, y): the middle of the picture, in points from the artboard's top left.
   curvy.Camera.distance: property(get/set)
     | How far it is from the artboard's plane, in points (1000; at least 1). Less pushes in: near layers grow faster than far ones.
   curvy.Camera.focal_length: property(get/set)
     | In points (1000; at least 1): a layer that far from the camera is seen at the camera's zoom.
+  curvy.Camera.focus: property(get/set)
+    | How far from the camera is sharp, in points (1000; at least 0): a layer's is camera.distance + its depth.
   curvy.Camera.frame: property(get)
     | The document points it sees at the picture's top left, top right, bottom right and bottom left.
   curvy.Camera.haze: property(get/set)
@@ -111,7 +121,7 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
   curvy.Camera.name: property(get/set)
     | What people see ('Camera 1'). Its node is named after it, made into an identifier.
   curvy.Camera.node: property(get)
-    | Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, or haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill.
+    | Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel.
   curvy.Camera.output_size: property(get)
     | (width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.
   curvy.Camera.outside: property(get/set)

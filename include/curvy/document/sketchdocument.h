@@ -114,6 +114,14 @@ namespace curvy {
         void setCameraLens(const NodeRef& node, double distance, double focal, const std::string& description = "Camera Lens");
         // Writes the values of its haze that differ, as one undo step. The density and the start are at least 0 (std::runtime_error).
         void setCameraHaze(const NodeRef& node, const CameraHaze& haze, const std::string& description = "Camera Haze");
+        // Writes the values of its focus that differ, as one undo step. The distance, the aperture and the level are at least 0, the blades 0 or 3 to
+        // 12 (std::runtime_error).
+        void setCameraFocus(const NodeRef& node, const CameraFocus& focus, const std::string& description = "Camera Focus");
+        // Focuses it this far away (at least 0), as one undo step. With auto-key on, or keys on its focus, the time gets a key whatever the
+        // distance was. Throws std::runtime_error when an expression drives the focus or the animation layer refuses it.
+        void focusCameraAt(const NodeRef& node, double distance);
+        // The depth of the topmost shape the camera sees at a document point of the artboard's plane, or within `tolerance` points of its stroke.
+        std::optional<double> depthSeenAt(const NodeRef& node, const BLPoint& at, double tolerance);
         // Why the framing cannot be given now, "" when it can.
         std::string refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation);
         // The picture the document's render node makes through the camera, in pixels.

@@ -35,6 +35,7 @@ namespace curvy {
         void inputMove(const ToolEvent& event) override;
         void inputUp(const ToolEvent& event) override;
         bool keyDown(const ToolKeyEvent& event) override;
+        bool claimsKey(const ToolKeyEvent& event) const override;
         void paintOverlay(BLContext& ctx) const override;
         std::vector<ToolOption> options() override;
         std::string optionsNote() const override { return "Spacing and style are saved with the document"; }

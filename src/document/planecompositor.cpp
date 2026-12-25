@@ -113,7 +113,8 @@ namespace curvy {
         std::array<int, 4> boxOf(const RenderedPlane& plane) {
             if (plane.picture != nullptr) {
                 const jitnodes::RenderView& view = plane.picture->drawnAt();
-                return {plane.x, plane.y, plane.x + view.width, plane.y + view.height};
+                const int reach = plane.aperture.reach();
+                return {plane.x - reach, plane.y - reach, plane.x + view.width + reach, plane.y + view.height + reach};
             }
             std::array<int, 4> box = {0, 0, 0, 0};
             bool first = true;
@@ -129,6 +130,12 @@ namespace curvy {
         void putAll(Part& below, const std::vector<RenderedPlane>& planes, double distance, const CameraHaze& haze, jitnodes::ThreadPool* pool) {
             for (const RenderedPlane& plane : planes) {
                 Part part;
+                const std::array<int, 4> box = boxOf(plane);
+                const int left = (std::max)(box[0], below.x), top = (std::max)(box[1], below.y);
+                const int right = (std::min)(box[2], below.x + below.pixels.width), bottom = (std::min)(box[3], below.y + below.pixels.height);
+                if (right <= left || bottom <= top) {
+                    continue;
+                }
                 if (plane.picture != nullptr) {
                     part.x = plane.x;
                     part.y = plane.y;
@@ -137,13 +144,13 @@ namespace curvy {
                     }
                     part.pixels.convert(true, pool);
                     light(part.pixels, plane, distance, haze, pool);
-                } else {
-                    const std::array<int, 4> box = boxOf(plane);
-                    const int left = (std::max)(box[0], below.x), top = (std::max)(box[1], below.y);
-                    const int right = (std::min)(box[2], below.x + below.pixels.width), bottom = (std::min)(box[3], below.y + below.pixels.height);
-                    if (right <= left || bottom <= top) {
-                        continue;
+                    if (plane.aperture.reach() > 0) {
+                        part.pixels = jitnodes::imageFilters::apertureBlur(part.pixels, plane.aperture, left - plane.x, top - plane.y, right - left,
+                                                                           bottom - top, pool);
+                        part.x = left;
+                        part.y = top;
                     }
+                } else {
                     part.x = left;
                     part.y = top;
                     part.pixels = cleared(right - left, bottom - top);

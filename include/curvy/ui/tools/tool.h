@@ -96,6 +96,8 @@ namespace curvy {
         virtual void deactivate() { cancel(); }
         // Drops the gesture in progress (Escape, a change of tool).
         virtual void cancel() {}
+        // True for a tool that takes presses in Camera view, where the others get none.
+        virtual bool worksInCameraView() const { return false; }
         // True while a gesture is in progress, so the controller knows not to treat the next key or press as its own.
         virtual bool busy() const { return false; }
 

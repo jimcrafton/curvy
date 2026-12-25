@@ -28,6 +28,7 @@ namespace curvy {
         constexpr float kClickPixels = 3.0f;    // a press that moves less is a click
         constexpr double kMinFocal = 50.0;      // what a drag of the field of view stops at
         constexpr double kMaxFocal = 20000.0;
+        constexpr std::size_t kCameraRows = 3;
         constexpr double kMostHazed = 0.85;     // of a plane's colour, so a layer can still be told from the next
 
         constexpr float kPad = 8.0f;
@@ -50,7 +51,14 @@ namespace curvy {
         }
 
         const char* stepName(const std::string& param) {
-            return param == "depth" ? "Layer Depth" : param == "distance" ? "Camera Distance" : "Focal Length";
+            return param == "depth" ? "Layer Depth" : param == "distance" ? "Camera Distance" : param == "focus" ? "Focus" : "Focal Length";
+        }
+
+        const char* paramOf(SideView::Grab grab) {
+            return grab == SideView::Grab::Plane    ? "depth"
+                   : grab == SideView::Grab::Camera ? "distance"
+                   : grab == SideView::Grab::Focus  ? "focus"
+                                                    : "focal";
         }
 
         double kept(const std::string& param, double points) {
@@ -133,6 +141,9 @@ namespace curvy {
         if (now->haze.on) {
             high = (std::max)(high, now->haze.start - now->distance);
         }
+        if (now->focus.on()) {
+            high = (std::max)(high, now->focus.distance - now->distance);
+        }
         const double span = high - low;   // at least the camera's distance, so above 0
         range.low = low - span * 0.08;
         range.high = high + span * 0.12;
@@ -151,6 +162,16 @@ namespace curvy {
             return std::uint32_t(std::lround(own + (double(haze) * 255.0 - own) * amount)) << shift;
         };
         return mixed(16, now->haze.colour.r) | mixed(8, now->haze.colour.g) | mixed(0, now->haze.colour.b);
+    }
+
+    std::optional<std::array<double, 2>> SideView::sharpDepths() const {
+        const std::optional<Camera> now = camera();
+        if (!now || !now->focus.on()) {
+            return std::nullopt;
+        }
+        const BLSizeI size = document_.outputSize(document_.activeCamera());
+        const std::array<double, 2> range = now->focus.sharpRange(0.5 / cameras::view(*now, double(size.w), double(size.h)).scaleX());
+        return std::array<double, 2>{range[0] - now->distance, range[1] - now->distance};
     }
 
     double SideView::xOf(double depth) const {
@@ -203,6 +224,10 @@ namespace curvy {
             return Grab::Camera;
         }
         const BLRect box = area();
+        const bool onFocus = now->focus.on() && std::fabs(xOf(now->focus.distance - now->distance) - x) <= double(kGrabPixels);
+        if (onFocus && y > box.y + box.h) {
+            return Grab::Focus;
+        }
         if (y >= box.y - 14.0 && y <= box.y + box.h) {
             const Range placed = range();
             const NodeRef picked = pickedPlane();
@@ -221,6 +246,9 @@ namespace curvy {
                     *plane = found;
                 }
                 return Grab::Plane;
+            }
+            if (onFocus) {
+                return Grab::Focus;
             }
         }
         const double depth = depthAt(x);
@@ -244,7 +272,7 @@ namespace curvy {
     }
 
     void SideView::move(const Point& at, std::uint32_t keys) {
-        const char* const param = pressed_ == Grab::Plane ? "depth" : pressed_ == Grab::Camera ? "distance" : "focal";
+        const char* const param = paramOf(pressed_);
         if (refused_) {
             return;
         }
@@ -276,6 +304,21 @@ namespace curvy {
             }
         } else if (pressed_ == Grab::Camera) {
             value = (std::max)(1.0, stepped(value - moved, coarse));
+        } else if (pressed_ == Grab::Focus) {
+            value = (std::max)(1.0, stepped(value + moved, coarse));
+            const double distance = camera()->distance;
+            double nearest = (keys & kmCtrl) == 0 ? kSnapPixels : 0.0;
+            const double wanted = xOf(value - distance);
+            const auto snap = [&](double depth) {
+                if (distance + depth >= 1.0 && std::fabs(xOf(depth) - wanted) < nearest) {
+                    nearest = std::fabs(xOf(depth) - wanted);
+                    value = distance + depth;
+                }
+            };
+            snap(0.0);
+            for (const DepthPlane& plane : depthPlanes(document_)) {
+                snap(plane.total);
+            }
         } else {
             const double eye = cameraPoint().x;
             const auto slope = [&](const Point& p) {
@@ -291,7 +334,7 @@ namespace curvy {
     }
 
     void SideView::release() {
-        const char* const param = pressed_ == Grab::Plane ? "depth" : pressed_ == Grab::Camera ? "distance" : "focal";
+        const char* const param = paramOf(pressed_);
         pressed_ = Grab::None;
         frozen_.reset();
         session_.commit(stepName(param));
@@ -368,6 +411,23 @@ namespace curvy {
                 const double x = (std::min)(start + 4.0, right - double(font.measureText(text).width));
                 ctx.set_fill_style(colour(theme.textMuted));
                 ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, floor - 3.0)), *face, text.c_str(), text.size());
+            }
+        }
+
+        if (const std::optional<std::array<double, 2>> sharp = sharpDepths()) {
+            const double right = box.x + box.w, at = across(now->focus.distance - now->distance);
+            const double from = std::clamp(across((*sharp)[0]), eye.x, right);
+            const double to = (*sharp)[1] < placed.high ? std::clamp(across((*sharp)[1]), from, right) : right;
+            ctx.fill_rect(BLRect(from, box.y, to - from, box.h), colour(theme.textPrimary, 30));
+            ctx.stroke_line(at, box.y, at, floor, colour(theme.textPrimary));
+            ctx.fill_triangle(at, floor + 1.0, at - 5.0, floor + 9.0, at + 5.0, floor + 9.0, colour(theme.textPrimary));
+            const Font font = uiFont(*this, 10.0f);
+            const BLFont* face = font.blFont();
+            if (face != nullptr && face->is_valid()) {
+                const std::string text = "Focus";
+                const double x = (std::min)(at + 4.0, right - double(font.measureText(text).width));
+                ctx.set_fill_style(colour(theme.textMuted));
+                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, box.y + 10.0)), *face, text.c_str(), text.size());
             }
         }
 
@@ -490,7 +550,7 @@ namespace curvy {
             return SyncReturn::Ignored;
         });
         refresh();
-        setPreferredBodyHeight((std::min)(kMostHeight, kDrawingHeight + 3.0f * kLine + 2.0f * kPad));
+        setPreferredBodyHeight((std::min)(kMostHeight, kDrawingHeight + 4.0f * kLine + 2.0f * kPad));
     }
 
     void SideViewPanel::setParallaxShown(bool shown) {
@@ -512,11 +572,11 @@ namespace curvy {
         const std::size_t count = (std::min)(planes.size(), kMostRows);
         const std::size_t before = unlisted_;
         unlisted_ = planes.size() - count;
-        bool same = rows_.size() == (camera.valid() ? count + 2 : 0) && before == unlisted_;
+        bool same = rows_.size() == (camera.valid() ? count + kCameraRows : 0) && before == unlisted_;
         if (same && camera.valid()) {
             same = rows_[0].node == camera;
             for (std::size_t i = 0; same && i < count; ++i) {
-                same = rows_[i + 2].node == planes[i].node && rows_[i + 2].level == planes[i].level;
+                same = rows_[i + kCameraRows].node == planes[i].node && rows_[i + kCameraRows].level == planes[i].level;
             }
         }
         if (same) {
@@ -533,6 +593,7 @@ namespace curvy {
         if (camera.valid()) {
             makeRow(camera, "distance", "Distance", 0, false);
             makeRow(camera, "focal", "Focal", 0, false);
+            makeRow(camera, "focus", "Focus", 0, false);
             for (std::size_t i = 0; i < count; ++i) {
                 makeRow(planes[i].node, "depth", "Depth" + std::to_string(i), planes[i].level, true);
             }
@@ -638,11 +699,11 @@ namespace curvy {
             showEditTarget(*row.key, nullptr, document_, row.node, row.param);
             colourParamField(*row.field, driveOf(document_, row.node, row.param));
             if (row.chip == nullptr) {
-                row.caption->setText(row.param == "distance" ? "Camera distance" : "Focal length");
+                row.caption->setText(row.param == "distance" ? "Camera distance" : row.param == "focus" ? "Focus distance" : "Focal length");
                 row.caption->setTextColor(colour(theme.textPrimary));
                 continue;
             }
-            const DepthPlane& plane = planes[i - 2];
+            const DepthPlane& plane = planes[i - kCameraRows];
             const bool seen = cameras::sees(camera, plane.total);
             Font font;
             font.setStrikeThrough(!seen);
@@ -679,7 +740,7 @@ namespace curvy {
         y = 0.0f;
         for (std::size_t i = 0; i < rows_.size(); ++i) {
             Row& row = rows_[i];
-            if (i == 2) {
+            if (i == kCameraRows) {
                 y += kRule;
             }
             row.key->setBounds(Rect(0.0f, y, KeyDiamond::kWidth, kLine - 4.0f));

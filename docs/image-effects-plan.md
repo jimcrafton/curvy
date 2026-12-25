@@ -190,6 +190,31 @@ writers and the views. Stages 2 to 5 never call Blend2D.
 - Side view panel: draws the focus plane and the depth that stays sharp (blur under half a pixel), and lets the focus line be dragged.
 - Python: `Camera.focus`, `Camera.aperture`, `Camera.blades`, `Camera.blade_rotation`, `Camera.blur_level`.
 
+**As built (2026-12-25):**
+
+- Parameters of the camera node: `focus` (1000, the default distance, so a new camera has the artboard sharp; it stays where it is when the
+  camera moves, as a lens does), `aperture` (0), `blades` (0, else 3 to 12), `bladeRotation`, `blurLevel` (100). `K` does not key them.
+  `SketchDocument::setCameraFocus` sets them in one undo step.
+- The radius is `CameraFocus::blurAt`, the formula above, times the pixels a point of the artboard's plane takes, so it grows with the zoom
+  and the output size. It stops at half the longer side of the picture. Up to half a pixel a plane counts as sharp and stays in the shared picture.
+- jitnodes `imageFilters::apertureBlur`: the opening's shape as the kernel (a disc or a polygon inside it, soft by a pixel), spread
+  directly up to a reach of 8 pixels and with pocketfft (vendored, decision 5) beyond, two channels in one transform.
+- A plane is drawn as far past the picture's edge as it is blurred, so what lies there is spread into it. Artwork that ends exactly at
+  the artboard's edge therefore lets the background in at the picture's edge: let it reach further.
+- The artboard's own edge (camera `outside` Pasteboard or Transparent) is blurred as a thing on the artboard's plane; a background that fills
+  the picture has nothing to blur.
+- **Focus tool** (`tool.focus`, F, View menu; the plan's other way, Alt+click with a Camera tool, has no tool to hang on): it opens Camera
+  view, a click focuses on the layer clicked, or on the artboard beside the artwork, and leaving Camera view goes back to Select. With
+  auto-key on, or keys on the focus, every click sets a key, also when the distance stays, so two clicks make a rack focus.
+- Side view panel: a Focus distance row; with the aperture open, a line with a handle under it (it snaps to the planes, Ctrl does not) and a
+  band for what is sharp to half a pixel at the output size.
+- Cost: the four-plane sample took 58 ms a frame at 595 x 842 with a blur of about 40 pixels (21 ms sharp), 450 ms at three times the size
+  (113 ms sharp), writing the PNG included.
+- Camera view draws at half size while the time moves when the lens is open, as with effects.
+- Tests: `apertureBlur*` in `jitnodesTests`; `CameraFocus`, `CameraFocusTest` in `tests/test_cameradepth.cpp`,
+  `CameraToolTest.theFocusToolFocusesOnTheLayerClickedInCameraView`, `SideViewTest.theFocusLineIsDraggedAndSnapsToThePlanes`,
+  `ScriptModule.cameras`, the `Focus` tests of `tests/gui/test_curvy_cameras.py`.
+
 ### EX-32 Lights and lens flare
 
 - **A light** (`curvyLight`): a point object (x, y, depth, colour, brightness) that lives in a layer or group like a shape, so it moves

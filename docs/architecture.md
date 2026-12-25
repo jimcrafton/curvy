@@ -56,14 +56,14 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   In the UI: `CamerasController` has the `camera.*` commands; `CanvasView::cameraFrames` lays the frames out (`cameraframe.h` hits and
   paints them); the Select tool selects one by its edge or name and drags it with `CameraDrag`, in Object mode only. **Camera view**
   (`CanvasView::setCameraView`) paints the active camera's `CameraPicture` instead of the document; `CanvasInputController` then keeps
-  presses, moves and keys from the tools, and commands on the selection are disabled (`canEditSelection`). It ends with the last camera
+  presses, moves and keys from the tools (but one with `Tool::worksInCameraView`, the Focus tool), and commands on the selection are disabled (`canEditSelection`). It ends with the last camera
   and with `setDocument`. The Preview panel shows the active camera's picture in the box of its artboard (`PreviewView::toView`). The
   timeline has a row per camera and per artboard with keys (`TimelineRowKind::Camera`, `Artboard`), before the layers.
   **Show parallax** (`CanvasView::setParallax`, `camera.parallax`, view state, off by default) draws `cameras::parallax` in the normal view:
   `shownArtwork()` is what the canvas paints, and `canEditArtwork()` is false, so nothing is picked and the tools get no presses except
   `SelectTool::pressCamera`; commands on the selection work only for a selected camera. It ends as Camera view does, which goes before it.
   The **Side view panel** (`SideViewPanel`, shown while there is a camera) has a drawing of the planes from the side (`SideView`: drags a
-  plane's depth, the camera's distance, the focal length; shows where the haze starts and tints the planes with it) and a list of the same numbers. Both read `depthPlanes(document)` and change
+  plane's depth, the camera's distance, the focal length, the focus; shows where the haze starts and tints the planes with it) and a list of the same numbers. Both read `depthPlanes(document)` and change
   one number through a `FloatSession` (live, then one undo step; keys an animated one at the current time).
 - **Image effects** (EX-27, `docs/image-effects-plan.md`): the picture goes render node -> image nodes (jitnodes `ImageNode`, linear float)
   -> image display node (`Network::imageDisplayNode`, tagged `document:image`). The graph is the only store: `imagechain::of` reads the chain
@@ -73,9 +73,9 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   result through `imagechain::apply` (stages 2 and 4, no Blend2D) and only then makes dithered 8-bit sRGB of it
   (`FloatImage::toArgb8Dithered`, stage 5). A picture no effect changes stays the renderer's own. The normal canvas view never shows effects.
   The render node's highlight boost (EX-29) is applied when its 8-bit picture is read as float (`BlendRenderResult::readFloatPixels`, stage 2).
-  **Planes** (EX-30): with haze on the camera or a `brightness` on an object (the points' `plane.brightness`, added by `ObjectNode::cook` as
+  **Planes** (EX-30, EX-31): with haze on the camera, its aperture open or a `brightness` on an object (the points' `plane.brightness`, added by `ObjectNode::cook` as
   `plane.depth` is), `renderCamera` draws a picture per run of shapes with one look (`PlanePictures` in `rendernode.cpp`, stage 1) and
-  `planecompositor::putTogether` (stages 2 and 3, no Blend2D) hazes, brightens and stacks them in linear light, blend modes in sRGB-encoded
+  `planecompositor::putTogether` (stages 2 and 3, no Blend2D) hazes, brightens, blurs (`CameraFocus`, jitnodes `apertureBlur`) and stacks them in linear light, blend modes in sRGB-encoded
   float, giving a `FloatImageResult`. When nothing changes a plane it is one pass and a `BlendRenderResult`.
   Filters shared by effects are jitnodes' `imageFilters`; an effect that reads the time says so with `dependsOnPlayhead` (grain).
   UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the

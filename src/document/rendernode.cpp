@@ -79,6 +79,8 @@ namespace curvy {
                         farthest_ = (std::max)(farthest_, double(depths_[point]));
                     }
                 }
+                // The sheet lies on the artboard's plane; without an edge to it there is nothing to blur.
+                backgroundReach_ = camera.outside == CameraOutside::Background ? 0 : apertureAt(0.0).reach();
                 looks_.reserve(shapes_.size());
                 for (const jitnodes::ShapeRange& shape : shapes_) {
                     const jitnodes::Primitive& first = geometry.primitives()[shape.first];
@@ -113,9 +115,18 @@ namespace curvy {
                 RenderedPlane background;
                 background.background = true;
                 background.depth = farthest_;
-                background.picture = picture(0, 0, width_, height_, [&](BLContext& ctx) {
+                const int margin = backgroundReach_;
+                if (margin > 0) {
+                    background.aperture = apertureAt(0.0);
+                }
+                background.x = background.y = -margin;
+                background.picture = picture(-margin, -margin, width_ + 2 * margin, height_ + 2 * margin, [&](BLContext& ctx) {
+                    ctx.save();
+                    ctx.translate(double(margin), double(margin));
                     paintBackground(ctx);
-                    ArtworkPainter::paintShapes(ctx, geometry_, run(0, unchanged), page_, originX_, originY_, scale_, effects_, dimmed_);
+                    ctx.restore();
+                    ArtworkPainter::paintShapes(ctx, geometry_, run(0, unchanged), pageWith(margin), originX_ + margin, originY_ + margin, scale_,
+                                                effects_, dimmed_);
                 });
                 std::vector<RenderedPlane> planes;
                 planes.push_back(std::move(background));
@@ -128,7 +139,7 @@ namespace curvy {
             // What sets a plane apart.
             struct Look {
                 float depth = 0.0f, stops = 0.0f;
-                bool changed = false;   // by haze or its brightness
+                bool changed = false;   // by haze, its brightness or being out of focus
                 bool sameAs(const Look& other) const {
                     return changed == other.changed && (!changed || (depth == other.depth && stops == other.stops));
                 }
@@ -138,11 +149,29 @@ namespace curvy {
                 Look look;
                 look.depth = depths_ != nullptr ? depths_[point] : 0.0f;
                 look.stops = stops_ != nullptr ? stops_[point] : 0.0f;
-                look.changed = look.stops != 0.0f || camera_.haze.amountAt(camera_.distance + double(look.depth)) > 0.0;
+                look.changed = look.stops != 0.0f || camera_.haze.amountAt(camera_.distance + double(look.depth)) > 0.0 ||
+                               apertureAt(double(look.depth)).reach() > 0;
                 return look;
             }
 
-            bool backgroundChanges() const { return camera_.haze.fill && camera_.haze.amountAt(camera_.distance + farthest_) > 0.0; }
+            bool backgroundChanges() const {
+                return backgroundReach_ > 0 || (camera_.haze.fill && camera_.haze.amountAt(camera_.distance + farthest_) > 0.0);
+            }
+
+            // How far out of focus a plane at `depth` is, in pixels; at most half the longer side of the picture.
+            jitnodes::imageFilters::Aperture apertureAt(double depth) const {
+                jitnodes::imageFilters::Aperture aperture;
+                aperture.radius = float((std::min)(camera_.focus.blurAt(camera_.distance + depth) * scale_, 0.5 * double((std::max)(width_, height_))));
+                aperture.blades = camera_.focus.blades;
+                aperture.rotation = float(camera_.focus.bladeRotation);
+                return aperture;
+            }
+
+            // The document's part in the picture and `margin` pixels around it.
+            BLRect pageWith(int margin) const {
+                const double more = double(margin) / scale_;
+                return BLRect(page_.x - more, page_.y - more, page_.w + 2.0 * more, page_.h + 2.0 * more);
+            }
 
             std::vector<jitnodes::ShapeRange> run(std::size_t first, std::size_t last) const {
                 return std::vector<jitnodes::ShapeRange>(shapes_.begin() + std::ptrdiff_t(first), shapes_.begin() + std::ptrdiff_t(last));
@@ -174,14 +203,16 @@ namespace curvy {
             }
 
             // Shapes [first, last) in one picture, no bigger than they are; the first `level` effects around them are the compositor's to apply.
-            // Not drawn when they do not reach the picture.
+            // Not drawn when they do not reach the picture, blurred as they are.
             bool drawn(std::size_t first, std::size_t last, std::size_t level, RenderedPlane& plane) const {
                 const std::vector<jitnodes::ShapeRange> shapes = run(first, last);
                 const std::optional<BLBox> box = ArtworkPainter::boundsOf(geometry_, shapes, originX_, originY_, scale_);
                 if (!box) {
                     return false;
                 }
-                const auto pixel = [](double value, int most) { return int(std::clamp(value, 0.0, double(most))); };
+                plane.aperture = apertureAt(double(looks_[first].depth));
+                const int margin = plane.aperture.reach();
+                const auto pixel = [&](double value, int most) { return int(std::clamp(value, -double(margin), double(most + margin))); };
                 const int x0 = pixel(std::floor(box->x0) - 1.0, width_), x1 = pixel(std::ceil(box->x1) + 1.0, width_);
                 const int y0 = pixel(std::floor(box->y0) - 1.0, height_), y1 = pixel(std::ceil(box->y1) + 1.0, height_);
                 if (x1 <= x0 || y1 <= y0) {
@@ -196,7 +227,7 @@ namespace curvy {
                 plane.depth = double(looks_[first].depth);
                 plane.brightness = looks_[first].stops;
                 plane.picture = picture(x0, y0, x1 - x0, y1 - y0, [&](BLContext& ctx) {
-                    ArtworkPainter::paintShapes(ctx, geometry_, shapes, page_, originX_ - x0, originY_ - y0, scale_, inner, dimmed_);
+                    ArtworkPainter::paintShapes(ctx, geometry_, shapes, pageWith(margin), originX_ - x0, originY_ - y0, scale_, inner, dimmed_);
                 });
                 return true;
             }
@@ -257,8 +288,11 @@ namespace curvy {
                     plane.depth = double(look.depth);
                     plane.brightness = look.stops;
                     plane.additive = jitnodes::renderSettingsFromDetails(geometry_).additive;
-                    plane.picture = picture(0, 0, width_, height_, [&](BLContext& ctx) {
-                        ArtworkPainter::paintSplats(ctx, sprites, page_, originX_, originY_, scale_);
+                    plane.aperture = apertureAt(plane.depth);
+                    const int margin = plane.aperture.reach();
+                    plane.x = plane.y = -margin;
+                    plane.picture = picture(-margin, -margin, width_ + 2 * margin, height_ + 2 * margin, [&](BLContext& ctx) {
+                        ArtworkPainter::paintSplats(ctx, sprites, pageWith(margin), originX_ + margin, originY_ + margin, scale_);
                     });
                     planes.push_back(std::move(plane));
                 }
@@ -272,6 +306,7 @@ namespace curvy {
             std::vector<jitnodes::ShapeRange> shapes_;
             const float* depths_ = nullptr;
             const float* stops_ = nullptr;
+            int backgroundReach_ = 0;   // pixels the edge of the artboard is blurred over
             double farthest_ = 0.0;   // the depth of the farthest plane, at least the artboard's
             std::vector<Look> looks_;
             std::vector<std::pair<Look, std::vector<jitnodes::PointSample>>> splats_;
@@ -574,7 +609,7 @@ namespace curvy {
 
         const HighlightBoost boost = boosted ? this->boost() : HighlightBoost();
         const jitnodes::GeometryHandle artwork = geometry != nullptr ? geometry : std::make_shared<const jitnodes::Geometry>();
-        const bool planes = drawsPlanes() && (camera.haze.on || artwork->findPointAttrib(planeBrightnessAttrib) != nullptr);
+        const bool planes = drawsPlanes() && (camera.haze.on || camera.focus.on() || artwork->findPointAttrib(planeBrightnessAttrib) != nullptr);
         // The painters only move and scale, so a turn goes into the points and the rest of the view into the origin and the scale.
         const double scale = view.transform.scaleX();
         const jitnodes::Matrix2D& m = view.transform;

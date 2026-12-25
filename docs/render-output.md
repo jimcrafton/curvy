@@ -12,7 +12,7 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
   the pictures from frame to frame.
   A camera's picture is `outputWidth` x `outputHeight` pixels; one that is 0 follows from the other by the artboard's aspect, both 0 is the
   artboard's size at `outputScale`. Artwork past the artboard's edge is drawn; the camera's `outside` says what is behind it there: the
-  artboard's background, the pasteboard's grey or nothing. With haze on the camera or a `brightness` on a layer or group (EX-30) the picture is
+  artboard's background, the pasteboard's grey or nothing. With haze on the camera, its `aperture` open (EX-31) or a `brightness` on a layer or group (EX-30) the picture is
   put together plane by plane in linear float (`planecompositor.h`), so an EXR keeps light above white; otherwise it is drawn in one pass in
   8 bits. A render of an artboard has neither. The frame rate is the document's. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
   `highlightGain` (stops, 0 is off) raises colour above `highlightThreshold` (linear light) when the picture becomes float: for EXR files and

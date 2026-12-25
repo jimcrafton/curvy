@@ -254,6 +254,7 @@ add_library(curvy_core STATIC
     src/ui/tools/cameradrag.cpp
     src/ui/canvas/cameraframe.cpp
     src/ui/tools/artboardtool.cpp
+    src/ui/tools/focustool.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp

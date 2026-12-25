@@ -3,7 +3,8 @@ r"""GUI check of cameras (docs/artboards-plan.md, EX-25), with the real keyboard
     python tests\gui\test_curvy_cameras.py --exe C:\code\curvy\out\build\x64-release\curvy.exe
 
 The View ring adds a camera, 0 and the ring switch Camera view and Esc leaves it, and a drag of the frame's edge pans a keyed camera.
-The camera's haze and a layer's brightness, set in the Node panel, show in Camera view (docs/image-effects-plan.md, EX-30).
+The camera's haze and a layer's brightness, set in the Node panel, show in Camera view (docs/image-effects-plan.md, EX-30), and so do its
+aperture and the layer clicked with the Focus tool (EX-31).
 """
 import os
 import sys
@@ -110,8 +111,8 @@ class Cameras(ArtboardsCase):
         self.expect_hint("Left the camera view")
 
 
-class Haze(KeyboardCase):
-    """docs/image-effects-plan.md, EX-30: the haze of the camera and the brightness of a layer, set in the Node panel."""
+class NodePanelCamera(KeyboardCase):
+    """An artboard of 300 x 300 with a grey circle on a layer, seen in Camera view, and the Node panel beside it."""
 
     def setUp(self):
         self.make_settings_file("{ " + CurvyCase.TALL_WINDOW + "panels: { node: {}, outline: { hidden: true }, pyconsole: {}, "
@@ -171,6 +172,10 @@ class Haze(KeyboardCase):
         self.app.key("ctrl+z")
         self.app.wait_idle()
 
+
+class Haze(NodePanelCamera):
+    """docs/image-effects-plan.md, EX-30: the haze of the camera and the brightness of a layer, set in the Node panel."""
+
     def test_the_cameras_haze_is_switched_on_in_the_node_panel_and_undone(self):
         self.expect_pixel(self.middle(), (128, 128, 128), "the grey circle")
         self.run_line("c.haze_colour = (1, 0, 0, 1); c.haze_density = 1; back.depth = 500")
@@ -200,6 +205,61 @@ class Haze(KeyboardCase):
         self.undo()
         self.assertEqual("0.0", self.read("back.brightness"))
         self.expect_pixel(self.middle(), (128, 128, 128), "as it was")
+
+
+class Focus(NodePanelCamera):
+    """docs/image-effects-plan.md, EX-31: the lens opened in the Node panel, and the Focus tool."""
+
+    def in_picture(self, x, y):
+        """Where a point of the 300 x 300 artboard's plane is on screen in Camera view."""
+        canvas = self.app.find("canvas")
+        side = min(canvas.w, canvas.h) - 2 * VIEW_MARGIN
+        return (int(canvas.x + canvas.w / 2.0 + (x - 150) * side / 300.0), int(canvas.y + canvas.h / 2.0 + (y - 150) * side / 300.0))
+
+    def test_the_aperture_blurs_a_far_layer_until_a_click_focuses_on_it(self):
+        self.run_line("back.depth = 1000")                         # the circle is seen half as big, 50 around the middle
+        outside, grey = self.in_picture(150 + 56, 150), (128, 128, 128)
+        self.expect_pixel(outside, WHITE, "a sharp edge")
+        row = self.show("c.node", "aperture")
+        self.type_in(row, "60")                                    # a radius of 15
+        self.assertEqual("60.0", self.read("c.aperture"))
+
+        def soft():
+            level = self.app.screenshot().pixel(*outside)[0]
+            return 150 < level < 250
+        self.app.wait_until(soft, "a soft edge")
+        self.expect_pixel(self.middle(), grey, "the circle's middle")
+
+        self.focus_pasteboard()
+        self.app.key("f")
+        self.expect_hint("Focus: click the layer")
+        self.assertEqual("Focus", self.hint_tool())
+        self.app.click_at(self.middle())
+        self.expect_hint("Focus at")
+        self.expect_pixel(outside, WHITE, "the circle in focus")
+        self.app.key("ctrl+z")
+        self.app.wait_until(soft, "the soft edge again")
+        self.app.key("escape")
+        self.expect_hint("Left the camera view")
+        self.assertEqual("Select", self.hint_tool())
+        self.assertEqual("1000.0", self.read("c.focus"))
+
+    def test_f_opens_camera_view_and_two_clicks_with_auto_key_rack_the_focus(self):
+        self.run_line("back.depth = 1000; doc.auto_key = True")
+        self.run_line("curvy.commands.run('view.timeline')")
+        self.app.wait_until(lambda: self.app.find("timelineCamera").visible, "the timeline")
+        self.focus_pasteboard()
+        self.app.key("escape")
+        self.expect_hint("Left the camera view")
+        self.app.key("f")
+        self.expect_hint("Focus: click the layer")
+        self.app.click_at(self.in_picture(20, 20))
+        self.expect_hint("Focus at")
+        self.app.click("timelineLast")
+        self.app.wait_until(lambda: self.app.prop("timelineFrame", "text") == "48", "frame 48")
+        self.app.click_at(self.middle())
+        self.app.wait_idle()
+        self.assertEqual("[1000.0, 2000.0]", self.read("[k[1] for k in doc.keys(c.node, 'focus')]"))
 
 
 if __name__ == "__main__":

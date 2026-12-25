@@ -3,9 +3,11 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/rendernode.h"
+#include "curvy/document/shapegeometry.h"
 
 #include <jitnodes/graph/serialize.h>
 
+#include <cmath>
 #include <stdexcept>
 
 namespace curvy {
@@ -176,6 +178,57 @@ namespace curvy {
         if (!values.empty()) {
             setGraphFloats(node, values, description);
         }
+    }
+
+    void SketchDocument::setCameraFocus(const NodeRef& node, const CameraFocus& focus, const std::string& description) {
+        requireUnlocked();
+        const CameraFocus now = camera(node).focus;
+        if (!(focus.distance >= 0.0) || !(focus.aperture >= 0.0) || !(focus.level >= 0.0)) {
+            throw std::runtime_error("a camera's focus, aperture and blur level must be at least 0");
+        }
+        if (focus.blades != 0 && (focus.blades < 3 || focus.blades > 12)) {
+            throw std::runtime_error("a camera's blades are 0 (round) or 3 to 12");
+        }
+        if (!std::isfinite(focus.distance) || !std::isfinite(focus.aperture) || !std::isfinite(focus.level) || !std::isfinite(focus.bladeRotation)) {
+            throw std::runtime_error("a camera's focus values are finite numbers");
+        }
+        std::map<std::string, float> values;
+        setChanged(values, "focus", now.distance, focus.distance);
+        setChanged(values, "aperture", now.aperture, focus.aperture);
+        setChanged(values, "blades", now.blades, focus.blades);
+        setChanged(values, "bladeRotation", now.bladeRotation, focus.bladeRotation);
+        setChanged(values, "blurLevel", now.level, focus.level);
+        if (!values.empty()) {
+            setGraphFloats(node, values, description);
+        }
+    }
+
+    void SketchDocument::focusCameraAt(const NodeRef& node, double distance) {
+        requireUnlocked();
+        CameraFocus focus = camera(node).focus;
+        if (!this->node(node).expression("focus").empty()) {
+            throw std::runtime_error("the focus of " + objectLabel(this->node(node)) + " is driven by an expression");
+        }
+        if (!(distance >= 0.0)) {
+            throw std::runtime_error("a camera's focus must be at least 0");
+        }
+        if (autoKey() || this->node(node).isAnimated("focus")) {
+            setGraphKey(node, "focus", float(distance));
+            return;
+        }
+        focus.distance = distance;
+        setCameraFocus(node, focus, "Focus");
+    }
+
+    std::optional<double> SketchDocument::depthSeenAt(const NodeRef& node, const BLPoint& at, double tolerance) {
+        const jitnodes::GeometryHandle seen = cameras::parallax(artwork(), camera(node), true);
+        const std::optional<ShapeHit> hit = seen != nullptr ? ShapeGeometry(*seen).hitAt(float(at.x), float(at.y), float(tolerance)) : std::nullopt;
+        if (!hit) {
+            return std::nullopt;
+        }
+        const auto* depths = seen->findPointAttrib(planeDepthAttrib);
+        const jitnodes::Primitive& first = seen->primitives()[hit->first];
+        return depths != nullptr && first.count > 0 ? double((*depths)[first.start]) : 0.0;
     }
 
     std::string SketchDocument::refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation) {

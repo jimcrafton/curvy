@@ -528,6 +528,17 @@ TEST_F(PerspectiveToolTest, draggingAFaceOfTheBoxMovesThePointItHeadsFor) {
     EXPECT_EQ(before[1].x, rig().points()[1].x);
 }
 
+TEST_F(PerspectiveToolTest, fAndBAreItsOwnKeysNotTheCanvasTools) {
+    auto* tool = static_cast<curvy::TracePerspectiveTool*>(window().tools().find("tracePerspective"));
+    ASSERT_NE(tool, nullptr);
+    const curvy::ToolKeyEvent f{newui::vkLetterF, 0}, b{newui::vkLetterB, 0};
+    EXPECT_TRUE(tool->claimsKey(f));
+    EXPECT_FALSE(tool->claimsKey(b)) << "no rig, no box to show";
+    window().document().addVanishingPoint(50.0f, 40.0f);
+    EXPECT_TRUE(tool->claimsKey(b));
+    EXPECT_FALSE(tool->claimsKey(curvy::ToolKeyEvent{newui::vkLetterB, newui::kmShift}));
+}
+
 TEST_F(PerspectiveToolTest, theOptionsCardOffersSetupSpacingAndStyle) {
     window().document().setupPerspective(2, 1, 300.0, 400.0, 1.0);
     window().runCommand("options.tracePerspective");

@@ -387,3 +387,38 @@ TEST_F(CameraToolTest, theTimelineHasARowForACameraAndForAnAnimatedArtboard) {
     undo().undo();
     EXPECT_EQ(rowOf(Kind::Artboard), nullptr);
 }
+
+TEST_F(CameraToolTest, theFocusToolFocusesOnTheLayerClickedInCameraView) {
+    window().runCommand("tool.focus");
+    EXPECT_FALSE(canvas().isCameraView()) << "no camera";
+    const NodeRef camera = addCamera();
+    document().setGraphParam(layer_, "depth", 500.0f);
+    window().runCommand("tool.focus");
+    EXPECT_TRUE(canvas().isCameraView()) << "it opens Camera view";
+    EXPECT_EQ(window().tools().current()->id(), "focus");
+    const BLRectI box = canvas().cameraViewBox();
+    const newui::Point middle(float(box.x + box.w / 2), float(box.y + box.h / 2));
+    const newui::Point beside(float(box.x + 10), float(box.y + 10));
+    const std::size_t depth = undo().depth();
+    click(middle);
+    EXPECT_NEAR(document().camera(camera).focus.distance, 1500.0, 1e-3);
+    EXPECT_EQ(undo().depth(), depth + 1);
+    click(beside);
+    EXPECT_NEAR(document().camera(camera).focus.distance, 1000.0, 1e-3) << "the artboard's plane";
+    click(newui::Point(float(box.x) - 10.0f, middle.y));
+    EXPECT_EQ(undo().depth(), depth + 2) << "beside the picture";
+    undo().undo();
+    EXPECT_NEAR(document().camera(camera).focus.distance, 1500.0, 1e-3);
+
+    document().setAutoKey(true);
+    window().timeline().setFrame(0);
+    click(beside);
+    window().timeline().setFrame(10);
+    click(middle);
+    EXPECT_EQ(document().node(camera).keyframes("focus").size(), 2u) << "a rack focus by clicking";
+    document().setAutoKey(false);
+
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkEscape));
+    EXPECT_FALSE(canvas().isCameraView());
+    EXPECT_EQ(window().tools().current()->id(), "select") << "the tool goes with Camera view";
+}

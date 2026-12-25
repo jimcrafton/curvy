@@ -33,7 +33,9 @@ namespace curvy {
                                                       {"distance", "Distance"}, {"focal", "Focal length"}, {"bgR", "Background R"},
                                                       {"bgG", "Background G"}, {"bgB", "Background B"}, {"bgAlpha", "Background alpha"},
                                                       {"haze", "Haze"}, {"hazeR", "Haze R"}, {"hazeG", "Haze G"}, {"hazeB", "Haze B"},
-                                                      {"hazeDensity", "Haze density"}, {"hazeStart", "Haze start"}, {"hazeFill", "Haze fill"}};
+                                                      {"hazeDensity", "Haze density"}, {"hazeStart", "Haze start"}, {"hazeFill", "Haze fill"},
+                                                      {"focus", "Focus"}, {"aperture", "Aperture"}, {"blades", "Blades"},
+                                                      {"bladeRotation", "Blade rotation"}, {"blurLevel", "Blur level"}};
             for (const auto& caption : captions) {
                 if (param == caption[0]) {
                     return camera && (param == "x" || param == "y") ? std::string("Centre ") + caption[1] : caption[1];

@@ -741,3 +741,220 @@ TEST_F(CameraPlanes, hazeAndBrightnessAreUndoStepsAndSaved) {
     EXPECT_TRUE(loaded.camera(loaded.activeCamera()).haze.fill);
     EXPECT_FLOAT_EQ(loaded.node(loaded.childrenOf(curvy::kNoNode)[0]).getFloat("brightness"), 1.5f);
 }
+
+namespace {
+
+    // EX-31, on the same page: 1000 points from the artboard, where it is sharp, a pixel per point.
+    class CameraFocusTest : public CameraPlanes {
+    protected:
+        void open(double aperture, double distance = 1000.0, int blades = 0, double level = 100.0) {
+            curvy::CameraFocus focus;
+            focus.aperture = aperture;
+            focus.distance = distance;
+            focus.blades = blades;
+            focus.level = level;
+            document_.setCameraFocus(camera_, focus);
+        }
+        // A layer 1000 points behind the artboard that covers the picture and more, left of x = 20.
+        NodeRef farHalf(const newui::Color& fill) {
+            const NodeRef added = layer(-200.0f, -200.0f, 220.0f, 440.0f, fill);
+            set(added, "depth", 1000.0f);
+            return added;
+        }
+    };
+
+}
+
+TEST(CameraFocus, theBlurFollowsTheThinLens) {
+    curvy::CameraFocus focus;
+    EXPECT_FALSE(focus.on());
+    EXPECT_EQ(focus.blurAt(5000.0), 0.0);
+    focus.aperture = 40.0;
+    EXPECT_EQ(focus.blurAt(1000.0), 0.0);
+    EXPECT_DOUBLE_EQ(focus.blurAt(2000.0), 10.0);
+    EXPECT_DOUBLE_EQ(focus.blurAt(500.0), 20.0);
+    const std::array<double, 2> sharp = focus.sharpRange(0.5);
+    EXPECT_NEAR(focus.blurAt(sharp[0]), 0.5, 1e-9);
+    EXPECT_NEAR(focus.blurAt(sharp[1]), 0.5, 1e-9);
+    EXPECT_LT(sharp[0], 1000.0);
+    EXPECT_GT(sharp[1], 1000.0);
+    focus.level = 50.0;
+    EXPECT_DOUBLE_EQ(focus.blurAt(2000.0), 5.0);
+    EXPECT_TRUE(std::isinf(focus.sharpRange(10.0)[1])) << "never that far out of focus behind it";
+    focus.level = 0.0;
+    EXPECT_FALSE(focus.on());
+}
+
+TEST_F(CameraFocusTest, whatIsInFocusDrawsInOnePass) {
+    const NodeRef box = layer(5.0f, 5.0f, 20.0f, 20.0f, red);
+    const jitnodes::Image plain = bytes();
+    open(100.0);
+    EXPECT_TRUE(onePass()) << "the artboard's plane is what is sharp";
+    set(box, "depth", 2.0f);
+    EXPECT_TRUE(onePass()) << "under half a pixel";
+    set(box, "depth", 0.0f);
+    EXPECT_EQ(bytes().pixels, plain.pixels);
+    open(100.0, 700.0);
+    EXPECT_FALSE(onePass());
+    open(100.0, 700.0, 0, 0.0);
+    EXPECT_TRUE(onePass()) << "no blur at a level of 0";
+    open(0.0, 700.0);
+    EXPECT_TRUE(onePass());
+    open(100.0, 700.0);
+    document_.setRendererProxy(true);
+    EXPECT_TRUE(onePass()) << "the proxy renderer always does";
+}
+
+TEST_F(CameraFocusTest, aFarLayerIsBlurredAndTheOneInFocusStaysSharp) {
+    farHalf(red);
+    layer(5.0f, 25.0f, 30.0f, 10.0f, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
+    expectLight(light(), 19, 10, 1.0f, 0.0f, 0.0f);
+    expectLight(light(), 20, 10, 1.0f, 1.0f, 1.0f);
+    open(20.0);   // a radius of 5
+    const FloatImage image = light();
+    expectLight(image, 0, 0, 1.0f, 0.0f, 0.0f);   // what lies beyond the picture's edge is blurred into it
+    expectLight(image, 14, 10, 1.0f, 0.0f, 0.0f);
+    expectLight(image, 26, 10, 1.0f, 1.0f, 1.0f);
+    EXPECT_NEAR(at(image, 19, 10)[1] + at(image, 20, 10)[1], 1.0f, 2e-3f) << "as much on either side of the edge";
+    EXPECT_GT(at(image, 17, 10)[1], 0.05f);
+    EXPECT_LT(at(image, 22, 10)[1], 0.95f);
+    for (const int x : {5, 19, 20, 34}) {
+        expectLight(image, x, 30, 0.0f, 1.0f, 0.0f);
+    }
+    expectLight(image, 4, 30, 1.0f, 0.0f, 0.0f);
+    open(20.0, 1000.0, 0, 50.0);
+    expectLight(light(), 23, 10, 1.0f, 1.0f, 1.0f);
+}
+
+TEST_F(CameraFocusTest, aNearLayerOutOfFocusHasSoftEdgesOverTheSharpOneBehind) {
+    layer(0.0f, 0.0f, 40.0f, 40.0f, red);
+    const NodeRef front = layer(20.0f, -40.0f, 60.0f, 120.0f, blue);
+    set(front, "depth", -500.0f);
+    open(10.0);   // a radius of 5 at half the distance
+    const FloatImage image = light();
+    expectLight(image, 13, 20, 1.0f, 0.0f, 0.0f);
+    expectLight(image, 27, 20, 0.0f, 0.0f, 1.0f);
+    for (int x = 14; x < 27; ++x) {
+        EXPECT_NEAR(at(image, x, 20)[0] + at(image, x, 20)[2], 1.0f, 2e-3f) << "blue going over red, " << x;
+    }
+    EXPECT_NEAR(at(image, 19, 20)[2] + at(image, 20, 20)[2], 1.0f, 2e-3f);
+}
+
+TEST_F(CameraFocusTest, aBrightPointBecomesTheOpening) {
+    const NodeRef point = layer(19.0f, 19.0f, 2.0f, 2.0f, newui::Color(1.0f, 1.0f, 1.0f, 1.0f));
+    document_.setArtboardBackground(document_.activeArtboard(), newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
+    set(point, "depth", 1000.0f);   // a pixel in the picture, at (19.5 to 20.5)
+    set(point, "brightness", 8.0f);
+    open(48.0);   // a radius of 12
+    const FloatImage round = light();
+    const float level = at(round, 20, 20)[0];
+    EXPECT_NEAR(level, 256.0f / (3.14159f * 144.0f), 0.03f * level);
+    for (const auto& [x, y] : {std::pair(11, 20), std::pair(28, 20), std::pair(20, 11), std::pair(20, 28)}) {
+        EXPECT_NEAR(at(round, x, y)[0], level, 0.01f * level) << x << ", " << y;
+    }
+    EXPECT_NEAR(at(round, 5, 20)[0], 0.0f, 1e-3f);
+    open(48.0, 1000.0, 3);
+    const FloatImage corner = light();
+    EXPECT_GT(at(corner, 20, 11)[0], level) << "a triangle, a corner up";
+    EXPECT_NEAR(at(corner, 20, 29)[0], 0.0f, 1e-3f);
+    document_.setGraphParam(camera_, "bladeRotation", 180.0f);
+    EXPECT_NEAR(at(light(), 20, 11)[0], 0.0f, 1e-3f);
+}
+
+TEST_F(CameraFocusTest, theArtboardsEdgeIsOnItsPlaneAndABackgroundWithoutOneIsLeftAlone) {
+    document_.addLayer();
+    document_.setCameraFraming(camera_, BLPoint(20.0, 20.0), 0.5, 0.0);   // the sheet from 10 to 30
+    open(20.0, 500.0);                                                     // it is 5 points out of focus: 2.5 pixels
+    EXPECT_TRUE(onePass()) << "the background goes on past the sheet";
+    document_.setCameraOutside(camera_, curvy::CameraOutside::Transparent);
+    ASSERT_FALSE(onePass());
+    const FloatImage image = light();
+    EXPECT_NEAR(at(image, 9, 20)[3] + at(image, 10, 20)[3], 1.0f, 2e-3f);
+    EXPECT_GT(at(image, 8, 20)[3], 0.05f);
+    expectLight(image, 20, 20, 1.0f, 1.0f, 1.0f);
+    expectLight(image, 5, 20, 0.0f, 0.0f, 0.0f, 0.0f);
+}
+
+TEST_F(CameraFocusTest, aBlurredGroupInAFadingLayerSpreadsPastItself) {
+    const NodeRef outer = layer(0.0f, 30.0f, 40.0f, 10.0f, red);
+    const NodeRef group = document_.addGroup(outer);
+    rect(group, 0.0f, 0.0f, 40.0f, 40.0f, blue);
+    set(group, "depth", 1000.0f);   // seen from 10 to 30
+    set(outer, "opacity", 0.5f);
+    open(20.0);
+    const FloatImage image = light();
+    EXPECT_LT(at(image, 7, 20)[0], 0.99f);
+    EXPECT_GT(at(image, 7, 20)[0], 0.5f);
+    expectLight(image, 20, 20, 0.5f, 0.5f, 1.0f, 1.0f, 5e-3f);
+    expectLight(image, 2, 20, 1.0f, 1.0f, 1.0f);
+}
+
+TEST_F(CameraFocusTest, aPlaneAtTheCameraIsBlurredNoMoreThanHalfThePicture) {
+    const NodeRef close = layer(0.0f, 0.0f, 40.0f, 40.0f, red);
+    set(close, "depth", -999.9f);
+    open(500.0);
+    EXPECT_EQ(light().width, 40);
+}
+
+TEST_F(CameraFocusTest, theLayerUnderAPointIsWhatItFocusesOn) {
+    layer(0.0f, 0.0f, 20.0f, 20.0f, red);
+    const NodeRef distant = layer(30.0f, 30.0f, 10.0f, 10.0f, blue);
+    set(distant, "depth", 1000.0f);   // seen from 25 to 30
+    EXPECT_EQ(document_.depthSeenAt(camera_, BLPoint(10.0, 10.0), 0.5), 0.0);
+    EXPECT_EQ(document_.depthSeenAt(camera_, BLPoint(27.0, 27.0), 0.5), 1000.0);
+    EXPECT_FALSE(document_.depthSeenAt(camera_, BLPoint(35.0, 35.0), 0.5)) << "where it is without the camera";
+
+    const std::size_t depth = document_.undoStack().depth();
+    document_.focusCameraAt(camera_, 2000.0);
+    EXPECT_EQ(document_.camera(camera_).focus.distance, 2000.0);
+    EXPECT_FALSE(document_.node(camera_).isAnimated("focus"));
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.camera(camera_).focus.distance, 1000.0);
+
+    document_.setAutoKey(true);
+    document_.setTime(0.0);
+    document_.focusCameraAt(camera_, 1000.0);
+    EXPECT_EQ(document_.node(camera_).keyframes("focus").size(), 1u) << "a key though the distance stays";
+    document_.setTime(2.0);
+    document_.focusCameraAt(camera_, 2000.0);
+    document_.setAutoKey(false);
+    document_.setTime(1.0);
+    const double between = document_.camera(camera_).focus.distance;
+    EXPECT_GT(between, 1100.0);
+    EXPECT_LT(between, 1900.0);
+    document_.focusCameraAt(camera_, 1200.0);
+    EXPECT_EQ(document_.node(camera_).keyframes("focus").size(), 3u) << "a keyed focus gets a key without auto-key too";
+}
+
+TEST_F(CameraFocusTest, theFocusIsAnUndoStepIsSavedAndRefusesWhatMakesNoSense) {
+    const std::size_t depth = document_.undoStack().depth();
+    curvy::CameraPicture picture;
+    picture.at(document_, camera_, 40, 40, 0, true);
+    open(30.0, 1500.0, 6, 80.0);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    EXPECT_FALSE(picture.holds(document_, camera_, 40, 40, 0, true)) << "Camera view draws it again";
+    open(30.0, 1500.0, 6, 80.0);
+    EXPECT_EQ(document_.undoStack().depth(), depth + 1);
+    const curvy::CameraFocus good = document_.camera(camera_).focus;
+    const auto refused = [&](auto change) {
+        curvy::CameraFocus bad = good;
+        change(bad);
+        EXPECT_THROW(document_.setCameraFocus(camera_, bad), std::runtime_error);
+    };
+    refused([](curvy::CameraFocus& f) { f.aperture = -1.0; });
+    refused([](curvy::CameraFocus& f) { f.distance = std::nan(""); });
+    refused([](curvy::CameraFocus& f) { f.blades = 2; });
+    refused([](curvy::CameraFocus& f) { f.blades = 13; });
+    refused([](curvy::CameraFocus& f) { f.level = -5.0; });
+    refused([](curvy::CameraFocus& f) { f.bladeRotation = std::nan(""); });
+
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyCameraFocus.curvy";
+    ASSERT_TRUE(document_.save(file.u8string()));
+    SketchDocument loaded;
+    ASSERT_TRUE(loaded.load(file.u8string())) << loaded.lastError();
+    std::filesystem::remove(file);
+    EXPECT_EQ(loaded.camera(loaded.activeCamera()).focus, good);
+    document_.undoStack().undo();
+    EXPECT_FALSE(document_.camera(camera_).focus.on());
+}

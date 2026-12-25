@@ -37,6 +37,26 @@ namespace curvy {
         }
     };
 
+    // What a camera has in focus: a plane nearer or farther than `distance` is blurred, more the wider the lens is open.
+    // @reflect ignore=true
+    struct CameraFocus {
+        double distance = 1000.0;                   // points from the camera to what is sharp
+        double aperture = 0.0;                      // how wide the lens is open, in points; 0: everything is sharp
+        int blades = 0;                             // the opening is a polygon with 3 to 12 corners; fewer than 3: round
+        double bladeRotation = 0.0;                 // degrees clockwise in the picture; at 0 a corner points up
+        double level = 100.0;                       // percent of the blur
+
+        bool on() const { return aperture > 0.0 && level > 0.0; }
+        // The radius, in points on the artboard's plane, of what a point this far from the camera becomes.
+        double blurAt(double distance) const;
+        // The nearest and the farthest distance at which that radius is at most `limit`; the farthest may be infinite.
+        std::array<double, 2> sharpRange(double limit) const;
+        bool operator==(const CameraFocus& other) const {
+            return distance == other.distance && aperture == other.aperture && blades == other.blades && bladeRotation == other.bladeRotation &&
+                   level == other.level;
+        }
+    };
+
     // One camera's values at one time.
     // @reflect ignore=true
     struct Camera {
@@ -49,18 +69,19 @@ namespace curvy {
         double distance = 1000.0;                   // points from the camera to the artboard's plane, at least 1
         double focal = 1000.0;                      // focal length in points: a plane that far from the camera is seen at `zoom`
         CameraHaze haze;
+        CameraFocus focus;
 
         BLPoint centreInDocument() const { return BLPoint(artboard.rect.x + centre.x, artboard.rect.y + centre.y); }
         bool operator==(const Camera& other) const {
             return node == other.node && artboard == other.artboard && centre.x == other.centre.x && centre.y == other.centre.y &&
                    zoom == other.zoom && rotation == other.rotation && outside == other.outside && distance == other.distance && focal == other.focal &&
-                   haze == other.haze;
+                   haze == other.haze && focus == other.focus;
         }
         bool operator!=(const Camera& other) const { return !(*this == other); }
     };
 
     // A camera (docs/artboards-plan.md EX-25): it looks at one artboard of the root graph, named by its `artboard` string (empty, or a name no
-    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal, haze...), is wired to nothing and cooks
+    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal, haze..., focus...), is wired to nothing and cooks
     // to nothing; the render node reads it by name. Its name for people is its label (objectLabel).
     // @reflect ignore=true
     class CameraNode : public jitnodes::Node {

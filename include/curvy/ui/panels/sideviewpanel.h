@@ -15,6 +15,7 @@
 
 #include <blend2d/blend2d.h>
 
+#include <array>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -26,12 +27,13 @@ namespace curvy {
     // a wedge, the artboard's plane dashed and a line per layer and group at its depth, thicker where it has artwork. A plane is dragged to
     // change its depth, the camera to change its distance and an edge of the wedge to change the focal length; each drag is one undo step.
     // A press on a plane selects its layer. Shift: steps of ten; a plane near the artboard's snaps to it, unless Ctrl is held. With the
-    // camera's haze on, a line shows where it starts and the planes take on its colour with their distance.
+    // camera's haze on, a line shows where it starts and the planes take on its colour with their distance. With its aperture open, a line with
+    // a handle under it is what the camera has in focus, dragged as a plane is (it snaps to the planes), and a band is what stays sharp.
     // @reflect ignore=true
     class SideView : public newui::SubView {
     public:
         // @reflect ignore=true
-        enum class Grab { None, Plane, Camera, Focal };
+        enum class Grab { None, Plane, Camera, Focal, Focus };
 
         SideView(SketchDocument& document, SelectionModel& selection);
         void paint(BLContext& ctx) override;
@@ -45,6 +47,8 @@ namespace curvy {
         BLPoint edgeAt(double depth) const;
         // The colour (0xRRGGBB) a plane is drawn in: its label colour, mixed toward the camera's haze as far as the plane is hazed.
         std::uint32_t toneOf(const DepthPlane& plane) const;
+        // The depths between which the picture is sharp to half a pixel; nothing while the aperture is closed.
+        std::optional<std::array<double, 2>> sharpDepths() const;
         bool dragging() const { return session_.active(); }
         // The layer or group the selection is, or is in.
         NodeRef pickedPlane() const;
@@ -92,7 +96,7 @@ namespace curvy {
 
     // The Side view panel of the right dock (mockups docs/mockups/cameraDepth.html, look B, and docs/mockups/sideViewPanel.html;
     // Resources/sideViewPanel.newui): the Show parallax switch, a SideView, and the numbers under it to type or scrub: the active camera's
-    // distance and focal length, then the depth of every layer and group (the top layer first). It follows the document by itself while it
+    // distance, focal length and focus, then the depth of every layer and group (the top layer first). It follows the document by itself while it
     // is expanded; the owner calls refresh() after a load. CamerasController shows it while the document has a camera.
     // @reflect ignore=true
     class SideViewPanel : public Panel {
@@ -111,7 +115,7 @@ namespace curvy {
 
         // The rows of layers and groups, for tests.
         std::vector<NodeRef> listed() const;
-        // The text of a number, and Enter in its field. `node` is the camera (param distance, focal) or a layer or group (param depth).
+        // The text of a number, and Enter in its field. `node` is the camera (param distance, focal, focus) or a layer or group (param depth).
         std::string value(const NodeRef& node, const std::string& param) const;
         bool setValue(const NodeRef& node, const std::string& param, const std::string& text);
         newui::Label* caption(const NodeRef& node, const std::string& param) const;

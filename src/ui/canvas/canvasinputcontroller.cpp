@@ -7,6 +7,7 @@
 #include "curvy/ui/swatches/fillstrokecard.h"
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/artboardtool.h"
+#include "curvy/ui/tools/focustool.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/shapetool.h"
@@ -102,6 +103,9 @@ namespace curvy {
             if (view.isCameraView() && tools_.current() != nullptr) {
                 tools_.current()->cancel();
             }
+            if (!view.isCameraView() && tools_.current() != nullptr && tools_.current()->worksInCameraView()) {
+                tools_.setCurrent("select");
+            }
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(canvas.onParallaxChanged, [this](CanvasView&) {
@@ -153,6 +157,7 @@ namespace curvy {
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
         tools_.add(std::make_unique<ArtboardTool>(context));
+        tools_.add(std::make_unique<FocusTool>(context));
         tools_.add(std::make_unique<DimensionTool>(context));
         tools_.add(std::make_unique<ShapeTool>(context, rectangleShape()));
         tools_.add(std::make_unique<ShapeTool>(context, ellipseShape()));
@@ -627,6 +632,17 @@ namespace curvy {
         tool("tool.artboard", "Artboard", "artboard",
              "Artboard: drag on the grey for a new one, drag one to move it (Alt copies), drag its handles to resize it (Shift keeps proportions)").bindings = {{"canvas", vkLetterO, kmUndefined}};
         options("options.artboard", "Artboard tool options", "artboard");
+        CommandRegistry::Entry& focus = commands_.add(*this, "tool.focus", "Focus", "Tools", [this] {
+            if (!context_.document.activeCamera().valid()) {
+                context_.model.say("There is no camera: New camera adds one");
+                return;
+            }
+            context_.canvas.setCameraView(true);
+            tools_.setCurrent("focus");
+            context_.model.say("Focus: click the layer the camera is to have sharp, 0 or Esc leaves Camera view");
+        });
+        focus.enabled = [this] { return context_.model.documentOpen() && context_.document.activeCamera().valid(); };
+        focus.bindings = {{"canvas", vkLetterF, kmUndefined}};
         tool("tool.dimension", "Dimension", "dimension",
              "Dimension: click a shape to show its sizes, drag a size to change it, double-click one to type a value").bindings = {{"canvas", vkLetterM, kmUndefined}};
         tool("tool.rect", "Rectangle", "rect", "Rectangle: drag a box (Shift square, Alt from the centre, Ctrl no snapping)").bindings = {{"canvas", vkLetterR, kmUndefined}};
@@ -727,8 +743,10 @@ namespace curvy {
     }
 
     bool CanvasInputController::toolTakesPointer() const {
-        return tools_.current() != nullptr && !context_.canvas.isCameraView() &&
-               (!context_.canvas.isParallax() || tools_.current() == selectTool_);
+        if (context_.canvas.isCameraView()) {
+            return tools_.current() != nullptr && tools_.current()->worksInCameraView();
+        }
+        return tools_.current() != nullptr && (!context_.canvas.isParallax() || tools_.current() == selectTool_);
     }
 
     bool CanvasInputController::isRingOpen() {
@@ -803,7 +821,7 @@ namespace curvy {
         if (context_.canvas.isCameraView() && !isGraphShown()) {
             if ((buttons & mbmRightButton) != 0) {
                 onRingRequested(*this, true);
-            } else {
+            } else if (!toolTakesPointer() || !tools_.current()->inputDown(toolEvent(pt, buttons, keys, false))) {
                 context_.model.say("Camera view: 0 or Esc leaves it to edit the artwork");
             }
             return true;

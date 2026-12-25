@@ -57,6 +57,7 @@ function(curvyInstallPython)
     install(FILES ${CURVY_PYTHON_HOME}/Lib/site-packages/numpy-2.5.5.dist-info/licenses/LICENSE.txt DESTINATION licenses RENAME numpy-LICENSE.txt)
     install(FILES ${CMAKE_SOURCE_DIR}/3rdparty/pybind11/LICENSE DESTINATION licenses RENAME pybind11-LICENSE.txt)
     install(FILES ${CMAKE_SOURCE_DIR}/3rdparty/jitnodes/3rdparty/tinyexr/LICENSE DESTINATION licenses RENAME tinyexr-LICENSE.txt)
+    install(FILES ${CMAKE_SOURCE_DIR}/3rdparty/jitnodes/3rdparty/pocketfft/LICENSE.md DESTINATION licenses RENAME pocketfft-LICENSE.txt)
     install(FILES ${CMAKE_SOURCE_DIR}/docs/third-party-notices.md DESTINATION licenses)
 endfunction()
 

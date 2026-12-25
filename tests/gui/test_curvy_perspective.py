@@ -154,6 +154,15 @@ class PerspectiveGui(CurvyCase):
         self.app.wait_idle()
         self.assertNotEqual(self.read("doc.perspective_step"), start, "F moved to the next spacing")
 
+    def test_b_is_the_setup_boxs_key_not_freehands(self):
+        self.set_up(1, 1)
+        self.app.click_at(self.pasteboard())
+        self.app.key("enter")
+        self.app.wait_until(lambda: self.hint_keys().startswith("Perspective guides shown"), "the setup box to go")
+        self.app.key("b")
+        self.app.wait_idle()
+        self.assertEqual("Perspective", self.hint_tool())
+
     def test_the_options_card_changes_the_guide_style(self):
         self.set_up(1, 1)
         self.open_trace_ring(in_trace=True)

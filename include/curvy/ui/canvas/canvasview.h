@@ -90,7 +90,9 @@ namespace curvy {
         // Whether Camera view sends the picture through the document's image effects; on by default, not saved. The normal view never does.
         void setEffectsShown(bool shown);
         bool effectsShown() const { return effectsShown_; }
-        // Camera view draws a picture with effects at half size (while the time moves).
+        // Whether the camera's picture goes through image effects or a lens out of focus, and so is drawn at half size while the time moves.
+        bool isSlowPicture() const;
+        // Camera view draws such a picture at half size.
         void setEffectsDraft(bool draft);
         bool effectsDraft() const { return effectsDraft_; }
         bool cameraViewAsked() const { return cameraView_; }

@@ -109,11 +109,13 @@ one that is not active, set `doc.render_source` to it.
 active one by default, exactly) and `doc.remove_camera(c)`. A `Camera` has `name`, `artboard`, `center` (points from the artboard's top
 left), `zoom` (1 fits the whole artboard), `rotation` (degrees), `outside` (`'background'`, `'pasteboard'` or `'transparent'`),
 `set_framing(center=None, zoom=None, rotation=None)` (one undo step), `frame` (the four document points at the picture's corners),
-`output_size`, `id` and `node` (key its `x`, `y`, `zoom`, `rotation`, `distance`, `focal` and the `haze*` parameters). EX-26: `distance` (points to the
+`output_size`, `id` and `node` (key its `x`, `y`, `zoom`, `rotation`, `distance`, `focal`, the `haze*` parameters, `focus`, `aperture`, `blades`, `bladeRotation` and `blurLevel`). EX-26: `distance` (points to the
 artboard's plane) and `focal_length`, both 1000 and at least 1 (`ValueError`); `Object.depth` is how far a layer or group lies behind the
 artboard, in points, counted from the object it is in. EX-30: `haze` (bool), `haze_colour` (an `(r, g, b, a)` tuple, the alpha always 1),
 `haze_density` (per point), `haze_start` (points from the camera; both at least 0, else `ValueError`) and `haze_fill` (bool), each set one
-undo step; `Object.brightness` is in stops, kept within -10 to 10, and a camera adds up those of nested objects. A `Camera`'s lifetime rule is the Artboard's. `doc.render_source` is what the
+undo step; `Object.brightness` is in stops, kept within -10 to 10, and a camera adds up those of nested objects. EX-31: `focus` (points from the camera to what is
+sharp), `aperture` (points; 0 has everything sharp), `blades` (0 or 3 to 12), `blade_rotation` (degrees) and `blur_level` (percent), each set
+one undo step; `ValueError` for a value out of range. A `Camera`'s lifetime rule is the Artboard's. `doc.render_source` is what the
 document's render node draws to disk: a `Camera`, an `Artboard`, or `None` for Auto. `ScriptArtboard` is in `scriptmoduleinternal.h`
 because both files use it.
 

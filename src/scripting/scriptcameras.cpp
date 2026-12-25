@@ -51,6 +51,17 @@ namespace curvy {
                         throw py::value_error(error.what());
                     }
                 }
+                // Its focus as `change` leaves it, as one undo step.
+                template <typename Change>
+                void focus(Change change) const {
+                    CameraFocus focus = values().focus;
+                    change(focus);
+                    try {
+                        document().setCameraFocus(ref_, focus);
+                    } catch (const std::runtime_error& error) {
+                        throw py::value_error(error.what());
+                    }
+                }
                 // Gives it these values as one undo step; the ones left out stay.
                 void frame(const std::optional<Point>& centre, const std::optional<double>& zoom, const std::optional<double>& rotation) const {
                     const Camera now = values();
@@ -149,6 +160,22 @@ namespace curvy {
                 .def_property("haze_fill", [](const ScriptCamera& c) { return c.values().haze.fill; },
                               [](const ScriptCamera& c, bool fill) { c.haze([&](CameraHaze& haze) { haze.fill = fill; }); },
                               "Whether it also covers the background, as much as the farthest layer; False at first.")
+                .def_property("focus", [](const ScriptCamera& c) { return c.values().focus.distance; },
+                              [](const ScriptCamera& c, double distance) { c.focus([&](CameraFocus& focus) { focus.distance = distance; }); },
+                              "How far from the camera is sharp, in points (1000; at least 0): a layer's is camera.distance + its depth.")
+                .def_property("aperture", [](const ScriptCamera& c) { return c.values().focus.aperture; },
+                              [](const ScriptCamera& c, double aperture) { c.focus([&](CameraFocus& focus) { focus.aperture = aperture; }); },
+                              "How wide the lens is open, in points (0: everything is sharp): a layer D away is blurred over a radius of "
+                              "aperture / 2 * abs(D - focus) / D points.")
+                .def_property("blades", [](const ScriptCamera& c) { return c.values().focus.blades; },
+                              [](const ScriptCamera& c, int blades) { c.focus([&](CameraFocus& focus) { focus.blades = blades; }); },
+                              "The corners of the lens opening, which bright points out of focus take the shape of: 0 (round) or 3 to 12.")
+                .def_property("blade_rotation", [](const ScriptCamera& c) { return c.values().focus.bladeRotation; },
+                              [](const ScriptCamera& c, double degrees) { c.focus([&](CameraFocus& focus) { focus.bladeRotation = degrees; }); },
+                              "The turn of that shape in degrees, clockwise; at 0 a corner points up.")
+                .def_property("blur_level", [](const ScriptCamera& c) { return c.values().focus.level; },
+                              [](const ScriptCamera& c, double level) { c.focus([&](CameraFocus& focus) { focus.level = level; }); },
+                              "Percent of the blur (100; at least 0).")
                 .def_property_readonly("frame", [](const ScriptCamera& c) {
                                            std::vector<Point> corners;
                                            for (const BLPoint& at : c.document().cameraFrame(c.ref())) {
@@ -165,7 +192,7 @@ namespace curvy {
                 .def_property_readonly("id", [](const ScriptCamera& c) { return c.ref().id; })
                 .def_property_readonly("node", [](const ScriptCamera& c) { return wrapNode(c.document(), c.ref()); },
                                        "Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, "
-                                       "or haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill.")
+                                       "haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel.")
                 .def("set_framing", [](const ScriptCamera& c, const std::optional<Point>& center, const std::optional<double>& zoom,
                                        const std::optional<double>& rotation) { c.frame(center, zoom, rotation); },
                      py::arg("center") = py::none(), py::arg("zoom") = py::none(), py::arg("rotation") = py::none(),

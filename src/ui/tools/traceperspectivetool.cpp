@@ -276,6 +276,12 @@ namespace curvy {
         context_.canvas.style().markDirty();
     }
 
+    // F and B are the canvas's keys for Focus and Freehand.
+    bool TracePerspectiveTool::claimsKey(const ToolKeyEvent& event) const {
+        return event.mask == kmUndefined &&
+               (event.vk == vkLetterF || (event.vk == vkLetterB && !context_.document.trace().perspective().empty()));
+    }
+
     bool TracePerspectiveTool::keyDown(const ToolKeyEvent& event) {
         if (event.vk == vkEscape) {
             if (mode_ != Mode::Idle) {

@@ -205,6 +205,39 @@ TEST_F(SideViewTest, hazeShowsItsStartAndColoursThePlanesWithTheirDistance) {
     EXPECT_LT(side().xOf(2000.0), 300.0) << "a start behind every plane is in view";
 }
 
+TEST_F(SideViewTest, theFocusLineIsDraggedAndSnapsToThePlanes) {
+    open();
+    EXPECT_EQ(panel().value(camera_, "focus"), "1000");
+    EXPECT_FALSE(side().sharpDepths()) << "everything is sharp";
+    const auto handle = [&](double depth) { return newui::Point(float(side().xOf(depth)), side().getClientBounds().bottom() - 5.0f); };
+    EXPECT_NE(side().grabAt(handle(0.0)), Grab::Focus);
+    document().setGraphParam(camera_, "aperture", 100.0f);
+    ASSERT_TRUE(side().sharpDepths());
+    EXPECT_LT((*side().sharpDepths())[0], 0.0);
+    EXPECT_GT((*side().sharpDepths())[1], 0.0);
+    EXPECT_LT((*side().sharpDepths())[1], 400.0);
+    ASSERT_EQ(side().grabAt(handle(0.0)), Grab::Focus);
+
+    const std::size_t depth = undo().depth();
+    drag(handle(0.0), newui::Point(handle(400.0).x + 3.0f, handle(0.0).y), 0);
+    EXPECT_NEAR(document().camera(camera_).focus.distance, 1400.0, 1e-3) << "onto the far layer";
+    EXPECT_EQ(undo().depth(), depth + 1);
+    EXPECT_EQ(panel().value(camera_, "focus"), "1400");
+    undo().undo();
+    EXPECT_NEAR(document().camera(camera_).focus.distance, 1000.0, 1e-3);
+    drag(handle(0.0), handle(200.0));
+    const double free = document().camera(camera_).focus.distance;
+    EXPECT_NEAR(free, 1200.0, 10.0);
+    EXPECT_EQ(side().grabAt(onPlane(free - 1000.0)), Grab::Focus) << "the line is taken where no plane is";
+    EXPECT_TRUE(panel().setValue(camera_, "focus", "900"));
+    EXPECT_NEAR(document().camera(camera_).focus.distance, 900.0, 1e-3);
+
+    BLImage image(300, 210, BL_FORMAT_PRGB32);
+    BLContext ctx(image);
+    side().paint(ctx);
+    ctx.end();
+}
+
 TEST_F(SideViewTest, aPressOnAPlaneSelectsItsLayer) {
     open();
     const std::size_t steps = undo().depth();

@@ -6,6 +6,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -77,10 +78,38 @@ namespace curvy {
         tagParam("hazeDensity", "unit:0.0001");
         tagParam("hazeStart", "quantity:length");
         tagParam("hazeStart", "min:0");
+        declareFloat("focus", float(defaults.focus.distance));
+        declareFloat("aperture", float(defaults.focus.aperture));
+        declareFloat("blades", float(defaults.focus.blades));
+        declareFloat("bladeRotation", float(defaults.focus.bladeRotation));
+        declareFloat("blurLevel", float(defaults.focus.level));
+        for (const char* length : {"focus", "aperture"}) {
+            tagParam(length, "quantity:length");
+            tagParam(length, "min:0");
+        }
+        tagParam("blades", "min:0");
+        tagParam("blades", "max:12");
+        tagParam("blades", "unit:1");
+        tagParam("bladeRotation", "quantity:angle");
+        tagParam("blurLevel", "min:0");
+        tagParam("blurLevel", "unit:1");
     }
 
     double CameraHaze::amountAt(double distance) const {
         return on && density > 0.0 && distance > start ? 1.0 - std::exp(-density * (distance - start)) : 0.0;
+    }
+
+    double CameraFocus::blurAt(double at) const {
+        return on() && at > 0.0 ? 0.5 * aperture * (level / 100.0) * std::fabs(at - distance) / at : 0.0;
+    }
+
+    std::array<double, 2> CameraFocus::sharpRange(double limit) const {
+        const double farthest = std::numeric_limits<double>::infinity();
+        if (!on()) {
+            return {0.0, farthest};
+        }
+        const double part = limit / (0.5 * aperture * (level / 100.0));   // |at - distance| / at
+        return {distance / (1.0 + part), part < 1.0 ? distance / (1.0 - part) : farthest};
     }
 
     jitnodes::GeometryHandle CameraNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>&) {
@@ -167,6 +196,11 @@ namespace curvy {
         camera.haze.density = (std::max)(value("hazeDensity"), 0.0);
         camera.haze.start = (std::max)(value("hazeStart"), 0.0);
         camera.haze.fill = value("hazeFill") >= 0.5;
+        camera.focus.distance = (std::max)(value("focus"), 0.0);
+        camera.focus.aperture = (std::max)(value("aperture"), 0.0);
+        camera.focus.blades = std::clamp(int(std::lround(value("blades"))), 0, 12);
+        camera.focus.bladeRotation = value("bladeRotation");
+        camera.focus.level = (std::max)(value("blurLevel"), 0.0);
         return camera;
     }
 

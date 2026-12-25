@@ -199,6 +199,15 @@ TEST(ScriptModule, cameras) {
     EXPECT_EQ(result.output, "False [0.75, 0.82, 0.9, 1.0] 0.0005 1000.0 False 0.0\nTrue (1.0, 0.5, 0.0, 1.0) 0.25 40.0 True 1.5\n"
                              "a haze's density and start must be at least 0\na haze's density and start must be at least 0\n"
                              "a brightness is a finite number\n");
+
+    result = runOn(document, "c = doc.cameras[0]\nprint(c.focus, c.aperture, c.blades, c.blade_rotation, c.blur_level)\n"
+                             "c.focus = 1500\nc.aperture = 24\nc.blades = 6\nc.blade_rotation = 15\nc.blur_level = 80\n"
+                             "print(c.focus, c.aperture, c.blades, c.blade_rotation, c.blur_level)\n"
+                             "for bad in (lambda: setattr(c, 'aperture', -1), lambda: setattr(c, 'blades', 2), lambda: setattr(c, 'focus', float('inf'))):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "1000.0 0.0 0 0.0 100.0\n1500.0 24.0 6 15.0 80.0\na camera's focus, aperture and blur level must be at least 0\n"
+                             "a camera's blades are 0 (round) or 3 to 12\na camera's focus values are finite numbers\n");
 }
 
 TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {

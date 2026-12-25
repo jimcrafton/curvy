@@ -58,8 +58,7 @@ namespace curvy {
 
     void EffectsController::timeMoved() {
         CanvasView& canvas = context_.canvas;
-        if (!context_.loop.isRunning() || context_.document.isLocked() || !canvas.isCameraView() || !canvas.effectsShown() ||
-            context_.document.imageEffects().empty()) {
+        if (!context_.loop.isRunning() || context_.document.isLocked() || !canvas.isSlowPicture()) {
             return;
         }
         stopTimer();

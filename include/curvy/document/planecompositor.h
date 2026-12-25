@@ -3,6 +3,7 @@
 #include "curvy/document/cameranode.h"
 
 #include <jitnodes/geo/floatImage.h>
+#include <jitnodes/geo/imageFilters.h>
 #include <jitnodes/graph/node.h>
 
 #include <vector>
@@ -26,10 +27,13 @@ namespace curvy {
         int blend = 0;                  // of blendmodes::names()
         bool additive = false;          // its light is added to what is behind it (additive splats)
         bool background = false;        // haze reaches it only with CameraHaze::fill, and then covers what is see-through in it too
+        // Out of focus, in pixels of the camera's picture. The plane's own picture reaches as far past the camera's as this does, since what lies
+        // there is spread into it. Not for a plane that holds others: those have their own.
+        jitnodes::imageFilters::Aperture aperture;
         std::vector<RenderedPlane> inside;   // back to front: put together on their own first
     };
 
-    // Stages 2 and 3 of docs/image-effects-plan.md 2a: the planes' pictures made linear float, brightened, hazed and put together. Nothing here
+    // Stages 2 and 3 of docs/image-effects-plan.md 2a: the planes' pictures made linear float, brightened, hazed, blurred and put together. Nothing here
     // calls Blend2D.
     namespace planecompositor {
 

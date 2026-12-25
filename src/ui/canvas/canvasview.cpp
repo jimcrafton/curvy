@@ -383,6 +383,11 @@ namespace curvy {
         onEffectsShownChanged(*this);
     }
 
+    bool CanvasView::isSlowPicture() const {
+        return isCameraView() &&
+               ((effectsShown_ && !document_->imageEffects().empty()) || document_->camera(document_->activeCamera()).focus.on());
+    }
+
     void CanvasView::setEffectsDraft(bool draft) {
         if (effectsDraft_ != draft) {
             effectsDraft_ = draft;
@@ -442,7 +447,7 @@ namespace curvy {
         }
         std::uint32_t isolated = 0u;
         isolatedUid.syncCallFirst(*this, isolated);
-        const bool half = effectsDraft_ && effectsShown_ && !document_->imageEffects().empty();
+        const bool half = effectsDraft_ && isSlowPicture();
         const int width = half ? (std::max)(1, box.w / 2) : box.w, height = half ? (std::max)(1, box.h / 2) : box.h;
         const BLImage& picture = cameraPicture_.at(*document_, ref, width, height, isolated, effectsShown_);
         if (picture.is_empty()) {

@@ -96,7 +96,7 @@ namespace curvy {
                                                           const jitnodes::Network* root, std::uint32_t isolated = 0, const Artboard* page = nullptr) const;
 
         // Draws what `camera` sees into a picture of width x height pixels, as renderAt does otherwise: how a render, the camera view and
-        // the camera preview get it. In one pass (a BlendRenderResult) unless the camera's haze or a brightness changes a plane: then plane by
+        // the camera preview get it. In one pass (a BlendRenderResult) unless the camera's haze or focus or a brightness changes a plane: then plane by
         // plane, put together in float (planecompositor). Neighbouring planes that nothing changes are drawn together. Without `boosted` the
         // highlight boost is left out.
         jitnodes::ImageHandle renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
