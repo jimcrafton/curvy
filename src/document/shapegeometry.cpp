@@ -1,5 +1,7 @@
 #include "curvy/document/shapegeometry.h"
 
+#include "curvy/document/lightnode.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -283,6 +285,13 @@ namespace curvy {
             const std::uint32_t i = shape.first;
             const bool filled = fillA != nullptr && fillA[i] > 0.0f;
             const bool stroked = strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f;
+            if (lights::isLight(geo, shape)) {
+                const std::uint32_t point = geo.primitives()[i].start;
+                if (index.contains(BLPoint(double(geo.x()[point]), double(geo.y()[point])))) {
+                    keys.push_back(std::string(shape.key));
+                }
+                continue;
+            }
             if (!filled && !stroked) {
                 continue;
             }

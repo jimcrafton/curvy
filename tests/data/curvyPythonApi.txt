@@ -1087,6 +1087,21 @@ class curvy.Guide(pybind11_builtins.pybind11_object)
     | (self: curvy.Guide) -> float
   curvy.Guide.vertical: property(get)
     | (self: curvy.Guide) -> bool
+class curvy.Light(curvy.Object)
+    | A point of light in a layer or group, for lens flares; it draws nothing itself. depth is that of any object.
+  curvy.Light.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Light.__repr__: instancemethod
+    | __repr__(self: curvy.Light) -> str
+  curvy.Light._pybind11_conduit_v1_: instancemethod
+  curvy.Light.brightness: property(get/set)
+    | In stops (0; -10 to 10): 1 doubles its light. That of the objects around it adds to it.
+  curvy.Light.colour: property(get/set)
+    | (r, g, b, a), each 0 to 1; the alpha is always 1.
+  curvy.Light.x: property(get/set)
+    | In points, in the layer or group it is in.
+  curvy.Light.y: property(get/set)
+    | In points, in the layer or group it is in.
 class curvy.Message(pybind11_builtins.pybind11_object)
     | One entry of the editor's message log (a snapshot).
   curvy.Message.__init__: wrapper_descriptor
@@ -1192,6 +1207,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | add_group(*args, **kwargs) -> object
     | 
     | add_group(self: curvy.Object, name: str = '') -> object
+  curvy.Object.add_light: instancemethod
+    | add_light(*args, **kwargs) -> object
+    | 
+    | add_light(self: curvy.Object, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, colour: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (1.0, 0.949999988079071, 0.8500000238418579, 1.0), brightness: typing.SupportsFloat | typing.SupportsIndex = 0.0, depth: typing.SupportsFloat | typing.SupportsIndex = 0.0, name: str = '') -> object
+    | 
+    | Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node 'curvyFlare') shows it. name is its label ('Light 1' and so on without one).
   curvy.Object.add_line: instancemethod
     | add_line(*args, **kwargs) -> object
     | 

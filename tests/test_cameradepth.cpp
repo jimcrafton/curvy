@@ -1,6 +1,7 @@
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/cameranode.h"
 #include "curvy/document/camerapicture.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/planecompositor.h"
 #include "curvy/document/renderjob.h"
@@ -21,6 +22,7 @@
 #include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -957,4 +959,184 @@ TEST_F(CameraFocusTest, theFocusIsAnUndoStepIsSavedAndRefusesWhatMakesNoSense) {
     EXPECT_EQ(loaded.camera(loaded.activeCamera()).focus, good);
     document_.undoStack().undo();
     EXPECT_FALSE(document_.camera(camera_).focus.on());
+}
+
+namespace {
+
+    // EX-32: the page of CameraDepth with a light.
+    class SceneLightsTest : public CameraDepth {
+    protected:
+        NodeRef addLight(double x, double y, double depth = 0.0, const NodeRef& parent = curvy::kNoNode) {
+            curvy::Light light;
+            light.x = x;
+            light.y = y;
+            light.depth = depth;
+            return document_.addLight(parent.valid() ? parent : blueLayer_, light);
+        }
+        std::vector<jitnodes::SceneLight> lights() {
+            const jitnodes::ImageHandle result = document_.network().cookImage(document_.rendererNode());
+            EXPECT_NE(result, nullptr);
+            planeByPlane_ = dynamic_cast<const jitnodes::FloatImageResult*>(result.get()) != nullptr;
+            return result != nullptr ? result->lights() : std::vector<jitnodes::SceneLight>();
+        }
+        jitnodes::SceneLight only() {
+            const std::vector<jitnodes::SceneLight> all = lights();
+            EXPECT_EQ(all.size(), 1u);
+            return all.empty() ? jitnodes::SceneLight() : all.front();
+        }
+        // Something that is not drawn in one pass, off the picture's middle and behind it all.
+        void drawPlaneByPlane() {
+            const NodeRef behind = document_.addLayer();
+            document_.addCircle(behind, 20.0f, 20.0f, 5.0f, blue);
+            setDepth(behind, 900.0f);
+            document_.setGraphParam(behind, "brightness", 1.0f);
+        }
+
+        bool planeByPlane_ = false;
+    };
+
+}
+
+TEST_F(SceneLightsTest, isWhereTheCameraSeesItsPlane) {
+    document_.setCameraFraming(camera_, BLPoint(170.0, 90.0), 1.7, 20.0);
+    const NodeRef light = addLight(230.0, 120.0, 250.0);
+    document_.setGraphParam(blueLayer_, "tx", 12.0f);
+    setDepth(blueLayer_, 100.0f);
+    const auto at = curvy::cameras::view(document_.camera(camera_), 400.0, 200.0, 350.0).apply(242.0, 120.0);
+    jitnodes::SceneLight seen = only();
+    EXPECT_NEAR(seen.x * 400.0f, float(at.first), 0.01f);
+    EXPECT_NEAR(seen.y * 200.0f, float(at.second), 0.01f);
+    EXPECT_FLOAT_EQ(seen.outside, 0.0f);
+    EXPECT_EQ(seen.name, "Light_1");
+    EXPECT_EQ(seen.label, "Light 1");
+
+    const NodeRef inner = document_.lightNodeOf(light);
+    document_.setGraphFloats(inner, {{"r", 0.5f}, {"g", 1.0f}, {"b", 0.0f}, {"brightness", 2.0f}}, "Colour");
+    document_.setGraphParam(blueLayer_, "brightness", 1.0f);
+    seen = only();
+    EXPECT_NEAR(seen.r, 0.214f, 0.001f) << "linear";
+    EXPECT_FLOAT_EQ(seen.g, 1.0f);
+    EXPECT_FLOAT_EQ(seen.b, 0.0f);
+    EXPECT_FLOAT_EQ(seen.brightness, 3.0f);
+    document_.setGraphFloats(inner, {{"x", -400.0f}}, "Out");
+    seen = only();
+    EXPECT_LT(seen.x, 0.0f);
+    EXPECT_GT(seen.outside, 0.0f);
+}
+
+TEST_F(SceneLightsTest, theCoverIsWhatLiesInFrontOfIt) {
+    const NodeRef light = addLight(200.0, 60.0, 0.0, redLayer_);   // on the red circle's plane, drawn after it
+    const NodeRef inner = document_.lightNodeOf(light);
+    const auto coverAt = [&](float x, float depth) {
+        document_.setGraphFloats(inner, {{"x", x}}, "Move");
+        setDepth(light, depth);
+        return only().cover;
+    };
+    for (const bool planes : {false, true}) {
+        SCOPED_TRACE(planes);
+        if (planes) {
+            drawPlaneByPlane();
+        }
+        EXPECT_FLOAT_EQ(coverAt(300.0f, 100.0f), 0.0f) << "in the open";
+        EXPECT_EQ(planeByPlane_, planes) << "a light does not change how it is drawn";
+        EXPECT_FLOAT_EQ(coverAt(200.0f, 100.0f), 1.0f) << "behind the circle";
+        EXPECT_FLOAT_EQ(coverAt(200.0f, 0.0f), 0.0f) << "drawn after it on the same plane";
+        EXPECT_FLOAT_EQ(coverAt(200.0f, -100.0f), 0.0f) << "in front of it";
+        const float edge = coverAt(210.0f, 0.5f);
+        EXPECT_GT(edge, 0.2f);
+        EXPECT_LT(edge, 0.8f);
+    }
+}
+
+TEST_F(SceneLightsTest, bothWaysOfDrawingCoverAlike) {
+    const NodeRef light = addLight(200.0, 60.0, 50.0);
+    document_.setGraphParam(redLayer_, "opacity", 0.6f);
+    document_.addCircle(redLayer_, 206.0f, 60.0f, 6.0f, blue);
+    std::vector<float> covers;
+    for (const bool planes : {false, true}) {
+        if (planes) {
+            drawPlaneByPlane();
+        }
+        for (const float x : {200.0f, 208.0f, 210.0f, 213.0f}) {
+            document_.setGraphFloats(document_.lightNodeOf(light), {{"x", x}}, "Move");
+            covers.push_back(only().cover);
+        }
+        EXPECT_EQ(planeByPlane_, planes);
+    }
+    for (std::size_t i = 0; i < 4; ++i) {
+        EXPECT_NEAR(covers[i], covers[i + 4], 0.03f) << i;
+    }
+    EXPECT_NEAR(covers[0], 0.6f, 0.02f);
+}
+
+TEST_F(SceneLightsTest, aHiddenLightGivesNothing) {
+    const NodeRef light = addLight(300.0, 60.0);
+    EXPECT_EQ(lights().size(), 1u);
+    document_.setNodeBypassed(light, true);
+    EXPECT_TRUE(lights().empty());
+    document_.setNodeBypassed(light, false);
+    document_.setObjectVisible(blueLayer_, false);
+    EXPECT_TRUE(lights().empty());
+}
+
+TEST_F(SceneLightsTest, drawsNothing) {
+    const jitnodes::Image before = render();
+    const std::size_t steps = document_.undoStack().depth();
+    addLight(300.0, 60.0);
+    EXPECT_EQ(document_.undoStack().depth(), steps + 1);
+    EXPECT_EQ(render().pixels, before.pixels);
+}
+
+TEST_F(SceneLightsTest, exportsLeaveItOut) {
+    const auto written = [&](curvy::Exporter& format) {
+        std::string text;
+        curvy::TaskProgress progress;
+        format.write(document_, {}, text, progress);
+        return text;
+    };
+    curvy::SvgFormat svg;
+    curvy::PdfFormat pdf;
+    const std::string plainSvg = written(svg), plainPdf = written(pdf);
+    addLight(300.0, 60.0);
+    EXPECT_EQ(written(svg), plainSvg);
+    EXPECT_EQ(written(pdf), plainPdf);
+}
+
+TEST_F(SceneLightsTest, aKeyedLightMovesItsFlare) {
+    const NodeRef light = addLight(100.0, 150.5);
+    const NodeRef inner = document_.lightNodeOf(light);
+    document_.setGraphKey(inner, "x", 100.0f);
+    document_.setTime(1.0);
+    document_.setGraphKey(inner, "x", 300.0f);
+    const NodeRef flare = document_.addImageEffect("curvyFlare");
+    document_.setGraphParam(flare, "ghosts", 0.0f);
+    document_.setGraphParam(flare, "halo", 0.0f);
+    const auto brightestColumn = [&](double time) {
+        document_.setTime(time);
+        jitnodes::FloatImage image;
+        const jitnodes::ImageHandle result = document_.network().cookImage(flare.id);
+        EXPECT_TRUE(result != nullptr && result->readFloatPixels(image));
+        const float* row = image.rgba.data() + std::size_t(150) * std::size_t(image.width) * 4;   // clear of the circles
+        int best = 0;
+        for (int x = 0; x < image.width; ++x) {
+            best = row[x * 4 + 2] > row[best * 4 + 2] ? x : best;
+        }
+        return best;
+    };
+    EXPECT_NEAR(brightestColumn(0.0), 100, 1);
+    const int halfway = brightestColumn(0.5);
+    EXPECT_GT(halfway, 150);
+    EXPECT_LT(halfway, 250);
+    EXPECT_NEAR(brightestColumn(1.0), 300, 1);
+}
+
+TEST_F(SceneLightsTest, copiesGroupsAndFilesKeepIt) {
+    const NodeRef light = addLight(300.0, 60.0);
+    const NodeRef group = document_.groupItems({light});
+    ASSERT_TRUE(group.valid());
+    ASSERT_EQ(document_.lights().size(), 1u);
+    document_.duplicateItems({group}, 10.0f, 10.0f);
+    EXPECT_EQ(document_.lights().size(), 2u);
+    EXPECT_EQ(lights().size(), 2u);
+    EXPECT_EQ(curvy::objectLabel(document_.node(addLight(20.0, 20.0))), "Light 2") << "a new one gets a name no other has";
 }

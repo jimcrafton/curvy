@@ -1418,12 +1418,12 @@ TEST_F(RingChoiceTest, aSlotThatIsNotBuiltDoesNothingAndTheRingStaysOpen) {
     }
 }
 
-TEST_F(RingChoiceTest, theNineSlotCreateRingIsDenseAndReachesItsOuterPills) {
+TEST_F(RingChoiceTest, theTenSlotCreateRingIsDenseAndReachesItsOuterPills) {
     ASSERT_EQ(ringAt(400.0, 500.0), "Create");
     curvy::RadialMenu& menu = window().menu();
-    ASSERT_EQ(menu.ring().slots.size(), 9u);
+    ASSERT_EQ(menu.ring().slots.size(), 10u);
     EXPECT_GT(menu.reachLimit(), curvy::radiallayout::reach);
-    const newui::Point pill = curvy::radiallayout::pillCenter(2, 9);
+    const newui::Point pill = curvy::radiallayout::pillCenter(2, 10);
     const newui::Point outer(menu.center().x + pill.x + float(curvy::radiallayout::slotWidth) * 0.5f - 4.0f, menu.center().y + pill.y);
     EXPECT_GT(std::hypot(double(outer.x - menu.center().x), double(outer.y - menu.center().y)), curvy::radiallayout::reach);
     EXPECT_EQ(menu.slotAtPoint(outer), 2) << "the far end of a pushed-out pill still picks its slot";

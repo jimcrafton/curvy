@@ -63,6 +63,7 @@ namespace curvy {
         }
 
         const char* const shapeObjectIcon = "icons/node-object.svg";
+        const char* const lightIcon = "icons/node-light.svg";
 
         // A layer or group; a shape object is listed as a shape (its row stands for the object, the rows under it for its chain).
         const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
@@ -81,10 +82,11 @@ namespace curvy {
         }
 
         void addChip(SketchDocument& document, const NodeRef& shape, OutlineRow& row) {
-            if (!shapeOf(document, shape).valid()) {
+            const bool light = document.isLight(shape);
+            if (!light && !shapeOf(document, shape).valid()) {
                 return;   // a chain the graph view left without a source (a fill with nothing wired in) has no shape colour
             }
-            std::optional<newui::Color> color = document.shapeColor(shape, SketchDocument::LookKind::Fill);
+            std::optional<newui::Color> color = light ? document.light(shape).colour : document.shapeColor(shape, SketchDocument::LookKind::Fill);
             if (!color) {
                 color = document.shapeColor(shape, SketchDocument::LookKind::Stroke);
             }
@@ -119,7 +121,7 @@ namespace curvy {
                 const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
                 row.node = shapeObject || !shape.valid() ? item : shape;
                 row.text = objectLabel(document.node(row.node));
-                row.icon = shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
+                row.icon = document.isLight(item) ? lightIcon : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
                 row.hidden = document.node(item).bypassed();
                 addChip(document, item, row);
                 rows.push_back(row);

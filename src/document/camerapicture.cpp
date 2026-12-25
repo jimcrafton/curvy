@@ -1,6 +1,8 @@
 #include "curvy/document/camerapicture.h"
 
 #include "curvy/document/imagechain.h"
+#include "curvy/document/lightnode.h"
+#include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 
 #include <cmath>
@@ -15,6 +17,17 @@ namespace curvy {
         const RenderNode* rendererIn(SketchDocument& document) {
             const jitnodes::NodeId id = document.rendererNode();
             return id != jitnodes::invalidNodeId ? dynamic_cast<const RenderNode*>(&document.network().node(id)) : nullptr;
+        }
+
+        std::vector<std::string> lightNamesIn(SketchDocument& document, const jitnodes::Geometry* geometry) {
+            std::vector<std::string> names;
+            for (const lights::Point& light : geometry != nullptr ? lights::of(*geometry) : std::vector<lights::Point>()) {
+                if (const jitnodes::Node* object = lights::ownerOf(document.network(), light.key)) {
+                    names.push_back(object->name());
+                    names.push_back(objectLabel(*object));
+                }
+            }
+            return names;
         }
 
         // Stage 5 of docs/image-effects-plan.md 2a: clamped, dithered 8-bit sRGB, in the picture type the views paint. A picture with
@@ -44,7 +57,8 @@ namespace curvy {
 
     bool CameraPicture::Key::operator==(const Key& other) const {
         return geometry == other.geometry && ofCamera == other.ofCamera && camera == other.camera && width == other.width && height == other.height &&
-               scale == other.scale && isolated == other.isolated && revision == other.revision && boost == other.boost;
+               scale == other.scale && isolated == other.isolated && revision == other.revision && boost == other.boost &&
+               lights == other.lights;
     }
 
     bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects,
@@ -61,6 +75,7 @@ namespace curvy {
         key.revision = renderer->revision();
         if (effects) {
             key.boost = highlightBoostOf(document.network(), document.rendererNode());
+            key.lights = lightNamesIn(document, document.artwork().get());
         }
         return true;
     }
@@ -91,6 +106,7 @@ namespace curvy {
         key.scale = scale;
         key.revision = renderer->revision();
         key.boost = highlightBoostOf(document.network(), document.rendererNode());
+        key.lights = lightNamesIn(document, document.artwork().get());
         return show(document, key, true);
     }
 

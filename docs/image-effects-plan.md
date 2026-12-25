@@ -228,6 +228,33 @@ writers and the views. Stages 2 to 5 never call Blend2D.
   Off-frame lights still throw ghosts if they are close to the edge (a falloff).
 - Python: `Layer.add_light()`, `Light` with its parameters.
 
+**As built (2026-12-25):**
+
+- **Base: a light is a shape object** (`ObjectNode` tagged as one) whose whole chain is one `curvyLight` node, not an object kind with a tag of
+  its own. Its geometry is a keyed shape of one primitive with one point, so transforms, groups, bypass, lock, keys, expressions, animation
+  layers, copy and paste, the Outline, the timeline and picking treat it as any shape. A primitive of one point has no outline, so nothing that
+  draws or exports shapes shows it (the SVG writer skips it by name). `x`, `y`, the colour and `brightness` are on the light node, `depth` is the
+  shape object's; the `depth` and `brightness` of the objects around it add up as for shapes.
+- **Moving one** writes its own `x` and `y` (also when a group it is selected with is scaled or turned), and no transform is made for it.
+- **Making one:** `object.addLight` (Create ring I, "Light"), in the middle of what is shown, into the layer or group drawing goes to.
+  `SketchDocument::addLight`, `lights`, `light`, `lightNodeOf`, `isLight` (`sketchlights.cpp`). Renaming a light renames it in the flares that name it.
+- **In the result:** `jitnodes::SceneLight` (name and label, place as fractions of the picture, linear colour, stops, cover, distance outside in
+  picture heights, the camera's blades and their turn). The render node fills it for a camera and for one artboard, not for the canvas's drawing.
+- **Cover** (`SceneLights`): 61 points over a disc of 1% of the picture's height in radius. What hides a light is what has a smaller depth, or the
+  same depth and is drawn after it (the layer order, as everywhere since EX-26). Additive splats hide nothing. Plane by plane it is read from the
+  planes' pictures, blurred as the lens blurs them; a picture that holds things on both sides of the light, or the background, and a light at or past
+  the edge have only what hides it drawn into a small patch, which is also how one pass does it.
+- **Lens flare:** light is added in linear light and values above 1 stay. Sizes are fractions of the picture's height, the anamorphic length of its
+  width. `streakCount` 0 is the camera's blades, else 6; the streaks and polygon ghosts turn with the blades. Glow, halo, streaks and dust fade
+  out within 5% of the height past the edge, ghosts within 60%. `preset` sets the parts in the same undo step
+  (`GraphDocument::writeGraphFloat`), and changing a part makes it Custom; `intensity`, `light` and `seed` are no part of a preset.
+- Cost: at 595 x 842 a frame took 20 ms without a flare, 43 to 63 ms with one (Film the most); at three times the size 113 ms and 484 ms (Film),
+  writing the PNG included.
+- **Camera view:** the Select tool picks a light's sun and drags it in its own plane (`LightDrag`); other presses there do nothing, as before.
+- Tests: `FlareNode` and `Effects` in `tests/test_effects.cpp`, `SceneLightsTest` in `tests/test_cameradepth.cpp`, `LightToolTest` in
+  `tests/test_cameratool.cpp`, `ScriptModule.lights`, `imageNodesHandOnTheLightsOfThePicture` in `jitnodesTests`, the `Light` test of
+  `tests/gui/test_curvy_effects.py`.
+
 ### EX-33 Motion blur
 
 - Camera parameters (section **Shutter**): `motionBlur` on/off, `shutter` (angle, 180° by default), `samples` (8 by default), `phase`.

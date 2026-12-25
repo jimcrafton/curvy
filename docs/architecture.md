@@ -77,6 +77,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `plane.depth` is), `renderCamera` draws a picture per run of shapes with one look (`PlanePictures` in `rendernode.cpp`, stage 1) and
   `planecompositor::putTogether` (stages 2 and 3, no Blend2D) hazes, brightens, blurs (`CameraFocus`, jitnodes `apertureBlur`) and stacks them in linear light, blend modes in sRGB-encoded
   float, giving a `FloatImageResult`. When nothing changes a plane it is one pass and a `BlendRenderResult`.
+  **Lights** (EX-32): a light is a shape object whose chain is one `LightNode` (`lightnode.h`, a keyed primitive of one point, so no painter or
+  writer draws it). `SceneLights` finds where the camera sees each and how much of it the shapes and planes in front hide; the render node puts
+  that on its result (`RenderResult::lights`, handed on by every `ImageNode`), and `FlareNode` draws around them. The canvas shows them itself
+  (`CanvasView::shownLights`, `lightglyph`); in Camera view the Select tool drags them (`LightDrag`).
   Filters shared by effects are jitnodes' `imageFilters`; an effect that reads the time says so with `dependsOnPlayhead` (grain).
   UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the
   time moves.

@@ -1,9 +1,9 @@
-r"""GUI check of the image effects (docs/image-effects-plan.md, EX-27 and EX-29), with the real keyboard and mouse.
+r"""GUI check of the image effects (docs/image-effects-plan.md, EX-27, EX-29 and EX-32), with the real keyboard and mouse.
 
     python tests\gui\test_curvy_effects.py --exe C:\code\curvy\out\build\x64-release\curvy.exe
 
 A colour grade added from the Effects panel's menu, the timeline bar's Effects button in Camera view, the grip that reorders, and undo;
-bloom and grain added the same way, the grain changing while the ruler is scrubbed.
+bloom and grain added the same way, the grain changing while the ruler is scrubbed; a light dragged in Camera view with a lens flare on it.
 """
 import os
 import sys
@@ -155,6 +155,36 @@ class Effects(ArtboardsCase):
         self.undo()
         self.assertEqual("curvyRender", self.end())
         self.assertFalse(self.app.find("effectRow0").visible)
+
+    def test_a_light_is_dragged_in_camera_view_and_its_flare_follows(self):
+        self.run_line("doc.artboards[0].background = (0, 0, 0, 1)")
+        self.run_line("curvy.commands.run('object.addLight')")
+        self.assertEqual("Light 1", self.read("doc.layers[0].items[-1].label"))
+        self.run_line("l = doc.layers[0].items[-1]; r = doc.artboards[0].rect; l.x = r[0] + r[2] / 2; l.y = r[1] + r[3] / 2")
+        self.run_line("curvy.commands.run('camera.view')")
+        self.app.wait_idle()
+        canvas = self.app.find("canvas")
+        sun = (int(canvas.x + canvas.w / 2), int(canvas.y + canvas.h / 2))
+        beside = (sun[0] + 24, sun[1] + 3)                       # off the sun, within the glow
+        self.expect_pixel(beside, (0, 0, 0), "no flare yet")
+
+        def lit(point):
+            return sum(self.app.screenshot().pixel(*point)[:3]) > 60
+        self.add("Lens flare")
+        self.assertEqual("curvyFlare", self.end())
+        self.app.wait_until(lambda: lit(beside), "the flare beside the sun")
+
+        before = float(self.read("doc.layers[0].items[-1].x"))
+        self.app.drag(sun, (sun[0] - 90, sun[1] + 40), steps=12)
+        self.app.wait_idle()
+        self.assertLess(float(self.read("doc.layers[0].items[-1].x")), before)
+        self.app.wait_until(lambda: lit((beside[0] - 90, beside[1] + 40)), "the flare went with the sun")
+        self.undo()
+        self.assertAlmostEqual(before, float(self.read("doc.layers[0].items[-1].x")), places=2)
+        self.app.wait_until(lambda: lit(beside), "the flare is back")
+        self.undo()
+        self.assertEqual("curvyRender", self.end())
+        self.expect_pixel(beside, (0, 0, 0), "the flare is gone")
 
     def test_the_cross_removes_one_and_joins_the_rest(self):
         self.add("Colour grade")

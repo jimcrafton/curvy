@@ -301,8 +301,9 @@ Opened from `ring.nodes`, slot 9 (Image). Hub: "Back" -> `ring.nodes`. Opens whe
 | 2 | Chromatic aberration | A | `node.add.curvyFringe` |  |
 | 3 | Vignette | V | `node.add.curvyVignette` |  |
 | 4 | Grain | N | `node.add.curvyGrain` |  |
-| 5 | Curvy render | C | `node.add.curvyRender` |  |
-| 6 | Image out | O | `node.add.imageOut` |  |
+| 5 | Lens flare | F | `node.add.curvyFlare` |  |
+| 6 | Curvy render | C | `node.add.curvyRender` |  |
+| 7 | Image out | O | `node.add.imageOut` |  |
 
 ### Audio (`ring.nodes.audio`)
 
@@ -434,6 +435,7 @@ Opened by the context `page`. Opened from `ring.artboard`, the hub. Hub: "Shape 
 | 6 | Text | T | `tool.text` |  |
 | 7 | Select | V | `tool.select` | `options.select` |
 | 8 | Dimension | M | `tool.dimension` |  |
+| 9 | Light | I | `object.addLight` |  |
 
 ### Document (`ring.document`)
 

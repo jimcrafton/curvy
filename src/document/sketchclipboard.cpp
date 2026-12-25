@@ -1,5 +1,6 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/shapegeometry.h"
@@ -241,7 +242,11 @@ namespace curvy {
             }
             const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
             BLBox one;
-            if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
+            if (lights::isLight(*drawn, shape)) {
+                const std::uint32_t point = drawn->primitives()[shape.first].start;
+                one.x0 = one.x1 = double(drawn->x()[point]);
+                one.y0 = one.y1 = double(drawn->y()[point]);
+            } else if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
                 continue;
             }
             for (const std::size_t i : in) {

@@ -4,7 +4,9 @@
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/cameranode.h"
 #include "curvy/document/effectnodes.h"
+#include "curvy/document/flarenode.h"
 #include "curvy/document/imagechain.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
@@ -28,6 +30,7 @@ namespace curvy {
         registerArtboardNode();
         registerCameraNode();
         registerEffectNodes();
+        registerLightNode();
     }
 
     void GraphDocument::graphChanged() {
@@ -485,7 +488,17 @@ namespace curvy {
         if (!why.empty()) {
             refuseLayerWrite(why);
         }
+        const std::map<std::string, float> parts = flarepresets::partsSetBy(net.node(ref.id), name, value);
+        for (const auto& [part, setting] : parts) {
+            if (const std::string refused = refuseGraphFloat(ref, part, setting); !refused.empty()) {
+                refuseLayerWrite(refused);
+            }
+        }
+        for (const auto& [part, setting] : parts) {
+            writeGraphFloat(ref, part, setting);
+        }
         writeFloat(net, ref.id, name, layered, network_->time(), autoKey_, layer);
+        flarepresets::partChanged(net.node(ref.id), name);
     }
 
     std::uint32_t GraphDocument::editLayerOf(const NodeRef& ref, const std::string& name, bool key) const {
@@ -1509,7 +1522,9 @@ namespace curvy {
 
     void GraphDocument::renameGraphNode(const NodeRef& ref, const std::string& name) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
+        const std::string oldName = node(ref).name(), oldLabel = objectLabel(node(ref));
         networkOf(ref.scope).renameNode(ref.id, name);
+        mendAfterRename(ref, oldName, oldLabel);
         commitGraphEdit(before, "Rename Node");
     }
 

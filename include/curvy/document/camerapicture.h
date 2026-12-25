@@ -36,6 +36,7 @@ namespace curvy {
             std::uint32_t isolated = 0;
             std::uint64_t revision = 0;
             HighlightBoost boost;
+            std::vector<std::string> lights;   // their names and labels, which the picture hands to the effects
             bool operator==(const Key& other) const;
         };
         static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects, Key& key);

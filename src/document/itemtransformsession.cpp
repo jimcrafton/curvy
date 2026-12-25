@@ -1,5 +1,6 @@
 #include "curvy/document/itemtransformsession.h"
 
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 
 #include <jitnodes/graph/network.h>
@@ -60,6 +61,15 @@ namespace curvy {
         const double t = network().time();
         out = ItemTarget();
         out.item = item;
+        const NodeRef light = lightNodeOf(itemOf(item));
+        const bool plainLight = light.valid() && networkOf(light.scope).displayNode() == light.id;
+        if (plainLight) {
+            mode = TransformMode::Object;   // so that no transform is made for it: its x and y change
+            out.generator = light;
+            for (const char* name : {"x", "y"}) {
+                out.sizeStart[name] = networkOf(light.scope).paramValueAt(light.id, name, t);
+            }
+        }
         const TransformTarget resolved = resolveTransformTarget(*this, item, mode);
         if (resolved.kind == TransformTarget::Kind::Refused) {
             why = resolved.message;
@@ -74,7 +84,9 @@ namespace curvy {
             return false;
         }
         out.xform = resolved.kind == TransformTarget::Kind::MakeLocal ? transformTargetLive(item, mode) : resolved.transform;
-        centrePivotIfIdentity(item, mode);
+        if (!plainLight) {
+            centrePivotIfIdentity(item, mode);
+        }
         jitnodes::Network& net = networkOf(out.xform.scope);
         TransformValues& v = out.start;
         v.tx = net.paramValueAt(out.xform.id, "tx", t);
@@ -158,17 +170,21 @@ namespace curvy {
             return false;
         }
         const Matrix2D g = toDocument.then(m).then(toDocument.inverse());
+        const bool light = node(target.generator).typeName() == lightNodeType;
         const double size = (std::max)(std::fabs(g.a), std::fabs(g.d));
-        if (size <= 0.0 || std::fabs(g.b) > 1e-6 * size || std::fabs(g.c) > 1e-6 * size) {
+        if (!light && (size <= 0.0 || std::fabs(g.b) > 1e-6 * size || std::fabs(g.c) > 1e-6 * size)) {
             return false;   // turned or skewed in the shape's own space
         }
-        if (std::fabs(g.a - 1.0) < 1e-9 && std::fabs(g.d - 1.0) < 1e-9) {
+        if (!light && std::fabs(g.a - 1.0) < 1e-9 && std::fabs(g.d - 1.0) < 1e-9) {
             return false;   // a move: the transform takes it
         }
         const std::map<std::string, float>& s = target.sizeStart;
         const auto at = [&s](const char* name) { return double(s.at(name)); };
         const std::string& type = node(target.generator).typeName();
-        if (type == "rect" || type == "ellipse") {
+        if (light) {
+            const auto [x, y] = g.apply(at("x"), at("y"));
+            out = {{"x", float(x)}, {"y", float(y)}};
+        } else if (type == "rect" || type == "ellipse") {
             if (std::fabs(at("rotation")) > 1e-6) {
                 return false;
             }
@@ -180,7 +196,7 @@ namespace curvy {
             const auto [x1, y1] = g.apply(at("x") + at("width"), at("y") + at("height"));
             out = {{"x", float((std::min)(x0, x1))}, {"y", float((std::min)(y0, y1))}, {"width", float(std::fabs(x1 - x0))},
                    {"height", float(std::fabs(y1 - y0))}};
-        } else {
+        } else if (!light) {
             const auto [cx, cy] = g.apply(at("cx"), at("cy"));
             out = {{"cx", float(cx)}, {"cy", float(cy)}};
             if (type == "ellipse") {
@@ -229,7 +245,14 @@ namespace curvy {
         std::string why;
         TransformValues values;
         bool changed[kValueCount] = {};
-        if (!readItemTarget(item, target, why) || !solveItemTarget(target, Matrix2D::translation(dx, dy), values, changed, why)) {
+        if (!readItemTarget(item, target, why)) {
+            throw std::runtime_error(why);
+        }
+        if (std::map<std::string, float> place; solveShapeSize(target, Matrix2D::translation(dx, dy), place)) {
+            writeShapeSize(target, &place);
+            return;
+        }
+        if (!solveItemTarget(target, Matrix2D::translation(dx, dy), values, changed, why)) {
             throw std::runtime_error(why);
         }
         writeItemTarget(target, values, changed);
@@ -324,7 +347,7 @@ namespace curvy {
                     targets_.clear();
                     return refuse(why);
                 }
-                const NodeRef generator = scaleShapeSize_ && mode == TransformMode::Local ? document_.shapeGenerator(item) : NodeRef();
+                const NodeRef generator = scaleShapeSize_ && mode == TransformMode::Local && !target.generator.valid() ? document_.shapeGenerator(item) : NodeRef();
                 const auto sizeable = generator.valid() ? sizeParams().find(document_.node(generator).typeName()) : sizeParams().end();
                 if (sizeable != sizeParams().end()) {
                     target.generator = generator;

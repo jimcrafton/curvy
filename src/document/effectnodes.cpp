@@ -1,5 +1,7 @@
 #include "curvy/document/effectnodes.h"
 
+#include "curvy/document/flarenode.h"
+
 #include <jitnodes/geo/imageFilters.h>
 #include <jitnodes/graph/network.h>
 
@@ -65,6 +67,7 @@ namespace curvy {
         static const std::vector<EffectType> types = {
             {gradeNodeType, "Colour grade", "Change a picture's exposure, contrast, saturation and colour balance"},
             {bloomNodeType, "Bloom", "Let the bright parts of a picture glow"},
+            {flareNodeType, "Lens flare", "Add the glow, streaks and ghosts a light makes in a lens"},
             {fringeNodeType, "Chromatic aberration", "Move a picture's red and blue apart towards its edges, as a lens does"},
             {vignetteNodeType, "Vignette", "Darken or colour a picture towards its edges"},
             {grainNodeType, "Grain", "Add film grain that changes from frame to frame"}};
@@ -75,7 +78,15 @@ namespace curvy {
         const jitnodes::Node& node = network.node(effect);
         const std::unique_ptr<jitnodes::Node> fresh = jitnodes::NodeRegistry::instance().create(node.typeName());
         std::vector<std::string> parts;
+        if (node.typeName() == flareNodeType) {
+            const std::vector<std::string>& presets = flarepresets::names();
+            parts.push_back(presets[std::size_t(std::clamp<long>(std::lround(network.paramValue(effect, "preset")), 0, long(presets.size()) - 1))]);
+            parts.push_back(node.getString("light").empty() ? "every light" : node.getString("light"));
+        }
         for (const std::string& name : node.floatNames()) {
+            if (node.typeName() == flareNodeType && name != "intensity") {
+                continue;
+            }
             const float value = network.paramValue(effect, name), usual = fresh->getFloat(name);
             if (value == usual && name != "amount" && name != "intensity") {
                 continue;
@@ -441,6 +452,7 @@ namespace curvy {
     }
 
     void registerEffectNodes() {
+        registerFlareNode();
         static std::once_flag once;
         std::call_once(once, [] {
             jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();

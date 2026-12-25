@@ -1493,6 +1493,7 @@ namespace curvy {
         if (newName == oldName && tags == subnet.tags()) {
             return object;
         }
+        const std::string oldLabel = objectLabel(subnet);
         const jitnodes::GraphSnapshot before = snapshotGraph();
         if (newName != oldName) {
             network.renameNode(object.id, newName);
@@ -1503,6 +1504,7 @@ namespace curvy {
             }
         }
         subnet.setTags(tags);
+        mendAfterRename(object, oldName, oldLabel);
         commitGraphEdit(before, "Rename");
         return object;
     }

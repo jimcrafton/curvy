@@ -661,6 +661,10 @@ namespace curvy {
             paintTop(ctx);
             return SyncReturn(SyncReturn::Handled);
         });
+        connect(canvas_->shapeSelected, [this](CanvasView&, const std::string& key, bool& selected) {
+            selected = graphView_->selectionModel().isShapeKeySelected(key);
+            return SyncReturn::Handled;
+        });
         connect(canvas_->isolatedUid, [this](CanvasView&, std::uint32_t& uid) {
             const NodeRef& isolated = graphView_->selectionModel().isolation();
             uid = isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
@@ -1121,6 +1125,7 @@ namespace curvy {
         input_->registerDuplicateCommand();
         input_->registerClipboardCommands();
         input_->registerGroupCommands();
+        input_->registerLightCommand();
         input_->registerOffsetCommands();
         CommandRegistry::Entry& palette = commands_->add(*this, "app.commandPalette", "Command palette...", "Edit", [this] { openPalette(std::string()); });
         palette.allowedWhileBusy = true;
@@ -1345,7 +1350,7 @@ namespace curvy {
             timeline_->setFullView(!timeline_->isFullView());
             return true;
         }
-        if (vk == vkEscape && canvas_->isCameraView() && !graphShown()) {
+        if (vk == vkEscape && canvas_->isCameraView() && !graphShown() && !input_->selectTool().busy()) {
             cameras_->showView(false);
             return true;
         }

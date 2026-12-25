@@ -5,6 +5,7 @@
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/documentmetadata.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/pagesnapshot.h"
@@ -269,6 +270,9 @@ namespace curvy {
                         }
                     }
                     if (hidden) {
+                        continue;
+                    }
+                    if (lights::isLight(geo, shape)) {
                         continue;
                     }
                     BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);

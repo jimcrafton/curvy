@@ -41,9 +41,11 @@ namespace curvy {
     class BlendRenderResult : public jitnodes::RenderResult {
     public:
         // `boost` is what readFloatPixels applies; the image and readPixels stay as drawn.
-        BlendRenderResult(jitnodes::RenderView view, BLImage image, HighlightBoost boost = {}) : view_(view), image_(std::move(image)), boost_(boost) {}
+        BlendRenderResult(jitnodes::RenderView view, BLImage image, HighlightBoost boost = {}, std::vector<jitnodes::SceneLight> lights = {})
+            : view_(view), image_(std::move(image)), boost_(boost), lights_(std::move(lights)) {}
 
         const jitnodes::RenderView& drawnAt() const override { return view_; }
+        const std::vector<jitnodes::SceneLight>& lights() const override { return lights_; }
         bool readPixels(jitnodes::Image& out) const override;
         bool holdsFloat() const override { return boost_.on(); }
         bool readFloatPixels(jitnodes::FloatImage& out) const override;
@@ -53,6 +55,7 @@ namespace curvy {
         jitnodes::RenderView view_;
         BLImage image_;
         HighlightBoost boost_;
+        std::vector<jitnodes::SceneLight> lights_;
     };
 
     // The document's renderer: geometry in, a picture out. It draws an artboard of the graph (its rectangle filled with its background colour,
@@ -98,7 +101,8 @@ namespace curvy {
         // Draws what `camera` sees into a picture of width x height pixels, as renderAt does otherwise: how a render, the camera view and
         // the camera preview get it. In one pass (a BlendRenderResult) unless the camera's haze or focus or a brightness changes a plane: then plane by
         // plane, put together in float (planecompositor). Neighbouring planes that nothing changes are drawn together. Without `boosted` the
-        // highlight boost is left out.
+        // highlight boost is left out. The result has the lights the camera sees, and how much of each is covered (SceneLights); so has a picture of
+        // one artboard. A light never makes it draw plane by plane.
         jitnodes::ImageHandle renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
                                            const jitnodes::Network* root, std::uint32_t isolated = 0, bool boosted = true) const;
 

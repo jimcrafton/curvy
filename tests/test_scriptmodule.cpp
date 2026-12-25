@@ -3552,3 +3552,26 @@ TEST(ScriptModule, pointsOfAShapeObjectAreThoseOfItsShape) {
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "True True 24\nrefused\n");
 }
+
+TEST(ScriptModule, lights) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Lights", 100.0f, 80.0f);
+    document.addLayer();
+    auto result = runOn(document, "layer = doc.layers[0]\ngroup = layer.add_group('G')\na = layer.add_light(10, 20)\n"
+                                  "b = group.add_light(30, 40, colour=(1, 0.5, 0, 1), brightness=2, depth=50, name='Lamp post')\n"
+                                  "print(a, a.label, a.x, a.y, a.brightness, a.depth, isinstance(a, curvy.Object), a.is_shape)\n"
+                                  "print(b, b.label, b.colour, b.brightness, b.depth)\n"
+                                  "b.x = 35\nb.colour = (0, 0, 1, 0)\nb.brightness = 40\nb.depth = -5\nprint(b.x, b.y, b.colour, b.brightness, b.depth)\n"
+                                  "print([type(i).__name__ for i in layer.items])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Light('Light_1') Light 1 10.0 20.0 0.0 0.0 True True\n"
+                             "Light('Lamp_post') Lamp post (1.0, 0.5, 0.0, 1.0) 2.0 50.0\n"
+                             "35.0 40.0 (0.0, 0.0, 1.0, 1.0) 10.0 -5.0\n"
+                             "['Object', 'Light']\n");
+    result = runOn(document, "a = doc.layers[0].items[1]\nfor bad in (lambda: setattr(a, 'x', float('nan')), lambda: a.add_light(0, 0)):\n"
+                             "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)\n"
+                             "a.remove()\ntry:\n    a.x\nexcept RuntimeError as e:\n    print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "a light's values are finite numbers\na light goes into a layer or a group\nthe object no longer exists\n");
+}

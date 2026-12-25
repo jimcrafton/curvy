@@ -48,7 +48,7 @@ namespace curvy {
 
         // The keys of the shapes a region takes, in drawing order, each once. `polygon` is the region in the geometry's units (a rectangle, an
         // ellipse, a freehand loop and a polygon are all this), filled with the even-odd rule and closed by itself. A shape with neither a fill
-        // nor a stroke (nothing to see) and an anonymous shape are skipped.
+        // nor a stroke (nothing to see) and an anonymous shape are skipped; a light is taken when its point is in the region.
         std::vector<std::string> keysInRegion(const std::vector<BLPoint>& polygon, RegionMode mode) const;
 
         // The region of a rectangle given by two opposite corners.

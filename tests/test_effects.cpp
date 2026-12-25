@@ -1,6 +1,8 @@
 #include "curvy/document/camerapicture.h"
 #include "curvy/document/effectnodes.h"
+#include "curvy/document/flarenode.h"
 #include "curvy/document/imagechain.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/rendernode.h"
@@ -777,4 +779,206 @@ TEST_F(Effects, theSummarySaysWhatIsSet) {
     EXPECT_NE(text.find("exposure +0.40"), std::string::npos) << text;
     EXPECT_NE(text.find("contrast 1.15"), std::string::npos) << text;
     EXPECT_EQ(text.find("lift"), text.rfind("lift")) << text;
+}
+
+namespace {
+
+    jitnodes::SceneLight lightAt(float x, float y, float r = 1.0f, float g = 1.0f, float b = 1.0f) {
+        jitnodes::SceneLight light;
+        light.name = "Light_1";
+        light.label = "Light 1";
+        light.x = x;
+        light.y = y;
+        light.r = r;
+        light.g = g;
+        light.b = b;
+        return light;
+    }
+
+    jitnodes::ImageHandle withLights(FloatImage image, std::vector<jitnodes::SceneLight> lights) {
+        return std::make_shared<const jitnodes::FloatImageResult>(jitnodes::RenderView(), std::move(image), std::move(lights));
+    }
+
+    FloatImage flared(const curvy::FlareNode& flare, const std::vector<jitnodes::SceneLight>& lights, jitnodes::ThreadPool* pool = nullptr, double time = 0.0) {
+        FloatImage out;
+        EXPECT_TRUE(flare.apply(withLights(filled(200, 100, 0.0f, 0.0f, 0.0f), lights), jitnodes::ImageCook{time, pool})->readFloatPixels(out));
+        return out;
+    }
+
+    // A flare with one part switched on, or none.
+    void only(curvy::FlareNode& flare, const std::string& part = std::string()) {
+        for (const char* each : {"glow", "halo", "streaks", "anamorphic", "ghosts", "dust"}) {
+            flare.setFloat(each, part == each ? 1.0f : 0.0f);
+        }
+    }
+
+    float totalOf(const FloatImage& image) {
+        float sum = 0.0f;
+        for (std::size_t i = 0; i < image.rgba.size(); i += 4) {
+            sum += image.rgba[i] + image.rgba[i + 1] + image.rgba[i + 2];
+        }
+        return sum;
+    }
+
+}
+
+TEST(FlareNode, atZeroOrWithNoLightsItHandsOnItsInput) {
+    curvy::FlareNode flare;
+    const jitnodes::ImageHandle dark = withLights(filled(8, 8, 0.5f, 0.5f, 0.5f), {}), bright = withLights(filled(8, 8, 0.5f, 0.5f, 0.5f), {lightAt(0.5f, 0.5f)});
+    EXPECT_EQ(flare.apply(dark, jitnodes::ImageCook()), dark);
+    EXPECT_NE(flare.apply(bright, jitnodes::ImageCook()), bright);
+    flare.setString("light", "Another");
+    EXPECT_EQ(flare.apply(bright, jitnodes::ImageCook()), bright);
+    flare.setString("light", "Light 1");
+    EXPECT_NE(flare.apply(bright, jitnodes::ImageCook()), bright) << "by its label";
+    flare.setString("light", "Light_1");
+    EXPECT_NE(flare.apply(bright, jitnodes::ImageCook()), bright) << "by its name";
+    flare.setFloat("intensity", 0.0f);
+    EXPECT_EQ(flare.apply(bright, jitnodes::ImageCook()), bright);
+    flare.setFloat("intensity", 1.0f);
+    only(flare);
+    EXPECT_EQ(flare.apply(bright, jitnodes::ImageCook()), bright);
+    jitnodes::SceneLight covered = lightAt(0.5f, 0.5f);
+    covered.cover = 1.0f;
+    only(flare, "glow");
+    const jitnodes::ImageHandle hidden = withLights(filled(8, 8, 0.5f, 0.5f, 0.5f), {covered});
+    EXPECT_EQ(flare.apply(hidden, jitnodes::ImageCook()), hidden);
+}
+
+TEST(FlareNode, theGlowIsTheLightTimesItsStopsAndWhatIsNotCovered) {
+    curvy::FlareNode flare;
+    only(flare, "glow");
+    flare.setFloat("glowLevel", 1.0f);
+    jitnodes::SceneLight light = lightAt(0.5025f, 0.505f, 1.0f, 0.5f, 0.25f);   // the middle of pixel (100, 50)
+    expectColour(flared(flare, {light}), 1.0f, 0.5f, 0.25f, 100, 50);
+    light.brightness = 2.0f;
+    expectColour(flared(flare, {light}), 4.0f, 2.0f, 1.0f, 100, 50);
+    light.cover = 0.75f;
+    expectColour(flared(flare, {light}), 1.0f, 0.5f, 0.25f, 100, 50);
+    const FloatImage two = flared(flare, {light, light});
+    expectColour(two, 2.0f, 1.0f, 0.5f, 100, 50);
+    EXPECT_FLOAT_EQ(at(two, 100 + 36, 50)[0], 0.0f) << "past glowSize, 0.35 of the height";
+}
+
+TEST(FlareNode, everyPartAddsLightOfItsOwn) {
+    const std::vector<jitnodes::SceneLight> lights = {lightAt(0.3f, 0.4f)};
+    for (const char* part : {"glow", "halo", "streaks", "anamorphic", "ghosts", "dust"}) {
+        curvy::FlareNode flare;
+        only(flare, part);
+        EXPECT_GT(totalOf(flared(flare, lights)), 1.0f) << part;
+    }
+}
+
+TEST(FlareNode, theStreaksAreTheCamerasBladesUnlessACountIsSet) {
+    curvy::FlareNode flare;
+    only(flare, "streaks");
+    jitnodes::SceneLight light = lightAt(0.5025f, 0.505f);
+    const auto streaksIn = [&] {
+        const FloatImage image = flared(flare, {light});
+        int count = 0;
+        bool before = false;
+        for (int step = 0; step <= 720; ++step) {
+            const double angle = (double(step) + 0.5) * 3.14159265358979 / 360.0;
+            const bool on = at(image, int(100.5 + 20.0 * std::sin(angle)), int(50.5 - 20.0 * std::cos(angle)))[0] > 0.04f;
+            count += on && !before && step > 0 ? 1 : 0;
+            before = on;
+        }
+        return count;
+    };
+    EXPECT_EQ(streaksIn(), 6);
+    light.blades = 5;
+    EXPECT_EQ(streaksIn(), 5);
+    flare.setFloat("streakCount", 4.0f);
+    EXPECT_EQ(streaksIn(), 4);
+}
+
+TEST(FlareNode, aLightOutsideThePictureGivesGhostsButNoGlow) {
+    jitnodes::SceneLight light = lightAt(-0.05f, 0.5f);
+    light.outside = 0.1f;
+    curvy::FlareNode flare;
+    only(flare, "glow");
+    EXPECT_FLOAT_EQ(totalOf(flared(flare, {light})), 0.0f);
+    only(flare, "ghosts");
+    const float closer = totalOf(flared(flare, {light}));
+    EXPECT_GT(closer, 1.0f);
+    light.outside = 0.3f;   // the same place, so only the fading differs
+    const float farther = totalOf(flared(flare, {light}));
+    EXPECT_GT(farther, 0.0f);
+    EXPECT_LT(farther, closer);
+    light.outside = 1.0f;
+    EXPECT_FLOAT_EQ(totalOf(flared(flare, {light})), 0.0f);
+}
+
+TEST(FlareNode, theSameFrameGivesTheSameFlareAndTheDustStaysPut) {
+    jitnodes::ThreadPool pool(3);
+    curvy::FlareNode flare;
+    for (const char* part : {"glow", "halo", "streaks", "anamorphic", "ghosts", "dust"}) {
+        flare.setFloat(part, 1.0f);
+    }
+    const std::vector<jitnodes::SceneLight> lights = {lightAt(0.3f, 0.4f)};
+    const FloatImage first = flared(flare, lights);
+    EXPECT_EQ(flared(flare, lights, &pool).rgba, first.rgba);
+    EXPECT_EQ(flared(flare, lights, nullptr, 3.0).rgba, first.rgba) << "nothing in it changes with the time";
+    flare.setFloat("seed", 4.0f);
+    EXPECT_NE(flared(flare, lights).rgba, first.rgba);
+}
+
+TEST(FlareNode, itsLightShowsWhereThePictureIsSeeThrough) {
+    curvy::FlareNode flare;
+    only(flare, "glow");
+    FloatImage out;
+    ASSERT_TRUE(flare.apply(withLights(filled(100, 100, 0.0f, 0.0f, 0.0f, 0.0f), {lightAt(0.505f, 0.505f)}), jitnodes::ImageCook())->readFloatPixels(out));
+    EXPECT_NEAR(at(out, 50, 50)[3], 0.6f, 0.01f);
+    EXPECT_FLOAT_EQ(at(out, 0, 0)[3], 0.0f);
+}
+
+TEST_F(Effects, theLightsPassThroughOtherImageNodes) {
+    curvy::Light light;
+    light.x = 10.0;
+    light.y = 10.0;
+    document_.addLight(document_.addLayer(), light);
+    const NodeRef camera = document_.addCamera(document_.activeArtboard());
+    ASSERT_TRUE(camera.valid());
+    const NodeRef grade = document_.addImageEffect(curvy::gradeNodeType);
+    document_.setGraphParam(grade, "exposure", 1.0f);
+    const jitnodes::ImageHandle render = document_.network().cookImage(document_.rendererNode()), graded = document_.network().cookImage(grade.id);
+    ASSERT_NE(graded, render);
+    ASSERT_EQ(render->lights().size(), 1u);
+    ASSERT_EQ(graded->lights().size(), 1u);
+    EXPECT_EQ(graded->lights()[0].label, "Light 1");
+    EXPECT_EQ(graded->lights()[0].x, render->lights()[0].x);
+}
+
+TEST_F(Effects, aPresetSetsThePartsAsOneStepAndAnEditMakesItCustom) {
+    const NodeRef flare = document_.addImageEffect(curvy::flareNodeType);
+    const auto value = [&](const char* name) { return document_.node(flare).getFloat(name); };
+    EXPECT_FLOAT_EQ(value("preset"), 1.0f);
+    EXPECT_FLOAT_EQ(value("streaks"), 0.0f);
+    const std::size_t steps = document_.undoStack().depth();
+    document_.setGraphParam(flare, "preset", 2.0f);
+    EXPECT_EQ(document_.undoStack().depth(), steps + 1);
+    EXPECT_FLOAT_EQ(value("preset"), 2.0f);
+    EXPECT_FLOAT_EQ(value("streaks"), 1.0f);
+    EXPECT_FLOAT_EQ(value("ghosts"), 0.0f);
+    document_.setGraphParam(flare, "intensity", 2.0f);
+    EXPECT_FLOAT_EQ(value("preset"), 2.0f) << "the strength is no part of it";
+    document_.setGraphParam(flare, "streakLength", 1.0f);
+    EXPECT_FLOAT_EQ(value("preset"), 0.0f);
+    EXPECT_EQ(curvy::effectSummary(document_.network(), flare.id).rfind("Custom", 0), 0u) << curvy::effectSummary(document_.network(), flare.id);
+    document_.undoStack().undo();
+    document_.undoStack().undo();
+    document_.undoStack().undo();
+    EXPECT_FLOAT_EQ(value("preset"), 1.0f);
+    EXPECT_FLOAT_EQ(value("streaks"), 0.0f);
+    EXPECT_FLOAT_EQ(value("ghosts"), 1.0f);
+}
+
+TEST_F(Effects, aFlareFollowsTheNameOfItsLight) {
+    const NodeRef light = document_.addLight(document_.addLayer(), curvy::Light());
+    const NodeRef flare = document_.addImageEffect(curvy::flareNodeType);
+    document_.setGraphString(flare, "light", "Light 1");
+    document_.renameObject(light, "Sun");
+    EXPECT_EQ(document_.node(flare).getString("light"), "Sun");
+    document_.undoStack().undo();
+    EXPECT_EQ(document_.node(flare).getString("light"), "Light 1");
 }

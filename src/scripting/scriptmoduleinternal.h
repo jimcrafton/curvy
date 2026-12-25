@@ -220,6 +220,22 @@ namespace curvy {
             std::uint64_t replaceCount_;
         };
 
+        // An object that is a light (SketchDocument::isLight).
+        class ScriptLight : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+
+            Light values() const { return document().light(liveNode()); }
+            // Its light node's parameters, as one undo step.
+            void set(const std::map<std::string, float>& values) const;
+
+        private:
+            const NodeRef& liveNode() const {
+                (void)node();
+                return ref();
+            }
+        };
+
         // What is selected in the editor: shared with the canvas, graph view and panels, so a script's change shows there and a user's
         // pick is what the script reads. Changing it is not an undo step.
         class ScriptSelection {

@@ -10,6 +10,19 @@ namespace curvy {
 
     namespace scripting::detail {
 
+        void ScriptLight::set(const std::map<std::string, float>& values) const {
+            for (const auto& [name, value] : values) {
+                if (!std::isfinite(value)) {
+                    throw py::value_error("a light's values are finite numbers");
+                }
+            }
+            const NodeRef inner = document().lightNodeOf(liveNode());
+            if (!inner.valid()) {
+                throw std::runtime_error("the light no longer exists");
+            }
+            document().setGraphFloats(inner, values, "Edit Light");
+        }
+
         void bindObject(py::module_& module) {
             py::class_<ScriptObject>(module, "Object", "A layer, a group or a shape object (is_shape). Edits are undo steps of the document.")
                 .def_property("name", [](const ScriptObject& o) { return o.node().name(); },
@@ -108,6 +121,18 @@ namespace curvy {
                          return wrapNode(o.document(), o.document().addCircle(o.ref(), cx, cy, radius, colorOf(fill)));
                      }, py::arg("cx"), py::arg("cy"), py::arg("radius"), py::arg("fill") = Rgba(0.0f, 0.0f, 0.0f, 1.0f),
                      "Adds a filled circle on top and returns its fill node.")
+                .def("add_light", [](const ScriptObject& o, double x, double y, const Rgba& colour, double brightness, double depth, const std::string& name) {
+                         Light light;
+                         light.x = x;
+                         light.y = y;
+                         light.depth = depth;
+                         light.colour = newui::Color(std::get<0>(colour), std::get<1>(colour), std::get<2>(colour), 1.0f);
+                         light.brightness = brightness;
+                         return wrapObject(o.guard(), o.document().addLight(o.liveRef(), light, name));
+                     }, py::arg("x"), py::arg("y"), py::arg("colour") = Rgba(1.0f, 0.95f, 0.85f, 1.0f), py::arg("brightness") = 0.0, py::arg("depth") = 0.0,
+                     py::arg("name") = "",
+                     "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
+                     "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
                 .def("add_path", [](const ScriptObject& o, const PointList& points, bool closed, bool curve, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
                          return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf(points), closed, curve, lookOf(fill, stroke, strokeWidth), name));
@@ -250,6 +275,29 @@ namespace curvy {
                 .def("__repr__", [](const ScriptObject& o) {
                     SketchDocument& doc = o.guard()->get();
                     return !o.stale() && doc.hasNode(o.ref()) ? "Object('" + doc.node(o.ref()).name() + "')" : std::string("Object(<gone>)");
+                });
+
+            const auto value = [](const char* name) {
+                return [name](const ScriptLight& light, float value) { light.set({{name, value}}); };
+            };
+            py::class_<ScriptLight, ScriptObject>(module, "Light",
+                                                  "A point of light in a layer or group, for lens flares; it draws nothing itself. depth is that of any object.")
+                .def_property("x", [](const ScriptLight& light) { return light.values().x; }, value("x"), "In points, in the layer or group it is in.")
+                .def_property("y", [](const ScriptLight& light) { return light.values().y; }, value("y"), "In points, in the layer or group it is in.")
+                .def_property("colour", [](const ScriptLight& light) {
+                                  const newui::Color colour = light.values().colour;
+                                  return Rgba(colour.r, colour.g, colour.b, 1.0f);
+                              },
+                              [](const ScriptLight& light, const Rgba& colour) {
+                                  light.set({{"r", std::get<0>(colour)}, {"g", std::get<1>(colour)}, {"b", std::get<2>(colour)}});
+                              },
+                              "(r, g, b, a), each 0 to 1; the alpha is always 1.")
+                .def_property("brightness", [](const ScriptLight& light) { return light.values().brightness; },
+                              [](const ScriptLight& light, float stops) { light.set({{"brightness", std::isfinite(stops) ? std::clamp(stops, -10.0f, 10.0f) : stops}}); },
+                              "In stops (0; -10 to 10): 1 doubles its light. That of the objects around it adds to it.")
+                .def("__repr__", [](const ScriptLight& light) {
+                    SketchDocument& doc = light.guard()->get();
+                    return !light.stale() && doc.hasNode(light.ref()) ? "Light('" + doc.node(light.ref()).name() + "')" : std::string("Light(<gone>)");
                 });
         }
 

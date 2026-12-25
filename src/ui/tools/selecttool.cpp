@@ -69,6 +69,7 @@ namespace curvy {
         cancelDrag();
         artboardDrag_.cancel();
         cameraDrag_.cancel();
+        lightDrag_.cancel();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -143,6 +144,9 @@ namespace curvy {
         }
         scrub_.hide();
         const Point& pt = event.view;
+        if (context_.canvas.isCameraView()) {
+            return !event.secondary && lightDrag_.press(event);
+        }
         if (event.secondary) {
             if (context_.settings.selectTwoButton && marqueeMayStart(pt)) {
                 beginMarquee(pt, true, event.keys);   // a click without a drag still opens the ring, on release
@@ -438,6 +442,9 @@ namespace curvy {
         if (unlocked.empty() || !context_.document.itemsBox(unlocked, x0, y0, x1, y1, context_.selection.transformMode())) {
             return std::nullopt;
         }
+        if (x0 == x1 && y0 == y1) {
+            return std::nullopt;   // a light is a point: there is nothing to scale or turn
+        }
         return BLBox(x0, y0, x1, y1);
     }
 
@@ -517,6 +524,9 @@ namespace curvy {
     }
 
     std::optional<CursorKind> SelectTool::cursorAt(const ToolEvent& event) const {
+        if (context_.canvas.isCameraView()) {
+            return lightDrag_.pressed() || context_.canvas.lightAt(event.view) ? std::optional<CursorKind>(CursorKind::SizeAll) : std::nullopt;
+        }
         if (artboardDrag_.dragging()) {
             return artboardDrag_.cursor();
         }
@@ -614,6 +624,10 @@ namespace curvy {
             scrub_.move(event.view, event.keys);
             return;
         }
+        if (context_.canvas.isCameraView()) {
+            lightDrag_.move(event);
+            return;
+        }
         if (artboardDrag_.pressed()) {
             artboardDrag_.move(event);
             return;
@@ -654,6 +668,10 @@ namespace curvy {
     }
 
     void SelectTool::inputUp(const ToolEvent& event) {
+        if (context_.canvas.isCameraView()) {
+            lightDrag_.release(event);
+            return;
+        }
         if (artboardDrag_.pressed()) {
             artboardDrag_.release(event);
             return;
@@ -704,6 +722,13 @@ namespace curvy {
             return true;
         }
         const bool shift = (event.mask & kmShift) != 0;
+        if (context_.canvas.isCameraView()) {
+            if (lightDrag_.pressed() && event.vk == vkEscape) {
+                lightDrag_.cancel();
+                context_.say("Cancelled");
+            }
+            return lightDrag_.pressed() || event.vk == vkEscape;
+        }
         if (artboardDrag_.dragging() || cameraDrag_.dragging()) {
             if (event.vk == vkEscape) {
                 artboardDrag_.cancel();

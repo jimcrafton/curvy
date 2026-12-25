@@ -54,7 +54,7 @@ namespace curvy {
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
                                                   {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
-                                                  {"depth", "Depth"}, {"brightness", "Brightness"}};
+                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
                 return caption[1];

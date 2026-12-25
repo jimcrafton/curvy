@@ -8,6 +8,7 @@
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/guides.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/tracelayer.h"
 #include "curvy/document/transformtarget.h"
@@ -590,6 +591,18 @@ namespace curvy {
         // undo step; returns the fill.
         NodeRef addCircle(const NodeRef& object, float cx, float cy, float radius, const newui::Color& fill);
 
+        // ---- Lights (EX-32, docs/image-effects-plan.md) ----
+        // A light is a shape object whose chain is one light node (LightNode), so it is moved, hidden, copied and keyed as a shape is.
+        bool isLight(const NodeRef& object) const { return lightNodeOf(object).valid(); }
+        // The light node inside the light; kNoNode for another node.
+        NodeRef lightNodeOf(const NodeRef& object) const;
+        // Every light, bottom first.
+        std::vector<NodeRef> lights();
+        // Its values at the current time; std::runtime_error when it is no light.
+        Light light(const NodeRef& object) const;
+        // Adds one on top of a layer or group, as one undo step; returns its shape object. An empty label gives "Light <n>".
+        NodeRef addLight(const NodeRef& object, const Light& light, const std::string& label = std::string());
+
         // The transform of a whole layer or group: the parameters of its transform node (tx ty rot sx sy skew px py; degrees, pivot in the
         // object's own space). Throws std::runtime_error when `object` is not a sound layer or group.
         std::map<std::string, float> objectTransform(const NodeRef& object);
@@ -887,6 +900,8 @@ namespace curvy {
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
         void mendBeforeRemoval(const NodeRef& node) override;
+        // The lens flares that use a light follow its name.
+        void mendAfterRename(const NodeRef& node, const std::string& oldName, const std::string& oldLabel) override;
         // The .curvy file (docs/native-format.md): meta, then the page setup and other non-node information, the optional view, then the node graph.
         bool readFromFile(const std::string& path) override;
         bool writeToFile(const std::string& path) override;
@@ -914,7 +929,7 @@ namespace curvy {
             jitnodes::TransformValues start;
             bool written[6] = {false, false, false, false, false, false};   // tx ty rot sx sy skew written since it was read
             // TC-16: a rect / ellipse / polygon / star generator whose size a scale writes instead of the transform (scaleShapeSize), its
-            // parameters as read, and whether they were written since.
+            // parameters as read, and whether they were written since. EX-32: a light's node, whose x and y take every transform.
             NodeRef generator;
             std::map<std::string, float> sizeStart;
             bool sizeWritten = false;

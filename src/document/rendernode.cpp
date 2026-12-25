@@ -3,7 +3,9 @@
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/planecompositor.h"
+#include "curvy/document/scenelights.h"
 #include "curvy/document/shapegeometry.h"
 
 #include <jitnodes/geo/raster.h>
@@ -17,6 +19,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <utility>
@@ -67,15 +70,19 @@ namespace curvy {
         public:
             PlanePictures(const jitnodes::Geometry& geometry, const Camera& camera, int width, int height, double originX, double originY, double scale)
                 : geometry_(geometry), camera_(camera), width_(width), height_(height), originX_(originX), originY_(originY), scale_(scale),
-                  page_(-originX / scale, -originY / scale, double(width) / scale, double(height) / scale), shapes_(geometry.shapes()) {
+                  page_(-originX / scale, -originY / scale, double(width) / scale, double(height) / scale), shapes_(lights::shapesWithout(geometry)) {
                 if (const auto* depths = geometry.findPointAttrib(planeDepthAttrib)) {
                     depths_ = depths->data();
                 }
                 if (const auto* stops = geometry.findPointAttrib(planeBrightnessAttrib)) {
                     stops_ = stops->data();
                 }
+                std::set<std::size_t> lightPoints;
+                for (const lights::Point& light : lights::of(geometry)) {
+                    lightPoints.insert(light.point);
+                }
                 for (std::size_t point = 0; depths_ != nullptr && point < geometry.pointCount(); ++point) {
-                    if (cameras::sees(camera, double(depths_[point]))) {
+                    if (cameras::sees(camera, double(depths_[point])) && lightPoints.count(point) == 0) {
                         farthest_ = (std::max)(farthest_, double(depths_[point]));
                     }
                 }
@@ -114,6 +121,7 @@ namespace curvy {
                 }
                 RenderedPlane background;
                 background.background = true;
+                background.drawing = addDrawing({0, unchanged, 0, nullptr, true});
                 background.depth = farthest_;
                 const int margin = backgroundReach_;
                 if (margin > 0) {
@@ -135,7 +143,78 @@ namespace curvy {
                 return planes;
             }
 
+            // Puts the planes draw() made in front of the lights they hide.
+            void cover(const std::vector<RenderedPlane>& planes, SceneLights& sceneLights) const {
+                for (std::size_t light = 0; light < sceneLights.count(); ++light) {
+                    for (const RenderedPlane& plane : planes) {
+                        if (const std::optional<SceneLights::Alphas> alphas = alphasOf(plane, light, sceneLights)) {
+                            sceneLights.cover(light, *alphas);
+                        }
+                    }
+                }
+            }
+
         private:
+            // What a plane's picture shows: shapes [first, last) with the first `level` effects around them left out, or splats.
+            struct Drawing {
+                std::size_t first = 0, last = 0, level = 0;
+                const std::vector<jitnodes::PointSample>* splats = nullptr;
+                bool sheet = false;   // the artboard is in it too, which hides no light
+            };
+
+            int addDrawing(const Drawing& drawing) {
+                drawings_.push_back(drawing);
+                return int(drawings_.size()) - 1;
+            }
+
+            ArtworkPainter::EffectMap effectsInside(std::size_t shape, std::size_t level) const {
+                ArtworkPainter::EffectMap inner = effects_;
+                for (std::size_t outer = 0; outer < level; ++outer) {
+                    inner.erase(around_[shape][outer].uid);
+                }
+                return inner;
+            }
+
+            // How much of `plane` lies over the points around a light: from the plane's own picture when all of it is in front of the light.
+            std::optional<SceneLights::Alphas> alphasOf(const RenderedPlane& plane, std::size_t light, const SceneLights& sceneLights) const {
+                std::optional<SceneLights::Alphas> alphas;
+                if (plane.picture == nullptr) {
+                    for (const RenderedPlane& part : plane.inside) {
+                        const std::optional<SceneLights::Alphas> one = alphasOf(part, light, sceneLights);
+                        if (one && !alphas) {
+                            alphas = one;
+                        } else if (one) {
+                            for (std::size_t i = 0; i < alphas->size(); ++i) {
+                                (*alphas)[i] = 1.0f - (1.0f - (*alphas)[i]) * (1.0f - (*one)[i]);
+                            }
+                        }
+                    }
+                } else if (!plane.additive) {
+                    const Drawing& drawing = drawings_[std::size_t(plane.drawing)];
+                    bool any = drawing.splats != nullptr, all = !any && !drawing.sheet;
+                    for (std::size_t s = drawing.first; s < drawing.last; ++s) {
+                        const bool hides = sceneLights.hides(light, double(looks_[s].depth), s);
+                        any = any || hides;
+                        all = all && hides;
+                    }
+                    if (!any) {
+                        return std::nullopt;
+                    }
+                    const double blur = double(plane.aperture.radius);
+                    const auto* drawn = dynamic_cast<const BlendRenderResult*>(plane.picture.get());
+                    if (all && drawn != nullptr && sceneLights.within(light)) {
+                        alphas = sceneLights.alphasOf(light, drawn->image(), plane.x, plane.y, blur);
+                    } else {
+                        const ArtworkPainter::EffectMap inner = drawing.first < drawing.last ? effectsInside(drawing.first, drawing.level) : effects_;
+                        alphas = sceneLights.alphasDrawn(light, drawing.first, drawing.last, drawing.splats, blur, inner, dimmed_);
+                    }
+                }
+                for (std::size_t i = 0; alphas && i < alphas->size(); ++i) {
+                    (*alphas)[i] *= plane.opacity;
+                }
+                return alphas;
+            }
+
             // What sets a plane apart.
             struct Look {
                 float depth = 0.0f, stops = 0.0f;
@@ -204,7 +283,7 @@ namespace curvy {
 
             // Shapes [first, last) in one picture, no bigger than they are; the first `level` effects around them are the compositor's to apply.
             // Not drawn when they do not reach the picture, blurred as they are.
-            bool drawn(std::size_t first, std::size_t last, std::size_t level, RenderedPlane& plane) const {
+            bool drawn(std::size_t first, std::size_t last, std::size_t level, RenderedPlane& plane) {
                 const std::vector<jitnodes::ShapeRange> shapes = run(first, last);
                 const std::optional<BLBox> box = ArtworkPainter::boundsOf(geometry_, shapes, originX_, originY_, scale_);
                 if (!box) {
@@ -218,10 +297,8 @@ namespace curvy {
                 if (x1 <= x0 || y1 <= y0) {
                     return false;
                 }
-                ArtworkPainter::EffectMap inner = effects_;
-                for (std::size_t outer = 0; outer < level; ++outer) {
-                    inner.erase(around_[first][outer].uid);
-                }
+                const ArtworkPainter::EffectMap inner = effectsInside(first, level);
+                plane.drawing = addDrawing({first, last, level, nullptr, false});
                 plane.x = x0;
                 plane.y = y0;
                 plane.depth = double(looks_[first].depth);
@@ -234,7 +311,7 @@ namespace curvy {
 
             // Adds shapes [first, last), all inside the same `level` effects, as planes: neighbours with one look share a picture, an object with a
             // blend mode goes on by itself, and one that fades but holds several looks is put together first.
-            void split(std::size_t first, std::size_t last, std::size_t level, std::vector<RenderedPlane>& planes) const {
+            void split(std::size_t first, std::size_t last, std::size_t level, std::vector<RenderedPlane>& planes) {
                 std::size_t from = first;   // of the run not drawn yet, which ends at `s`
                 const auto flush = [&](std::size_t to) {
                     RenderedPlane plane;
@@ -281,13 +358,14 @@ namespace curvy {
             }
 
             // Over all the shapes, as in one pass.
-            void addSplats(std::vector<RenderedPlane>& planes) const {
+            void addSplats(std::vector<RenderedPlane>& planes) {
                 for (const auto& [look, points] : splats_) {
                     const jitnodes::Geometry sprites = jitnodes::gatherPoints(geometry_, points);
                     RenderedPlane plane;
                     plane.depth = double(look.depth);
                     plane.brightness = look.stops;
                     plane.additive = jitnodes::renderSettingsFromDetails(geometry_).additive;
+                    plane.drawing = addDrawing({0, 0, 0, &points, false});
                     plane.aperture = apertureAt(plane.depth);
                     const int margin = plane.aperture.reach();
                     plane.x = plane.y = -margin;
@@ -314,6 +392,7 @@ namespace curvy {
             std::vector<std::vector<ArtworkPainter::Effect>> around_;
             std::function<bool(const std::string&)> dimmed_;
             HighlightBoost boost_;
+            std::vector<Drawing> drawings_;
         };
 
     }
@@ -614,15 +693,19 @@ namespace curvy {
         const double scale = view.transform.scaleX();
         const jitnodes::Matrix2D& m = view.transform;
         const jitnodes::Matrix2D turn{m.a / scale, m.b / scale, m.c / scale, m.d / scale, 0.0, 0.0};
-        const jitnodes::GeometryHandle placed = cameras::parallax(artwork, camera, planes);
+        const jitnodes::GeometryHandle placed = cameras::parallax(artwork, camera, planes || lights::any(*artwork));
         const jitnodes::GeometryHandle drawn = turn.isTranslateScale(1e-12) ? placed : turned(placed, turn);
+        SceneLights sceneLights(*drawn, width, height, m.e, m.f, scale, &camera);
+        const ArtworkPainter::EffectMap effects =
+            root != nullptr && (planes || sceneLights.count() > 0) ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
         if (planes) {
             PlanePictures pictures(*drawn, camera, width, height, m.e, m.f, scale);
             if (pictures.changesAny()) {
-                const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
+                const std::vector<RenderedPlane> drawnPlanes = pictures.draw(paintBackground, effects, outsideOf(isolated), boost);
+                pictures.cover(drawnPlanes, sceneLights);
                 return std::make_shared<jitnodes::FloatImageResult>(
-                    view, planecompositor::putTogether(pictures.draw(paintBackground, effects, outsideOf(isolated), boost), width, height,
-                                                       camera.distance, camera.haze, root != nullptr ? root->pool() : nullptr));
+                    view, planecompositor::putTogether(drawnPlanes, width, height, camera.distance, camera.haze, root != nullptr ? root->pool() : nullptr),
+                    sceneLights.result(root));
             }
         }
 
@@ -633,7 +716,8 @@ namespace curvy {
         const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
         paintArtwork(ctx, *drawn, whole, m.e, m.f, scale, root, isolated);
         ctx.end();
-        return std::make_shared<BlendRenderResult>(view, std::move(image), boost);
+        sceneLights.coverAll(effects, outsideOf(isolated));
+        return std::make_shared<BlendRenderResult>(view, std::move(image), boost, sceneLights.result(root));
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
@@ -660,7 +744,13 @@ namespace curvy {
             paintArtwork(ctx, *geometry, clip != nullptr ? *clip : whole, originX, originY, scale, root, isolated);
         }
         ctx.end();
-        return std::make_shared<BlendRenderResult>(view, std::move(image), boost());
+        std::vector<jitnodes::SceneLight> seen;
+        if (clip != nullptr && geometry != nullptr && lights::any(*geometry)) {
+            SceneLights sceneLights(*geometry, view.width, view.height, originX, originY, scale, nullptr);
+            sceneLights.coverAll(root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap(), outsideOf(isolated));
+            seen = sceneLights.result(root);
+        }
+        return std::make_shared<BlendRenderResult>(view, std::move(image), boost(), std::move(seen));
     }
 
     void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,

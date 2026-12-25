@@ -1,6 +1,7 @@
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 
 #include "curvy/base/utf8.h"
+#include "curvy/document/cameranode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/scripting/scriptconsole.h"
 
@@ -320,6 +321,45 @@ namespace curvy {
         CommandRegistry::Entry& ungroup = commands_.add(*this, "object.ungroup", "Ungroup the selected groups", "Object", [this] { ungroupSelection(); });
         ungroup.enabled = [this] { return canEditSelection(); };
         ungroup.bindings = {{"canvas", vkLetterG, kmCtrl | kmShift}};
+    }
+
+    void CanvasInputController::registerLightCommand() {
+        commands_.add(*this, "object.addLight", "New light", "Object", [this] { addLight(); }).enabled = [this] { return context_.model.documentOpen(); };
+    }
+
+    void CanvasInputController::addLight() {
+        SketchDocument& document = context_.document;
+        SelectionModel& selection = graph_.selectionModel();
+        BLPoint at;
+        if (context_.canvas.isCameraView()) {
+            const BLRectI box = context_.canvas.cameraViewBox();
+            const auto middle = cameras::view(document.camera(document.activeCamera()), double(box.w), double(box.h)).inverse().apply(box.w * 0.5, box.h * 0.5);
+            at = BLPoint(middle.first, middle.second);
+        } else {
+            const BLRect seen = context_.canvas.visibleRect();
+            at = BLPoint(seen.x + seen.w * 0.5, seen.y + seen.h * 0.5);
+        }
+        newui::UndoStack& undo = document.undoStack();
+        const std::size_t mark = undo.depth();
+        try {
+            const NodeRef planned = document.drawingTarget(selection, false);
+            if (planned.valid() && document.itemLocked(planned)) {
+                context_.model.say("'" + objectLabel(document.node(planned)) + "' is locked: unlock it to add a light to it");
+                return;
+            }
+            const NodeRef target = document.drawingTarget(selection);
+            const auto inside = document.contentToDocument(target).inverse().apply(at.x, at.y);
+            Light light;
+            light.x = inside.first;
+            light.y = inside.second;
+            const NodeRef made = document.addLight(target, light);
+            undo.mergeSince(mark, "Add Light");
+            selection.selectNodes({document.lightNodeOf(made)}, SelectionModel::Combine::Replace);
+            context_.model.say(objectLabel(document.node(made)) + ": a Lens flare in the Effects panel shows it");
+        } catch (const std::runtime_error& problem) {
+            undo.rollbackTo(mark);
+            context_.model.say(problem.what());
+        }
     }
 
     void CanvasInputController::groupSelection() {

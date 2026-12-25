@@ -31,6 +31,7 @@
         { label: "Text", key: "T", command: "tool.text" },
         { label: "Select", key: "V", command: "tool.select", options: "options.select" },
         { label: "Dimension", key: "M", command: "tool.dimension" },
+        { label: "Light", key: "I", command: "object.addLight" },
       ],
     },
     {
@@ -331,6 +332,7 @@
         { label: "Chromatic aberration", key: "A", command: "node.add.curvyFringe" },
         { label: "Vignette", key: "V", command: "node.add.curvyVignette" },
         { label: "Grain", key: "N", command: "node.add.curvyGrain" },
+        { label: "Lens flare", key: "F", command: "node.add.curvyFlare" },
         { label: "Curvy render", key: "C", command: "node.add.curvyRender" },
         { label: "Image out", key: "O", command: "node.add.imageOut" },
       ],

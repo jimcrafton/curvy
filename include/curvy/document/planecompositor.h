@@ -31,6 +31,7 @@ namespace curvy {
         // there is spread into it. Not for a plane that holds others: those have their own.
         jitnodes::imageFilters::Aperture aperture;
         std::vector<RenderedPlane> inside;   // back to front: put together on their own first
+        int drawing = -1;               // for whoever drew it to know it by; the compositor does not use it
     };
 
     // Stages 2 and 3 of docs/image-effects-plan.md 2a: the planes' pictures made linear float, brightened, hazed, blurred and put together. Nothing here

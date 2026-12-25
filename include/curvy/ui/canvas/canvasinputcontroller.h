@@ -61,6 +61,9 @@ namespace curvy {
         void deleteSelection();
         // arrange.*: moves the selected items within their layer or group (SketchDocument::arrangeItems) and says what happened.
         void arrangeSelection(SketchDocument::Arrange how);
+        void registerLightCommand();       // object.addLight
+        // object.addLight: a light in the middle of what the canvas (or Camera view) shows, where drawing would go; it becomes the selection.
+        void addLight();
         void registerGroupCommands();      // object.group, object.ungroup
         // object.group: the selected items go into a new group (SketchDocument::groupItems), which becomes the selection.
         void groupSelection();

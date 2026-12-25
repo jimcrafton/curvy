@@ -1,8 +1,11 @@
 #include "curvy/ui/canvas/canvasview.h"
 
+#include "curvy/document/cameranode.h"
+#include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/ui/canvas/lightglyph.h"
 #include "curvy/ui/workspace/theme.h"
 #include "curvy/ui/workspace/uifont.h"
 #include "curvy/base/units.h"
@@ -76,8 +79,62 @@ namespace curvy {
         if (artwork == nullptr) {
             return std::nullopt;
         }
+        if (const std::optional<ShownLight> light = isCameraView() ? std::nullopt : lightAt(viewPoint)) {
+            const std::vector<jitnodes::ShapeRange> shapes = artwork->shapes();
+            for (std::size_t s = 0; s < shapes.size(); ++s) {
+                if (shapes[s].key == light->key) {
+                    return ShapeHit{s, shapes[s].first, light->key};
+                }
+            }
+        }
         const BLPoint at = toDocument(viewPoint);
         return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_);
+    }
+
+    std::vector<ShownLight> CanvasView::shownLights() const {
+        std::vector<ShownLight> shown;
+        jitnodes::GeometryHandle artwork = shownArtwork();
+        if (artwork == nullptr || !lights::any(*artwork)) {
+            return shown;
+        }
+        const bool throughCamera = isCameraView();
+        jitnodes::Matrix2D view;
+        const BLRectI box = cameraViewBox();
+        if (throughCamera) {
+            const Camera camera = document_->camera(document_->activeCamera());
+            artwork = cameras::parallax(artwork, camera, true);
+            view = cameras::view(camera, double(box.w), double(box.h)).then(jitnodes::Matrix2D::translation(double(box.x), double(box.y)));
+        }
+        for (const lights::Point& light : lights::of(*artwork)) {
+            BLPoint at = toView(BLPoint(light.x, light.y));
+            if (throughCamera) {
+                const auto seen = view.apply(light.x, light.y);
+                at = BLPoint(seen.first, seen.second);
+            }
+            shown.push_back(ShownLight{light.key, at, light.colour, light.depth});
+        }
+        return shown;
+    }
+
+    std::optional<ShownLight> CanvasView::lightAt(const Point& viewPoint) const {
+        std::optional<ShownLight> nearest;
+        double distance = lightglyph::kReach;
+        for (const ShownLight& light : shownLights()) {
+            const double away = std::hypot(light.at.x - double(viewPoint.x), light.at.y - double(viewPoint.y));
+            if (away <= distance) {
+                distance = away;
+                nearest = light;
+            }
+        }
+        return nearest;
+    }
+
+    void CanvasView::paintLights(BLContext& ctx) {
+        for (const ShownLight& light : shownLights()) {
+            bool selected = false;
+            shapeSelected.syncCallFirst(*this, light.key, selected);
+            lightglyph::paint(ctx, light.at, light.colour, selected);
+        }
     }
 
     ShapePart CanvasView::partAt(const ShapeHit& hit, const Point& viewPoint, float tolerancePx) const {
@@ -763,9 +820,11 @@ namespace curvy {
             createRenderButton_.reset();
             createProxyButton_.reset();
             paintCameraView(ctx);
+            paintLights(ctx);
         } else {
             if (document_ != nullptr) {
                 paintDocument(ctx, client);
+                paintLights(ctx);
             }
             onPaintTop(*this, ctx);
         }

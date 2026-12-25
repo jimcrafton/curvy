@@ -422,3 +422,106 @@ TEST_F(CameraToolTest, theFocusToolFocusesOnTheLayerClickedInCameraView) {
     EXPECT_FALSE(canvas().isCameraView());
     EXPECT_EQ(window().tools().current()->id(), "select") << "the tool goes with Camera view";
 }
+
+namespace {
+
+    class LightToolTest : public CameraToolTest {
+    protected:
+        NodeRef addLight(double x, double y, double depth = 0.0) {
+            curvy::Light light;
+            light.x = x;
+            light.y = y;
+            light.depth = depth;
+            const NodeRef made = document().addLight(layer_, light);
+            selection().clear();
+            return made;
+        }
+        newui::Point shownAt() {
+            const std::vector<curvy::ShownLight> shown = canvas().shownLights();
+            EXPECT_EQ(shown.size(), 1u);
+            return shown.empty() ? newui::Point() : newui::Point(float(shown.front().at.x), float(shown.front().at.y));
+        }
+    };
+
+}
+
+TEST_F(LightToolTest, theCommandAddsOneInTheMiddleOfTheViewAndSelectsIt) {
+    const std::size_t steps = undo().depth();
+    window().runCommand("object.addLight");
+    EXPECT_EQ(undo().depth(), steps + 1);
+    ASSERT_EQ(document().lights().size(), 1u);
+    const NodeRef light = document().lights().front();
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{document().lightNodeOf(light)});
+    const BLRect seen = canvas().visibleRect();
+    EXPECT_NEAR(shownAt().x, canvas().toView(BLPoint(seen.x + seen.w * 0.5, 0.0)).x, 0.5);
+    undo().undo();
+    EXPECT_TRUE(document().lights().empty());
+}
+
+TEST_F(LightToolTest, theCanvasShowsItAsASunThatIsPickedAndDragged) {
+    const BLImage before = paintCanvas();
+    const NodeRef light = addLight(160.0, 20.0);
+    const newui::Point sun = shownAt();
+    EXPECT_NEAR(sun.x, at(160.0, 20.0).x, 0.01f);
+    const BLImage after = paintCanvas();
+    EXPECT_NE(pixel(after, int(sun.x), int(sun.y)), pixel(before, int(sun.x), int(sun.y)));
+    click(newui::Point(sun.x + 6.0f, sun.y));
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{document().lightNodeOf(light)});
+    EXPECT_FALSE(tool().handleBox().has_value());
+    paintCanvas();
+
+    const std::size_t steps = undo().depth();
+    drag(sun, newui::Point(sun.x - 30.0f, sun.y + 25.0f));
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_NEAR(shownAt().x, sun.x - 30.0f, 0.1f);
+    EXPECT_NEAR(shownAt().y, sun.y + 25.0f, 0.1f);
+    EXPECT_NEAR(document().light(light).x, 130.0, 0.1) << "its own x, no transform made for it";
+    undo().undo();
+    EXPECT_NEAR(shownAt().x, sun.x, 0.1f);
+}
+
+TEST_F(LightToolTest, aMarqueeTakesIt) {
+    const NodeRef light = addLight(160.0, 20.0);
+    drag(at(140.0, 5.0), at(180.0, 35.0), 0);
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{document().lightNodeOf(light)});
+}
+
+TEST_F(LightToolTest, inCameraViewItStaysUnderThePointerWhateverItsDepth) {
+    const NodeRef camera = addCamera();
+    document().setCameraFraming(camera, BLPoint(90.0, 45.0), 1.3, 15.0);
+    const NodeRef light = addLight(120.0, 40.0, 300.0);
+    window().runCommand("camera.view");
+    ASSERT_TRUE(canvas().isCameraView());
+    newui::Point sun = shownAt();
+    const std::size_t steps = undo().depth();
+    const BLRectI box = canvas().cameraViewBox();
+    press(sun);
+    EXPECT_EQ(selection().items(), std::vector<NodeRef>{document().lightNodeOf(light)});
+    EXPECT_EQ(canvas().cameraViewBox().w, box.w) << "the picture stays as it is while the button is down";
+    release(sun);
+    sun = shownAt();
+    EXPECT_EQ(undo().depth(), steps) << "a click moves nothing";
+    drag(sun, newui::Point(sun.x + 50.0f, sun.y - 20.0f), 0);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_NEAR(shownAt().x, sun.x + 50.0f, 0.1f);
+    EXPECT_NEAR(shownAt().y, sun.y - 20.0f, 0.1f);
+    EXPECT_TRUE(canvas().isCameraView());
+    undo().undo();
+    EXPECT_NEAR(shownAt().x, sun.x, 0.1f);
+
+    press(sun);
+    moveTo(newui::Point(sun.x + 40.0f, sun.y));
+    EXPECT_NEAR(shownAt().x, sun.x + 40.0f, 0.1f);
+    tool().cancel();
+    EXPECT_NEAR(shownAt().x, sun.x, 0.1f);
+    EXPECT_EQ(undo().depth(), steps);
+}
+
+TEST_F(LightToolTest, inCameraViewAPressElsewhereSelectsNothing) {
+    addCamera();
+    addLight(120.0, 40.0);
+    window().runCommand("camera.view");
+    const newui::Point sun = shownAt();
+    click(newui::Point(sun.x + 60.0f, sun.y));
+    EXPECT_TRUE(selection().items().empty());
+}

@@ -15,9 +15,19 @@
 #include <newui/cursor.h>
 
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace curvy {
+
+    // A light as the canvas shows it.
+    // @reflect ignore=true
+    struct ShownLight {
+        std::string key;        // of its shape
+        BLPoint at;             // in view pixels
+        newui::Color colour;
+        double depth = 0.0;
+    };
 
     // The drawing surface. It paints the pasteboard, every artboard (its background, outline, name and bleed; the active one's outline is the
     // accent colour) and the document's cooked artwork, on the artboards and beside them, at its zoom and pan (the wheel pans, Ctrl+wheel zooms
@@ -65,10 +75,17 @@ namespace curvy {
         // @reflect ignore=true
         BLPoint toView(const BLPoint& documentPoint) const;
 
-        // The topmost shape of the cooked artwork under a view point: inside its fill, or within `tolerancePx` screen pixels of its stroke.
+        // A light under the view point, else the topmost shape of the cooked artwork there: inside its fill, or within `tolerancePx` screen pixels of its stroke.
         // The key in the hit names the node that made the shape (see GraphDocument::nodeForShapeKey).
         // @reflect ignore=true
         std::optional<ShapeHit> shapeAt(const newui::Point& viewPoint, float tolerancePx = 3.0f) const;
+        // Every light where it is shown now: in place in the normal view (with parallax where the camera sees it), and as the camera sees it in Camera
+        // view, in its picture or beside it.
+        // @reflect ignore=true
+        std::vector<ShownLight> shownLights() const;
+        // The light whose sun is under a view point, the nearest one.
+        // @reflect ignore=true
+        std::optional<ShownLight> lightAt(const newui::Point& viewPoint) const;
         // Which part of the hit shape lies under the view point (ShapeGeometry::partAt, with the tolerance in screen pixels).
         // @reflect ignore=true
         ShapePart partAt(const ShapeHit& hit, const newui::Point& viewPoint, float tolerancePx = 4.0f) const;
@@ -170,6 +187,8 @@ namespace curvy {
         newui::Delegate<CanvasView, BLContext&> onPaintTop;
         // The uid of the layer or group being isolated (the rest is shown faded), or 0; handed to the render node on every paint.
         newui::Delegate<CanvasView, std::uint32_t&> isolatedUid;
+        // Whether the shape with this key is selected.
+        newui::Delegate<CanvasView, const std::string&, bool&> shapeSelected;
         // Calls onKeyFilter; true when a listener used the key.
         bool filterKey(std::uint32_t keyMask, std::uint32_t vkCode);
         // True while the trace sheet should show although the trace layer has no shapes yet (a trace tool is the current tool).
@@ -194,6 +213,7 @@ namespace curvy {
         void paintArtboardFrame(BLContext& ctx, const Artboard& artboard, const newui::Rect& client) const;
         void paintDocument(BLContext& ctx, const newui::Rect& client);
         void paintCameraView(BLContext& ctx);
+        void paintLights(BLContext& ctx);
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void updateRulers();
         // Shows the picture the document's render node made: tells the node the window (the zoom and pan, the size of the view), cooks it (a pan

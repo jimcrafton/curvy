@@ -422,6 +422,12 @@ namespace curvy {
         virtual std::string refuseGraphRemoval(const std::vector<NodeRef>& nodes) const;
         // `node` is about to be deleted, inside the undo step: a derived document joins again what its going would part.
         virtual void mendBeforeRemoval(const NodeRef& node) { (void)node; }
+        // The node has a new name or label; still part of the edit that gave it one.
+        virtual void mendAfterRename(const NodeRef& node, const std::string& oldName, const std::string& oldLabel) {
+            (void)node;
+            (void)oldName;
+            (void)oldLabel;
+        }
         // Why the document will not add a node of `type` to `scope`; empty when it is allowed.
         virtual std::string refuseGraphAdd(std::uint32_t scope, const std::string& type) const {
             (void)scope;

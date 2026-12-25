@@ -110,8 +110,12 @@ add_library(curvy_core STATIC
     src/document/camerapicture.cpp
     src/document/planecompositor.cpp
     src/document/effectnodes.cpp
+    src/document/flarenode.cpp
+    src/document/lightnode.cpp
+    src/document/scenelights.cpp
     src/document/imagechain.cpp
     src/document/sketcheffects.cpp
+    src/document/sketchlights.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
@@ -252,7 +256,9 @@ add_library(curvy_core STATIC
     src/ui/tools/shapetool.cpp
     src/ui/tools/artboarddrag.cpp
     src/ui/tools/cameradrag.cpp
+    src/ui/tools/lightdrag.cpp
     src/ui/canvas/cameraframe.cpp
+    src/ui/canvas/lightglyph.cpp
     src/ui/tools/artboardtool.cpp
     src/ui/tools/focustool.cpp
     src/ui/tools/selectscrub.cpp

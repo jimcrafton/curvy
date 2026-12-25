@@ -106,6 +106,7 @@
       { type: "curvyFringe", label: "Chromatic aberration", key: "A" },
       { type: "curvyVignette", label: "Vignette", key: "V" },
       { type: "curvyGrain", label: "Grain", key: "N" },
+      { type: "curvyFlare", label: "Lens flare", key: "F" },
       { type: "curvyRender", label: "Curvy render", key: "C" },
       { type: "imageOut", label: "Image out", key: "O" },
     ] },
@@ -121,5 +122,5 @@
     ] },
     { id: "assets", label: "Assets", key: "K", color: "#ffb454", icon: "asset", assets: true, nodes: [] },
   ],
-  hidden: ["subnet0", "subnet2", "subnet3", "subnet4", "subnetInput", "curvyProxyRender", "curvyObject", "curvyArtboard", "curvyCamera"],
+  hidden: ["subnet0", "subnet2", "subnet3", "subnet4", "subnetInput", "curvyProxyRender", "curvyObject", "curvyArtboard", "curvyCamera", "curvyLight"],
 }
