@@ -2,11 +2,14 @@
 
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/cameranode.h"
+#include "curvy/document/motionblur.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <cstddef>
 #include <filesystem>
+#include <set>
 #include <stdexcept>
 
 namespace curvy {
@@ -49,9 +52,33 @@ namespace curvy {
             }
         }
 
+        std::vector<jitnodes::NodeId> renderersAbove(const jitnodes::Network& root, jitnodes::NodeId output) {
+            std::vector<jitnodes::NodeId> found, pending = {output};
+            std::set<jitnodes::NodeId> seen = {output};
+            while (!pending.empty()) {
+                const jitnodes::NodeId at = pending.back();
+                pending.pop_back();
+                if (dynamic_cast<const RenderNode*>(&root.node(at)) != nullptr) {
+                    found.push_back(at);
+                    continue;
+                }
+                for (int i = 0; i < root.node(at).inputCount(); ++i) {
+                    const jitnodes::NodeId from = root.inputOf(at, i);
+                    if (from != jitnodes::invalidNodeId && root.node(from).outputType() == jitnodes::PortType::image && seen.insert(from).second) {
+                        pending.push_back(from);
+                    }
+                }
+            }
+            return found;
+        }
+
     }
 
-    RenderJob::RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides) : output_(output) {
+    RenderJob::RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides)
+        : output_(output), motionBlur_(overrides.motionBlur), samples_(overrides.samples) {
+        if (samples_ && (*samples_ < 2 || *samples_ > 64)) {
+            throw std::runtime_error("motion blur takes 2 to 64 samples, not " + std::to_string(*samples_));
+        }
         network_ = copyGraphOf(document);
         jitnodes::ImageOutNode& node = imageOutOf(*network_, output_);
         if (network_->inputOf(output_, 0) == jitnodes::invalidNodeId) {
@@ -67,6 +94,7 @@ namespace curvy {
         if (overrides.camera) {
             renderFrom(*network_, cameras::named(*network_, *overrides.camera), "camera", *overrides.camera);
         }
+        renderers_ = renderersAbove(*network_, output_);
         frames_ = node.frames();
         firstPath_ = node.settings(double(frames_.front()) / network_->fps(), network_.get()).path;
     }
@@ -80,18 +108,62 @@ namespace curvy {
     }
 
     std::vector<std::string> RenderJob::run(TaskProgress* progress) {
-        return run([progress](int done, int total) {
+        const auto report = [progress](float fraction) {
             if (progress == nullptr) {
                 return true;
             }
-            progress->set(total > 0 ? float(done) / float(total) : 1.0f);
+            progress->set(fraction);
             return !progress->cancelled();
-        });
+        };
+        const float frames = float(frames_.size());
+        return run([report](int done, int total) { return report(total > 0 ? float(done) / float(total) : 1.0f); },
+                   [report, frames](int frame, int done, int total) { return report((float(frame) + float(done) / float(total)) / frames); });
     }
 
     std::vector<std::string> RenderJob::run(const jitnodes::ImageOutNode::RangeProgress& progress) {
+        return run(progress, {});
+    }
+
+    std::vector<std::string> RenderJob::run(const jitnodes::ImageOutNode::RangeProgress& progress,
+                                            const std::function<bool(int frame, int done, int total)>& sample) {
         jitnodes::ImageOutNode& node = imageOutOf(*network_, output_);
-        return node.renderRange(*network_, progress);
+        return node.renderRange(*network_, [&](int done, int total) {
+            if (progress && !progress(done, total)) {
+                return false;
+            }
+            return done >= total || expose(frames_[std::size_t(done)], [&](int part, int parts) { return !sample || sample(done, part, parts); });
+        });
+    }
+
+    bool RenderJob::expose(long long frame, const std::function<bool(int done, int total)>& sample) {
+        network_->setTime(double(frame) / network_->fps());
+        for (const jitnodes::NodeId id : renderers_) {
+            auto& renderer = dynamic_cast<RenderNode&>(network_->node(id));
+            motionblur::Shot shot;
+            shot.render = id;
+            shot.camera = renderer.cameraIn(*network_);
+            jitnodes::ImageHandle picture;
+            if (shot.camera != jitnodes::invalidNodeId) {
+                const Camera camera = cameras::read(*network_, shot.camera);
+                CameraShutter shutter = camera.shutter;
+                shutter.on = motionBlur_.value_or(shutter.on);
+                shutter.samples = samples_.value_or(shutter.samples);
+                if (shutter.blurs()) {
+                    for (const char* name : {"outputWidth", "outputHeight", "outputScale"}) {
+                        network_->paramValue(id, name);   // outputSizeOf reads what was worked out last
+                    }
+                    const BLSizeI size = outputSizeOf(renderer, camera.artboard);
+                    shot.width = size.w;
+                    shot.height = size.h;
+                    picture = motionblur::expose(*network_, shot, shutter, sample).picture;
+                    if (picture == nullptr) {
+                        return false;
+                    }
+                }
+            }
+            renderer.setExposure(picture);
+        }
+        return true;
     }
 
 }

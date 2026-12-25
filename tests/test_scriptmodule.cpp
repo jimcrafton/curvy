@@ -208,6 +208,15 @@ TEST(ScriptModule, cameras) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "1000.0 0.0 0 0.0 100.0\n1500.0 24.0 6 15.0 80.0\na camera's focus, aperture and blur level must be at least 0\n"
                              "a camera's blades are 0 (round) or 3 to 12\na camera's focus values are finite numbers\n");
+
+    result = runOn(document, "c = doc.cameras[0]\nprint(c.motion_blur, c.shutter, c.samples, c.phase)\n"
+                             "c.motion_blur = True\nc.shutter = 90\nc.samples = 16\nc.phase = 0.5\n"
+                             "print(c.motion_blur, c.shutter, c.samples, c.phase, c.node['shutter'])\n"
+                             "for bad in (lambda: setattr(c, 'shutter', 400), lambda: setattr(c, 'samples', 1), lambda: setattr(c, 'phase', 1)):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False 180.0 8 0.0\nTrue 90.0 16 0.5 90.0\na camera's shutter is an angle from 0 to 360 degrees\n"
+                             "a camera's samples are 2 to 64\na camera's phase is -0.5 to 0.5\n");
 }
 
 TEST(ScriptModule, artboardsMoveDuplicateFitAndTurn) {
@@ -2456,6 +2465,7 @@ TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
     EXPECT_EQ(result.output, "['t.0003.exr', 't.0005.exr', 't.0007.exr']\n1.0 True\n") << "the overrides leave the node alone";
     document.addArtboard(BLRect(50.0, 0.0, 7.0, 5.0), "Back");
     result = runOn(document, "doc.render_output(path='" + other + "', start=0, end=0, artboard='Back')\n"
+                             "doc.render_output(path='" + other + "', start=1, end=1, motion_blur=True, samples=2)\n"
                              "try:\n    doc.render_output(artboard='Nope')\nexcept RuntimeError as e:\n    print(e)");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "there is no artboard named \"Nope\"\n");

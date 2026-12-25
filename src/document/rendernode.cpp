@@ -425,9 +425,10 @@ namespace curvy {
     }
 
     bool BlendRenderResult::readFloatPixels(jitnodes::FloatImage& out) const {
-        if (!boost_.on()) {
-            return RenderResult::readFloatPixels(out);
-        }
+        return boost_.on() ? readLinearPixels(out) : RenderResult::readFloatPixels(out);
+    }
+
+    bool BlendRenderResult::readLinearPixels(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool) const {
         jitnodes::Image pixels;
         if (!readPixels(pixels)) {
             return false;
@@ -441,12 +442,12 @@ namespace curvy {
         out.height = pixels.height;
         out.linear = true;
         out.rgba.assign(pixels.pixels.size() * 4u, 0.0f);
-        for (std::size_t i = 0; i < pixels.pixels.size(); ++i) {
+        const auto convert = [&](std::size_t i) {
             const std::uint32_t px = pixels.pixels[i], alpha = px >> 24;
             const std::array<std::uint32_t, 3> bytes = {(px >> 16) & 255u, (px >> 8) & 255u, px & 255u};
             float* to = out.rgba.data() + i * 4u;
             if (alpha == 0u) {
-                continue;
+                return;
             }
             to[3] = float(alpha) / 255.0f;
             if (alpha == 255u) {
@@ -454,7 +455,7 @@ namespace curvy {
                 for (std::size_t c = 0; c < 3; ++c) {
                     to[c] = light[bytes[c]] * factor;
                 }
-                continue;
+                return;
             }
             for (std::size_t c = 0; c < 3; ++c) {
                 to[c] = jitnodes::FloatImage::srgbToLinear(float(bytes[c]) / float(alpha));
@@ -463,6 +464,19 @@ namespace curvy {
             for (std::size_t c = 0; c < 3; ++c) {
                 to[c] *= factor;
             }
+        };
+        const std::size_t across = std::size_t(pixels.width);
+        const auto row = [&](std::size_t y) {
+            for (std::size_t i = y * across; i < (y + 1) * across; ++i) {
+                convert(i);
+            }
+        };
+        if (pool != nullptr) {
+            pool->parallelFor(std::size_t(pixels.height), row);
+            return true;
+        }
+        for (std::size_t y = 0; y < std::size_t(pixels.height); ++y) {
+            row(y);
         }
         return true;
     }
@@ -521,6 +535,24 @@ namespace curvy {
         if (changed) {
             invalidateCook();
         }
+    }
+
+    void RenderNode::setExposure(const jitnodes::ImageHandle& picture) {
+        bool changed = false;
+        {
+            std::lock_guard<std::mutex> lock(viewStateMutex_);
+            changed = exposure_ != picture;
+            exposure_ = picture;
+        }
+        if (changed) {
+            invalidateCook();
+        }
+    }
+
+    jitnodes::NodeId RenderNode::cameraIn(const jitnodes::Network& root) const {
+        const std::string& wanted = getString("source");
+        const jitnodes::NodeId source = root.findNode(wanted.empty() ? activeCameraName() : wanted);
+        return cameras::isCamera(root, source) ? source : jitnodes::invalidNodeId;
     }
 
     void RenderNode::setSheets(const std::string& active, const std::vector<std::string>& all, const std::string& camera) {
@@ -594,11 +626,17 @@ namespace curvy {
 
     jitnodes::Value RenderNode::cookValue(jitnodes::CookContext& context, const std::vector<jitnodes::Value>& inputs) {
         jitnodes::GeometryHandle geometry = inputs.empty() ? nullptr : inputs.front().geometry;
+        jitnodes::Value exposed;
         {
             std::lock_guard<std::mutex> lock(viewStateMutex_);
             if (preview_ != nullptr) {
                 geometry = preview_;
             }
+            exposed.image = exposure_;
+        }
+        if (exposed.image != nullptr) {
+            setResult(exposed.image);
+            return exposed;
         }
         const jitnodes::Network* root = context.network;
         while (root != nullptr && root->parent() != nullptr) {
@@ -617,17 +655,16 @@ namespace curvy {
             }
             value.image = draw(geometry, viewToRender(window), pages, nullptr, root, isolated());
         } else {
-            const std::string& wanted = getString("source");
-            const jitnodes::NodeId source = root != nullptr ? root->findNode(wanted.empty() ? activeCameraName() : wanted) : jitnodes::invalidNodeId;
-            if (root != nullptr && cameras::isCamera(*root, source)) {
-                const Camera camera = cameras::read(*root, source);
+            if (const jitnodes::NodeId seenBy = root != nullptr ? cameraIn(*root) : jitnodes::invalidNodeId; seenBy != jitnodes::invalidNodeId) {
+                const Camera camera = cameras::read(*root, seenBy);
                 const BLSizeI size = outputSizeOf(*this, camera.artboard);
                 value.image = renderCamera(geometry, camera, size.w, size.h, root, isolated());
                 setResult(value.image);
                 return value;
             }
             Artboard page = activeArtboardIn(root);
-            if (!wanted.empty()) {
+            if (const std::string& wanted = getString("source"); !wanted.empty()) {
+                const jitnodes::NodeId source = root != nullptr ? root->findNode(wanted) : jitnodes::invalidNodeId;
                 if (root == nullptr || !artboards::isArtboard(*root, source)) {
                     throw std::runtime_error(name() + ": there is no artboard or camera named '" + wanted + "'");
                 }

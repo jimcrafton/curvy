@@ -144,6 +144,21 @@ namespace curvy {
             image_.reset();
             return image_;
         }
+        return finish(document, effects);
+    }
+
+    const BLImage& CameraPicture::finished(SketchDocument& document, const jitnodes::ImageHandle& drawn, bool effects) {
+        const std::vector<double> state = effects ? imagechain::stateOf(document.network()) : std::vector<double>();
+        if (drawn_ == drawn && !image_.is_empty() && state == effects_) {
+            return image_;
+        }
+        key_ = Key();
+        effects_ = state;
+        drawn_ = drawn;
+        return finish(document, effects);
+    }
+
+    const BLImage& CameraPicture::finish(SketchDocument& document, bool effects) {
         jitnodes::ImageHandle shown = drawn_;
         if (effects) {
             try {

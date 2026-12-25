@@ -452,6 +452,15 @@ namespace curvy {
         }
     }
 
+    void CanvasView::setExposure(const jitnodes::ImageHandle& picture, std::uint32_t isolated) {
+        if (exposure_ != picture) {
+            exposure_ = picture;
+            exposureIsolated_ = isolated;
+            style().markDirty();
+            onExposureChanged(*this);
+        }
+    }
+
     void CanvasView::setParallax(bool shown) {
         if (parallax_ == shown) {
             return;
@@ -506,7 +515,9 @@ namespace curvy {
         isolatedUid.syncCallFirst(*this, isolated);
         const bool half = effectsDraft_ && isSlowPicture();
         const int width = half ? (std::max)(1, box.w / 2) : box.w, height = half ? (std::max)(1, box.h / 2) : box.h;
-        const BLImage& picture = cameraPicture_.at(*document_, ref, width, height, isolated, effectsShown_);
+        const BLImage& picture = exposure_ != nullptr && exposureIsolated_ == isolated
+                                     ? cameraPicture_.finished(*document_, exposure_, effectsShown_)
+                                     : cameraPicture_.at(*document_, ref, width, height, isolated, effectsShown_);
         if (picture.is_empty()) {
             ctx.set_fill_style(camera.artboard.background.toBLRgba32());
             ctx.fill_rect(area);

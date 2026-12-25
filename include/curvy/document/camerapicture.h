@@ -22,6 +22,8 @@ namespace curvy {
         const BLImage& at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true);
         // The active artboard, whole, at `scale` pixels per point, always with the effects.
         const BLImage& page(SketchDocument& document, double scale);
+        // `drawn` (a picture of the camera made elsewhere, with motion blur) in place of what `at` draws, with or without the effects.
+        const BLImage& finished(SketchDocument& document, const jitnodes::ImageHandle& drawn, bool effects);
         // True when `at` with the same arguments would give the picture it has.
         bool holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated = 0, bool effects = true) const;
 
@@ -41,6 +43,8 @@ namespace curvy {
         };
         static bool keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects, Key& key);
         const BLImage& show(SketchDocument& document, const Key& key, bool effects);
+        // Makes image_ from drawn_.
+        const BLImage& finish(SketchDocument& document, bool effects);
 
         BLImage image_;
         jitnodes::ImageHandle drawn_;   // before the effects, so a change of an effect draws nothing again

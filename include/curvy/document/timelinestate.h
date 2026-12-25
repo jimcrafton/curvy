@@ -23,6 +23,8 @@ namespace curvy {
         bool cameraView = false;
         // EX-27: Camera view shows the image effects (the bar's Effects button, enabled in Camera view).
         bool effects = true;
+        // EX-33: Camera view shows the frame with motion blur (the bar's Preview motion blur button, enabled in Camera view).
+        bool motionBlur = false;
     };
 
 }

@@ -69,6 +69,9 @@ namespace curvy {
         effects_ = find<Button>(*content_, "timelineEffects");
         effects_->setToggleButton(true);
         effects_->setVisible(false);
+        motionBlur_ = find<Button>(*content_, "timelineMotionBlur");
+        motionBlur_->setToggleButton(true);
+        motionBlur_->setVisible(false);
         field_ = find<TextField>(*content_, "timelineFrame");
         range_ = find<Label>(*content_, "timelineRange");
         loop_->setToggleButton(true);
@@ -163,7 +166,8 @@ namespace curvy {
                                        Binding{"timelineKey", Action::Key}, Binding{"timelineAutoKey", Action::AutoKey},
                                        Binding{"timelineNormalise", Action::Normalise}, Binding{"timelineFit", Action::Fit},
                                        Binding{"timelineLayer", Action::ChooseLayer}, Binding{"timelineCamera", Action::CameraView},
-                                       Binding{"timelineEffects", Action::Effects}}) {
+                                       Binding{"timelineEffects", Action::Effects},
+                                       Binding{"timelineMotionBlur", Action::MotionBlur}}) {
             connect(find<Button>(*content_,binding.button)->onClick, [this, action = binding.action](Control&) {
                 onAction(*this, action);
                 show(state_);   // a toggle button flips itself on the click; the state says what it is
@@ -220,6 +224,7 @@ namespace curvy {
         if (camera_->isVisible() != cameraShown) {
             camera_->setVisible(cameraShown);
             effects_->setVisible(cameraShown);
+            motionBlur_->setVisible(cameraShown);
             camera_->parent()->updateLayout();
         }
         for (Control* control : barControls_) {
@@ -227,6 +232,8 @@ namespace curvy {
         }
         effects_->setChecked(state.effects);
         effects_->setEnabled(state.documentOpen && state.cameraView);
+        motionBlur_->setChecked(state.motionBlur);
+        motionBlur_->setEnabled(state.documentOpen && state.cameraView);
         const std::wstring text = utf8ToWide(std::to_string(state.frame));
         if (field_->text() != text) {
             field_->setText(text);

@@ -16,6 +16,8 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
   put together plane by plane in linear float (`planecompositor.h`), so an EXR keeps light above white; otherwise it is drawn in one pass in
   8 bits. A render of an artboard has neither. Lights (EX-32) are not drawn: the result lists them with their place, light and cover (`RenderResult::lights`) for a
   lens flare after it, and they never make it draw plane by plane. The frame rate is the document's. Whatever is wired in is drawn, so a document switched to the Proxy Renderer renders outlines.
+  With `motionBlur` on the camera (EX-33) `RenderJob` draws the frame at `samples` times while the shutter is open, averages them in linear
+  light and gives the render node the result (`motionblur.h`); a frame in which nothing moves is drawn once.
   `highlightGain` (stops, 0 is off) raises colour above `highlightThreshold` (linear light) when the picture becomes float: for EXR files and
   the image effects.
 - **Image output** (jitnodes `imageOut`, `3rdparty/jitnodes/include/jitnodes/graph/imageOut.h`), wired from the render node:
@@ -48,17 +50,17 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
   attributes..." (row `graphRenderRow`, from `docs/mockups/graphView.html`). It renders that node (`NodePanel::onRenderOutput` ->
   `DocumentsController::renderOutput(node)`), the same way as `file.renderOutput`. Hidden for other nodes, for one inside a layer or group,
   and in the library graph.
-- `RenderOverrides` (path, start, end, step, artboard, camera) passed to `RenderJob` replace the node's settings on the copy only; an override beats an
+- `RenderOverrides` (path, start, end, step, artboard, camera, motionBlur, samples) passed to `RenderJob` replace the node's settings on the copy only; an override beats an
   expression or keys on that parameter. `artboard` or `camera` (not both) is a label or node name and sets the render nodes' `source`; one
-  that is not there throws. `RenderJob::defaultPath(file)` is `render/<name>.$F4.exr` beside the file.
-- Headless: `curvyCli doc.curvy [--node n] [--artboard name | --camera name] [--range a:b[:step]] [--out path]` (see `docs/curvy-cli.md`).
-- Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step, artboard, camera)`, `doc.render_source` (see
+  that is not there throws. `motionBlur` and `samples` (2 to 64) are used instead of the camera's. `RenderJob::defaultPath(file)` is `render/<name>.$F4.exr` beside the file.
+- Headless: `curvyCli doc.curvy [--node n] [--artboard name | --camera name] [--range a:b[:step]] [--out path] [--samples n | --no-motion-blur]` (see `docs/curvy-cli.md`).
+- Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step, artboard, camera, motion_blur, samples)`, `doc.render_source` (see
   `docs/py-curvy-module.md`).
 
 ## Tests
 
 `tests/test_renderjob.cpp` (three frames read back and compared with the renderer's own picture of the same frames, cancel, refusals,
-`outputScale`), jitnodes `imageOutRenderRange*`, `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`,
+`outputScale`; `MotionBlurTest`: the smear, the phase, linear light, what is drawn once), jitnodes `imageOutRenderRange*`, `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`,
 `NodePanelTest.theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph`,
 `DocumentsControllerTest.theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask` (presses the button, waits for the task),
 `DocumentsControllerTest.aRenderLeavesTheDocumentFreeAndLogsItsOutcome`, `aSecondRenderWaitsForTheFirst`,

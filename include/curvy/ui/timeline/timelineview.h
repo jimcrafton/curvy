@@ -21,7 +21,8 @@ namespace curvy {
     class TimelineView : public newui::SubView {
     public:
         // @reflect ignore=true
-        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView, ChooseLayer, CameraView, Effects };
+        enum class Action { First, Previous, PlayStop, Next, Last, Loop, Key, AutoKey, Normalise, Fit, LeaveFullView, ChooseLayer, CameraView, Effects,
+                            MotionBlur };
 
         // Loads timeline.newui as its own child and fills the space its parent's layout gives it. Throws std::runtime_error when the
         // resource does not load.
@@ -95,6 +96,7 @@ namespace curvy {
         newui::Button* key_ = nullptr;
         newui::Button* camera_ = nullptr;
         newui::Button* effects_ = nullptr;
+        newui::Button* motionBlur_ = nullptr;
         std::optional<std::uint32_t> layerColour_;
         newui::TextField* field_ = nullptr;
         newui::Label* range_ = nullptr;

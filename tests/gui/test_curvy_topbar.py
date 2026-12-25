@@ -51,7 +51,7 @@ class TopBar(KeyboardCase):
         self.under()
         self.escape_closes_the_menu()
         self.assertEqual(["Draw workspace", "Animate workspace", "Toolbox", "Graph", "Timeline", "Fit artboard", "Fit all artboards",
-                          "Next artboard", "Previous artboard", "Camera view", "Focus tool", "Effects in Camera view", "Show parallax", "New camera"], list(lines))
+                          "Next artboard", "Previous artboard", "Camera view", "Focus tool", "Effects in Camera view", "Preview motion blur", "Show parallax", "New camera"], list(lines))
         self.assertFalse(lines["Graph"])
         self.toggle_graph()
         self.app.wait_until(self.graph_shown, "the graph to show")

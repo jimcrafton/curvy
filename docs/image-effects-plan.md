@@ -264,6 +264,35 @@ writers and the views. Stages 2 to 5 never call Blend2D.
 - Camera view shows it only when asked (a button **Preview motion blur**, one frame), as it costs `samples` renders.
 - CLI: `--no-motion-blur` and `--samples N` for quick test renders.
 
+**As built (2026-12-25):**
+
+- **Parameters** on the camera, keyable like the rest: `motionBlur` (off), `shutter` (degrees, 0 to 360, 180), `samples` (2 to 64, 8), `phase`
+  (-0.5 to 0.5 of the time the shutter is open, 0: 0 centres it on the frame, 0.5 opens at the frame, -0.5 closes at it). `CameraShutter`,
+  `SketchDocument::setCameraShutter`. The Node panel lists them after the lens's; it has no section headings.
+- **The samples** lie in the middles of `samples` equal parts of the open time, so with 360 degrees one frame joins the next without a gap or an
+  overlap. The first and the last therefore stand one step less apart than the smear: 48 points a frame at 180 degrees is a smear of 24, drawn as
+  8 pictures 3 points apart, 21 from first to last.
+- **Where they are cooked:** on a copy of the graph, never the document's. A render uses the copy `RenderJob` already has: before each frame it
+  moves the copy's time through the samples (`motionblur::expose`: stages 1 to 3 each time, added up in linear light), hands the average to the
+  render node (`RenderNode::setExposure`) and lets `imageOut` cook as before, so the image nodes run once, at the frame's own time. The values of
+  the shutter, and the size of the picture, are those of the frame's time. An `imageOut` a script cooks itself, without a `RenderJob`, has no
+  motion blur; nor has a render of an artboard, which has no shutter.
+- **When nothing moves** the frame is drawn once. Each sample's artwork is cooked and compared with the sample before: the geometry (the same
+  handle, or the same contents), the camera, the opacity and blend of the objects and the highlight boost. A sample that is the same is not drawn
+  again; when all are, the picture is the renderer's own. Something that moves outside the picture still counts as moving.
+- **Lights:** the flare gets the lights of the middle sample (number `samples / 2` counted from 0), where they are and how covered they are then.
+- A value that jumps at a frame (a hold key, a cut of the camera) is averaged over both sides with a centred shutter; `phase` 0.5 avoids it.
+- **Camera view:** `view.previewMotionBlur`, the timeline bar's **Preview motion blur** button and the View menu. `MotionBlurController` copies the
+  graph and draws the frame as a background task, so the task pane shows the progress and can cancel it; the canvas then shows that picture
+  (`CanvasView::setExposure`), with the effects on it when they are shown, until the time moves, the document changes, another camera becomes
+  active or Camera view is left. Pressing it again goes back too. The Preview panel never shows motion blur.
+- `curvyCli --samples` only changes the number, it does not turn motion blur on; Python's `render_output(motion_blur=True)` does.
+- **Cost** of a frame at 595 x 842, writing the PNG included: 13 ms without, 65 ms with 8 samples and 93 ms with 16 while everything moves, 13 ms
+  with motion blur on and nothing moving. With the lens open 65 and 260 ms; at three times the size 108 and 602 ms.
+- Tests: `MotionBlurTest` in `tests/test_renderjob.cpp`, `MotionBlurPreviewTest` in `tests/test_cameratool.cpp`,
+  `CurvyCliTest.motionBlurIsLeftOutOrDrawnWithOtherSamples`, the camera test of `tests/test_scriptmodule.cpp`, the `MotionBlur` class of
+  `tests/gui/test_curvy_cameras.py`.
+
 ### EX-34 Float renderer on the GPU Blend2D
 
 - The owner's Blend2D port to DirectX (HLSL) is finished (2026-12-24). A render node that draws with it into a **float target**

@@ -118,6 +118,9 @@ namespace curvy {
         // Writes the values of its focus that differ, as one undo step. The distance, the aperture and the level are at least 0, the blades 0 or 3 to
         // 12 (std::runtime_error).
         void setCameraFocus(const NodeRef& node, const CameraFocus& focus, const std::string& description = "Camera Focus");
+        // Writes the values of its shutter that differ, as one undo step. The angle is 0 to 360, the samples 2 to 64, the phase -0.5 to 0.5
+        // (std::runtime_error).
+        void setCameraShutter(const NodeRef& node, const CameraShutter& shutter, const std::string& description = "Camera Shutter");
         // Focuses it this far away (at least 0), as one undo step. With auto-key on, or keys on its focus, the time gets a key whatever the
         // distance was. Throws std::runtime_error when an expression drives the focus or the animation layer refuses it.
         void focusCameraAt(const NodeRef& node, double distance);

@@ -81,6 +81,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   writer draws it). `SceneLights` finds where the camera sees each and how much of it the shapes and planes in front hide; the render node puts
   that on its result (`RenderResult::lights`, handed on by every `ImageNode`), and `FlareNode` draws around them. The canvas shows them itself
   (`CanvasView::shownLights`, `lightglyph`); in Camera view the Select tool drags them (`LightDrag`).
+  **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
+  each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
+  the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a
+  background task (`view.previewMotionBlur`, `CanvasView::setExposure`).
   Filters shared by effects are jitnodes' `imageFilters`; an effect that reads the time says so with `dependsOnPlayhead` (grain).
   UI: `EffectsPanel` lists the chain, `EffectsController` has `view.cameraEffects` and sets `CanvasView::setEffectsDraft` (half size) while the
   time moves.

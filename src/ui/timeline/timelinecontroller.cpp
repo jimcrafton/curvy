@@ -141,6 +141,10 @@ namespace curvy {
                 case TimelineView::Action::Effects:
                     context_.commands.run("view.cameraEffects");
                     break;
+                case TimelineView::Action::MotionBlur:
+                    context_.commands.run("view.previewMotionBlur");
+                    refresh();   // the button checked itself
+                    break;
             }
             return SyncReturn::Handled;
         });
@@ -149,6 +153,10 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(context_.canvas.onEffectsShownChanged, [this](CanvasView&) {
+            refresh();
+            return SyncReturn::Handled;
+        });
+        connect(context_.canvas.onExposureChanged, [this](CanvasView&) {
             refresh();
             return SyncReturn::Handled;
         });
@@ -1002,7 +1010,7 @@ namespace curvy {
     void TimelineController::refresh() {
         const TimelineState state{frame(), context_.document.frameRange(), context_.document.workRange(), fps(), isPlaying(),
                                   context_.document.autoKey(), loop_, context_.model.documentOpen(), context_.document.activeCamera().valid(),
-                                  context_.canvas.isCameraView(), context_.canvas.effectsShown()};
+                                  context_.canvas.isCameraView(), context_.canvas.effectsShown(), context_.canvas.exposure() != nullptr};
         documentOpen_ = state.documentOpen;
         view_.show(state);
         panel_.show(state);

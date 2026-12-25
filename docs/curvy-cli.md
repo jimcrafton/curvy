@@ -6,7 +6,8 @@ page of a PDF is read, each an artboard, and the first is the one rendered unles
 `docs/animation-plan.md`; the render itself is the one described in `docs/render-output.md`.
 
 ```
-curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>] [--quiet]
+curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>]
+         [--samples <n> | --no-motion-blur] [--quiet]
 curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]
 ```
 
@@ -17,8 +18,10 @@ curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--
 | `--camera <name>` | The camera to render through, likewise. Not with `--artboard` |
 | `--range a:b[:step]` | The frames instead of the node's `start`/`end`/`step`. `a` alone is one frame. Refused when `b < a` or `step < 1` |
 | `--out <path>` | The file path instead of the node's `path`. `$F` is the frame, `$F4` padded to 4 digits. The extension picks the format when the node's `format` is `auto` |
+| `--samples <n>` | How many moments a frame with motion blur is averaged from, 2 to 64, instead of the camera's `samples`. Does not turn motion blur on |
+| `--no-motion-blur` | Leave out the camera's motion blur, for a quick test render. Not with `--samples` |
 | `--open <document>` | The same as giving the document bare |
-| `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--artboard`, `--camera`, `--range` or `--out`. A PDF has a page per artboard (`--option artboards=1,3`); an SVG is the active artboard, or a file for each with `--option artboard=each` (`--option fileName={doc}-{artboard}`). Existing files are replaced |
+| `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--artboard`, `--camera`, `--range`, `--out`, `--samples` or `--no-motion-blur`. A PDF has a page per artboard (`--option artboards=1,3`); an SVG is the active artboard, or a file for each with `--option artboard=each` (`--option fileName={doc}-{artboard}`). Existing files are replaced |
 | `--format <id>` | The format to export. Default: by the path's extension |
 | `--option key=value` | An option of the format (`--option frame=12 --option structure=flat`); may be repeated. Checked before the document is opened |
 | `--quiet` | Print only errors (no import or export warnings either). Otherwise one `frame N (i/n)` line per frame and a summary |
@@ -39,7 +42,7 @@ document that has none lives only in memory. Resolution is the render node's `ou
 - `src/app/curvyclimain.cpp`: `wmain` on Windows (arguments converted to UTF-8, so non-ASCII paths work), calls the above.
 - CMake target `curvyCli`, linked to `curvy_core`; `curvyCopyPython` puts the Python DLLs next to it because `curvy_core` links Python.
   It needs no window, no reflection registration and no Python start-up: `GraphDocument` registers curvy's node types itself.
-- Python scripts get the same overrides: `doc.render_output(path=..., start=..., end=..., step=..., artboard=..., camera=...)`.
+- Python scripts get the same overrides: `doc.render_output(path=..., start=..., end=..., step=..., artboard=..., camera=..., motion_blur=..., samples=...)`.
 
 ## Tests
 

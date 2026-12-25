@@ -62,6 +62,17 @@ namespace curvy {
                         throw py::value_error(error.what());
                     }
                 }
+                // Its shutter as `change` leaves it, as one undo step.
+                template <typename Change>
+                void shutter(Change change) const {
+                    CameraShutter shutter = values().shutter;
+                    change(shutter);
+                    try {
+                        document().setCameraShutter(ref_, shutter);
+                    } catch (const std::runtime_error& error) {
+                        throw py::value_error(error.what());
+                    }
+                }
                 // Gives it these values as one undo step; the ones left out stay.
                 void frame(const std::optional<Point>& centre, const std::optional<double>& zoom, const std::optional<double>& rotation) const {
                     const Camera now = values();
@@ -176,6 +187,19 @@ namespace curvy {
                 .def_property("blur_level", [](const ScriptCamera& c) { return c.values().focus.level; },
                               [](const ScriptCamera& c, double level) { c.focus([&](CameraFocus& focus) { focus.level = level; }); },
                               "Percent of the blur (100; at least 0).")
+                .def_property("motion_blur", [](const ScriptCamera& c) { return c.values().shutter.on; },
+                              [](const ScriptCamera& c, bool on) { c.shutter([&](CameraShutter& shutter) { shutter.on = on; }); },
+                              "Whether renders smear what moves while the shutter is open; False at first.")
+                .def_property("shutter", [](const ScriptCamera& c) { return c.values().shutter.angle; },
+                              [](const ScriptCamera& c, double degrees) { c.shutter([&](CameraShutter& shutter) { shutter.angle = degrees; }); },
+                              "How long the shutter is open, as an angle in degrees (180; 0 to 360, the whole frame): what moves is smeared over "
+                              "shutter / 360 of what it moves in a frame.")
+                .def_property("samples", [](const ScriptCamera& c) { return c.values().shutter.samples; },
+                              [](const ScriptCamera& c, int samples) { c.shutter([&](CameraShutter& shutter) { shutter.samples = samples; }); },
+                              "How many moments a frame with motion blur is averaged from (8; 2 to 64). Each is a drawing of its own.")
+                .def_property("phase", [](const ScriptCamera& c) { return c.values().shutter.phase; },
+                              [](const ScriptCamera& c, double phase) { c.shutter([&](CameraShutter& shutter) { shutter.phase = phase; }); },
+                              "Where the shutter opens, -0.5 to 0.5 of the time it is open: 0 centres that on the frame, 0.5 opens at the frame.")
                 .def_property_readonly("frame", [](const ScriptCamera& c) {
                                            std::vector<Point> corners;
                                            for (const BLPoint& at : c.document().cameraFrame(c.ref())) {
@@ -192,7 +216,8 @@ namespace curvy {
                 .def_property_readonly("id", [](const ScriptCamera& c) { return c.ref().id; })
                 .def_property_readonly("node", [](const ScriptCamera& c) { return wrapNode(c.document(), c.ref()); },
                                        "Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, "
-                                       "haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel.")
+                                       "haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel, or "
+                                       "motionBlur, shutter, samples and phase.")
                 .def("set_framing", [](const ScriptCamera& c, const std::optional<Point>& center, const std::optional<double>& zoom,
                                        const std::optional<double>& rotation) { c.frame(center, zoom, rotation); },
                      py::arg("center") = py::none(), py::arg("zoom") = py::none(), py::arg("rotation") = py::none(),

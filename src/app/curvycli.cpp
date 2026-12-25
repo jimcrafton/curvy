@@ -146,7 +146,8 @@ namespace curvy {
 
     std::string cliUsage() {
         std::string text =
-               "usage: curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>] [--quiet]\n"
+               "usage: curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>]\n"
+               "                [--samples <n> | --no-motion-blur] [--quiet]\n"
                "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]\n"
                "  <document> is a .curvy file or one of the readable formats below; --open <document> is the same\n"
                "  --node   the image output node to render (default: the one wired from the render node)\n"
@@ -154,6 +155,8 @@ namespace curvy {
                "  --camera    the camera to render through, by its name (default: the render node's source)\n"
                "  --range  the frames to render instead of the node's start/end/step; a single number renders one frame\n"
                "  --out    the file path instead of the node's ($F is the frame number, $F4 padded to 4 digits)\n"
+               "  --samples   how many moments a frame with motion blur is averaged from, 2 to 64, instead of the camera's own number\n"
+               "  --no-motion-blur  leave out the camera's motion blur\n"
                "  --export write the document in another format instead of rendering\n"
                "  --format the format to export; default: by the extension of the path\n"
                "  --option an option of the format; may be given several times\n"
@@ -211,8 +214,10 @@ namespace curvy {
                 options.help = true;
             } else if (arg == "--quiet") {
                 options.quiet = true;
+            } else if (arg == "--no-motion-blur") {
+                options.overrides.motionBlur = false;
             } else if (arg == "--node" || arg == "--artboard" || arg == "--camera" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
-                       arg == "--format" || arg == "--option") {
+                       arg == "--format" || arg == "--option" || arg == "--samples") {
                 if (!hasValue) {
                     error = arg + " needs a value";
                     return false;
@@ -232,6 +237,13 @@ namespace curvy {
                         return false;
                     }
                     options.overrides.camera = value;
+                } else if (arg == "--samples") {
+                    long long samples = 0;
+                    if (!parseFrame(value, samples) || samples < 2 || samples > 64) {
+                        error = "--samples wants a number from 2 to 64, not " + value;
+                        return false;
+                    }
+                    options.overrides.samples = int(samples);
                 } else if (arg == "--out") {
                     if (value.empty()) {
                         error = "--out needs a path";
@@ -278,13 +290,17 @@ namespace curvy {
             return false;
         }
         const bool renders = !options.nodeName.empty() || options.overrides.path || options.overrides.start || options.overrides.artboard ||
-                             options.overrides.camera;
+                             options.overrides.camera || options.overrides.motionBlur || options.overrides.samples;
         if (!options.exportPath.empty() && renders) {
-            error = "--export does not go with --node, --artboard, --camera, --range or --out";
+            error = "--export does not go with --node, --artboard, --camera, --range, --out, --samples or --no-motion-blur";
             return false;
         }
         if (options.overrides.artboard && options.overrides.camera) {
             error = "--artboard does not go with --camera";
+            return false;
+        }
+        if (options.overrides.samples && options.overrides.motionBlur) {
+            error = "--samples does not go with --no-motion-blur";
             return false;
         }
         if (options.exportPath.empty() && (!options.exportFormat.empty() || !options.exportOptions.empty())) {

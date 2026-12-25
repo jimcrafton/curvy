@@ -49,6 +49,8 @@ namespace curvy {
         bool readPixels(jitnodes::Image& out) const override;
         bool holdsFloat() const override { return boost_.on(); }
         bool readFloatPixels(jitnodes::FloatImage& out) const override;
+        // The same as readFloatPixels, always in linear light.
+        bool readLinearPixels(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool = nullptr) const;
         const BLImage& image() const { return image_; }
 
     private:
@@ -87,6 +89,12 @@ namespace curvy {
         // The document's artboards by node name: the active one (what the page is; empty, or a name no artboard has, is the first) and all of
         // them in page order, and the active camera's (empty: there is none). View state like the above; SketchDocument keeps it up to date.
         void setSheets(const std::string& active, const std::vector<std::string>& all, const std::string& camera);
+
+        // A picture to hand on instead of drawing one: the averaged picture of a frame with motion blur (motionblur::expose). View state like
+        // the above, set on the copy a render works on; null draws again.
+        void setExposure(const jitnodes::ImageHandle& picture);
+        // The camera a node whose view was never set draws in `root`: its `source`, or the active camera; invalidNodeId when it draws an artboard.
+        jitnodes::NodeId cameraIn(const jitnodes::Network& root) const;
 
         // Draws `geometry` (null draws the empty page) as this node would at `view`, clipped to one artboard (`page`; null is the active one) and
         // in the node's kind (full or proxy), and
@@ -134,6 +142,7 @@ namespace curvy {
         std::atomic<std::uint32_t> isolated_{0};
         mutable std::mutex viewStateMutex_;
         jitnodes::GeometryHandle preview_;
+        jitnodes::ImageHandle exposure_;
         std::string activeArtboard_;
         std::vector<std::string> artboards_;
         std::string activeCamera_;

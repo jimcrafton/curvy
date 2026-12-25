@@ -57,6 +57,20 @@ namespace curvy {
         }
     };
 
+    // How long a camera's shutter is open for a frame, which is how far what moves is smeared (docs/image-effects-plan.md EX-33).
+    // @reflect ignore=true
+    struct CameraShutter {
+        bool on = false;                            // motion blur
+        double angle = 180.0;                       // degrees, 0 to 360; 360 is open for the whole frame
+        int samples = 8;                            // how many moments a frame is averaged from, 2 to 64
+        double phase = 0.0;                         // -0.5 to 0.5 of the time it is open: 0 centres that on the frame, 0.5 opens at the frame
+
+        bool blurs() const { return on && angle > 0.0; }
+        bool operator==(const CameraShutter& other) const {
+            return on == other.on && angle == other.angle && samples == other.samples && phase == other.phase;
+        }
+    };
+
     // One camera's values at one time.
     // @reflect ignore=true
     struct Camera {
@@ -70,18 +84,19 @@ namespace curvy {
         double focal = 1000.0;                      // focal length in points: a plane that far from the camera is seen at `zoom`
         CameraHaze haze;
         CameraFocus focus;
+        CameraShutter shutter;
 
         BLPoint centreInDocument() const { return BLPoint(artboard.rect.x + centre.x, artboard.rect.y + centre.y); }
         bool operator==(const Camera& other) const {
             return node == other.node && artboard == other.artboard && centre.x == other.centre.x && centre.y == other.centre.y &&
                    zoom == other.zoom && rotation == other.rotation && outside == other.outside && distance == other.distance && focal == other.focal &&
-                   haze == other.haze && focus == other.focus;
+                   haze == other.haze && focus == other.focus && shutter == other.shutter;
         }
         bool operator!=(const Camera& other) const { return !(*this == other); }
     };
 
     // A camera (docs/artboards-plan.md EX-25): it looks at one artboard of the root graph, named by its `artboard` string (empty, or a name no
-    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal, haze..., focus...), is wired to nothing and cooks
+    // artboard has: the first one). It holds parameters only (x, y, zoom, rotation, outside, distance, focal, haze..., focus..., motionBlur...), is wired to nothing and cooks
     // to nothing; the render node reads it by name. Its name for people is its label (objectLabel).
     // @reflect ignore=true
     class CameraNode : public jitnodes::Node {

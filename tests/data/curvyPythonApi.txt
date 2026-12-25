@@ -118,20 +118,28 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
     | How far from the camera it begins, in points (1000; at least 0).
   curvy.Camera.id: property(get)
     | (arg0: curvy.Camera) -> int
+  curvy.Camera.motion_blur: property(get/set)
+    | Whether renders smear what moves while the shutter is open; False at first.
   curvy.Camera.name: property(get/set)
     | What people see ('Camera 1'). Its node is named after it, made into an identifier.
   curvy.Camera.node: property(get)
-    | Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel.
+    | Its node in the root graph, as a jitnodes node: key its x, y, zoom, rotation, distance and focal to animate it, haze, hazeR, hazeG, hazeB, hazeDensity, hazeStart and hazeFill, or focus, aperture, blades, bladeRotation and blurLevel, or motionBlur, shutter, samples and phase.
   curvy.Camera.output_size: property(get)
     | (width, height) of the rendered picture in pixels: the render node's outputWidth and outputHeight.
   curvy.Camera.outside: property(get/set)
     | What fills the picture off the artboard: 'background' (the artboard's colour), 'pasteboard' or 'transparent'.
+  curvy.Camera.phase: property(get/set)
+    | Where the shutter opens, -0.5 to 0.5 of the time it is open: 0 centres that on the frame, 0.5 opens at the frame.
   curvy.Camera.rotation: property(get/set)
     | The camera's turn in degrees, clockwise; the picture turns the other way.
+  curvy.Camera.samples: property(get/set)
+    | How many moments a frame with motion blur is averaged from (8; 2 to 64). Each is a drawing of its own.
   curvy.Camera.set_framing: instancemethod
     | set_framing(self: curvy.Camera, center: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, zoom: typing.SupportsFloat | typing.SupportsIndex | None = None, rotation: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
     | 
     | Sets what is given as one undo step.
+  curvy.Camera.shutter: property(get/set)
+    | How long the shutter is open, as an angle in degrees (180; 0 to 360, the whole frame): what moves is smeared over shutter / 360 of what it moves in a frame.
   curvy.Camera.zoom: property(get/set)
     | 1 fits the whole artboard into the picture, 2 shows half as much; above 0.
 class curvy.Cancelled(builtins.BaseException)
@@ -674,9 +682,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.render_output: instancemethod
     | render_output(*args, **kwargs) -> object
     | 
-    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None, camera: str | None = None) -> list[str]
+    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None, camera: str | None = None, motion_blur: bool | None = None, samples: typing.SupportsInt | typing.SupportsIndex | None = None) -> list[str]
     | 
-    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source. Blocks until done. Not an undo step.
+    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source; motion_blur (True or False) and samples (2 to 64) replace what the camera says. Blocks until done. Not an undo step.
   curvy.Document.render_source: property(get/set)
     | What the document's render node draws to disk: a Camera, an Artboard, or None for the active camera, else the active artboard.
   curvy.Document.reorder_artboards: instancemethod

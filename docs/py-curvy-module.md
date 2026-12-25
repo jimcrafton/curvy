@@ -109,13 +109,14 @@ one that is not active, set `doc.render_source` to it.
 active one by default, exactly) and `doc.remove_camera(c)`. A `Camera` has `name`, `artboard`, `center` (points from the artboard's top
 left), `zoom` (1 fits the whole artboard), `rotation` (degrees), `outside` (`'background'`, `'pasteboard'` or `'transparent'`),
 `set_framing(center=None, zoom=None, rotation=None)` (one undo step), `frame` (the four document points at the picture's corners),
-`output_size`, `id` and `node` (key its `x`, `y`, `zoom`, `rotation`, `distance`, `focal`, the `haze*` parameters, `focus`, `aperture`, `blades`, `bladeRotation` and `blurLevel`). EX-26: `distance` (points to the
+`output_size`, `id` and `node` (key its `x`, `y`, `zoom`, `rotation`, `distance`, `focal`, the `haze*` parameters, `focus`, `aperture`, `blades`, `bladeRotation` and `blurLevel`, or `motionBlur`, `shutter`, `samples` and `phase`). EX-26: `distance` (points to the
 artboard's plane) and `focal_length`, both 1000 and at least 1 (`ValueError`); `Object.depth` is how far a layer or group lies behind the
 artboard, in points, counted from the object it is in. EX-30: `haze` (bool), `haze_colour` (an `(r, g, b, a)` tuple, the alpha always 1),
 `haze_density` (per point), `haze_start` (points from the camera; both at least 0, else `ValueError`) and `haze_fill` (bool), each set one
 undo step; `Object.brightness` is in stops, kept within -10 to 10, and a camera adds up those of nested objects. EX-31: `focus` (points from the camera to what is
 sharp), `aperture` (points; 0 has everything sharp), `blades` (0 or 3 to 12), `blade_rotation` (degrees) and `blur_level` (percent), each set
-one undo step; `ValueError` for a value out of range. A `Camera`'s lifetime rule is the Artboard's. `doc.render_source` is what the
+one undo step; `ValueError` for a value out of range. EX-33: `motion_blur` (bool), `shutter` (degrees, 0 to 360), `samples` (2 to 64) and
+`phase` (-0.5 to 0.5 of the time the shutter is open), set in the same way; only renders and the Preview motion blur button show it. A `Camera`'s lifetime rule is the Artboard's. `doc.render_source` is what the
 document's render node draws to disk: a `Camera`, an `Artboard`, or `None` for Auto. `ScriptArtboard` is in `scriptmoduleinternal.h`
 because both files use it.
 
@@ -903,7 +904,7 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
 node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
 `step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do,
-and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
+and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); `motion_blur` (True or False) and `samples` replace what the camera says; the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
 **Image effects (2026-12-24, EX-27).** The picture goes from the render node through image nodes (`curvyGrade`, `curvyBloom`, `curvyFringe`, `curvyVignette`, `curvyGrain`, `curvyFlare`) to the

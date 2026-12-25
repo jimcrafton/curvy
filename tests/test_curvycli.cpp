@@ -120,7 +120,11 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
                                                        {"a.curvy", "--artboard", ""}, {"a.curvy", "--export", "a.svg", "--artboard", "Back"},
                                                        {"a.curvy", "--camera", ""}, {"a.curvy", "--export", "a.svg", "--camera", "Shot"},
                                                        {"a.curvy", "--camera", "Shot", "--artboard", "Back"},
-                                                       {"a.curvy", "--export", "a.svg", "--option", "precision"}};
+                                                       {"a.curvy", "--export", "a.svg", "--option", "precision"},
+                                                       {"a.curvy", "--samples", "1"}, {"a.curvy", "--samples", "65"}, {"a.curvy", "--samples", "few"},
+                                                       {"a.curvy", "--samples"}, {"a.curvy", "--samples", "4", "--no-motion-blur"},
+                                                       {"a.curvy", "--export", "a.svg", "--samples", "4"},
+                                                       {"a.curvy", "--export", "a.svg", "--no-motion-blur"}};
     for (const auto& args : bad) {
         curvy::CliOptions refused;
         error.clear();
@@ -224,6 +228,32 @@ TEST_F(CurvyCliTest, aNamedCameraIsRenderedInsteadOfTheRenderNodesSource) {
     EXPECT_EQ(width("near"), 16);
     EXPECT_EQ(run({file, "--camera", "Nope", "--range", "0"}), curvy::CliExit::nothingToRender);
     EXPECT_NE(err_.str().find("there is no camera named \"Nope\""), std::string::npos) << err_.str();
+}
+
+TEST_F(CurvyCliTest, motionBlurIsLeftOutOrDrawnWithOtherSamples) {
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef camera = document.addCamera(document.activeArtboard());
+    const std::string plain = saveAnimated(false);
+    curvy::CameraShutter shutter;
+    shutter.on = true;
+    shutter.angle = 360.0;
+    document.setCameraShutter(camera, shutter);
+    const std::string blurred = path("blurred.curvy");
+    ASSERT_TRUE(document.save(blurred));
+    const auto pixels = [&](const std::string& file, const std::string& name, const std::vector<std::string>& more) {
+        std::vector<std::string> args = {file, "--range", "1", "--quiet", "--out", path(name + ".$F4.exr")};
+        args.insert(args.end(), more.begin(), more.end());
+        EXPECT_EQ(run(args), curvy::CliExit::ok) << err_.str();
+        return jitnodes::ExrImage::read(path(frameName(name, 1))).toFloatImage().rgba;
+    };
+    const std::vector<float> off = pixels(plain, "plain", {});
+    const std::vector<float> eight = pixels(blurred, "eight", {});
+    const std::vector<float> two = pixels(blurred, "two", {"--samples", "2"});
+    EXPECT_NE(eight, off);
+    EXPECT_NE(two, off);
+    EXPECT_NE(two, eight);
+    EXPECT_EQ(pixels(blurred, "none", {"--no-motion-blur"}), off);
+    EXPECT_EQ(pixels(plain, "still", {"--samples", "2"}), off) << "it does not turn motion blur on";
 }
 
 TEST_F(CurvyCliTest, aNamedArtboardIsRenderedAndEachOneExported) {

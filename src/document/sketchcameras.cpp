@@ -203,6 +203,28 @@ namespace curvy {
         }
     }
 
+    void SketchDocument::setCameraShutter(const NodeRef& node, const CameraShutter& shutter, const std::string& description) {
+        requireUnlocked();
+        const CameraShutter now = camera(node).shutter;
+        if (!(shutter.angle >= 0.0 && shutter.angle <= 360.0)) {
+            throw std::runtime_error("a camera's shutter is an angle from 0 to 360 degrees");
+        }
+        if (shutter.samples < 2 || shutter.samples > 64) {
+            throw std::runtime_error("a camera's samples are 2 to 64");
+        }
+        if (!(shutter.phase >= -0.5 && shutter.phase <= 0.5)) {
+            throw std::runtime_error("a camera's phase is -0.5 to 0.5");
+        }
+        std::map<std::string, float> values;
+        setChanged(values, "motionBlur", now.on ? 1.0 : 0.0, shutter.on ? 1.0 : 0.0);
+        setChanged(values, "shutter", now.angle, shutter.angle);
+        setChanged(values, "samples", now.samples, shutter.samples);
+        setChanged(values, "phase", now.phase, shutter.phase);
+        if (!values.empty()) {
+            setGraphFloats(node, values, description);
+        }
+    }
+
     void SketchDocument::focusCameraAt(const NodeRef& node, double distance) {
         requireUnlocked();
         CameraFocus focus = camera(node).focus;

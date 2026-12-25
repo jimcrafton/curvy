@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/artboardscontroller.h"
 #include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/workspace/effectscontroller.h"
+#include "curvy/ui/workspace/motionblurcontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
 #include "curvy/ui/widgets/placeholder.h"
@@ -182,6 +183,7 @@ namespace curvy {
         artboards_ = nullptr;
         cameras_ = nullptr;
         effects_ = nullptr;
+        motionBlur_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
         activity_ = nullptr;
@@ -307,6 +309,7 @@ namespace curvy {
         listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
         cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
         effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
+        motionBlur_ = frame_.rootView().createOwned<MotionBlurController>(*context_, *commands_);
     }
 
     void WorkspaceController::focusSurface() {
@@ -334,6 +337,7 @@ namespace curvy {
             documentPanel_->refresh();
             cameras_->documentShown();
             effects_->documentShown();
+            motionBlur_->documentShown();
             if (swatches_) {
                 swatches_->tab().setDocumentOpen(true);   // New, Open and Setup change the palettes without telling the tab
             }
@@ -879,6 +883,7 @@ namespace curvy {
                 commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
                 commands_->menuEntry("tool.focus", "Focus tool"),
                 commands_->menuEntry("view.cameraEffects", "Effects in Camera view"),
+                commands_->menuEntry("view.previewMotionBlur", "Preview motion blur"),
                 commands_->menuEntry("camera.parallax", "Show parallax"),
                 commands_->menuEntry("camera.add", "New camera")};
     }
@@ -1081,6 +1086,7 @@ namespace curvy {
         artboards_->registerCommands();
         cameras_->registerCommands();
         effects_->registerCommands();
+        motionBlur_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };

@@ -13,7 +13,9 @@
 #include <newui/rootview.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
+#include <functional>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -524,4 +526,122 @@ TEST_F(LightToolTest, inCameraViewAPressElsewhereSelectsNothing) {
     const newui::Point sun = shownAt();
     click(newui::Point(sun.x + 60.0f, sun.y));
     EXPECT_TRUE(selection().items().empty());
+}
+
+namespace {
+
+    // EX-33: the circle moves 40 points a frame and is in the middle at frame 5.
+    class MotionBlurPreviewTest : public CameraToolTest {
+    protected:
+        void SetUp() override {
+            CameraToolTest::SetUp();
+            camera_ = addCamera();
+            selection().clear();
+            const NodeRef xform = selection().find(curvy::SelectionModel::Role::ObjectXform, layer_);
+            ASSERT_EQ(document().setGraphExpression(xform, "tx", "(frame - 5) * 40"), "");
+            document().setTime(5.0 / document().frameRate());
+            window().runCommand("camera.view");
+            ASSERT_TRUE(canvas().isCameraView());
+        }
+        void shutter(double angle) {
+            curvy::CameraShutter shutter;
+            shutter.on = true;
+            shutter.angle = angle;
+            document().setCameraShutter(camera_, shutter);
+        }
+        newui::Button& button() { return *dynamic_cast<newui::Button*>(frame_.rootView().findView("timelineMotionBlur")); }
+        curvy::TaskCenter& tasks() { return window().activity().tasks(); }
+        // Runs `start` in the run loop until no task is left.
+        void runTasks(const std::function<void()>& start) {
+            curvytest::settleRunLoop();
+            newui::RunLoop& loop = newui::RunLoop::current();
+            loop.post([this, &loop, &start]() {
+                start();
+                loop.postDelayed(std::chrono::milliseconds(10), [this, &loop]() {
+                    if (tasks().pending() > 0) {
+                        return false;
+                    }
+                    loop.quit();
+                    return true;
+                });
+            });
+            loop.run();
+        }
+        void preview() {
+            runTasks([this]() { window().runCommand("view.previewMotionBlur"); });
+        }
+        // Beside the circle in the middle of the picture, where it is only while the shutter is open.
+        std::uint32_t besideTheCircle() {
+            const BLRectI box = canvas().cameraViewBox();
+            const double scale = double(box.w) / 200.0;
+            return pixel(paintCanvas(), int(double(box.x) + 126.0 * scale), int(double(box.y) + 50.0 * scale));
+        }
+
+        NodeRef camera_;
+    };
+
+}
+
+TEST_F(MotionBlurPreviewTest, theCommandShowsTheFrameWithItUntilTheTimeOrTheDocumentChanges) {
+    shutter(180.0);
+    const std::uint32_t plain = besideTheCircle();
+    EXPECT_EQ(plain, 0xFFFFFFFFu);
+    const double time = document().time();
+    const std::size_t depth = undo().depth();
+    preview();
+    ASSERT_NE(canvas().exposure(), nullptr);
+    EXPECT_TRUE(button().isVisible());
+    EXPECT_TRUE(button().isChecked());
+    EXPECT_NE(besideTheCircle(), plain);
+    EXPECT_EQ(document().time(), time);
+    EXPECT_EQ(undo().depth(), depth);
+
+    document().setTime(6.0 / document().frameRate());
+    EXPECT_EQ(canvas().exposure(), nullptr);
+    EXPECT_FALSE(button().isChecked());
+    document().setTime(time);
+    EXPECT_EQ(besideTheCircle(), plain);
+
+    preview();
+    ASSERT_NE(canvas().exposure(), nullptr);
+    document().addCircle(layer_, 10.0f, 10.0f, 5.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    EXPECT_EQ(canvas().exposure(), nullptr);
+
+    preview();
+    window().runCommand("view.previewMotionBlur");
+    EXPECT_EQ(canvas().exposure(), nullptr) << "again: the plain picture";
+    preview();
+    window().runCommand("camera.view");
+    EXPECT_EQ(canvas().exposure(), nullptr);
+    EXPECT_FALSE(button().isEnabled());
+}
+
+TEST_F(MotionBlurPreviewTest, theEffectsWorkOnTheAveragedPicture) {
+    shutter(180.0);
+    const NodeRef grade = document().addImageEffect("curvyGrade");
+    document().setGraphParam(grade, "exposure", -1.0f);
+    preview();
+    ASSERT_NE(canvas().exposure(), nullptr);
+    const std::uint32_t graded = besideTheCircle();
+    window().runCommand("view.cameraEffects");
+    ASSERT_NE(canvas().exposure(), nullptr) << "a view setting";
+    const std::uint32_t without = besideTheCircle();
+    EXPECT_LT((graded >> 16) & 255u, (without >> 16) & 255u);
+    EXPECT_NE(without, 0xFFFFFFFFu);
+}
+
+TEST_F(MotionBlurPreviewTest, aPictureThatComesTooLateIsNotShown) {
+    shutter(180.0);
+    runTasks([this]() {
+        window().runCommand("view.previewMotionBlur");
+        EXPECT_EQ(tasks().pending(), 1u);
+        document().setTime(6.0 / document().frameRate());
+    });
+    EXPECT_EQ(canvas().exposure(), nullptr);
+}
+
+TEST_F(MotionBlurPreviewTest, withMotionBlurOffItSaysSo) {
+    window().runCommand("view.previewMotionBlur");
+    EXPECT_EQ(tasks().pending(), 0u);
+    EXPECT_NE(window().workspace().hintKeys().find("motion blur is off"), std::string::npos);
 }

@@ -93,6 +93,22 @@ namespace curvy {
         tagParam("bladeRotation", "quantity:angle");
         tagParam("blurLevel", "min:0");
         tagParam("blurLevel", "unit:1");
+        declareFloat("motionBlur", defaults.shutter.on ? 1.0f : 0.0f);
+        tagParam("motionBlur", "min:0");
+        tagParam("motionBlur", "max:1");
+        tagParam("motionBlur", "choices:Off,On");
+        declareFloat("shutter", float(defaults.shutter.angle));
+        tagParam("shutter", "quantity:angle");
+        tagParam("shutter", "min:0");
+        tagParam("shutter", "max:360");
+        declareFloat("samples", float(defaults.shutter.samples));
+        tagParam("samples", "min:2");
+        tagParam("samples", "max:64");
+        tagParam("samples", "unit:1");
+        declareFloat("phase", float(defaults.shutter.phase));
+        tagParam("phase", "min:-0.5");
+        tagParam("phase", "max:0.5");
+        tagParam("phase", "unit:0.01");
     }
 
     double CameraHaze::amountAt(double distance) const {
@@ -201,6 +217,10 @@ namespace curvy {
         camera.focus.blades = std::clamp(int(std::lround(value("blades"))), 0, 12);
         camera.focus.bladeRotation = value("bladeRotation");
         camera.focus.level = (std::max)(value("blurLevel"), 0.0);
+        camera.shutter.on = value("motionBlur") >= 0.5;
+        camera.shutter.angle = std::clamp(value("shutter"), 0.0, 360.0);
+        camera.shutter.samples = std::clamp(int(std::lround(value("samples"))), 2, 64);
+        camera.shutter.phase = std::clamp(value("phase"), -0.5, 0.5);
         return camera;
     }
 

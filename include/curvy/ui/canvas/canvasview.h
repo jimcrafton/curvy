@@ -112,6 +112,12 @@ namespace curvy {
         // Camera view draws such a picture at half size.
         void setEffectsDraft(bool draft);
         bool effectsDraft() const { return effectsDraft_; }
+        // A picture of the camera with motion blur, which Camera view shows (with the effects, when they are shown) in place of the one it
+        // draws, until it is taken away with null. `isolated` is the uid it was drawn with: while another is isolated it does not show.
+        // @reflect ignore=true
+        void setExposure(const jitnodes::ImageHandle& picture, std::uint32_t isolated = 0);
+        // @reflect ignore=true
+        const jitnodes::ImageHandle& exposure() const { return exposure_; }
         bool cameraViewAsked() const { return cameraView_; }
         bool isCameraView() const { return cameraView_ && document_ != nullptr && document_->activeCamera().valid(); }
         // Where the picture goes, in whole view pixels.
@@ -172,6 +178,8 @@ namespace curvy {
         ViewChangedDelegate onCameraViewChanged;
         // Fired when the effects are shown or hidden in Camera view.
         ViewChangedDelegate onEffectsShownChanged;
+        // Fired when Camera view shows a picture with motion blur, or no longer does.
+        ViewChangedDelegate onExposureChanged;
         // Fired when the parallax is asked for or turned off.
         ViewChangedDelegate onParallaxChanged;
 
@@ -247,6 +255,8 @@ namespace curvy {
         bool cameraView_ = false;
         bool effectsShown_ = true;
         bool effectsDraft_ = false;
+        jitnodes::ImageHandle exposure_;
+        std::uint32_t exposureIsolated_ = 0;
         CameraPicture cameraPicture_;
         bool parallax_ = false;
         // The last shownArtwork() of the parallax and what it was made from.

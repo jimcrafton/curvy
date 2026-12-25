@@ -109,6 +109,7 @@ add_library(curvy_core STATIC
     src/document/depthplanes.cpp
     src/document/camerapicture.cpp
     src/document/planecompositor.cpp
+    src/document/motionblur.cpp
     src/document/effectnodes.cpp
     src/document/flarenode.cpp
     src/document/lightnode.cpp
@@ -154,6 +155,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/artboardscontroller.cpp
     src/ui/workspace/camerascontroller.cpp
     src/ui/workspace/effectscontroller.cpp
+    src/ui/workspace/motionblurcontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp
     src/ui/workspace/topbarmiddle.cpp

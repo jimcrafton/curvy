@@ -4,7 +4,8 @@ r"""GUI check of cameras (docs/artboards-plan.md, EX-25), with the real keyboard
 
 The View ring adds a camera, 0 and the ring switch Camera view and Esc leaves it, and a drag of the frame's edge pans a keyed camera.
 The camera's haze and a layer's brightness, set in the Node panel, show in Camera view (docs/image-effects-plan.md, EX-30), and so do its
-aperture and the layer clicked with the Focus tool (EX-31).
+aperture and the layer clicked with the Focus tool (EX-31). The timeline bar's Preview motion blur button draws a frame with the camera's
+motion blur, switched on in the Node panel, until the time moves (EX-33).
 """
 import os
 import sys
@@ -260,6 +261,73 @@ class Focus(NodePanelCamera):
         self.app.click_at(self.middle())
         self.app.wait_idle()
         self.assertEqual("[1000.0, 2000.0]", self.read("[k[1] for k in doc.keys(c.node, 'focus')]"))
+
+
+class MotionBlur(NodePanelCamera):
+    """docs/image-effects-plan.md, EX-33: a pan of 100 points a frame, the circle (50 to 250 across) in the middle at frame 5."""
+
+    def setUp(self):
+        super().setUp()
+        self.run_line("doc.set_expression(c.node, 'x', '150 + (frame - 5) * 100')")
+        self.run_line("curvy.commands.run('view.timeline')")
+        self.app.wait_until(lambda: self.app.find("timelineMotionBlur").visible, "the Preview motion blur button")
+        self.type_frame(5)
+
+    def type_frame(self, frame):
+        field = self.app.find("timelineFrame")
+        self.app.click_at((field.x + field.w - 4, field.y + field.h // 2))
+        self.app.key("ctrl+a")
+        self.app.type(str(frame))
+        self.app.key("enter")
+        self.app.wait_until(lambda: self.app.prop("timelineFrame", "text") == str(frame), "frame %d" % frame)
+
+    def beside(self):
+        """5 points right of the circle: white, and grey for part of the time the shutter is open."""
+        canvas = self.app.find("canvas")
+        side = min(canvas.w, canvas.h) - 2 * VIEW_MARGIN
+        return (int(canvas.x + canvas.w / 2.0 + 105 * side / 300.0), int(canvas.y + canvas.h / 2.0))
+
+    def smeared(self):
+        level = self.app.screenshot().pixel(*self.beside())[0]
+        return 150 < level < 250
+
+    def shown(self):
+        return bool(self.app.prop("timelineMotionBlur", "checked"))
+
+    def test_the_preview_button_shows_it_until_the_time_is_scrubbed(self):
+        button, window = self.app.find("timelineMotionBlur"), self.app.find("timelineBar")
+        self.assertLessEqual(button.x + button.w, window.x + window.w, "the button fits the bar")
+        self.expect_pixel(self.beside(), WHITE, "the plain picture")
+        self.app.click("timelineMotionBlur")
+        self.expect_hint("The camera's motion blur is off")
+        self.assertFalse(self.shown())
+
+        row = self.show("c.node", "motionBlur")
+        self.app.click("nodeChoice%d" % row)
+        self.app.key("down")
+        self.app.key("enter")
+        self.app.wait_idle()
+        self.assertEqual("(True, 180.0, 8, 0.0)", self.read("(c.motion_blur, c.shutter, c.samples, c.phase)"))
+        self.expect_pixel(self.beside(), WHITE, "not drawn before it is asked for")
+        self.app.click("timelineMotionBlur")
+        self.app.wait_until(self.smeared, "the smeared edge")
+        self.expect_hint("The frame with motion blur")
+        self.assertTrue(self.shown())
+        self.assertEqual("5", self.app.prop("timelineFrame", "text"))
+
+        ruler = self.app.find("timelineRuler")
+        middle = ruler.y + ruler.h // 2
+        self.app.drag((ruler.x + ruler.w // 4, middle), (ruler.x + ruler.w // 2, middle), steps=12)
+        self.app.wait_until(lambda: not self.shown(), "the plain picture while scrubbing")
+        self.type_frame(5)
+        self.expect_pixel(self.beside(), WHITE, "the plain picture again")
+
+        self.app.click("timelineMotionBlur")
+        self.app.wait_until(self.smeared, "the smeared edge again")
+        self.undo()
+        self.assertEqual("False", self.read("c.motion_blur"))
+        self.expect_pixel(self.beside(), WHITE, "an edit ends it too")
+        self.assertFalse(self.shown())
 
 
 if __name__ == "__main__":

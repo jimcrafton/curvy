@@ -60,6 +60,7 @@ namespace curvy {
     class ArtboardsController;
     class CamerasController;
     class EffectsController;
+    class MotionBlurController;
     class TopBarMiddleController;
     class RecentDocumentsController;
     class AutosaveController;
@@ -528,6 +529,7 @@ namespace curvy {
         ArtboardsController* artboards_ = nullptr;
         CamerasController* cameras_ = nullptr;
         EffectsController* effects_ = nullptr;
+        MotionBlurController* motionBlur_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;

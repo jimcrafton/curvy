@@ -476,6 +476,20 @@
                 type: "ThemedButtonStyle",
                 font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
               }
+            },
+            {
+              type: "Button",
+              text: "Preview motion blur",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 1483, y: 4 },
+                size: { type: "Size", width: 140, height: 26 }
+              },
+              name: "timelineMotionBlur",
+              style: {
+                type: "ThemedButtonStyle",
+                font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+              }
             }
           ]
         },

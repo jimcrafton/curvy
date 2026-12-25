@@ -201,7 +201,8 @@ namespace curvy {
                      "output_node, or a new one wired from the render node writing `path` ($F4 is the frame) over the frame range, as one undo step.")
                 .def("render_output", [](const ScriptDocument& d, const py::object& node, std::optional<std::string> path,
                                          std::optional<long long> start, std::optional<long long> end, std::optional<long long> step,
-                                         std::optional<std::string> artboard, std::optional<std::string> camera) {
+                                         std::optional<std::string> artboard, std::optional<std::string> camera,
+                                         std::optional<bool> motionBlur, std::optional<int> samples) {
                          SketchDocument& doc = d.get();
                          const NodeRef output = node.is_none() ? doc.outputNode() : refOf(doc, node);
                          if (!output.valid()) {
@@ -217,6 +218,8 @@ namespace curvy {
                          overrides.step = step;
                          overrides.artboard = std::move(artboard);
                          overrides.camera = std::move(camera);
+                         overrides.motionBlur = motionBlur;
+                         overrides.samples = samples;
                          RenderJob job(doc, output.id, overrides);
                          std::vector<std::string> written;
                          {
@@ -226,10 +229,11 @@ namespace curvy {
                          return written;
                      }, py::arg("node") = py::none(), py::kw_only(), py::arg("path") = py::none(), py::arg("start") = py::none(),
                      py::arg("end") = py::none(), py::arg("step") = py::none(), py::arg("artboard") = py::none(),
-                     py::arg("camera") = py::none(),
+                     py::arg("camera") = py::none(), py::arg("motion_blur") = py::none(), py::arg("samples") = py::none(),
                      "Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the "
                      "document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this "
-                     "render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source. Blocks until done. Not an undo step.")
+                     "render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source; "
+                     "motion_blur (True or False) and samples (2 to 64) replace what the camera says. Blocks until done. Not an undo step.")
 
                 .def("keys", [](const ScriptDocument& d, const py::object& node, const std::string& param, const py::object& layer) {
                          SketchDocument& doc = d.get();
