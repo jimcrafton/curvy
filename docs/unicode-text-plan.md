@@ -1,6 +1,6 @@
 # Unicode text plan (TX-05 to TX-09)
 
-Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05, TX-07 and TX-10 built 2026-12-25, TX-06 2026-12-26**, next TX-08. Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
+Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05, TX-07 and TX-10 built 2026-12-25, TX-06 and TX-08 2026-12-26**, next TX-09 (later, with the Text node). Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
 working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Most of the work is in
 **newui** (commit and push newui first, then curvy's submodule pointer).
 
@@ -160,6 +160,21 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
 - Emoji: colour emoji (Segoe UI Emoji's COLR layers) are not drawn by Blend2D; they draw as their outline in the text colour (decision 4).
 - Tests: a label with Latin, Greek, CJK and Arabic measures and draws each run in a face that has its glyphs (no notdef glyph drawn);
   a missing character with no font at all draws one box.
+
+**As built (2026-12-26).**
+
+- newui `font.h`: `fillText`, `textWidth`, `addTextOutlines` and `fontRuns` take a font and a UTF-8 string and use another font for what the
+  font lacks. `Font::measureText` measures with them. Text the font has goes straight to Blend2D, as before.
+- **Draw text with `newui::fillText` and measure it with `newui::textWidth` or `Font::measureText`, never `BLContext::fill_utf8_text` or a
+  `BLGlyphBuffer` of your own**: those draw boxes. newui's controls and all of curvy's own drawing do.
+- `src/fontfallback.cpp` has the shared part: it works by whole clusters (an accent or an emoji sequence stays with its base), keeps a word
+  in one font while that font has the next character, and caches the font found for each cluster. The system is asked in
+  `src/win32/fontfallback_win32.cpp` (DirectWrite, with the user's locale, which picks between Chinese and Japanese shapes),
+  `src/linux/fontfallback_linux.cpp` (fontconfig) and `src/apple/fontfallback_apple.cpp` (Core Text).
+- Emoji draw as outlines on Windows, in colour on Linux; on macOS they draw as boxes in Blend2D text.
+- The text editor (`TextControl`) does its own fallback, as before.
+- Tests: newui `unittests/test_fontfallback.cpp`; GUI `tests/gui/test_curvy_unicode.py` (names in Chinese, Japanese and Korean are not
+  boxes) and `tests/gui/test_curvy_inputmethod.py` (typing with a real input method; skipped for a language that is not installed).
 
 ### TX-09 Right-to-left and shaping check (later, decision 5)
 

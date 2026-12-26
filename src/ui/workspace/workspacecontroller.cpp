@@ -1418,7 +1418,7 @@ namespace curvy {
         const Rect client = canvas_->getClientBounds();
         const std::string text = "Tap Space to start";
         ctx.set_fill_style(rgb(Theme::current().textMuted));
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(client.width() - font.measureText(text).width) * 0.5, double(client.height()) * 0.5)), *blFont, text.c_str(), text.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(double(client.width() - font.measureText(text).width) * 0.5, double(client.height()) * 0.5)), *blFont, text);
     }
 
 }

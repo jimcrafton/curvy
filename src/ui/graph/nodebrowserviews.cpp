@@ -22,7 +22,7 @@ namespace curvy {
                 return;
             }
             ctx.set_fill_style(color);
-            ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, baseline)), *bl, s.c_str(), s.size());
+            newui::fillText(ctx, pixelSnappedText(ctx, BLPoint(x, baseline)), *bl, s);
         }
 
         double width(const Font& font, const std::string& s) { return s.empty() ? 0.0 : double(font.measureText(s).width); }

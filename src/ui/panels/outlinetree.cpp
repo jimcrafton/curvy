@@ -206,15 +206,6 @@ namespace curvy {
             }
         };
 
-        double textWidth(const BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return metrics.advance.x;
-        }
-
         double baselineFor(const BLFont& font, double centerY) {
             const BLFontMetrics& metrics = font.metrics();
             return centerY - (metrics.ascent + metrics.descent) * 0.5 + metrics.ascent;
@@ -406,7 +397,7 @@ namespace curvy {
                 const double x = right - textWidth(*base, row->summary);
                 ctx.save();
                 ctx.set_fill_style(UIColorManager::colorFor(UIColorRole::MutedText).toBLRgba32());
-                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, row->summary.c_str(), row->summary.size());
+                newui::fillText(ctx, pixelSnappedText(ctx, BLPoint(x, baselineFor(*base, centerY))), *base, row->summary);
                 ctx.restore();
                 right = x - 6.0;
             }

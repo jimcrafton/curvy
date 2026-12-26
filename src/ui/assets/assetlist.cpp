@@ -16,15 +16,6 @@ namespace curvy {
         constexpr double kChipPadding = 7.0;
         constexpr double kChipHeight = 16.0;
 
-        double textWidth(const BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return metrics.advance.x;
-        }
-
         // Baseline that centres the font's line on `centerY`.
         double baselineFor(const BLFont& font, double centerY) {
             const BLFontMetrics& metrics = font.metrics();
@@ -33,7 +24,7 @@ namespace curvy {
 
         void drawText(BLContext& ctx, const BLFont& font, double x, double centerY, const std::string& text, BLRgba32 color) {
             ctx.set_fill_style(color);
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text);
         }
     }
 
@@ -82,13 +73,13 @@ namespace curvy {
         const BLRgba32 kChipFill = roleColor(newui::UIColorRole::TitleBackground);
         const BLRgba32 kChipBorder = roleColor(newui::UIColorRole::ControlBorder);
         const std::string version = "v" + std::to_string(row->version);
-        right -= textWidth(*base, version);
+        right -= newui::textWidth(*base, version);
         drawText(ctx, *base, right, centerY, version, isSelected() ? textColor : kMuted);   // grey would not read on the selection colour
         right -= 10.0;
         for (std::size_t b = row->badges.size(); b-- > 0;) {
             const std::string& badge = row->badges[b];
             const bool warn = badge.rfind("Outdated", 0) == 0;
-            const double width = textWidth(badgeFont, badge) + 2.0 * kChipPadding;
+            const double width = newui::textWidth(badgeFont, badge) + 2.0 * kChipPadding;
             right -= width;
             const BLRoundRect chip(right, centerY - kChipHeight * 0.5, width, kChipHeight, kChipHeight * 0.5);
             ctx.set_fill_style(kChipFill);

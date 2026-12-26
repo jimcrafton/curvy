@@ -46,24 +46,15 @@ namespace curvy {
             return image;
         }
 
-        float textWidth(BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return float(metrics.advance.x);
-        }
-
         // `text` centred on centerX with its baseline at y.
         void centredText(BLContext& ctx, const Font& font, float centerX, float y, const std::string& text, std::uint32_t color) {
             BLFont* blFont = font.blFont();
             if (blFont == nullptr || !blFont->is_valid() || text.empty()) {
                 return;
             }
-            const float width = textWidth(*blFont, text);
+            const float width = float(newui::textWidth(*blFont, text));
             ctx.set_fill_style(rgb(color));
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(centerX - width / 2.0f), double(y))), *blFont, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(double(centerX - width / 2.0f), double(y))), *blFont, text);
         }
 
         void paintTile(BLContext& ctx, const Rect& frame, float corner, const RecentDocumentEntry& entry, bool hovered) {

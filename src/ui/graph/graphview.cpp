@@ -949,10 +949,10 @@ namespace curvy {
         ctx.clip_to_rect(BLRect(topLeft.x + 10.0 * zoom_, topLeft.y, w - 20.0 * zoom_, h));
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.textPrimary, alpha)));
         const std::string title = objectLabel(node);
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + 14.0 * zoom_)), *blFont, title.c_str(), title.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + 14.0 * zoom_)), *blFont, title);
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.textMuted, alpha)));
         const std::string kind = node.typeName() + (node.frozen() ? " (frozen)" : "");
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + h - 8.0 * zoom_)), *blSmall, kind.c_str(), kind.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(topLeft.x + 12.0 * zoom_, topLeft.y + h - 8.0 * zoom_)), *blSmall, kind);
         ctx.restore();
     }
 
@@ -1038,7 +1038,7 @@ namespace curvy {
         if (BLFont* blFont = font.blFont(); blFont != nullptr && all.empty() && blFont->is_valid()) {
             const std::string text = "(empty)";
             ctx.set_fill_style(BLRgba32(Theme::argb(theme.textMuted)));
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(client.left()) + 8.0, double(client.top()) + 14.0)), *blFont, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(double(client.left()) + 8.0, double(client.top()) + 14.0)), *blFont, text);
         }
         // The preview and the minimap are painted after this (they are children), so their shadows go down now.
         for (const char* overlay : {"graphPreview", "graphMiniMap"}) {

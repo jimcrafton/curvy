@@ -93,7 +93,7 @@ namespace curvy::cameraframe {
         const BLFont* blFont = font.blFont();
         if (blFont != nullptr && blFont->is_valid()) {
             const BLPoint at(0.0, -5.0 - frame.lift);
-            ctx.fill_utf8_text(frame.angle == 0.0 ? newui::pixelSnappedText(ctx, at) : at, *blFont, frame.name.c_str(), frame.name.size());
+            newui::fillText(ctx, frame.angle == 0.0 ? newui::pixelSnappedText(ctx, at) : at, *blFont, frame.name);
         }
         ctx.restore();
     }

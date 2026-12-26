@@ -24,18 +24,9 @@ namespace curvy {
             return centerY - (metrics.ascent + metrics.descent) * 0.5 + metrics.ascent;
         }
 
-        double textWidth(const BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return metrics.advance.x;
-        }
-
         void drawText(BLContext& ctx, const BLFont& font, double x, double centerY, const std::string& text, BLRgba32 fill) {
             ctx.set_fill_style(fill);
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(x, baselineFor(font, centerY))), font, text);
         }
 
         BLPath diamond(double cx, double cy, double half) {

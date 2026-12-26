@@ -54,20 +54,15 @@ namespace curvy {
             return;
         }
 
-        BLGlyphBuffer glyphs;
-        glyphs.set_utf8_text(text.c_str(), text.size());
-        blFont->shape(glyphs);
-        BLTextMetrics metrics;
-        blFont->get_text_metrics(glyphs, metrics);
         const BLFontMetrics& fontMetrics = blFont->metrics();
-        double textW = metrics.advance.x;
+        double textW = newui::textWidth(*blFont, text);
         double textH = fontMetrics.ascent + fontMetrics.descent;
 
         ctx.save();
         ctx.set_fill_style(BLRgba32(0x99000000u));
         ctx.fill_round_rect(BLRoundRect(centerX - textW * 0.5 - 5.0, centerY - textH * 0.5 - 1.0, textW + 10.0, textH + 2.0, 2.0));
         ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(centerX - textW * 0.5, centerY - textH * 0.5 + fontMetrics.ascent)), *blFont, text.c_str(), text.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(centerX - textW * 0.5, centerY - textH * 0.5 + fontMetrics.ascent)), *blFont, text);
         ctx.restore();
     }
 

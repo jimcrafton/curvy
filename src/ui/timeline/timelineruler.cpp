@@ -15,15 +15,6 @@ namespace curvy {
     using namespace newui;
 
     namespace {
-        double textWidth(const BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return metrics.advance.x;
-        }
-
         BLRgba32 colour(std::uint32_t rgb, std::uint32_t alpha = 255) { return BLRgba32(Theme::argb(rgb, alpha)); }
     }
 
@@ -107,7 +98,7 @@ namespace curvy {
             ctx.fill_rect(BLRect(x - 0.5, bottom - tall, 1.0, tall));
             if (labelled && base != nullptr && base->is_valid()) {
                 const std::string text = std::to_string(frame);
-                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + 3.0, top + 4.0 + base->metrics().ascent)), *base, text.c_str(), text.size());
+                newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(x + 3.0, top + 4.0 + base->metrics().ascent)), *base, text);
             }
         }
         ctx.set_fill_style(colour(theme.border));
@@ -127,7 +118,7 @@ namespace curvy {
             const BLRoundRect flag(playX - width * 0.5, top + 5.0, width, flagHeight, 3.0);
             ctx.fill_round_rect(flag);
             ctx.set_fill_style(colour(theme.onAccent));
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(flag.x + 4.0, flag.y + 1.0 + base->metrics().ascent)), *base, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(flag.x + 4.0, flag.y + 1.0 + base->metrics().ascent)), *base, text);
         }
         ctx.restore();
     }

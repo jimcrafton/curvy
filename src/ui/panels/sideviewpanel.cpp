@@ -410,7 +410,7 @@ namespace curvy {
                 const std::string text = "Haze";
                 const double x = (std::min)(start + 4.0, right - double(font.measureText(text).width));
                 ctx.set_fill_style(colour(theme.textMuted));
-                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, floor - 3.0)), *face, text.c_str(), text.size());
+                newui::fillText(ctx, pixelSnappedText(ctx, BLPoint(x, floor - 3.0)), *face, text);
             }
         }
 
@@ -427,7 +427,7 @@ namespace curvy {
                 const std::string text = "Focus";
                 const double x = (std::min)(at + 4.0, right - double(font.measureText(text).width));
                 ctx.set_fill_style(colour(theme.textMuted));
-                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, box.y + 10.0)), *face, text.c_str(), text.size());
+                newui::fillText(ctx, pixelSnappedText(ctx, BLPoint(x, box.y + 10.0)), *face, text);
             }
         }
 
@@ -470,7 +470,7 @@ namespace curvy {
                 const double width = double(font.measureText(name).width);
                 const double x = (std::max)(box.x, (std::min)(across(planes[*last].total) - width * 0.5, box.x + box.w - width));
                 ctx.set_fill_style(colour(theme.textPrimary));
-                ctx.fill_utf8_text(pixelSnappedText(ctx, BLPoint(x, box.y - 10.0)), *face, name.c_str(), name.size());
+                newui::fillText(ctx, pixelSnappedText(ctx, BLPoint(x, box.y - 10.0)), *face, name);
             }
         }
 

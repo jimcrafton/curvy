@@ -39,15 +39,6 @@ namespace curvy {
             return end != nullptr && *end == '\0';
         }
 
-        double textWidth(const BLFont& font, const std::string& text) {
-            BLGlyphBuffer glyphs;
-            glyphs.set_utf8_text(text.c_str(), text.size());
-            font.shape(glyphs);
-            BLTextMetrics metrics;
-            font.get_text_metrics(glyphs, metrics);
-            return metrics.advance.x;
-        }
-
         double baselineFor(const BLFont& font, double centerY) {
             const BLFontMetrics& metrics = font.metrics();
             return centerY - (metrics.ascent + metrics.descent) * 0.5 + metrics.ascent;
@@ -101,12 +92,12 @@ namespace curvy {
         }
         const BLRgba32 textColor = newui::UIColorManager::colorFor(isSelected() ? newui::UIColorRole::HighlightText : newui::UIColorRole::ControlText).toBLRgba32();
         const std::string count = std::to_string(row->count);
-        const double countLeft = bounds.left() + bounds.size().width - 8.0 - textWidth(*base, count);
+        const double countLeft = bounds.left() + bounds.size().width - 8.0 - newui::textWidth(*base, count);
         ctx.set_fill_style(isSelected() ? textColor : newui::UIColorManager::colorFor(newui::UIColorRole::MutedText).toBLRgba32());
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(countLeft, baselineFor(*base, centerY))), *base, count.c_str(), count.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(countLeft, baselineFor(*base, centerY))), *base, count);
         ctx.clip_to_rect(BLRect(textLeft, bounds.top(), (std::max)(countLeft - 6.0 - textLeft, 0.0), bounds.size().height));
         ctx.set_fill_style(textColor);
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(textLeft, baselineFor(*base, centerY))), *base, row->text.c_str(), row->text.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(textLeft, baselineFor(*base, centerY))), *base, row->text);
         ctx.restore();
     }
 

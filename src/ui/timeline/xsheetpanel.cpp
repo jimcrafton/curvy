@@ -26,7 +26,7 @@ namespace curvy {
             const BLFontMetrics& metrics = font.metrics();
             const double baseline = centerY - (metrics.ascent + metrics.descent) * 0.5 + metrics.ascent;
             ctx.set_fill_style(fill);
-            ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x, baseline)), font, text.c_str(), text.size());
+            newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(x, baseline)), font, text);
         }
 
         std::string numberText(float value) {

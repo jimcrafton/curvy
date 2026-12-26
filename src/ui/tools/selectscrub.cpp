@@ -94,7 +94,7 @@ namespace curvy {
         void text(BLContext& ctx, const Font& font, float x, float y, const std::string& value) {
             BLFont* blFont = font.blFont();
             if (blFont != nullptr && blFont->is_valid()) {
-                ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(double(x), double(y))), *blFont, value.c_str(), value.size());
+                newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(double(x), double(y))), *blFont, value);
             }
         }
 

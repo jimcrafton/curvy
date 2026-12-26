@@ -96,6 +96,26 @@ class Names(UnicodeCase):
         self.assertEqual([ZHE + OMEGA, ZHONG], [self.read_text("b.label"), self.read_text("a.label")])
         self.assertEqual("True", self.read("a.name != b.name and a.name.isidentifier() and b.name.isidentifier()"))
 
+    def row_picture(self, name):
+        """The pixels of the first Outline row's name with the layer called `name`."""
+        self.run_line("a.label = " + ascii(name))
+        self.focus_pasteboard()
+        self.app.wait_idle()
+        tree = self.app.find("outlineTree")
+        shot = self.app.screenshot()
+        return [shot.pixel(x, y) for y in range(int(tree.y) + 3, int(tree.y) + ROW - 3) for x in range(int(tree.x) + 20, int(tree.x) + 90)]
+
+    def test_characters_the_ui_font_lacks_are_drawn_and_not_as_boxes(self):
+        self.open_document()
+        self.run_line("a = doc.add_layer('A')")
+        self.app.wait_until(lambda: self.app.find("outlineTree").h > ROW * 2, "the Outline's tree")
+        self.app.wait_idle()
+        # Boxes for characters no font has all look the same.
+        for first, second in (("\u65e5\u672c", "\u4e2d\u6587"), ("\u3072\u3089", "\u30ab\u30bf"), ("\ud55c", "\uae00")):
+            picture = self.row_picture(first)
+            self.assertEqual(picture, self.row_picture(first), "the same name is drawn the same")
+            self.assertNotEqual(picture, self.row_picture(second), ascii(first) + " and " + ascii(second) + " look the same")
+
     def test_every_window_of_the_app_is_a_unicode_window(self):
         self.open_document()
         user = ctypes.windll.user32

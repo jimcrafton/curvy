@@ -219,7 +219,7 @@ namespace curvy::boxhandles {
         ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().dimension, 0xE6)));
         ctx.fill_round_rect(BLRoundRect(x, y, width, kHeight, 4.0));
         ctx.set_fill_style(BLRgba32(Theme::argb(Theme::current().onAccent)));
-        ctx.fill_utf8_text(newui::pixelSnappedText(ctx, BLPoint(x + kPad, y + 13.0)), *blFont, text.c_str(), text.size());
+        newui::fillText(ctx, newui::pixelSnappedText(ctx, BLPoint(x + kPad, y + 13.0)), *blFont, text);
     }
 
 }
