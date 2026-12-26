@@ -1,6 +1,6 @@
 # Unicode text plan (TX-05 to TX-09)
 
-Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05 and TX-07 built 2026-12-25**, next TX-06. Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
+Status: **decided 2026-12-25** (section 6, all as recommended); **TX-05, TX-07 and TX-10 built 2026-12-25, TX-06 2026-12-26**, next TX-08. Written against curvy `v2` at `d1bc7d0`, newui `20eebf9`. A
 working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Most of the work is in
 **newui** (commit and push newui first, then curvy's submodule pointer).
 
@@ -102,6 +102,21 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
 - Test: by hand with the Microsoft Pinyin and Japanese input methods (a test can check the rectangles passed to IMM32 but not the
   input method itself); the result arrives as `WM_CHAR` and goes through TX-05.
 
+**As built (2026-12-26).** Decision 2 changed: what is composed is drawn inside the field (the owner, 2026-12-26), because the merge with
+`cpptools` brought `TextComposition` (`src/textcomposition.h`), which macOS and Linux already use.
+
+- `src/win32/textinput_win32.{h,cpp}`: `Win32TextInput`, one per `RootView` window, gets each message first. `WM_IME_COMPOSITION` goes into the
+  focused text control, underlined, the clause being converted thicker; a whole composition is one undo step. What is chosen is typed
+  as key presses, so length limits and events work as for typing. There is no `WM_CHAR` for it.
+- The candidate list goes to the caret: `ImmSetCompositionWindow`, `ImmSetCandidateWindow` (beside the line, not over it) and the answer to
+  `IMR_QUERYCHARPOSITION`. No `View::textInputRect()` and no composition font were needed.
+- A click, or the focus moving, keeps what is composed as typed text and cancels it in the input method.
+- The input method is on only while an editable `TextField` or `TextControl` has the focus. Elsewhere (a canvas, a password, a read-only
+  text) it is off, so curvy's single-letter shortcuts work with a Chinese or Japanese keyboard selected. A view of an app's own that
+  takes text through `onKeyPress` gets no input method, as on Linux.
+- With several cursors, only the main one shows what is composed.
+- Tests: `unittests/test_textinput_win32.cpp`, without an input method. Reading the text from a real one is checked by hand only.
+
 ### TX-07 UTF-8 code page and file names (curvy and newui)
 
 - The application manifest gets `<activeCodePage>UTF-8</activeCodePage>` (curvy.exe, curvyCli.exe, newui's demos and test runners).
@@ -164,6 +179,7 @@ file names work; TX-06 makes Chinese and Japanese pleasant; TX-08 makes every ch
    Recommended: yes, both.
 2. **Input methods in their own window at the caret (IMM32) rather than drawing the composition inline** in the field (TSF or IMM32
    `GCS_COMPSTR` drawn by newui). Inline is nicer and a lot more work; it can come later. Recommended: own window at the caret.
+   **Changed 2026-12-26: inline**, as on macOS and Linux (TX-06, As built).
 3. **Caret and deletion by clusters** (DirectWrite), with Backspace taking one code point of a combining sequence (as Windows' own edit
    controls do) and the whole of an emoji sequence. Recommended: yes.
 4. **Colour emoji drawn as outlines** in the text colour for now; Blend2D draws no colour fonts. Recommended: outlines.

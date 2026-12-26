@@ -461,6 +461,7 @@ Subscriptions go through `connect()`. No weak references: a reference that could
 
 newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
 key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).
+Input methods compose inside the focused text field, and are off while anything else has the focus, so the canvas keeps its letter shortcuts.
 
 File names are UTF-8 too: `3rdparty/newui/cmake/utf8CodePage.manifest`, given to every executable that links newui, makes UTF-8 the process
 code page, so `fopen`, the streams, `std::filesystem::path(std::string)`, `.string()` and `argv` take and give UTF-8.
