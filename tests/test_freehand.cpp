@@ -213,7 +213,7 @@ TEST_F(FreehandToolTest, aPenStrokeIsTakenStraightFromThePointerMessages) {
     const newui::Point stray = pen(560.0, 700.0, true).position;
     for (const BLPoint& p : line(102.0, 101.0, 400.0, 300.0, 40)) {
         EXPECT_TRUE(root.penMessage(WM_POINTERUPDATE, pen(p.x, p.y, true)));
-        ::SendMessageW(root.windowHandle(), WM_MOUSEMOVE, 0, MAKELPARAM(int(stray.x), int(stray.y)));
+        ::SendMessageW(newui::win32::toHWND(root.windowHandle()), WM_MOUSEMOVE, 0, MAKELPARAM(int(stray.x), int(stray.y)));
     }
     EXPECT_TRUE(root.penMessage(WM_POINTERUP, pen(400.0, 300.0, false)));
     EXPECT_FALSE(window().tools().current()->busy());

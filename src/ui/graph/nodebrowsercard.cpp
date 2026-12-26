@@ -87,7 +87,7 @@ namespace curvy {
             return SyncReturn(handleKey(vk, mask) ? SyncReturn::Handled : SyncReturn::Ignored);
         });
         connect(searchField_->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
-            setSearch(wideToUtf8(searchField_->text()));
+            setSearch(utf16ToUtf8(searchField_->text()));
             return SyncReturn::Ignored;
         });
         connect(searchField_->onReturnPressed, [this](TextField&) {
@@ -248,8 +248,8 @@ namespace curvy {
         recent_->setChips(std::move(chips));
         category_ = category;
         search_ = text;
-        searchField_->setText(utf8ToWide(text));
-        searchField_->caret().setPosition(newui::text::TextPosition(utf8ToWide(text).size()));
+        searchField_->setText(utf8ToUtf16(text));
+        searchField_->caret().setPosition(newui::text::TextPosition(utf8ToUtf16(text).size()));
         if (!text.empty()) {
             searchField_->selectAll();
         }
@@ -328,9 +328,9 @@ namespace curvy {
             return;
         }
         search_ = text;
-        if (wideToUtf8(searchField_->text()) != text) {
-            searchField_->setText(utf8ToWide(text));
-            searchField_->caret().setPosition(newui::text::TextPosition(utf8ToWide(text).size()));
+        if (utf16ToUtf8(searchField_->text()) != text) {
+            searchField_->setText(utf8ToUtf16(text));
+            searchField_->caret().setPosition(newui::text::TextPosition(utf8ToUtf16(text).size()));
         }
         refresh(std::string());
     }

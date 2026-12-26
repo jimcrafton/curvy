@@ -85,7 +85,7 @@ namespace curvy {
         hex_->setTextRole("ControlText");
         addChild(hex_);
         hex_->onReturnPressed += [this](TextField&) {
-            setHex(wideToUtf8(hex_->text()));
+            setHex(utf16ToUtf8(hex_->text()));
             return SyncReturn::Handled;
         };
 
@@ -291,7 +291,7 @@ namespace curvy {
     }
 
     void ColorPickerCard::refreshHex() {
-        hex_->setText(utf8ToWide(hexText()));
+        hex_->setText(utf8ToUtf16(hexText()));
     }
 
     void ColorPickerCard::refreshAll() {

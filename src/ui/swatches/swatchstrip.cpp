@@ -354,7 +354,7 @@ namespace curvy {
         barCancel_->setText("Cancel");
         bar_->addChild(barCancel_);
         barOk_->onClick += [this](Control&) {
-            answer(true, wideToUtf8(barField_->text()));
+            answer(true, utf16ToUtf8(barField_->text()));
             return SyncReturn::Handled;
         };
         barCancel_->onClick += [this](Control&) {
@@ -362,7 +362,7 @@ namespace curvy {
             return SyncReturn::Handled;
         };
         barField_->onReturnPressed += [this](TextField&) {
-            answer(true, wideToUtf8(barField_->text()));
+            answer(true, utf16ToUtf8(barField_->text()));
             return SyncReturn::Handled;
         };
 
@@ -480,7 +480,7 @@ namespace curvy {
         askingText_ = true;
         questionText_ = title;
         barText_->setText(title);
-        barField_->setText(utf8ToWide(initial));
+        barField_->setText(utf8ToUtf16(initial));
         barOk_->setText("OK");
         pending_ = PendingAnswer{nullptr, std::move(onOk)};
         changedHeight();

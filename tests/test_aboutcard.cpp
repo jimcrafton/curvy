@@ -23,7 +23,7 @@ namespace {
 
         // A real click: the window's own messages, as the mouse sends them.
         void clickRoot(const newui::Point& at) {
-            const HWND target = frame_.rootView().windowHandle();
+            const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
             const LPARAM where = MAKELPARAM(int(at.x), int(at.y));
             ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, where);
             ::SendMessageW(target, WM_LBUTTONUP, 0, where);

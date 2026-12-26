@@ -454,7 +454,7 @@ namespace curvy {
         set("graphPropsTitle", shown != nullptr ? shown->name() : "Nothing selected");
         set("graphPropsKind", shown != nullptr ? shown->typeName() : "");
         if (TextField* name = field("graphNameField")) {
-            name->setText(utf8ToWide(shown != nullptr ? shown->name() : ""));
+            name->setText(utf8ToUtf16(shown != nullptr ? shown->name() : ""));
             name->setEnabled(shown != nullptr);
         }
         if (TextField* tags = field("graphTagsField")) {
@@ -469,7 +469,7 @@ namespace curvy {
                     }
                 }
             }
-            tags->setText(utf8ToWide(text));
+            tags->setText(utf8ToUtf16(text));
             tags->setEnabled(shown != nullptr);
         }
         const auto flag = [&](const char* id, const std::string& text) {
@@ -667,13 +667,13 @@ namespace curvy {
 
     void NodePanel::commitName() {
         if (TextField* name = field("graphNameField")) {
-            rename(wideToUtf8(name->text()));
+            rename(utf16ToUtf8(name->text()));
         }
     }
 
     void NodePanel::commitTags() {
         if (TextField* tags = field("graphTagsField")) {
-            retag(wideToUtf8(tags->text()));
+            retag(utf16ToUtf8(tags->text()));
         }
     }
 
@@ -833,12 +833,12 @@ namespace curvy {
         row.scrubKey->caret().setColor(Theme::current().textColor());
         viewport_->addChild(row.scrubKey);
         connect(row.scrubKey->onReturnPressed, [this, index](TextField& field) {
-            setParamScrubKeys(index, wideToUtf8(field.text()));
+            setParamScrubKeys(index, utf16ToUtf8(field.text()));
             return SyncReturn::Handled;
         });
         connect(row.scrubKey->onLostFocus, [this, index](View&) {
-            if (index < rows_.size() && hasScrubKey(index) && wideToUtf8(rows_[index].scrubKey->text()) != paramScrubKeys(index)) {
-                setParamScrubKeys(index, wideToUtf8(rows_[index].scrubKey->text()));
+            if (index < rows_.size() && hasScrubKey(index) && utf16ToUtf8(rows_[index].scrubKey->text()) != paramScrubKeys(index)) {
+                setParamScrubKeys(index, utf16ToUtf8(rows_[index].scrubKey->text()));
             }
             return SyncReturn::Handled;
         });
@@ -990,7 +990,7 @@ namespace curvy {
         }
         sliderName_ = entry.name;
         graph().setGraphFloatLive(node_, entry.name, value);
-        rows_[row].field->setText(utf8ToWide(displayText(entry, double(value))));
+        rows_[row].field->setText(utf8ToUtf16(displayText(entry, double(value))));
         onEdited(*this);
     }
 
@@ -1016,7 +1016,7 @@ namespace curvy {
         row.field->setVisible(used);
         row.scrubKey->setVisible(used && hasScrubKey(index));
         if (row.scrubKey->isVisible()) {
-            row.scrubKey->setText(utf8ToWide(paramScrubKeys(index)));
+            row.scrubKey->setText(utf8ToUtf16(paramScrubKeys(index)));
         }
         row.swatch->setVisible(used && entries_[index].isColor());
         const bool rampRow = used && entries_[index].isRamp();
@@ -1037,7 +1037,7 @@ namespace curvy {
             row.rampEdit->setEnabled(!follows);
             row.caption->setText(entries_[index].name);
             row.caption->setCursor(Cursor(CursorKind::Arrow));
-            row.field->setText(utf8ToWide(text));
+            row.field->setText(utf8ToUtf16(text));
             row.choice->setVisible(false);
             row.slider->setVisible(false);
             return;
@@ -1075,13 +1075,13 @@ namespace curvy {
         row.caption->setCursor(Cursor(paramDraggable(index) ? CursorKind::SizeWE : CursorKind::Arrow));
         if (entry.isColor()) {
             const float r = shown.getFloat(entry.r), g = shown.getFloat(entry.g), b = shown.getFloat(entry.b);
-            row.field->setText(utf8ToWide(entry.a.empty() ? colorText(r, g, b) : colorText(r, g, b, shown.getFloat(entry.a))));
+            row.field->setText(utf8ToUtf16(entry.a.empty() ? colorText(r, g, b) : colorText(r, g, b, shown.getFloat(entry.a))));
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             row.swatch->style().setBackgroundColor(BLRgba32(0xFF000000u | (byte(r) << 16) | (byte(g) << 8) | byte(b)));
         } else if (paramDraggable(index)) {
-            row.field->setText(utf8ToWide(paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })));
+            row.field->setText(utf8ToUtf16(paramFieldText(graph(), node_, entry.name, [this, &entry](double value) { return displayText(entry, value); })));
         } else {
-            row.field->setText(utf8ToWide(displayText(entry, double(shown.getFloat(entry.name)))));
+            row.field->setText(utf8ToUtf16(displayText(entry, double(shown.getFloat(entry.name)))));
         }
         colourParamField(*row.field, paramDraggable(index) ? driveOf(graph(), node_, entry.name) : ParamDrive::Plain);
     }
@@ -1505,7 +1505,7 @@ namespace curvy {
 
     void NodePanel::setParam(std::size_t row, const std::string& text) {
         if (row < rows_.size()) {
-            rows_[row].field->setText(utf8ToWide(text));
+            rows_[row].field->setText(utf8ToUtf16(text));
         }
         commitParam(row);
     }
@@ -1564,7 +1564,7 @@ namespace curvy {
         if (row >= rows_.size() || row >= entries_.size() || !node_.valid() || !graph().hasNode(node_)) {
             return;
         }
-        const std::string text = wideToUtf8(rows_[row].field->text());
+        const std::string text = utf16ToUtf8(rows_[row].field->text());
         if (entries_[row].isRamp()) {
             commitRamp(row, text);
             return;
@@ -1649,12 +1649,12 @@ namespace curvy {
 
     std::string NodePanel::name() const {
         const TextField* f = field("graphNameField");
-        return f != nullptr ? wideToUtf8(f->text()) : "";
+        return f != nullptr ? utf16ToUtf8(f->text()) : "";
     }
 
     std::string NodePanel::tagsText() const {
         const TextField* f = field("graphTagsField");
-        return f != nullptr ? wideToUtf8(f->text()) : "";
+        return f != nullptr ? utf16ToUtf8(f->text()) : "";
     }
 
     std::string NodePanel::paramCaption(std::size_t row) const {
@@ -1662,7 +1662,7 @@ namespace curvy {
     }
 
     std::string NodePanel::paramValue(std::size_t row) const {
-        return row < entries_.size() && row < rows_.size() ? wideToUtf8(rows_[row].field->text()) : "";
+        return row < entries_.size() && row < rows_.size() ? utf16ToUtf8(rows_[row].field->text()) : "";
     }
 
     bool NodePanel::paramDraggable(std::size_t row) const {

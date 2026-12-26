@@ -165,7 +165,7 @@ namespace curvy {
         if (layered) {
             mode_->setSelectedIndex(static_cast<std::size_t>(row->mode));
             if (!weight_->isFocused()) {
-                weight_->setText(utf8ToWide(weightText(jitnodes::animLayerWeightAt(*row, document.time()))));
+                weight_->setText(utf8ToUtf16(weightText(jitnodes::animLayerWeightAt(*row, document.time()))));
             }
             weightKey_->setState(row->weightKeys.empty() ? KeyState::NotKeyed
                                                          : (weightKeyAt(*row, document.time()) != nullptr ? KeyState::OnKey : KeyState::Between));
@@ -406,7 +406,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         });
         connect(row.weight().onReturnPressed, [this, target](TextField& field) {
-            typeWeight(target->layer(), wideToUtf8(field.text()));
+            typeWeight(target->layer(), utf16ToUtf8(field.text()));
             return SyncReturn(SyncReturn::Handled);
         });
         connect(row.weightKey().onClicked, [this, target](KeyDiamond&) {
@@ -562,7 +562,7 @@ namespace curvy {
             return false;
         }
         renaming_ = layer;
-        renameField_->setText(utf8ToWide(document_.animLayerName(layer)));
+        renameField_->setText(utf8ToUtf16(document_.animLayerName(layer)));
         renameField_->setVisible(true);
         layoutRows();
         if (RootView* root = rootView()) {
@@ -591,7 +591,7 @@ namespace curvy {
         renaming_.reset();
         renameField_->setVisible(false);
         if (keep) {
-            rename(layer, wideToUtf8(renameField_->text()));
+            rename(layer, utf16ToUtf8(renameField_->text()));
         }
     }
 

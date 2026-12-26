@@ -180,10 +180,10 @@ namespace curvy {
     std::string MetadataTab::textOf(const std::string& name) const {
         View* view = root_->findView(name);
         if (auto* field = dynamic_cast<TextField*>(view)) {
-            return wideToUtf8(field->text());
+            return utf16ToUtf8(field->text());
         }
         if (auto* area = dynamic_cast<TextControl*>(view)) {
-            return wideToUtf8(area->text());
+            return utf16ToUtf8(area->text());
         }
         return std::string();
     }
@@ -191,12 +191,12 @@ namespace curvy {
     void MetadataTab::setText(const char* name, const std::string& text) {
         View* view = root_->findView(name);
         if (auto* field = dynamic_cast<TextField*>(view)) {
-            if (wideToUtf8(field->text()) != text) {
-                field->setText(utf8ToWide(text));
+            if (utf16ToUtf8(field->text()) != text) {
+                field->setText(utf8ToUtf16(text));
             }
         } else if (auto* area = dynamic_cast<TextControl*>(view)) {
-            if (wideToUtf8(area->text()) != text) {
-                area->setText(utf8ToWide(text));
+            if (utf16ToUtf8(area->text()) != text) {
+                area->setText(utf8ToUtf16(text));
             }
         } else if (auto* label = dynamic_cast<Label*>(view)) {
             label->setText(text);
@@ -294,8 +294,8 @@ namespace curvy {
             }
             if (used) {
                 row.name->setText(fields[i].name);
-                if (wideToUtf8(row.value->text()) != fields[i].value) {
-                    row.value->setText(utf8ToWide(fields[i].value));
+                if (utf16ToUtf8(row.value->text()) != fields[i].value) {
+                    row.value->setText(utf8ToUtf16(fields[i].value));
                 }
             }
         }

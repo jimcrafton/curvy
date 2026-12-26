@@ -52,7 +52,7 @@ namespace {
             return MAKELPARAM(int(inRoot.x), int(inRoot.y));
         }
 
-        HWND target() const { return frame_.rootView().windowHandle(); }
+        HWND target() const { return newui::win32::toHWND(frame_.rootView().windowHandle()); }
 
         void drag(double fromX, double fromY, double toX, double toY, WPARAM keys = 0) {
             ::SendMessageW(target(), WM_LBUTTONDOWN, MK_LBUTTON | keys, at(fromX, fromY));

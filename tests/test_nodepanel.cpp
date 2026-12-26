@@ -761,13 +761,13 @@ TEST_F(NodePanelTest, aRowsScrubKeyFieldGivesTheNodeItsOwnKeyAsOneUndoStepSavedW
     ASSERT_TRUE(panel.hasScrubKey(count));
     newui::TextField& field = panel.paramScrubKeyField(count);
     EXPECT_TRUE(field.isVisible());
-    EXPECT_EQ(L"", field.text());
+    EXPECT_EQ(u"", field.text());
 
     const std::size_t steps = document.undoStack().depth();
-    field.setText(L"k");
+    field.setText(u"k");
     field.onReturnPressed(field);
     EXPECT_EQ("K", panel.paramScrubKeys(count));
-    EXPECT_EQ(L"K", panel.paramScrubKeyField(count).text());
+    EXPECT_EQ(u"K", panel.paramScrubKeyField(count).text());
     EXPECT_EQ((std::vector<std::string>{"scrub:K"}), document.node(generator).userParamTags("count"));
     EXPECT_EQ(steps + 1, document.undoStack().depth());
     EXPECT_NE(std::string::npos, panel.tagsText().find("count.scrub:K")) << "the tag field shows it as a parameter's tag";
@@ -783,7 +783,7 @@ TEST_F(NodePanelTest, aRowsScrubKeyFieldGivesTheNodeItsOwnKeyAsOneUndoStepSavedW
     document.undoStack().undo();
     panel.show(generator);
     EXPECT_EQ("", panel.paramScrubKeys(count)) << "undone";
-    EXPECT_EQ(L"", panel.paramScrubKeyField(count).text());
+    EXPECT_EQ(u"", panel.paramScrubKeyField(count).text());
 }
 
 TEST_F(NodePanelTest, aRefusedScrubKeyIsSaidAndTheFieldGoesBackAndAColourRowTakesHueSaturationBrightness) {
@@ -802,13 +802,13 @@ TEST_F(NodePanelTest, aRefusedScrubKeyIsSaidAndTheFieldGoesBackAndAColourRowTake
     ASSERT_TRUE(panel.hasScrubKey(color));
     panel.setParamScrubKeys(color, "bh");
     EXPECT_EQ("HB", panel.paramScrubKeys(color));
-    EXPECT_EQ(L"HB", panel.paramScrubKeyField(color).text());
+    EXPECT_EQ(u"HB", panel.paramScrubKeyField(color).text());
 
     newui::TextField& field = panel.paramScrubKeyField(color);
-    field.setText(L"W");
+    field.setText(u"W");
     field.onReturnPressed(field);
     EXPECT_NE(std::string::npos, refused.find("a colour takes H"));
-    EXPECT_EQ(L"HB", panel.paramScrubKeyField(color).text()) << "the field goes back";
+    EXPECT_EQ(u"HB", panel.paramScrubKeyField(color).text()) << "the field goes back";
 
     panel.show(layer_);
     const std::size_t blend = rowOf("blend");

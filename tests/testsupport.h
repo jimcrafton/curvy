@@ -56,6 +56,7 @@
 #include <newui/frame.h>
 #include <newui/rootview.h>
 #include <newui/runloop.h>
+#include <newui/win32/nativehandles.h>
 
 #include <gtest/gtest.h>
 
@@ -120,7 +121,7 @@ namespace curvytest {
                 window_->setScriptConsole(console);
             }
             ASSERT_TRUE(frame_.initialize());
-            ::ShowWindow(frame_.frameHandle(), SW_HIDE);   // Frame::initialize shows it; the controller loaded during creation
+            ::ShowWindow(newui::win32::toHWND(frame_.frameHandle()), SW_HIDE);   // Frame::initialize shows it; the controller loaded during creation
             ASSERT_TRUE(window_->isLoaded());
             ASSERT_EQ(window_->loadError(), "");
             frame_.rootView().updateLayout();
@@ -131,7 +132,7 @@ namespace curvytest {
         enum class CloseOrder { FrameFreed, WindowDestroyed };
 
         void destroyWindow() {
-            ::DestroyWindow(frame_.frameHandle());
+            ::DestroyWindow(newui::win32::toHWND(frame_.frameHandle()));
         }
 
         void freeFrame() {

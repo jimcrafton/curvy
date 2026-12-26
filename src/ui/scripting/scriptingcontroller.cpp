@@ -7,8 +7,8 @@
 #include <newui/controls.h>
 #include <newui/dialogs.h>
 #include <newui/rootview.h>
+#include <newui/win32/nativehandles.h>
 
-#include <windows.h>
 #include <shellapi.h>
 
 #include <algorithm>
@@ -261,7 +261,7 @@ namespace curvy {
             // The window closes the way the X button closes it, so everything is torn down in the usual order, but without the prompts a
             // batch run could never answer (and without saving the window placement: a batch run is not the user rearranging the window).
             closingAfterRun_ = true;
-            ::PostMessageW(context_.frame.frameHandle(), WM_CLOSE, 0, 0);
+            ::PostMessageW(win32::toHWND(context_.frame.frameHandle()), WM_CLOSE, 0, 0);
         }
     }
 
@@ -322,7 +322,7 @@ namespace curvy {
         consolePanel_->setSelection(&graph_.selectionModel());
         connect(consolePanel_->onBeforeRun, [this](PyConsolePanel&) {
             context_.frame.rootView().repaintNow();
-            ::UpdateWindow(context_.frame.rootView().windowHandle());
+            ::UpdateWindow(win32::toHWND(context_.frame.rootView().windowHandle()));
             return SyncReturn::Handled;
         });
         connect(consolePanel_->onFinished, [this](PyConsolePanel&, const ScriptResult& result) {

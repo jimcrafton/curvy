@@ -10,8 +10,7 @@
 #include <newui/themedata.h>
 #include <newui/uicolormanager.h>
 #include <newui/uiinputmanager.h>
-
-#include <windows.h>
+#include <newui/win32/nativehandles.h>
 
 #include <optional>
 #include <utility>
@@ -178,7 +177,7 @@ namespace curvy {
         frame_.setBounds(Rect(float(x), float(y), float(width), float(height)));
         if (placed.maximized) {
             loop_.post([&frame = frame_]() {
-                if (HWND handle = frame.frameHandle()) {
+                if (HWND handle = win32::toHWND(frame.frameHandle())) {
                     ::ShowWindow(handle, SW_MAXIMIZE);   // the window exists once the loop runs
                 }
             });
@@ -186,7 +185,7 @@ namespace curvy {
     }
 
     void SettingsController::saveWindow() {
-        HWND handle = frame_.frameHandle();
+        HWND handle = win32::toHWND(frame_.frameHandle());
         WINDOWPLACEMENT placement = {};
         placement.length = sizeof(placement);
         if (handle == nullptr || !::GetWindowPlacement(handle, &placement)) {

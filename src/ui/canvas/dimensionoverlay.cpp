@@ -287,7 +287,7 @@ namespace curvy {
     }
 
     std::string DimensionOverlay::editText() const {
-        return field_ != nullptr ? wideToUtf8(field_->text()) : std::string();
+        return field_ != nullptr ? utf16ToUtf8(field_->text()) : std::string();
     }
 
     void DimensionOverlay::cancel() {

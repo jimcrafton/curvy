@@ -228,14 +228,14 @@ namespace curvy::paletteimagedialog {
 
         void commitName() {
             if (!updating_ && nameField_ != nullptr) {
-                model_.setName(wideToUtf8(nameField_->text()));
+                model_.setName(utf16ToUtf8(nameField_->text()));
             }
         }
 
         void syncName() {
             if (nameField_ != nullptr) {
                 updating_ = true;
-                nameField_->setText(utf8ToWide(model_.name()));
+                nameField_->setText(utf8ToUtf16(model_.name()));
                 updating_ = false;
             }
         }

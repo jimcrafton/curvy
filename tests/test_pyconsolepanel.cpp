@@ -34,12 +34,12 @@ namespace {
 
 TEST_F(PyConsolePanelTest, executeEchoesTheLineAndShowsItsOutput) {
     panel_->execute("print('hi')");
-    EXPECT_EQ(panel_->transcript(), L">>> print('hi')\nhi\n");
+    EXPECT_EQ(panel_->transcript(), u">>> print('hi')\nhi\n");
 }
 
 TEST_F(PyConsolePanelTest, anErrorShowsTheTraceback) {
     panel_->execute("1/0");
-    EXPECT_NE(panel_->transcript().find(L"ZeroDivisionError"), std::wstring::npos);
+    EXPECT_NE(panel_->transcript().find(u"ZeroDivisionError"), std::u16string::npos);
 }
 
 TEST_F(PyConsolePanelTest, blankInputDoesNothing) {
@@ -59,14 +59,14 @@ TEST_F(PyConsolePanelTest, scriptsEditTheDocumentAndTheOwnerIsTold) {
 }
 
 TEST_F(PyConsolePanelTest, theTranscriptSaysTheScriptIsRunningUntilItReturns) {
-    std::wstring seen;
+    std::u16string seen;
     panel_->onBeforeRun += [this, &seen](curvy::PyConsolePanel&) {
         seen = panel_->transcript();
         return newui::SyncReturn::Handled;
     };
     panel_->execute("x = 1");
-    EXPECT_EQ(seen, L">>> x = 1\nrunning... (Esc cancels)\n");
-    EXPECT_EQ(panel_->transcript(), L">>> x = 1\n");
+    EXPECT_EQ(seen, u">>> x = 1\nrunning... (Esc cancels)\n");
+    EXPECT_EQ(panel_->transcript(), u">>> x = 1\n");
 }
 
 TEST_F(PyConsolePanelTest, aBackgroundScriptShowsRunningThenItsResultAndTellsTheOwner) {
@@ -89,7 +89,7 @@ TEST_F(PyConsolePanelTest, aBackgroundScriptShowsRunningThenItsResultAndTellsThe
 
     panel_->execute("print('later')");
     EXPECT_TRUE(panel_->running());
-    EXPECT_NE(panel_->transcript().find(L"running..."), std::wstring::npos);
+    EXPECT_NE(panel_->transcript().find(u"running..."), std::u16string::npos);
 
     const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(10);
     while (panel_->running() && std::chrono::steady_clock::now() < end) {
@@ -108,7 +108,7 @@ TEST_F(PyConsolePanelTest, aBackgroundScriptShowsRunningThenItsResultAndTellsThe
         }
     }
     EXPECT_FALSE(panel_->running());
-    EXPECT_EQ(panel_->transcript(), L">>> print('later')\nlater\n");
+    EXPECT_EQ(panel_->transcript(), u">>> print('later')\nlater\n");
     EXPECT_EQ(changes, (std::vector<bool>{true, false}));
     EXPECT_EQ(executed, 1);
     curvytest::sharedConsole().setMainThreadPoster(nullptr);
@@ -155,7 +155,7 @@ TEST_F(PyConsolePanelTest, theTranscriptStaysScrolledToItsLastLine) {
     const float expected = output->controller().contentHeight() - visible;
     ASSERT_GT(expected, 0.0f) << "the transcript should overflow the output view";
     EXPECT_NEAR(output->controller().scrollOffsetY(), expected, 1.0f);
-    EXPECT_NE(panel_->transcript().find(L"color_mode is"), std::wstring::npos);
+    EXPECT_NE(panel_->transcript().find(u"color_mode is"), std::u16string::npos);
 
     auto* scroll = panel_->findView<newui::ScrollView>("pyConsoleScroll");
     ASSERT_NE(scroll, nullptr);

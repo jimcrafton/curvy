@@ -870,7 +870,7 @@ TEST(BrushedOutline, aShapeGivenByItsCornersAloneKeepsThemWhenBrushed) {
                                               {"hexagon", regular(6, 90.0, 0.0), true, false},
                                               {"octagon", regular(8, 90.0, 0.0), true, false},
                                               {"star", regular(5, 100.0, 45.0), true, false},
-                                              {"open L", {BLPoint(100, 100), BLPoint(100, 220), BLPoint(260, 220)}, false, false},
+                                              {"open L",{BLPoint(100, 100), BLPoint(100, 220), BLPoint(260, 220)}, false, false},
                                               {"rectangle of cubics", rect, true, true},
                                               {"hexagon of cubics", regular(6, 90.0, 0.0), true, true}};
     for (const Shape& shape : shapesToBrush) {

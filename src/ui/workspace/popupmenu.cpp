@@ -8,7 +8,7 @@ namespace curvy {
     using namespace newui;
 
     void popupMenu(Frame& frame, const std::vector<PanelMenuEntry>& entries, const Point& screen) {
-        HWND owner = frame.frameHandle();
+        const NativeWindowHandle owner = frame.frameHandle();
         if (owner == nullptr) {
             return;
         }

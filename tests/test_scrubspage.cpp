@@ -100,7 +100,7 @@ TEST_F(ScrubsPageTest, theFourSwitchesShowAndEditTheWorkingSettings) {
     EXPECT_TRUE(find<newui::Toggle>("scrubKeys")->isChecked());
     EXPECT_EQ(std::optional<std::size_t>(0), find<newui::DropDownList>("scrubHints")->selectedIndex());
     EXPECT_EQ(std::optional<std::size_t>(1), find<newui::DropDownList>("scrubAxis")->selectedIndex()) << "horizontal by default";
-    EXPECT_EQ("100", curvy::wideToUtf8(find<newui::TextField>("scrubSensitivityValue")->text()));
+    EXPECT_EQ("100", curvy::utf16ToUtf8(find<newui::TextField>("scrubSensitivityValue")->text()));
 
     find<newui::Toggle>("scrubKeys")->setChecked(false);
     EXPECT_FALSE(working_.scrubKeys);
@@ -109,7 +109,7 @@ TEST_F(ScrubsPageTest, theFourSwitchesShowAndEditTheWorkingSettings) {
     find<newui::DropDownList>("scrubAxis")->setSelectedIndex(std::size_t(0));
     EXPECT_EQ(Settings::ScrubAxis::Vertical, working_.scrubAxis);
     auto* sensitivity = find<newui::TextField>("scrubSensitivityValue");
-    sensitivity->setText(L"150");
+    sensitivity->setText(u"150");
     sensitivity->onReturnPressed(*sensitivity);
     EXPECT_EQ(150, working_.scrubSensitivity);
     EXPECT_EQ(150, last_.scrubSensitivity) << "each change is applied live";

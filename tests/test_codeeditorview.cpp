@@ -83,7 +83,7 @@ TEST_F(CodeEditorViewTest, anEditFiresHistoryChangedAndTheExecuteKeyFiresExecute
         ++executed;
         return newui::SyncReturn(newui::SyncReturn::Handled);
     };
-    editor_->textControl()->model().insert(0, L"a");
+    editor_->textControl()->model().insert(0, u"a");
     EXPECT_GE(history, 1);
     EXPECT_FALSE(editor_->isClean());
 

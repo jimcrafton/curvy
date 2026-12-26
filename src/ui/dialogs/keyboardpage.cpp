@@ -86,7 +86,7 @@ namespace curvy {
         search_ = findAs<TextField>(*this, "keyboardSearch");
         if (search_ != nullptr) {
             connect(search_->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                setSearch(wideToUtf8(search_->text()));
+                setSearch(utf16ToUtf8(search_->text()));
                 return SyncReturn::Ignored;
             });
         }
@@ -365,7 +365,7 @@ namespace curvy {
         if (capture_ != nullptr) {
             updating_ = true;
             capture_->inputTraits().setReadOnly(false);   // read-only also stops setText
-            capture_->setText(pending_.has_value() ? utf8ToWide(KeyMap::formatKey(*pending_) + (waitingForSecondKey_ ? ", ..." : "")) : std::wstring());
+            capture_->setText(pending_.has_value() ? utf8ToUtf16(KeyMap::formatKey(*pending_) + (waitingForSecondKey_ ? ", ..." : "")) : std::u16string());
             capture_->inputTraits().setReadOnly(true);
             updating_ = false;
         }

@@ -398,7 +398,7 @@ TEST_F(AddNodeTest, draggingALooseNodeOntoAWireLightsItAndLettingGoInsertsTheNod
     ASSERT_TRUE(onWire.has_value());
     const jitnodes::Network& network = document().networkOf(scope);
     const jitnodes::Node& moved = network.node(twist.id);
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     const auto at = [this](const newui::Point& viewPoint) {
         const newui::Point inRoot = view().mapTo(frame_.rootView(), viewPoint);
         return MAKELPARAM(int(inRoot.x), int(inRoot.y));

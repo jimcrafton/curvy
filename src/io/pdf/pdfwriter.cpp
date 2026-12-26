@@ -62,7 +62,7 @@ namespace curvy {
                 return out + ")";
             }
             std::string out = "<FEFF";
-            for (const wchar_t unit : utf8ToWide(utf8)) {
+            for (const char16_t unit : utf8ToUtf16(utf8)) {
                 char hex[8];
                 std::snprintf(hex, sizeof(hex), "%04X", unsigned(unit) & 0xFFFFu);
                 out += hex;

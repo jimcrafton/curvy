@@ -57,7 +57,7 @@ namespace curvy {
         session.wire();
         if (!search.empty()) {
             if (auto* field = dynamic_cast<newui::TextField*>(dialog.rootView().findView("paletteSearch"))) {
-                field->setText(utf8ToWide(search));
+                field->setText(utf8ToUtf16(search));
             }
             session.setSearch(search);
         }
@@ -103,7 +103,7 @@ namespace curvy {
         }
         if (search_ != nullptr) {
             search_->onKeyUp += [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                setSearch(wideToUtf8(search_->text()));
+                setSearch(utf16ToUtf8(search_->text()));
                 return SyncReturn::Ignored;
             };
             search_->onKeyDown += [this](View&, std::uint32_t, int, int, std::uint32_t vk) {

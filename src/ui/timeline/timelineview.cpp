@@ -234,7 +234,7 @@ namespace curvy {
         effects_->setEnabled(state.documentOpen && state.cameraView);
         motionBlur_->setChecked(state.motionBlur);
         motionBlur_->setEnabled(state.documentOpen && state.cameraView);
-        const std::wstring text = utf8ToWide(std::to_string(state.frame));
+        const std::u16string text = utf8ToUtf16(std::to_string(state.frame));
         if (field_->text() != text) {
             field_->setText(text);
         }
@@ -406,7 +406,7 @@ namespace curvy {
         if (updating_) {
             return;
         }
-        const std::string text = wideToUtf8(field_->text());
+        const std::string text = utf16ToUtf8(field_->text());
         char* end = nullptr;
         const double number = std::strtod(text.c_str(), &end);
         if (end == text.c_str() || !std::isfinite(number)) {

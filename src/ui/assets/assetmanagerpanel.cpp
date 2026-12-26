@@ -154,7 +154,7 @@ namespace curvy {
         if (search_ != nullptr) {
             search_->model().onChanged.add([this](Model&) {
                 if (!updating_) {
-                    model_.setFilterText(wideToUtf8(search_->text()));
+                    model_.setFilterText(utf16ToUtf8(search_->text()));
                 }
                 return SyncReturn::Ignored;
             });
@@ -227,8 +227,8 @@ namespace curvy {
         }
         const auto at = std::find(categories_.begin(), categories_.end(), model_.category());
         category_->setSelectedIndex(at == categories_.end() ? std::size_t(0) : std::size_t(at - categories_.begin()));
-        if (search_ != nullptr && wideToUtf8(search_->text()) != model_.filterText()) {
-            search_->setText(utf8ToWide(model_.filterText()));
+        if (search_ != nullptr && utf16ToUtf8(search_->text()) != model_.filterText()) {
+            search_->setText(utf8ToUtf16(model_.filterText()));
         }
     }
 
@@ -430,7 +430,7 @@ namespace curvy {
 
     void AssetManagerPanel::typeSearch(const std::string& text) {
         if (search_ != nullptr) {
-            search_->setText(utf8ToWide(text));
+            search_->setText(utf8ToUtf16(text));
         }
     }
 

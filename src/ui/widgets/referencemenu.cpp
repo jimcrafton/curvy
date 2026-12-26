@@ -39,13 +39,13 @@ namespace curvy {
     }
 
     std::string systemClipboardText() {
-        std::wstring wide;
+        std::u16string wide;
         if (!ClipboardManager::getText(wide)) {
             return {};
         }
-        return wideToUtf8(wide);
+        return utf16ToUtf8(wide);
     }
 
-    void setSystemClipboardText(const std::string& text) { ClipboardManager::setText(utf8ToWide(text)); }
+    void setSystemClipboardText(const std::string& text) { ClipboardManager::setText(utf8ToUtf16(text)); }
 
 }

@@ -47,14 +47,14 @@ namespace curvy {
         search_ = dynamic_cast<TextField*>(content->findView("pathSearch"));
         if (search_ != nullptr) {
             connect(search_->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                const std::string text = wideToUtf8(search_->text());
+                const std::string text = utf16ToUtf8(search_->text());
                 if (!text.empty()) {
                     search(text);
                 }
                 return SyncReturn(SyncReturn::Ignored);
             });
             connect(search_->onReturnPressed, [this](TextField&) {
-                search(wideToUtf8(search_->text()));
+                search(utf16ToUtf8(search_->text()));
                 return SyncReturn(SyncReturn::Handled);
             });
         }
@@ -75,7 +75,7 @@ namespace curvy {
 
     void PathAndSearch::search(const std::string& text) {
         if (search_ != nullptr) {
-            search_->setText(std::wstring());
+            search_->setText(std::u16string());
         }
         onSearch(*this, text);
     }

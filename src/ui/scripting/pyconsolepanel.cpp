@@ -111,7 +111,7 @@ namespace curvy {
         bar->setValue(bar->maxValue());
     }
 
-    void PyConsolePanel::setTranscript(const std::wstring& text) {
+    void PyConsolePanel::setTranscript(const std::u16string& text) {
         output_->inputTraits().setReadOnly(false);   // read-only vetoes every change, this one included
         output_->setText(text);
         output_->inputTraits().setReadOnly(true);
@@ -147,13 +147,13 @@ namespace curvy {
         if (running_) {
             return;
         }
-        const std::wstring before = output_->text();
+        const std::u16string before = output_->text();
         if (!console_.canRunInBackground()) {
             // The window cannot repaint while the script blocks the thread, so the "running" line is painted first and replaced afterwards.
-            setTranscript(before + utf8ToWide(echo + "running... (Esc cancels)\n"));
+            setTranscript(before + utf8ToUtf16(echo + "running... (Esc cancels)\n"));
             onBeforeRun(*this);
             const ScriptResult result = console_.run(code, document_, selection_);
-            setTranscript(before + utf8ToWide(echo + result.output + errorText(result)));
+            setTranscript(before + utf8ToUtf16(echo + result.output + errorText(result)));
             onExecuted(*this);
             onFinished(*this, result);
             return;
@@ -161,7 +161,7 @@ namespace curvy {
         before_ = before;
         echo_ = echo;
         if (!console_.runInBackground(code, document_, selection_, [this](const ScriptResult& result) { finishRun(result); })) {
-            setTranscript(before + utf8ToWide(echo + "A script is already running\n"));
+            setTranscript(before + utf8ToUtf16(echo + "A script is already running\n"));
             return;
         }
         running_ = true;
@@ -187,7 +187,7 @@ namespace curvy {
         if (!progress.message.empty()) {
             status += " " + progress.message;
         }
-        setTranscript(before_ + utf8ToWide(echo_ + console_.outputSoFar() + status + " (Esc cancels)\n"));
+        setTranscript(before_ + utf8ToUtf16(echo_ + console_.outputSoFar() + status + " (Esc cancels)\n"));
     }
 
     void PyConsolePanel::finishRun(const ScriptResult& result) {
@@ -197,7 +197,7 @@ namespace curvy {
         }
         running_ = false;
         cancel_->setVisible(false);
-        setTranscript(before_ + utf8ToWide(echo_ + result.output + errorText(result)));
+        setTranscript(before_ + utf8ToUtf16(echo_ + result.output + errorText(result)));
         onRunningChanged(*this, false);
         onExecuted(*this);
         onFinished(*this, result);
@@ -210,16 +210,16 @@ namespace curvy {
     }
 
     void PyConsolePanel::clear() {
-        setTranscript(L"");
+        setTranscript(u"");
     }
 
     void PyConsolePanel::setInput(const std::string& text) {
-        input_->setText(utf8ToWide(text));
+        input_->setText(utf8ToUtf16(text));
     }
 
     std::string PyConsolePanel::input() const {
-        const std::wstring& text = input_->text();
-        return wideToUtf8(text);
+        const std::u16string& text = input_->text();
+        return utf16ToUtf8(text);
     }
 
     void PyConsolePanel::recall(int direction) {

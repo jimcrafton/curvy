@@ -15,7 +15,7 @@ namespace curvy {
         newui::Delegate<PanelFrame, const newui::Point&> onMoveEnded;
 
     protected:
-        bool handleMessage(UINT message, WPARAM wParam, LPARAM lParam, LRESULT& outLRESULT) override;
+        bool handleMessage(newui::NativeMessage message, newui::NativeWParam wParam, newui::NativeLParam lParam, newui::NativeLResult& outLRESULT) override;
 
     private:
         bool moved_ = false;

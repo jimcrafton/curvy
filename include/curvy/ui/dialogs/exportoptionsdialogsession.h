@@ -108,7 +108,7 @@ namespace curvy::exportoptionsdialog {
                 } else {
                     row.field = new TextField();
                     row.field->setName("option_" + option.key);
-                    row.field->setText(utf8ToWide(optionValueText(value)));
+                    row.field->setText(utf8ToUtf16(optionValueText(value)));
                     row.field->setBounds(Rect(kLabelWidth + kGap, 0.0f, width - kLabelWidth - kGap, height));
                     row.label->setBounds(Rect(0.0f, 0.0f, kLabelWidth, height));
                     row.holder->addChild(row.field);
@@ -138,7 +138,7 @@ namespace curvy::exportoptionsdialog {
                 } else if (row.choices != nullptr) {
                     const std::size_t index = row.choices->selectedIndex().value_or(0);
                     value = option.choices[(std::min)(index, option.choices.size() - 1)];
-                } else if (row.field != nullptr && !parseOptionValue(option, wideToUtf8(row.field->text()), value)) {
+                } else if (row.field != nullptr && !parseOptionValue(option, utf16ToUtf8(row.field->text()), value)) {
                     problem_ = option.label + ": " + expected(option);
                     if (target_ != nullptr) {
                         target_->setText(targetText_ + " - " + problem_);

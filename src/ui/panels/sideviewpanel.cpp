@@ -693,7 +693,7 @@ namespace curvy {
                 continue;
             }
             if (!keepFocused || !row.field->isFocused()) {
-                row.field->setText(utf8ToWide(fieldText(row)));
+                row.field->setText(utf8ToUtf16(fieldText(row)));
             }
             showKeyState(*row.key, document_, row.node, row.param);
             showEditTarget(*row.key, nullptr, document_, row.node, row.param);
@@ -762,7 +762,7 @@ namespace curvy {
             return;
         }
         const Row row = rows_[at];
-        const std::string text = wideToUtf8(row.field->text());
+        const std::string text = utf16ToUtf8(row.field->text());
         if (text != fieldText(row)) {   // unchanged text: parsing it back would round the stored value
             std::string refused;
             const auto parse = [this, &row](const std::string& typed, double& points) {
@@ -802,7 +802,7 @@ namespace curvy {
 
     std::string SideViewPanel::value(const NodeRef& node, const std::string& param) const {
         const Row* row = rowOf(node, param);
-        return row != nullptr ? wideToUtf8(row->field->text()) : std::string();
+        return row != nullptr ? utf16ToUtf8(row->field->text()) : std::string();
     }
 
     bool SideViewPanel::setValue(const NodeRef& node, const std::string& param, const std::string& text) {
@@ -810,7 +810,7 @@ namespace curvy {
         if (row == nullptr) {
             return false;
         }
-        row->field->setText(utf8ToWide(text));
+        row->field->setText(utf8ToUtf16(text));
         commit(std::size_t(row - rows_.data()));
         return true;
     }

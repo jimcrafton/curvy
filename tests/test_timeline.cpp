@@ -58,7 +58,7 @@ namespace {
         }
 
         // Types into a field of the Timeline panel and presses Return.
-        void type(const char* name, const wchar_t* text) {
+        void type(const char* name, const char16_t* text) {
             newui::TextField& field = setting(name);
             field.setText(text);
             field.onReturnPressed(field);
@@ -206,46 +206,46 @@ TEST_F(TimelineTest, thePanelIsLastInTheRightDockCollapsedAndShowsTheDocumentsRa
     EXPECT_TRUE(window().panelLayout().find("timeline")->collapsed);
 
     window().document().setFrameRange({5, 60});
-    EXPECT_EQ(setting("timelineStart").text(), L"5");
-    EXPECT_EQ(setting("timelineEnd").text(), L"60");
-    EXPECT_EQ(setting("timelineWorkStart").text(), L"");
+    EXPECT_EQ(setting("timelineStart").text(), u"5");
+    EXPECT_EQ(setting("timelineEnd").text(), u"60");
+    EXPECT_EQ(setting("timelineWorkStart").text(), u"");
     EXPECT_EQ(timeline().view().ruler().state().range, (curvy::FrameRange{5, 60}));
     EXPECT_EQ(part<newui::Label>("timelineRange").text(), "/ 60  24 fps");
     window().document().setFrameRate(30.0);
-    EXPECT_EQ(setting("timelineFps").text(), L"30");
+    EXPECT_EQ(setting("timelineFps").text(), u"30");
     EXPECT_EQ(part<newui::Label>("timelineRange").text(), "/ 60  30 fps");
     window().undo();
-    EXPECT_EQ(setting("timelineFps").text(), L"24");
+    EXPECT_EQ(setting("timelineFps").text(), u"24");
 }
 
 TEST_F(TimelineTest, whatIsTypedInThePanelSetsTheDocument) {
-    type("timelineStart", L"1");
-    type("timelineEnd", L"120");
-    type("timelineFps", L"12.5");
+    type("timelineStart", u"1");
+    type("timelineEnd", u"120");
+    type("timelineFps", u"12.5");
     EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{1, 120}));
     EXPECT_DOUBLE_EQ(window().document().frameRate(), 12.5);
 
-    type("timelineWorkStart", L"40");
+    type("timelineWorkStart", u"40");
     EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{40, 120})) << "the other end is the animation's";
-    type("timelineWorkEnd", L"60");
+    type("timelineWorkEnd", u"60");
     EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{40, 60}));
-    type("timelineWorkEnd", L"");
+    type("timelineWorkEnd", u"");
     EXPECT_FALSE(window().document().workRange());
-    EXPECT_EQ(setting("timelineWorkStart").text(), L"");
+    EXPECT_EQ(setting("timelineWorkStart").text(), u"");
 }
 
 TEST_F(TimelineTest, thePanelSaysWhyAValueIsRefusedAndShowsWhatTheDocumentHas) {
-    type("timelineEnd", L"0");
+    type("timelineEnd", u"0");
     EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{0, 48}));
     EXPECT_NE(window().workspace().hintKeys().find("last frame"), std::string::npos);
-    EXPECT_EQ(setting("timelineEnd").text(), L"48");
-    type("timelineFps", L"fast");
-    EXPECT_EQ(setting("timelineFps").text(), L"24");
-    type("timelineWorkStart", L"200");
+    EXPECT_EQ(setting("timelineEnd").text(), u"48");
+    type("timelineFps", u"fast");
+    EXPECT_EQ(setting("timelineFps").text(), u"24");
+    type("timelineWorkStart", u"200");
     EXPECT_FALSE(window().document().workRange());
     EXPECT_EQ(window().workspace().hintKeys(), "The work range must lie inside the animation's frames");
-    type("timelineWorkStart", L"30");
-    type("timelineWorkEnd", L"10");
+    type("timelineWorkStart", u"30");
+    type("timelineWorkEnd", u"10");
     EXPECT_EQ(window().document().workRange(), (curvy::FrameRange{30, 48}));
 }
 
@@ -254,7 +254,7 @@ TEST_F(TimelineTest, leavingAPanelFieldUntouchedChangesNothing) {
     newui::TextField& field = setting("timelineEnd");
     field.onLostFocus(field);
     EXPECT_EQ(window().document().undoStack().depth(), depth);
-    field.setText(L"50");
+    field.setText(u"50");
     field.onLostFocus(field);
     EXPECT_EQ(window().document().frameRange(), (curvy::FrameRange{0, 50}));
 }
@@ -364,17 +364,17 @@ TEST_F(TimelineTest, theButtonsTheFieldAndTheRulerMoveThePlayhead) {
     EXPECT_EQ(timeline().frame(), 0);
 
     newui::TextField& field = part<newui::TextField>("timelineFrame");
-    field.setText(L"10");
+    field.setText(u"10");
     field.onReturnPressed(field);
     EXPECT_EQ(timeline().frame(), 10);
-    field.setText(L"soon");
+    field.setText(u"soon");
     field.onReturnPressed(field);
     EXPECT_EQ(timeline().frame(), 10);
-    EXPECT_EQ(field.text(), L"10");
+    EXPECT_EQ(field.text(), u"10");
 
     scrub(ruler, {36});
     EXPECT_EQ(timeline().frame(), 36);
-    EXPECT_EQ(field.text(), L"36");
+    EXPECT_EQ(field.text(), u"36");
     EXPECT_EQ(ruler.state().frame, 36);
 }
 
@@ -403,7 +403,7 @@ TEST_F(TimelineTest, draggingOnTheRulerScrubsAndTheKeyboardGoesBackAfter) {
 TEST_F(TimelineTest, theStripFollowsATimeSetElsewhere) {
     window().runCommand("view.timeline");
     window().document().setTime(0.5);
-    EXPECT_EQ(part<newui::TextField>("timelineFrame").text(), L"12");
+    EXPECT_EQ(part<newui::TextField>("timelineFrame").text(), u"12");
     EXPECT_EQ(timeline().view().ruler().state().frame, 12);
 }
 
@@ -511,7 +511,7 @@ TEST_F(TimelineTest, aNewDocumentStartsAtFrameZero) {
     window().document().markUnmodified();
     window().newDocument("Another", 612.0f, 792.0f);
     EXPECT_DOUBLE_EQ(time(), 0.0);
-    EXPECT_EQ(part<newui::TextField>("timelineFrame").text(), L"0");
+    EXPECT_EQ(part<newui::TextField>("timelineFrame").text(), u"0");
 }
 
 TEST_F(TimelineTest, playingPastTheLastFrameWrapsToTheStart) {

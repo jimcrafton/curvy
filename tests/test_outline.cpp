@@ -105,7 +105,7 @@ TEST_F(OutlineTest, rowsShowLabelsAndARenameSetsTheLabelAndTheNameAsOneUndoStep)
     ASSERT_TRUE(panel().renaming().has_value());
     EXPECT_EQ(*panel().renaming(), indexOf(object));
     EXPECT_TRUE(panel().renameField()->isVisible());
-    EXPECT_EQ(L"Big dot", panel().renameField()->text());
+    EXPECT_EQ(u"Big dot", panel().renameField()->text());
     EXPECT_FALSE(panel().beginRename(indexOf(circle))) << "a node inside a shape is no object to rename";
 
     const std::size_t steps = document().undoStack().depth();

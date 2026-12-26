@@ -21,7 +21,8 @@ With --sources it also reads src/ (headers and sources alike; the classes in a .
 - lambdas: a lambda capturing this (or [&] / [=]) stored in another object's onX, or in any member that is a std::function data
            member of a Component class (newui's or curvy's): nothing removes it when this is freed. A std::function field of a
            plain struct (a command's run, a tool option's get/set) is plain data and is not matched.
-- text:    a byte-by-byte std::string <-> std::wstring copy, or a local widen / narrow helper: use utf8ToWide / wideToUtf8.
+- text:    a byte-by-byte std::string <-> std::u16string (or std::wstring) copy, or a local widen / narrow helper: use utf8ToUtf16 /
+           utf16ToUtf8.
 - layers:  once headers and sources are in layer folders (docs/reorganize-plan.md), an include that goes up the layers
            (base < document < io < services < scripting < ui < app), or a newui view header below ui.
 ALLOWED keys for these: the held type (owned), Class::member (events), "<file stem>: <expression>" (lambdas, text, layers).
@@ -67,8 +68,8 @@ SMART = re.compile(r"\b(?:std::)?(unique_ptr|shared_ptr|make_unique|make_shared)
 FOREIGN_LAMBDA = re.compile(r"(?<![\w>.])((?!this\b)[A-Za-z_]\w*(?:\(\))?(?:(?:->|\.)[A-Za-z_]\w*(?:\(\))?)*(?:->|\.)([A-Za-z_]\w*))"
                             r"\s*=\s*\[([^\]]*)\]")
 EVENT_NAME = re.compile(r"on[A-Z]\w*")
-BYTEWISE = re.compile(r"std::w?string\s*[({]\s*([A-Za-z_][\w.\->()]*)\.begin\(\)\s*,\s*\1\.end\(\)\s*[)}]")
-LOCAL_CONVERSION = re.compile(r"^\s*(?:static\s+|inline\s+)*std::w?string\s+(widen|narrow|narrowText|widenText|toWide|toNarrow)\s*\(")
+BYTEWISE = re.compile(r"std::(?:w|u16)?string\s*[({]\s*([A-Za-z_][\w.\->()]*)\.begin\(\)\s*,\s*\1\.end\(\)\s*[)}]")
+LOCAL_CONVERSION = re.compile(r"^\s*(?:static\s+|inline\s+)*std::(?:w|u16)?string\s+(widen|narrow|narrowText|widenText|toWide|toNarrow)\s*\(")
 CURVY_INCLUDE = re.compile(r'^\s*#\s*include\s*"curvy/(\w+)/[\w/]+\.h"')
 NEWUI_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]newui/(\w+)\.h[>"]')
 
@@ -223,12 +224,12 @@ def scan(path, text, layer, callbacks=frozenset()):
                             f"{match.group(2)} a newui::Delegate and subscribe with connect"))
         for match in BYTEWISE.finditer(line):
             out.append(("text", f"{stem}: {match.group(1)}", n,
-                        f"byte-by-byte string conversion of `{match.group(1)}` garbles non-ASCII text: use utf8ToWide / wideToUtf8 "
-                        f"(curvy/utf8.h)"))
+                        f"byte-by-byte string conversion of `{match.group(1)}` garbles non-ASCII text: use utf8ToUtf16 / utf16ToUtf8 "
+                        f"(curvy/base/utf8.h)"))
         match = LOCAL_CONVERSION.match(line)
-        if match and not line.rstrip().endswith(";") and not re.search(r"utf8ToWide|wideToUtf8", "\n".join(code.splitlines()[n - 1:n + 4])):
+        if match and not line.rstrip().endswith(";") and not re.search(r"utf8ToUtf16|utf16ToUtf8", "\n".join(code.splitlines()[n - 1:n + 4])):
             out.append(("text", f"{stem}: {match.group(1)}()", n,
-                        f"local `{match.group(1)}` helper: use utf8ToWide / wideToUtf8 (curvy/utf8.h)"))
+                        f"local `{match.group(1)}` helper: use utf8ToUtf16 / utf16ToUtf8 (curvy/base/utf8.h)"))
         if layer is not None and n <= len(raw):
             match = CURVY_INCLUDE.match(raw[n - 1])
             if match and match.group(1) in LAYERS and LAYERS.index(match.group(1)) > LAYERS.index(layer):
@@ -478,7 +479,9 @@ def selfTest():
          None, ["`name`"]),
         ("a local widen helper", "t.cpp", "static std::wstring widen(const std::string& s) {\n  std::wstring out;\n  return out;\n}\n",
          None, ["local `widen`"]),
-        ("a widen that forwards to utf8", "t.cpp", "static std::wstring widen(const std::string& s) {\n  return utf8ToWide(s);\n}\n",
+        ("a byte-wise conversion to UTF-16", "t.cpp", "std::u16string w(const std::string& name) {\n  return std::u16string(name.begin(), name.end());\n}\n",
+         None, ["`name`"]),
+        ("a widen that forwards to utf8", "t.cpp", "static std::u16string widen(const std::string& s) {\n  return utf8ToUtf16(s);\n}\n",
          None, []),
         ("an include up the layers", "include/curvy/document/t.h",
          '#include "curvy/base/units.h"\n#include "curvy/ui/canvas/canvasview.h"\n#include <newui/subview.h>\n#include <newui/delegate.h>\n',

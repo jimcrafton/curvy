@@ -251,7 +251,7 @@ TEST_F(RampEditorTest, aClickOnTheCloseButtonClosesTheCard) {
     ASSERT_NE(nullptr, close);
     const newui::Point inRoot = close->mapTo(frame_.rootView(), newui::Point(close->bounds().width() * 0.5f, close->bounds().height() * 0.5f));
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     ::SendMessageW(target, WM_MOUSEMOVE, 0, at);
     ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
     ::SendMessageW(target, WM_LBUTTONUP, 0, at);

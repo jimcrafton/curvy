@@ -261,12 +261,12 @@ namespace curvy {
 
     std::string ScrubDesigner::text(const char* name) const {
         const auto* edit = control<TextField>(name);
-        return edit == nullptr ? std::string() : wideToUtf8(edit->text());
+        return edit == nullptr ? std::string() : utf16ToUtf8(edit->text());
     }
 
     void ScrubDesigner::setText(const char* name, const std::string& value) {
-        if (auto* edit = control<TextField>(name); edit != nullptr && wideToUtf8(edit->text()) != value) {
-            edit->setText(utf8ToWide(value));
+        if (auto* edit = control<TextField>(name); edit != nullptr && utf16ToUtf8(edit->text()) != value) {
+            edit->setText(utf8ToUtf16(value));
         }
     }
 
@@ -335,7 +335,7 @@ namespace curvy {
         });
         if (auto* filter = control<TextField>("typeFilter")) {
             connect(filter->onKeyUp, [this, filter](View&, std::uint32_t, int, int, std::uint32_t) {
-                setFilter(wideToUtf8(filter->text()));
+                setFilter(utf16ToUtf8(filter->text()));
                 return SyncReturn::Ignored;
             });
         }

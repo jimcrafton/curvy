@@ -93,19 +93,19 @@ TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     open();
     EXPECT_EQ(8u, session_->rowCount());
     ASSERT_NE(nullptr, session_->field("fileName"));
-    EXPECT_EQ(L"{doc}-{artboard}", session_->field("fileName")->text());
+    EXPECT_EQ(u"{doc}-{artboard}", session_->field("fileName")->text());
     EXPECT_EQ(nullptr, find<newui::View>("sampleFrame")) << "the mockup's sample rows are replaced";
     EXPECT_EQ("SVG options", find<newui::Label>("dialogTitle")->text());
     EXPECT_EQ("drawing.svg", find<newui::Label>("target")->text());
     ASSERT_NE(nullptr, session_->field("frame"));
-    EXPECT_EQ(L"-1", session_->field("frame")->text());
+    EXPECT_EQ(u"-1", session_->field("frame")->text());
     ASSERT_NE(nullptr, session_->choices("structure"));
     EXPECT_EQ(0u, session_->choices("structure")->selectedIndex().value_or(9));
     ASSERT_NE(nullptr, session_->toggle("metadata"));
     EXPECT_TRUE(session_->toggle("metadata")->isChecked());
     ASSERT_NE(nullptr, session_->toggle("includeLocation"));
     EXPECT_FALSE(session_->toggle("includeLocation")->isChecked());
-    EXPECT_EQ(L"3", session_->field("precision")->text());
+    EXPECT_EQ(u"3", session_->field("precision")->text());
     EXPECT_EQ(session_->toggle("metadata"), find<newui::Toggle>("option_metadata")) << "a GUI test finds a row's control by its key";
     const float grow = session_->overflow();
     EXPECT_LT(grow, 100.0f);
@@ -143,9 +143,9 @@ TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
     start.set("precision", 5);
     open(start);
     EXPECT_EQ(1u, session_->choices("structure")->selectedIndex().value_or(9));
-    EXPECT_EQ(L"5", session_->field("precision")->text());
+    EXPECT_EQ(u"5", session_->field("precision")->text());
 
-    session_->field("frame")->setText(L"12");
+    session_->field("frame")->setText(u"12");
     session_->toggle("includeLocation")->setChecked(true);
     session_->choices("effects")->setSelectedIndex(std::size_t(1));
     click("ok");
@@ -162,12 +162,12 @@ TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
 
 TEST_F(ExportOptionsDialogTest, ANumberThatDoesNotReadKeepsTheDialogOpenAndSaysWhy) {
     open();
-    session_->field("precision")->setText(L"three");
+    session_->field("precision")->setText(u"three");
     click("ok");
     EXPECT_EQ(newui::DialogResult::None, result_);
     EXPECT_EQ("Precision: needs a whole number", session_->problem());
     EXPECT_EQ("drawing.svg - Precision: needs a whole number", find<newui::Label>("target")->text());
-    session_->field("precision")->setText(L"2");
+    session_->field("precision")->setText(u"2");
     click("ok");
     EXPECT_EQ(newui::DialogResult::Ok, result_);
     EXPECT_TRUE(session_->problem().empty());
@@ -177,7 +177,7 @@ TEST_F(ExportOptionsDialogTest, CancelEndsWithoutTakingTheEdits) {
     FormatOptions start;
     start.set("precision", 4);
     open(start);
-    session_->field("precision")->setText(L"1");
+    session_->field("precision")->setText(u"1");
     click("cancel");
     EXPECT_EQ(newui::DialogResult::Cancel, result_);
     EXPECT_EQ(4, session_->values().get<int>("precision", 0));

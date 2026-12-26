@@ -117,7 +117,7 @@ TEST_F(TopBarMiddleTest, theSearchFieldHandsTypedTextOnAndEmptiesItself) {
     };
     newui::TextField* field = view->searchField();
     ASSERT_NE(field, nullptr);
-    field->setText(L"su");
+    field->setText(u"su");
     field->onKeyUp(*field, 0, 0, 0, 0);
     field->onKeyUp(*field, 0, 0, 0, 0);   // nothing left to hand on
     field->onReturnPressed(*field);

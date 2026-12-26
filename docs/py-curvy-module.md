@@ -658,7 +658,7 @@ way cpp_codetools' `CppEditor` is (`TextFoldingControl` + `HistoryTextModel` for
   when the editor starts empty. The file is deleted when the script is saved or another file is loaded. The panel's destructor flushes a
   pending write. Which file was open is remembered separately (see "Remembered file" below), so unsaved text comes back under that file's name.
 - **Files:** Open and Save ask for a path through `onChooseOpen` / `onChooseSave` (the native dialogs, `*.py`). Files are UTF-8; a BOM and
-  carriage returns are dropped on load. The text is converted with `curvy::utf8ToWide` / `wideToUtf8` (`include/curvy/base/utf8.h`); the
+  carriage returns are dropped on load. The text is converted with `curvy::utf8ToUtf16` / `utf16ToUtf8` (`include/curvy/base/utf8.h`); the
   console panel uses them too (it used to widen byte by byte, which garbled non-ASCII).
 
 - **Find:** Ctrl+F (handled in `EditorController`) opens a find bar between the editor and the buttons: a `TextField`, a match count

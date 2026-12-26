@@ -36,16 +36,16 @@ namespace curvy {
 
     // The coloured runs of `text`, and a squiggle ("problem") under each malformed token (an unterminated string, a bad number, a stray
     // character), for setStyledRanges().
-    std::vector<newui::text::TextStyleRange> pythonStyleRanges(const std::wstring& text);
+    std::vector<newui::text::TextStyleRange> pythonStyleRanges(const std::u16string& text);
 
     // What a new line should start with after pressing Enter at the end of `lineBeforeCaret` (the line's text up to the caret): the line's
     // own indentation, one level (`indentWidth` spaces) deeper when the code on it ends in ':' (a trailing comment does not count), and
     // one level shallower after a line that starts with pass, return, break, continue or raise.
-    std::wstring pythonNewLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth = 4);
+    std::u16string pythonNewLineIndent(const std::u16string& lineBeforeCaret, std::size_t indentWidth = 4);
 
     // A fold for every block: from the end of a line that ends in ':' to the end of the last line of its indented block, none collapsed.
     // Lines inside a multi-line string or brackets, blank lines and comment-only lines do not decide where a block ends.
-    std::vector<newui::text::TextFold> pythonFolds(const std::wstring& text);
+    std::vector<newui::text::TextFold> pythonFolds(const std::u16string& text);
 
     // The functions above as a CodeLanguage, for a CodeEditorView.
     // @reflect ignore=true
@@ -54,9 +54,9 @@ namespace curvy {
         static std::shared_ptr<const CodeLanguage> instance();
 
         newui::TextStyleSheet* styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const override;
-        std::vector<newui::text::TextStyleRange> styleRanges(const std::wstring& text) const override;
-        std::wstring newLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth) const override;
-        std::vector<newui::text::TextFold> folds(const std::wstring& text) const override;
+        std::vector<newui::text::TextStyleRange> styleRanges(const std::u16string& text) const override;
+        std::u16string newLineIndent(const std::u16string& lineBeforeCaret, std::size_t indentWidth) const override;
+        std::vector<newui::text::TextFold> folds(const std::u16string& text) const override;
     };
 
 }

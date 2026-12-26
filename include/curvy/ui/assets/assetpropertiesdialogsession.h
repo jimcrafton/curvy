@@ -192,14 +192,14 @@ namespace curvy::assetpropsdialog {
             if (auto* help = find<TextControl>("helpText")) {
                 help->model().onChanged.add([this, help](Model&) {
                     if (!updating_) {
-                        state_.setHelp(wideToUtf8(help->text()));
+                        state_.setHelp(utf16ToUtf8(help->text()));
                         refreshState();
                     }
                     return SyncReturn::Ignored;
                 });
                 syncs_.push_back([this, help] {
-                    if (wideToUtf8(help->text()) != state_.working().help) {
-                        help->setText(utf8ToWide(state_.working().help));
+                    if (utf16ToUtf8(help->text()) != state_.working().help) {
+                        help->setText(utf8ToUtf16(state_.working().help));
                     }
                 });
             }
@@ -476,14 +476,14 @@ namespace curvy::assetpropsdialog {
             }
             field->model().onChanged.add([this, field, set](newui::Model&) {
                 if (!updating_) {
-                    set(wideToUtf8(field->text()));
+                    set(utf16ToUtf8(field->text()));
                     refreshState();
                 }
                 return newui::SyncReturn::Ignored;
             });
             syncs_.push_back([field, get] {
-                if (wideToUtf8(field->text()) != get()) {
-                    field->setText(utf8ToWide(get()));
+                if (utf16ToUtf8(field->text()) != get()) {
+                    field->setText(utf8ToUtf16(get()));
                 }
             });
         }
@@ -501,7 +501,7 @@ namespace curvy::assetpropsdialog {
                     return;
                 }
                 jitnodes::AssetParam changed = state_.param(std::size_t(param_));
-                if (!set(wideToUtf8(field->text()), changed)) {
+                if (!set(utf16ToUtf8(field->text()), changed)) {
                     return;
                 }
                 const std::string error = state_.setParam(std::size_t(param_), changed);
@@ -532,8 +532,8 @@ namespace curvy::assetpropsdialog {
                 const bool has = param_ >= 0 && std::size_t(param_) < state_.paramCount();
                 field->setEnabled(has);
                 const std::string shown = has ? get(state_.param(std::size_t(param_))) : std::string();
-                if (wideToUtf8(field->text()) != shown) {
-                    field->setText(utf8ToWide(shown));
+                if (utf16ToUtf8(field->text()) != shown) {
+                    field->setText(utf8ToUtf16(shown));
                 }
             });
         }

@@ -92,18 +92,18 @@ TEST_F(PdfPagesDialogTest, TheFieldFollowsTheChoiceAndABadListKeepsItOpen) {
     newui::TextField& field = find<newui::TextField>("pagesValueField");
     EXPECT_TRUE(field.isEnabled());
     EXPECT_EQ("Pages", find<newui::Label>("pagesValueCaption").text());
-    field.setText(L"99");
+    field.setText(u"99");
     click("pagesImportButton");
     EXPECT_EQ(newui::DialogResult::None, result_);
     EXPECT_NE(std::string::npos, find<newui::Label>("pagesHint").text().find("page 99"));
 
-    field.setText(L"2, 7-8");
+    field.setText(u"2, 7-8");
     click("pagesImportButton");
     EXPECT_EQ(newui::DialogResult::Ok, result_);
     EXPECT_EQ(Pages({2, 7, 8}), session_->pages());
 
     find<newui::DropDownList>("pagesModeCombo").setSelectedIndex(std::size_t(1));
-    EXPECT_EQ(L"1", field.text()) << "a list is not a number of pages";
+    EXPECT_EQ(u"1", field.text()) << "a list is not a number of pages";
     EXPECT_EQ("Number of pages", find<newui::Label>("pagesValueCaption").text());
     click("pagesCancelButton");
     EXPECT_EQ(newui::DialogResult::Cancel, result_);

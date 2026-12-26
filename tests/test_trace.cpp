@@ -919,7 +919,7 @@ TEST_F(TraceDimensionToolTest, theFieldOutlivesAToolThatGoesWhileEditingAndNoLon
     other.reset();
     EXPECT_TRUE(field->onCommit.empty());
     EXPECT_TRUE(field->onClosed.empty());
-    field->setText(L"150pt");
+    field->setText(u"150pt");
     field->onReturnPressed(*field);
     field->onLostFocus(*field);
     EXPECT_EQ(200.0, trace().items()[0].width);

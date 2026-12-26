@@ -155,25 +155,25 @@ namespace curvy {
         });
         connect(detailName_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
-                setSwatchName(wideToUtf8(detailName_->text()));
+                setSwatchName(utf16ToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
         connect(detailName_->onLostFocus, [this](View&) {
             if (!updating_) {
-                setSwatchName(wideToUtf8(detailName_->text()));
+                setSwatchName(utf16ToUtf8(detailName_->text()));
             }
             return SyncReturn::Handled;
         });
         connect(detailHex_->onReturnPressed, [this](TextField&) {
             if (!updating_) {
-                setHex(wideToUtf8(detailHex_->text()));
+                setHex(utf16ToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
         connect(detailHex_->onLostFocus, [this](View&) {
-            if (!updating_ && wideToUtf8(detailHex_->text()) != hexText()) {
-                setHex(wideToUtf8(detailHex_->text()));
+            if (!updating_ && utf16ToUtf8(detailHex_->text()) != hexText()) {
+                setHex(utf16ToUtf8(detailHex_->text()));
             }
             return SyncReturn::Handled;
         });
@@ -197,7 +197,7 @@ namespace curvy {
         });
         connect(renameField_->onReturnPressed, [this](TextField&) {
             if (renameField_->isVisible()) {
-                const std::string name = wideToUtf8(renameField_->text());
+                const std::string name = utf16ToUtf8(renameField_->text());
                 renameField_->setVisible(false);
                 renameActivePalette(name);
             }
@@ -480,8 +480,8 @@ namespace curvy {
         const bool editable = !showingRecent_;
         updating_ = true;
         detailColor_->style().setBackgroundColor(colorOf(swatch));
-        detailName_->setText(utf8ToWide(swatch.name));
-        detailHex_->setText(utf8ToWide(hexOf(swatch)));
+        detailName_->setText(utf8ToUtf16(swatch.name));
+        detailHex_->setText(utf8ToUtf16(hexOf(swatch)));
         detailLinked_->setChecked(swatch.link != 0);
         updating_ = false;
         detailName_->setEnabled(editable);
@@ -712,7 +712,7 @@ namespace curvy {
                 });
             });
             add("Rename...", [this]() {
-                renameField_->setText(utf8ToWide(document_.palettes()[document_.activePalette()].name));
+                renameField_->setText(utf8ToUtf16(document_.palettes()[document_.activePalette()].name));
                 renameField_->setVisible(true);
                 if (RootView* rootView = renameField_->rootView()) {
                     rootView->setFocusedSubView(renameField_);
@@ -937,11 +937,11 @@ namespace curvy {
     }
 
     std::string SwatchesTab::nameText() const {
-        return wideToUtf8(detailName_->text());
+        return utf16ToUtf8(detailName_->text());
     }
 
     std::string SwatchesTab::hexText() const {
-        return wideToUtf8(detailHex_->text());
+        return utf16ToUtf8(detailHex_->text());
     }
 
     bool SwatchesTab::linkedChecked() const {

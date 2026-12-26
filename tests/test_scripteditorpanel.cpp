@@ -102,8 +102,8 @@ TEST_F(ScriptEditorPanelTest, runHandsTheTextAndTheFileNameToTheOwner) {
 TEST_F(ScriptEditorPanelTest, nonAsciiTextSurvivesTheEditorAndTheFile) {
     const std::string text = "# caf\xC3\xA9 \xE2\x9C\x93\nprint('\xC3\xA9')\n";
     panel_->setScript(text);
-    const std::wstring shown = panel_->textControl()->text();
-    EXPECT_NE(shown.find(std::wstring(L"caf") + wchar_t(0xE9)), std::wstring::npos);   // one code unit for the accented letter, not two bytes
+    const std::u16string shown = panel_->textControl()->text();
+    EXPECT_NE(shown.find(std::u16string(u"caf") + char16_t(0xE9)), std::u16string::npos);   // one code unit for the accented letter, not two bytes
     EXPECT_EQ(panel_->script(), text);
     std::string error;
     ASSERT_TRUE(panel_->save(file_, error)) << error;
@@ -122,7 +122,7 @@ TEST_F(ScriptEditorPanelTest, theTextIsColouredAndFolded) {
 TEST_F(ScriptEditorPanelTest, aFoldStaysClosedWhileTheTextIsEdited) {
     panel_->setScript("def f():\n    return 1\n");
     panel_->textControl()->setFoldCollapsed(0, true);
-    panel_->textControl()->model().insert(panel_->textControl()->text().size(), L"x = 2\n");
+    panel_->textControl()->model().insert(panel_->textControl()->text().size(), u"x = 2\n");
     panel_->refreshHighlight();
     ASSERT_EQ(panel_->textControl()->folds().size(), 1u);
     EXPECT_TRUE(panel_->textControl()->folds()[0].collapsed);
@@ -132,7 +132,7 @@ TEST_F(ScriptEditorPanelTest, theTitleShowsTheFileAndWhetherItHasUnsavedChanges)
     EXPECT_EQ(panel_->titleText(), "Python Script Editor - untitled");
     panel_->setScript("a = 1\n");
     EXPECT_FALSE(panel_->modified());
-    panel_->textControl()->model().insert(0, L"b");
+    panel_->textControl()->model().insert(0, u"b");
     EXPECT_TRUE(panel_->modified());
     EXPECT_EQ(panel_->titleText(), "Python Script Editor - untitled *");
 
@@ -141,7 +141,7 @@ TEST_F(ScriptEditorPanelTest, theTitleShowsTheFileAndWhetherItHasUnsavedChanges)
     EXPECT_FALSE(panel_->modified());
     EXPECT_EQ(panel_->titleText(), "Python Script Editor - curvyScriptEditorTest.py");
 
-    panel_->textControl()->model().insert(0, L"c");
+    panel_->textControl()->model().insert(0, u"c");
     EXPECT_TRUE(panel_->modified());
     EXPECT_TRUE(panel_->textControl()->undo());
     EXPECT_FALSE(panel_->modified());   // undone back to what was saved
@@ -434,7 +434,7 @@ TEST_F(ScriptEditorPanelTest, unsavedTextOfARememberedFileComesBackAsThatFileSti
     const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "curvyScriptEditorScratch2.py";
     std::filesystem::remove(scratch);
     panel_->setScratchFile(scratch);
-    panel_->textControl()->model().insert(0, L"edited = True\n");
+    panel_->textControl()->model().insert(0, u"edited = True\n");
 
     auto* next = new curvy::ScriptEditorPanel();
     frame_.rootView().addChild(next);
@@ -481,7 +481,7 @@ TEST_F(ScriptEditorPanelTest, aSyntaxErrorIsNamedUnderTheEditorAndMarkedInTheTex
         others += mark.kind != newui::text::TextDecorationKind::Squiggle ? 1 : 0;
     }
     EXPECT_GT(others, 0);
-    panel_->textControl()->model().replace(newui::text::TextRange(8, 4), L"ok");
+    panel_->textControl()->model().replace(newui::text::TextRange(8, 4), u"ok");
     EXPECT_FALSE(panel_->syntaxProblem().has_value());
     EXPECT_TRUE(panel_->problemText().empty());
 }
@@ -626,7 +626,7 @@ TEST_F(ScriptEditorPanelTest, tabInsertsSpacesUpToTheNextMultipleOfFour) {
 TEST_F(ScriptEditorPanelTest, theTabCharacterOfTheKeyPressIsNotTyped) {
     panel_->setScript("a");
     panel_->textControl()->caret().setPosition(newui::text::TextPosition(1));
-    EXPECT_EQ(panel_->textControl()->controller().handleKeyPress(0, L'\t', 1, newui::vkTab), newui::SyncReturn::Handled);
+    EXPECT_EQ(panel_->textControl()->controller().handleKeyPress(0, u'\t', 1, newui::vkTab), newui::SyncReturn::Handled);
     EXPECT_EQ(panel_->script(), "a");
 }
 
@@ -719,7 +719,7 @@ TEST_F(ScriptEditorPanelTest, unsavedTextComesBackInTheNextSessionFromTheScratch
     const std::filesystem::path scratch = std::filesystem::temp_directory_path() / "curvyScriptEditorScratch.py";
     std::filesystem::remove(scratch);
     panel_->setScratchFile(scratch);
-    panel_->textControl()->model().insert(0, L"x = 1\n");
+    panel_->textControl()->model().insert(0, u"x = 1\n");
     ASSERT_TRUE(std::filesystem::exists(scratch));
 
     auto* next = new curvy::ScriptEditorPanel();
@@ -745,7 +745,7 @@ TEST_F(ScriptEditorPanelTest, aPanelFreedWhileItsScratchCopyWaitsForAPauseWrites
     newui::RunLoop& loop = newui::RunLoop::current();
     bool waitedBeforeFree = false;
     loop.post([&]() {
-        going->textControl()->model().insert(0, L"pending = 1\n");   // with the loop running the copy waits for a pause in typing
+        going->textControl()->model().insert(0, u"pending = 1\n");   // with the loop running the copy waits for a pause in typing
         waitedBeforeFree = !std::filesystem::exists(scratch);
         going->free();
         loop.postDelayed(std::chrono::milliseconds(1200), [&loop]() {   // past the pause: the withdrawn timer would have run by now

@@ -25,7 +25,7 @@ namespace {
         void click(newui::View& view) {
             const newui::Rect box = view.getClientBounds();
             const newui::Point at = view.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
-            const HWND target = frame_.rootView().windowHandle();
+            const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
             const LPARAM where = MAKELPARAM(int(at.x), int(at.y));
             ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, where);
             ::SendMessageW(target, WM_LBUTTONUP, 0, where);
@@ -119,7 +119,7 @@ TEST_F(ToolboxTest, aRealPointerOnAPlannedToolSaysItIsNotBuilt) {
     ASSERT_FALSE(pen.isEnabled());
     const newui::Rect box = pen.getClientBounds();
     const newui::Point at = pen.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
-    ::SendMessageW(frame_.rootView().windowHandle(), WM_MOUSEMOVE, 0, MAKELPARAM(int(at.x), int(at.y)));
+    ::SendMessageW(newui::win32::toHWND(frame_.rootView().windowHandle()), WM_MOUSEMOVE, 0, MAKELPARAM(int(at.x), int(at.y)));
     EXPECT_EQ(window().workspace().hintKeys(), "Pen: not built yet");
 }
 

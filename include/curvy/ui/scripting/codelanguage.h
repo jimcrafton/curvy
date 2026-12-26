@@ -22,11 +22,11 @@ namespace curvy {
         // setStyleSheet() (which adopts it); null keeps the control's own.
         virtual newui::TextStyleSheet* styleSheet(bool dark, const std::map<std::string, std::uint32_t>& colors) const;
         // The coloured runs of a text, and the squiggles under malformed tokens.
-        virtual std::vector<newui::text::TextStyleRange> styleRanges(const std::wstring& text) const;
+        virtual std::vector<newui::text::TextStyleRange> styleRanges(const std::u16string& text) const;
         // What a new line starts with after Enter at the end of `lineBeforeCaret` (an indent level is `indentWidth` spaces).
-        virtual std::wstring newLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth) const;
+        virtual std::u16string newLineIndent(const std::u16string& lineBeforeCaret, std::size_t indentWidth) const;
         // The blocks that can be folded, none collapsed.
-        virtual std::vector<newui::text::TextFold> folds(const std::wstring& text) const;
+        virtual std::vector<newui::text::TextFold> folds(const std::u16string& text) const;
     };
 
 }

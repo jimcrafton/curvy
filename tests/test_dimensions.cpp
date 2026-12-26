@@ -502,7 +502,7 @@ TEST_F(DimensionOverlayTest, theFieldOutlivesAnOverlayThatGoesWhileEditingAndNoL
     other.reset();
     EXPECT_TRUE(field->onCommit.empty());
     EXPECT_TRUE(field->onClosed.empty());
-    field->setText(L"1 in");
+    field->setText(u"1 in");
     field->onReturnPressed(*field);
     field->onLostFocus(*field);
     EXPECT_NEAR(width(), 120.0, 1e-3);

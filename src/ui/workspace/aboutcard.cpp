@@ -126,7 +126,7 @@ namespace curvy {
     }
 
     void AboutCard::copyToClipboard() const {
-        ClipboardManager::setText(utf8ToWide(systemStatsText(stats_)));
+        ClipboardManager::setText(utf8ToUtf16(systemStatsText(stats_)));
     }
 
 }

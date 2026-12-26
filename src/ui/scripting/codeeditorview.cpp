@@ -8,6 +8,7 @@
 #include <newui/fontmanager.h>
 #include <newui/keyboard_constants.h>
 #include <newui/uicolormanager.h>
+#include <newui/utils.h>
 
 #include <algorithm>
 #include <chrono>
@@ -83,7 +84,7 @@ namespace curvy {
 
             // The tab character that follows the Tab key is not typed: the key already did its work.
             SyncReturn handleKeyPress(std::uint32_t keyMask, int keyCharVal, int repeatCount, std::uint32_t vkCode) override {
-                if (keyCharVal == L'\t') {
+                if (keyCharVal == u'\t') {
                     return SyncReturn::Handled;
                 }
                 return TextFoldingController::handleKeyPress(keyMask, keyCharVal, repeatCount, vkCode);
@@ -99,20 +100,20 @@ namespace curvy {
                 return text::TextRange(at, 0);
             }
 
-            static std::size_t lineStartOf(const std::wstring& text, std::size_t offset) {
+            static std::size_t lineStartOf(const std::u16string& text, std::size_t offset) {
                 if (offset == 0) {
                     return 0;
                 }
-                const std::size_t found = text.rfind(L'\n', offset - 1);
-                return found == std::wstring::npos ? 0 : found + 1;
+                const std::size_t found = text.rfind(u'\n', offset - 1);
+                return found == std::u16string::npos ? 0 : found + 1;
             }
 
             SyncReturn newLine() {
                 const text::TextRange range = current();
-                const std::wstring& text = model().text();
+                const std::u16string& text = model().text();
                 const std::size_t start = range.start();
                 const std::size_t lineStart = lineStartOf(text, start);
-                const std::wstring insert = L"\n" + language_->newLineIndent(text.substr(lineStart, start - lineStart), indentWidth_);
+                const std::u16string insert = u"\n" + language_->newLineIndent(text.substr(lineStart, start - lineStart), indentWidth_);
                 selection().clear();
                 if (range.length() > 0) {
                     model().replace(range, insert);
@@ -125,12 +126,12 @@ namespace curvy {
 
             SyncReturn indentKey(bool shift) {
                 const text::TextRange range = current();
-                const std::wstring text = model().text();
-                const bool spansLines = range.length() > 0 && text.find(L'\n', range.start()) < range.end();
+                const std::u16string text = model().text();
+                const bool spansLines = range.length() > 0 && text.find(u'\n', range.start()) < range.end();
                 if (!shift && !spansLines) {
                     // Spaces up to the next tab stop, replacing a selection within the line.
                     const std::size_t column = range.start() - lineStartOf(text, range.start());
-                    const std::wstring spaces(indentWidth_ - column % indentWidth_, L' ');
+                    const std::u16string spaces(indentWidth_ - column % indentWidth_, u' ');
                     selection().clear();
                     if (range.length() > 0) {
                         model().replace(range, spaces);
@@ -144,37 +145,37 @@ namespace curvy {
                 // Whole lines: those the selection touches (not the one it ends at the very start of), or the caret's.
                 const std::size_t blockStart = lineStartOf(text, range.start());
                 std::size_t last = range.end();
-                if (range.length() > 0 && text[last - 1] == L'\n') {
+                if (range.length() > 0 && text[last - 1] == u'\n') {
                     --last;
                 }
-                const std::size_t newline = text.find(L'\n', last);
-                const std::size_t blockEnd = newline == std::wstring::npos ? text.size() : newline;
-                const std::wstring block = text.substr(blockStart, blockEnd - blockStart);
+                const std::size_t newline = text.find(u'\n', last);
+                const std::size_t blockEnd = newline == std::u16string::npos ? text.size() : newline;
+                const std::u16string block = text.substr(blockStart, blockEnd - blockStart);
 
-                std::wstring changed;
+                std::u16string changed;
                 std::size_t from = 0;
                 while (from <= block.size()) {
-                    std::size_t to = block.find(L'\n', from);
-                    if (to == std::wstring::npos) {
+                    std::size_t to = block.find(u'\n', from);
+                    if (to == std::u16string::npos) {
                         to = block.size();
                     }
-                    std::wstring line = block.substr(from, to - from);
+                    std::u16string line = block.substr(from, to - from);
                     if (!shift) {
                         if (!line.empty()) {
-                            line.insert(0, indentWidth_, L' ');
+                            line.insert(0, indentWidth_, u' ');
                         }
-                    } else if (!line.empty() && line[0] == L'\t') {
+                    } else if (!line.empty() && line[0] == u'\t') {
                         line.erase(0, 1);
                     } else {
                         std::size_t spaces = 0;
-                        while (spaces < indentWidth_ && spaces < line.size() && line[spaces] == L' ') {
+                        while (spaces < indentWidth_ && spaces < line.size() && line[spaces] == u' ') {
                             ++spaces;
                         }
                         line.erase(0, spaces);
                     }
                     changed += line;
                     if (to < block.size()) {
-                        changed += L'\n';
+                        changed += u'\n';
                     }
                     from = to + 1;
                 }
@@ -220,15 +221,15 @@ namespace curvy {
             }
         };
 
-        std::wstring lowered(std::wstring text) {
-            for (wchar_t& c : text) {
-                c = wchar_t(std::towlower(wint_t(c)));
+        std::u16string lowered(std::u16string text) {
+            for (char16_t& c : text) {
+                c = char16_t(std::towlower(wint_t(c)));
             }
             return text;
         }
 
-        bool hasUpper(const std::wstring& text) {
-            return std::any_of(text.begin(), text.end(), [](wchar_t c) { return std::towlower(wint_t(c)) != wint_t(c); });
+        bool hasUpper(const std::u16string& text) {
+            return std::any_of(text.begin(), text.end(), [](char16_t c) { return std::towlower(wint_t(c)) != wint_t(c); });
         }
 
     }
@@ -435,11 +436,11 @@ namespace curvy {
     }
 
     std::string CodeEditorView::text() const {
-        return wideToUtf8(text_->text());
+        return utf16ToUtf8(text_->text());
     }
 
     void CodeEditorView::setText(const std::string& text) {
-        text_->setText(utf8ToWide(text));
+        text_->setText(utf8ToUtf16(text));
         history_->markClean();
         refreshHighlight();
         layoutParts();
@@ -565,7 +566,7 @@ namespace curvy {
             loop_->cancelDelayed(highlightTimer_);
             highlightTimer_ = RunLoop::kInvalidTimerHandle;
         }
-        const std::wstring& text = text_->text();
+        const std::u16string& text = text_->text();
         text_->setStyledRanges(language_->styleRanges(text));
 
         // The folds the text has now, keeping closed the ones that were closed (matched by where they start).
@@ -640,22 +641,22 @@ namespace curvy {
         findMarks_ = findMarks;
         if (problem_) {
             // From the reported column to its end (or the end of that line), at least one character and never past the text.
-            const std::wstring& text = text_->text();
+            const std::u16string& text = text_->text();
             const auto lineStart = [&text](int line) {
                 std::size_t at = 0;
-                for (int i = 1; i < line && at != std::wstring::npos; ++i) {
-                    const std::size_t newline = text.find(L'\n', at);
-                    at = newline == std::wstring::npos ? std::wstring::npos : newline + 1;
+                for (int i = 1; i < line && at != std::u16string::npos; ++i) {
+                    const std::size_t newline = text.find(u'\n', at);
+                    at = newline == std::u16string::npos ? std::u16string::npos : newline + 1;
                 }
                 return at;
             };
             const std::size_t first = lineStart(problem_->line);
-            if (first != std::wstring::npos) {
-                const std::size_t lineEnd = (std::min)(text.find(L'\n', first), text.size());
+            if (first != std::u16string::npos) {
+                const std::size_t lineEnd = (std::min)(text.find(u'\n', first), text.size());
                 const std::size_t start = (std::min)(first + std::size_t(problem_->column - 1), lineEnd > first ? lineEnd - 1 : first);
                 std::size_t end = lineEnd;
                 const std::size_t lastStart = lineStart(problem_->endLine);
-                if (problem_->endLine == problem_->line && lastStart != std::wstring::npos && problem_->endColumn - 1 > problem_->column - 1) {
+                if (problem_->endLine == problem_->line && lastStart != std::u16string::npos && problem_->endColumn - 1 > problem_->column - 1) {
                     end = (std::min)(lastStart + std::size_t(problem_->endColumn - 1), lineEnd);
                 }
                 text::TextDecoration mark;
@@ -684,8 +685,8 @@ namespace curvy {
         // A selection within one line is what the user wants to look for.
         if (hasSelection()) {
             const text::TextRange range = text_->selection().ranges()[0];
-            const std::wstring picked = text_->text().substr(range.start(), range.length());
-            if (picked.find(L'\n') == std::wstring::npos) {
+            const std::u16string picked = text_->text().substr(range.start(), range.length());
+            if (picked.find(u'\n') == std::u16string::npos) {
                 findField_->setText(picked);
             }
         }
@@ -724,23 +725,23 @@ namespace curvy {
     }
 
     void CodeEditorView::setReplaceText(const std::string& text) {
-        replaceField_->setText(utf8ToWide(text));
+        replaceField_->setText(utf8ToUtf16(text));
     }
 
     std::string CodeEditorView::replaceText() const {
-        return wideToUtf8(replaceField_->text());
+        return utf16ToUtf8(replaceField_->text());
     }
 
     bool CodeEditorView::collectMatches(std::vector<FindMatch>& matches, bool withReplacements, bool& badPattern) const {
         matches.clear();
         badPattern = false;
-        const std::wstring query = findField_->text();
+        const std::u16string query = findField_->text();
         if (query.empty()) {
             return true;
         }
-        const std::wstring& text = text_->text();
-        const std::wstring with = replaceField_->text();
-        const auto isWord = [](wchar_t c) { return c == L'_' || std::iswalnum(wint_t(c)) != 0; };
+        const std::u16string& text = text_->text();
+        const std::u16string with = replaceField_->text();
+        const auto isWord = [](char16_t c) { return c == u'_' || std::iswalnum(wint_t(c)) != 0; };
         // Whole word: the edges of the match that are word characters must not touch another one.
         const auto wordOk = [&](std::size_t start, std::size_t length) {
             if (!wholeWord_) {
@@ -754,8 +755,11 @@ namespace curvy {
 
         if (regex_) {
             try {
-                std::wregex pattern(query, matchCase_ ? std::regex::ECMAScript : std::regex::ECMAScript | std::regex::icase);
-                for (std::wsregex_iterator it(text.begin(), text.end(), pattern), end; it != end; ++it) {
+                // The standard library has no char16_t regex; the wide copy has the same offsets.
+                const std::wstring wide = toWideString(text);
+                const std::wstring wideWith = toWideString(with);
+                std::wregex pattern(toWideString(query), matchCase_ ? std::regex::ECMAScript : std::regex::ECMAScript | std::regex::icase);
+                for (std::wsregex_iterator it(wide.begin(), wide.end(), pattern), end; it != end; ++it) {
                     const std::wsmatch& found = *it;
                     if (found.length(0) == 0 || !wordOk(std::size_t(found.position(0)), std::size_t(found.length(0)))) {
                         continue;
@@ -764,7 +768,7 @@ namespace curvy {
                     match.start = std::size_t(found.position(0));
                     match.length = std::size_t(found.length(0));
                     if (withReplacements) {
-                        match.replacement = found.format(with);
+                        match.replacement = fromWide(found.format(wideWith));
                     }
                     matches.push_back(std::move(match));
                 }
@@ -777,9 +781,9 @@ namespace curvy {
         }
 
         const bool exact = matchCase_ || hasUpper(query);
-        const std::wstring hay = exact ? text : lowered(text);
-        const std::wstring needle = exact ? query : lowered(query);
-        for (std::size_t at = hay.find(needle); at != std::wstring::npos; at = hay.find(needle, at + needle.size())) {
+        const std::u16string hay = exact ? text : lowered(text);
+        const std::u16string needle = exact ? query : lowered(query);
+        for (std::size_t at = hay.find(needle); at != std::u16string::npos; at = hay.find(needle, at + needle.size())) {
             if (!wordOk(at, needle.size())) {
                 continue;
             }
@@ -854,11 +858,11 @@ namespace curvy {
     }
 
     void CodeEditorView::setFindText(const std::string& text) {
-        findField_->setText(utf8ToWide(text));
+        findField_->setText(utf8ToUtf16(text));
     }
 
     std::string CodeEditorView::findText() const {
-        return wideToUtf8(findField_->text());
+        return utf16ToUtf8(findField_->text());
     }
 
     std::string CodeEditorView::findStatus() const {
@@ -913,7 +917,7 @@ namespace curvy {
     }
 
     void CodeEditorView::updateFindStatus() {
-        const std::wstring query = findField_->text();
+        const std::u16string query = findField_->text();
         if (query.empty() || !findShown_) {
             findLabel_->setText("");
             applyMarks({});
@@ -927,7 +931,7 @@ namespace curvy {
             findLabel_->setText("Bad pattern");
             return;
         }
-        const std::size_t selected = hasSelection() ? text_->selection().ranges()[0].start() : std::wstring::npos;
+        const std::size_t selected = hasSelection() ? text_->selection().ranges()[0].start() : std::u16string::npos;
         std::size_t total = 0;
         std::size_t index = 0;
         std::vector<text::TextDecoration> marks;

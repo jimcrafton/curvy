@@ -1,5 +1,6 @@
 #include "curvy/ui/graph/graphview.h"
 
+#include "curvy/base/utf8.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/ui/graph/graphoverviews.h"
 #include "curvy/ui/workspace/theme.h"
@@ -13,8 +14,6 @@
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/rootview.h>
-
-#include <windows.h>
 
 #include <algorithm>
 #include <cmath>
@@ -547,22 +546,11 @@ namespace curvy {
     namespace {
 
         std::string readSystemClipboard() {
-            std::wstring wide;
-            if (!ClipboardManager::getText(wide) || wide.empty()) {
-                return {};
-            }
-            const int size = WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), nullptr, 0, nullptr, nullptr);
-            std::string text(std::size_t(size), '\0');
-            WideCharToMultiByte(CP_UTF8, 0, wide.data(), int(wide.size()), text.data(), size, nullptr, nullptr);
-            return text;
+            std::u16string text;
+            return ClipboardManager::getText(text) ? utf16ToUtf8(text) : std::string();
         }
 
-        void writeSystemClipboard(const std::string& text) {
-            const int size = MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), nullptr, 0);
-            std::wstring wide(std::size_t(size), L'\0');
-            MultiByteToWideChar(CP_UTF8, 0, text.data(), int(text.size()), wide.data(), size);
-            ClipboardManager::setText(wide);
-        }
+        void writeSystemClipboard(const std::string& text) { ClipboardManager::setText(utf8ToUtf16(text)); }
 
     }
 

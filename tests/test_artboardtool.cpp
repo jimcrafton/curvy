@@ -354,7 +354,7 @@ TEST_F(ArtboardToolTest, thePanelsListRenamesReordersAndChooses) {
 
     window().runCommand("artboard.rename");
     ASSERT_TRUE(list().renaming().has_value());
-    list().renameField().setText(L"Back");
+    list().renameField().setText(u"Back");
     list().renameField().onReturnPressed(list().renameField());
     EXPECT_FALSE(list().renaming().has_value());
     EXPECT_EQ(labels(), (std::vector<std::string>{"Artboard 1", "Back"}));

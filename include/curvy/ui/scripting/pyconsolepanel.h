@@ -52,7 +52,7 @@ namespace curvy {
         newui::Delegate<PyConsolePanel> onExecuted;
 
         // What the panel shows, for tests.
-        const std::wstring& transcript() const { return output_->text(); }
+        const std::u16string& transcript() const { return output_->text(); }
         void setInput(const std::string& text);
         std::string input() const;
         // As the Up (-1) and Down (+1) keys do.
@@ -66,11 +66,11 @@ namespace curvy {
         void showRunning();
         void finishRun(const ScriptResult& result);
         static std::string errorText(const ScriptResult& result);
-        void setTranscript(const std::wstring& text);
+        void setTranscript(const std::u16string& text);
         void layoutParts();
 
         bool running_ = false;
-        std::wstring before_;
+        std::u16string before_;
         std::string echo_;
         newui::Button* cancel_ = nullptr;
         newui::RunLoop::TimerHandle timer_ = newui::RunLoop::kInvalidTimerHandle;

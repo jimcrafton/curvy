@@ -308,7 +308,7 @@ namespace curvy {
             return false;
         }
         renaming_ = artboard;
-        renameField_->setText(utf8ToWide(objectLabel(document_.node(artboard))));
+        renameField_->setText(utf8ToUtf16(objectLabel(document_.node(artboard))));
         renameField_->setVisible(true);
         layoutRows();
         if (RootView* root = rootView()) {
@@ -334,7 +334,7 @@ namespace curvy {
         renaming_.reset();
         renameField_->setVisible(false);
         if (keep) {
-            rename(artboard, wideToUtf8(renameField_->text()));
+            rename(artboard, utf16ToUtf8(renameField_->text()));
         }
         onRenameEnded(*this);
     }

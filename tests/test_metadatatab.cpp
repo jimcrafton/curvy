@@ -25,10 +25,10 @@ namespace {
         }
         std::string text(const std::string& name) {
             if (auto* field = find<newui::TextField>(name)) {
-                return curvy::wideToUtf8(field->text());
+                return curvy::utf16ToUtf8(field->text());
             }
             if (auto* area = find<newui::TextControl>(name)) {
-                return curvy::wideToUtf8(area->text());
+                return curvy::utf16ToUtf8(area->text());
             }
             if (auto* label = find<newui::Label>(name)) {
                 return label->text();
@@ -39,10 +39,10 @@ namespace {
         // Types into the field and presses Enter (or, for the description, leaves it).
         void type(const std::string& name, const std::string& typed) {
             if (auto* field = find<newui::TextField>(name)) {
-                field->setText(curvy::utf8ToWide(typed));
+                field->setText(curvy::utf8ToUtf16(typed));
                 field->onReturnPressed(*field);
             } else if (auto* area = find<newui::TextControl>(name)) {
-                area->setText(curvy::utf8ToWide(typed));
+                area->setText(curvy::utf8ToUtf16(typed));
                 area->onLostFocus(*area);
             } else {
                 ADD_FAILURE() << "no field " << name;
@@ -131,19 +131,19 @@ TEST_F(MetadataTabTest, CustomFieldsAreAddedEditedAndRemoved) {
     auto* type = find<newui::DropDownList>("metaNewType");
     ASSERT_NE(nullptr, type);
     type->setSelectedIndex(std::size_t(1));
-    find<newui::TextField>("metaNewName")->setText(L"Hours");
-    find<newui::TextField>("metaNewValue")->setText(L"soon");
+    find<newui::TextField>("metaNewName")->setText(u"Hours");
+    find<newui::TextField>("metaNewValue")->setText(u"soon");
     tab().addField();
     EXPECT_EQ("Hours: needs a number", tab().customNote());
     EXPECT_EQ(nullptr, document().metadata().field("Hours")) << "refused, nothing changes";
-    find<newui::TextField>("metaNewValue")->setText(L"12.50");
+    find<newui::TextField>("metaNewValue")->setText(u"12.50");
     tab().addField();
     EXPECT_EQ("", tab().customNote());
     ASSERT_NE(nullptr, document().metadata().field("Hours"));
     EXPECT_EQ(curvy::MetadataFieldType::Number, document().metadata().field("Hours")->type);
     EXPECT_EQ("12.5", text("metaCustomValue1")) << "the stored form";
 
-    find<newui::TextField>("metaNewName")->setText(L"Client");
+    find<newui::TextField>("metaNewName")->setText(u"Client");
     tab().addField();
     EXPECT_EQ("There is already a field called Client", tab().customNote());
 

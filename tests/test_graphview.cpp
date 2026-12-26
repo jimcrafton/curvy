@@ -740,7 +740,7 @@ TEST_F(GraphOverlayTest, keysOneToEightApplyTheRecentColoursWhileTheColourCardIs
     }
     window().graph().select(fill);
     curvy::NodePanel& panel = window().nodePanel();
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     frame_.rootView().setFocusedSubView(&window().graph());
 
     ::SendMessageW(target, WM_KEYDOWN, '1', 0);   // the card is closed: the key does nothing
@@ -945,7 +945,7 @@ TEST_F(GraphOverlayTest, draggingANodeMovesOnlyThatNodeAndIsOneUndoStep) {
         const newui::Point inRoot = graph.mapTo(frame_.rootView(), local);
         return MAKELPARAM(int(inRoot.x), int(inRoot.y));
     };
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     const BLRect& first = before[0];
     const double grabX = first.x + first.w * 0.5, grabY = first.y + first.h * 0.5;
     const double dragX = 60.0 / zoom, dragY = 30.0 / zoom;
@@ -991,7 +991,7 @@ TEST_F(GraphOverlayTest, aClickOnANodeSelectsItWithoutMovingOrRecordingAnything)
     const newui::Point local(float((before[0].x + before[0].w * 0.5 - seen.x) * zoom), float((before[0].y + before[0].h * 0.5 - seen.y) * zoom));
     const newui::Point inRoot = graph.mapTo(frame_.rootView(), local);
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
     ::SendMessageW(target, WM_MOUSEMOVE, MK_LBUTTON, MAKELPARAM(int(inRoot.x) + 2, int(inRoot.y)));
     ::SendMessageW(target, WM_LBUTTONUP, 0, at);
@@ -1020,7 +1020,7 @@ TEST_F(GraphOverlayTest, aRealDoubleClickOnALayerBoxEntersIt) {
     for (const BLRect& r : rects) {
         const newui::Point local(float((r.x + r.w * 0.5 - seen.x) * zoom), float((r.y + r.h * 0.5 - seen.y) * zoom));
         const newui::Point inRoot = graph.mapTo(frame_.rootView(), local);
-        const HWND target = frame_.rootView().windowHandle();
+        const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
         const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
         ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
         ::SendMessageW(target, WM_LBUTTONUP, 0, at);
@@ -1048,7 +1048,7 @@ TEST_F(GraphOverlayTest, aRealDoubleClickOnThePreviewHidesTheGraph) {
     const newui::Rect box = preview->getClientBounds();
     const newui::Point centre(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f);
     const newui::Point inRoot = preview->mapTo(frame_.rootView(), centre);
-    const HWND target = frame_.rootView().windowHandle();
+    const HWND target = newui::win32::toHWND(frame_.rootView().windowHandle());
     const LPARAM at = MAKELPARAM(int(inRoot.x), int(inRoot.y));
     ::SendMessageW(target, WM_LBUTTONDOWN, MK_LBUTTON, at);
     ::SendMessageW(target, WM_LBUTTONUP, 0, at);

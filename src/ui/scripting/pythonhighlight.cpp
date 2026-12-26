@@ -3,6 +3,7 @@
 #include <lex/highlight.h>
 #include <lex/python_language.h>
 #include <lex/python_lexer.h>
+#include <newui/utils.h>
 
 #include <algorithm>
 
@@ -55,12 +56,12 @@ namespace curvy {
             bool opensBlock = false;    // its code ends in ':'
         };
 
-        int indentOf(std::wstring_view line) {
+        int indentOf(std::u16string_view line) {
             int width = 0;
-            for (const wchar_t c : line) {
-                if (c == L' ') {
+            for (const char16_t c : line) {
+                if (c == u' ') {
                     ++width;
-                } else if (c == L'\t') {
+                } else if (c == u'\t') {
                     width = (width / 4 + 1) * 4;
                 } else {
                     break;
@@ -127,13 +128,13 @@ namespace curvy {
         return sheet;
     }
 
-    std::vector<newui::text::TextStyleRange> pythonStyleRanges(const std::wstring& text) {
+    std::vector<newui::text::TextStyleRange> pythonStyleRanges(const std::u16string& text) {
         std::vector<newui::text::TextStyleRange> ranges;
         if (text.empty()) {
             return ranges;
         }
         lex::SyntaxHighlighter highlighter(lex::pythonLanguage());
-        highlighter.setText(text);
+        highlighter.setText(newui::toWideString(text));
         for (std::size_t line = 0; line < highlighter.lineCount(); ++line) {
             const std::size_t lineStart = highlighter.lineStart(line);
             for (const lex::HighlightSpan& span : highlighter.spans(line)) {
@@ -151,14 +152,14 @@ namespace curvy {
         return ranges;
     }
 
-    std::wstring pythonNewLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth) {
+    std::u16string pythonNewLineIndent(const std::u16string& lineBeforeCaret, std::size_t indentWidth) {
         std::size_t width = 0;
-        while (width < lineBeforeCaret.size() && (lineBeforeCaret[width] == L' ' || lineBeforeCaret[width] == L'\t')) {
+        while (width < lineBeforeCaret.size() && (lineBeforeCaret[width] == u' ' || lineBeforeCaret[width] == u'\t')) {
             ++width;
         }
-        std::wstring indent = lineBeforeCaret.substr(0, width);
+        std::u16string indent = lineBeforeCaret.substr(0, width);
 
-        const std::vector<lex::HighlightSpan> spans = lex::highlightLine(lex::pythonLanguage(), lineBeforeCaret);
+        const std::vector<lex::HighlightSpan> spans = lex::highlightLine(lex::pythonLanguage(), newui::toWideString(lineBeforeCaret));
         const lex::HighlightSpan* first = nullptr;
         const lex::HighlightSpan* last = nullptr;
         int open = 0;
@@ -178,12 +179,12 @@ namespace curvy {
         }
         // A colon inside a bracket (a dictionary entry, a slice) does not open a block.
         if (last != nullptr && last->kind == lex::python::Colon && open <= 0) {
-            return indent + std::wstring(indentWidth, L' ');
+            return indent + std::u16string(indentWidth, u' ');
         }
         if (first != nullptr && first->kind == lex::python::Keyword) {
-            const std::wstring word = lineBeforeCaret.substr(first->column, first->length);
-            if (word == L"pass" || word == L"return" || word == L"break" || word == L"continue" || word == L"raise") {
-                if (!indent.empty() && indent.back() == L'\t') {
+            const std::u16string word = lineBeforeCaret.substr(first->column, first->length);
+            if (word == u"pass" || word == u"return" || word == u"break" || word == u"continue" || word == u"raise") {
+                if (!indent.empty() && indent.back() == u'\t') {
                     indent.pop_back();
                 } else if (indent.size() >= indentWidth) {
                     indent.resize(indent.size() - indentWidth);
@@ -193,20 +194,20 @@ namespace curvy {
         return indent;
     }
 
-    std::vector<newui::text::TextFold> pythonFolds(const std::wstring& text) {
+    std::vector<newui::text::TextFold> pythonFolds(const std::u16string& text) {
         std::vector<newui::text::TextFold> folds;
         if (text.empty()) {
             return folds;
         }
         lex::SyntaxHighlighter highlighter(lex::pythonLanguage());
-        highlighter.setText(text);
+        highlighter.setText(newui::toWideString(text));
 
         std::vector<LineInfo> lines(highlighter.lineCount());
         int depth = 0;
         for (std::size_t i = 0; i < lines.size(); ++i) {
             LineInfo& info = lines[i];
-            const std::wstring_view content = highlighter.lineText(i);
             info.start = highlighter.lineStart(i);
+            const std::u16string_view content = std::u16string_view(text).substr(info.start, highlighter.lineText(i).size());
             info.end = info.start + content.size();
             info.indent = indentOf(content);
             info.continuation = highlighter.entryState(i).mode != lex::python::ModeCode || depth > 0;
@@ -289,15 +290,15 @@ namespace curvy {
         return pythonStyleSheet(dark, colors);
     }
 
-    std::vector<newui::text::TextStyleRange> PythonLanguage::styleRanges(const std::wstring& text) const {
+    std::vector<newui::text::TextStyleRange> PythonLanguage::styleRanges(const std::u16string& text) const {
         return pythonStyleRanges(text);
     }
 
-    std::wstring PythonLanguage::newLineIndent(const std::wstring& lineBeforeCaret, std::size_t indentWidth) const {
+    std::u16string PythonLanguage::newLineIndent(const std::u16string& lineBeforeCaret, std::size_t indentWidth) const {
         return pythonNewLineIndent(lineBeforeCaret, indentWidth);
     }
 
-    std::vector<newui::text::TextFold> PythonLanguage::folds(const std::wstring& text) const {
+    std::vector<newui::text::TextFold> PythonLanguage::folds(const std::u16string& text) const {
         return pythonFolds(text);
     }
 

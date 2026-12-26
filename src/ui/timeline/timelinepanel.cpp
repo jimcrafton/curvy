@@ -96,7 +96,7 @@ namespace curvy {
         state_ = state;
         updating_ = true;
         for (int i = 0; i < kSettings; ++i) {
-            const std::wstring text = utf8ToWide(textOf(Setting(i)));
+            const std::u16string text = utf8ToUtf16(textOf(Setting(i)));
             if (fields_[i]->text() != text) {
                 fields_[i]->setText(text);
             }
@@ -115,7 +115,7 @@ namespace curvy {
         if (updating_) {
             return;
         }
-        const std::string text = wideToUtf8(fields_[int(setting)]->text());
+        const std::string text = utf16ToUtf8(fields_[int(setting)]->text());
         if (text == textOf(setting)) {
             return;
         }

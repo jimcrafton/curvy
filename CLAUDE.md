@@ -18,8 +18,8 @@ C++17 node based vector graphics editor
 - do not use single line constructs with For/While/do loops, or with If/Then blocks. Always use braces
 - new features should take into account that they potentially need to support scripting via python. Classes and secodnary data structures should be
 designed with that in mind.
-- Strings are UTF-8 `std::string`; newui controls take `std::wstring`. Convert with `utf8ToWide` / `wideToUtf8` (`include/curvy/base/utf8.h`),
-  never `std::wstring(s.begin(), s.end())` or a local `widen` / `narrow`: a byte-by-byte copy garbles anything outside ASCII.
+- Strings are UTF-8 `std::string`; newui controls take `std::u16string`. Convert with `utf8ToUtf16` / `utf16ToUtf8` (`include/curvy/base/utf8.h`),
+  never `std::u16string(s.begin(), s.end())` or a local `widen` / `narrow`: a byte-by-byte copy garbles anything outside ASCII.
 
 ## jitnodes
 - Edit jitnodes only in `3rdparty/jitnodes`; the user commits it on its `main` branch (the former `python` branch has been merged into it). `C:\code\jitnodes` is a separate

@@ -133,7 +133,7 @@ namespace curvy {
         struct FindMatch {
             std::size_t start = 0;
             std::size_t length = 0;
-            std::wstring replacement;   // only when asked for
+            std::u16string replacement;   // only when asked for
         };
         // The theme's backgrounds of the text and its scroll view, kept while the user's background colour replaces them.
         struct SavedFill {

@@ -17,7 +17,7 @@ namespace curvy {
         setVisible(false);
         connect(onReturnPressed, [this](TextField&) {
             if (open_) {
-                onCommit.syncCall(*this, wideToUtf8(text()));
+                onCommit.syncCall(*this, utf16ToUtf8(text()));
             }
             return SyncReturn(SyncReturn::Handled);
         });
@@ -37,7 +37,7 @@ namespace curvy {
     }
 
     void DimensionField::open(const std::string& typed, const Rect& label) {
-        setText(utf8ToWide(typed));
+        setText(utf8ToUtf16(typed));
         setBounds(Rect(label.left() - 12.0f, label.top() - 2.0f, (std::max)(label.width() + 24.0f, 96.0f), 22.0f));
         setVisible(true);
         open_ = true;

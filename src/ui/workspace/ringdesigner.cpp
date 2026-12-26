@@ -123,12 +123,12 @@ namespace curvy {
 
     std::string RingDesigner::text(const char* name) const {
         const auto* edit = control<TextField>(name);
-        return edit == nullptr ? std::string() : wideToUtf8(edit->text());
+        return edit == nullptr ? std::string() : utf16ToUtf8(edit->text());
     }
 
     void RingDesigner::setText(const char* name, const std::string& value) {
-        if (auto* edit = control<TextField>(name); edit != nullptr && wideToUtf8(edit->text()) != value) {
-            edit->setText(utf8ToWide(value));
+        if (auto* edit = control<TextField>(name); edit != nullptr && utf16ToUtf8(edit->text()) != value) {
+            edit->setText(utf8ToUtf16(value));
         }
     }
 
@@ -248,7 +248,7 @@ namespace curvy {
     void RingDesigner::wireCommands() {
         if (auto* search = control<TextField>("commandSearch")) {
             connect(search->onKeyUp, [this, search](View&, std::uint32_t, int, int, std::uint32_t) {
-                setSearch(wideToUtf8(search->text()));
+                setSearch(utf16ToUtf8(search->text()));
                 return SyncReturn::Ignored;
             });
         }

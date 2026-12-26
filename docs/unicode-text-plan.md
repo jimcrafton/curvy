@@ -49,7 +49,8 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
   run by the tests or CI) fails on `RegisterClassExA`, `CreateWindowExA`, `DefWindowProcA`, `GetMessageA`, `SetWindowTextA`, ... and on
   the generic names. `UNICODE` and `_UNICODE` defined **privately** for newui's own sources as a second net (decision 1); newui's public
   headers must not need them.
-- Strings at newui's API stay UTF-8 `std::string`; conversions only at the Win32 boundary (`utf8ToWide` / `wideToUtf8`).
+- Strings at newui's API stay UTF-8 `std::string` (a text control's text is `std::u16string`, TX-10); newui converts to wide text only at the
+  Win32 boundary (`utf8ToWide` / `wideToUtf8`).
 - Win32 stays inside newui; curvy changes only its manifest, its `main`, and its file opening where needed.
 - Keyboard shortcuts keep working as now: they go by virtual key, not by character (check Ctrl+Z, Alt+number pad, the ring keys and
   dead keys on a non-English layout).
@@ -122,6 +123,18 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
 - When `GetACP()` is not 65001, curvy logs a warning at start (source "startup").
 - Python's `open()` without an `encoding` is UTF-8 in curvy's scripts now.
 - jitnodesTests and jitnodesStress do not link newui and have no manifest; their file names are ASCII.
+
+### TX-10 curvy on newui's merged main (curvy)
+
+**As built (2026-12-25).** newui's `main` and `cpptools` are one line since `ecab380`; curvy was written against the older `main`.
+
+- newui's text is `std::u16string` (it was `std::wstring`), and so is curvy's: `utf8ToWide` / `wideToUtf8` became `utf8ToUtf16` /
+  `utf16ToUtf8` (`include/curvy/base/utf8.h`). The checks in `tools/checkViewOwnership.py` know the new names.
+- `lex` and `std::wregex` take wide text only: the Python highlighter and the script editor's regex search convert at those calls
+  (`newui::toWideString`, `fromWide`). Offsets are the same on Windows, where `wchar_t` is UTF-16.
+- newui's window handles are `NativeWindowHandle` (`void*`). curvy's own Win32 calls convert with `newui::win32::toHWND`
+  (`newui/win32/nativehandles.h`). newui's public headers no longer bring in `windows.h`: a file that calls Win32 includes
+  `newui/win32/winheaders.h` or `nativehandles.h` itself.
 
 ### TX-08 Font fallback for Blend2D text (newui)
 

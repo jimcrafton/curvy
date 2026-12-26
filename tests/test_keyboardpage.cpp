@@ -10,7 +10,7 @@
 
 using curvy::KeyboardPage;
 using curvy::KeyMap;
-using curvy::wideToUtf8;
+using curvy::utf16ToUtf8;
 
 namespace {
 
@@ -98,7 +98,7 @@ TEST_F(KeyboardPageTest, capturingAndAddingAKeyBindsItAndTellsTheApp) {
     page_->select("view.fitPage");
     EXPECT_FALSE(find<newui::Button>("keyboardAdd")->isEnabled());
     ASSERT_TRUE(page_->capture(newui::vkF5, 0));
-    EXPECT_EQ("F5", wideToUtf8(find<newui::TextField>("keyboardCapture")->text()));
+    EXPECT_EQ("F5", utf16ToUtf8(find<newui::TextField>("keyboardCapture")->text()));
     EXPECT_TRUE(find<newui::Button>("keyboardAdd")->isEnabled());
     ASSERT_TRUE(page_->addPending());
     EXPECT_EQ(1, changed_);
@@ -114,11 +114,11 @@ TEST_F(KeyboardPageTest, thenKeyTurnsTheCapturedKeyIntoAKeySequence) {
     EXPECT_TRUE(find<newui::Button>("keyboardSecondKey")->isEnabled());
     ASSERT_TRUE(page_->startSequence());
     EXPECT_TRUE(page_->waitingForSecondKey());
-    EXPECT_EQ("Ctrl+K, ...", wideToUtf8(find<newui::TextField>("keyboardCapture")->text()));
+    EXPECT_EQ("Ctrl+K, ...", utf16ToUtf8(find<newui::TextField>("keyboardCapture")->text()));
     EXPECT_FALSE(find<newui::Button>("keyboardAdd")->isEnabled()) << "the key sequence is not finished";
     ASSERT_TRUE(page_->capture(newui::vkLetterC, 0));
     EXPECT_FALSE(page_->waitingForSecondKey());
-    EXPECT_EQ("Ctrl+K, C", wideToUtf8(find<newui::TextField>("keyboardCapture")->text()));
+    EXPECT_EQ("Ctrl+K, C", utf16ToUtf8(find<newui::TextField>("keyboardCapture")->text()));
     EXPECT_FALSE(find<newui::Button>("keyboardSecondKey")->isEnabled()) << "a key sequence has two keys at most";
     ASSERT_TRUE(page_->addPending());
     EXPECT_EQ("Fit page   [Ctrl+K, C]", page_->rowText("view.fitPage"));

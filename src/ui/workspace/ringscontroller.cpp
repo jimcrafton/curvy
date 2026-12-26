@@ -118,7 +118,7 @@ namespace curvy {
             options.defaultExtension = "json5";
             options.filters.push_back({"Ring files", "*.json5"});
             options.filters.push_back({"All Files", "*.*"});
-            HWND owner = context_.frame.frameHandle();
+            const NativeWindowHandle owner = context_.frame.frameHandle();
             return (save ? Dialog::showSaveFile(owner, options, path) : Dialog::showOpenFile(owner, options, path)) && !path.empty();
         };
         if (!context_.commands.has("rings.import")) {

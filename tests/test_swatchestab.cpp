@@ -290,16 +290,16 @@ TEST_F(SwatchesTabTest, choosingTheSwatchesTabReadsWhatIsInUseAgain) {
 TEST(TextFieldSelectAll, selectsTheWholeTextWithTheCaretAtTheEnd) {
     TestOwner owner;
     auto& field = *owner.make<newui::TextField>();
-    field.setText(L"Ember");
+    field.setText(u"Ember");
     EXPECT_TRUE(field.selection().isEmpty());
     field.selectAll();
     EXPECT_FALSE(field.selection().isEmpty());
-    field.setText(L"");
+    field.setText(u"");
     field.selectAll();
     EXPECT_TRUE(field.selection().isEmpty()) << "nothing to select in an empty field";
 
     auto& control = *owner.make<newui::TextControl>();
-    control.setText(L"two\nlines");
+    control.setText(u"two\nlines");
     control.selectAll();
     EXPECT_FALSE(control.selection().isEmpty());
 }

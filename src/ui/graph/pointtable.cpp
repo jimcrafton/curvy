@@ -69,7 +69,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         });
         connect(filterField_->onReturnPressed, [this](TextField&) {
-            setFilter(wideToUtf8(filterField_->text()));
+            setFilter(utf16ToUtf8(filterField_->text()));
             return SyncReturn(SyncReturn::Handled);
         });
         connect(grid_->onSelectionChanged, [this](TableView&) {
@@ -100,7 +100,7 @@ namespace curvy {
         source_ = 0;
         filter_.clear();
         updating_ = true;
-        filterField_->setText(L"");
+        filterField_->setText(u"");
         auto* sources = new StringListModel();
         sources->addItem("Output");
         if (node_.valid() && document_.hasNode(node_)) {
@@ -200,7 +200,7 @@ namespace curvy {
             lastColumn = range->lastColumn;
         }
         const std::string text = model_->asText(firstRow, lastRow, firstColumn, lastColumn);
-        ClipboardManager::setText(utf8ToWide(text));
+        ClipboardManager::setText(utf8ToUtf16(text));
         if (status_ != nullptr) {
             status_->setText("Copied " + std::to_string(lastRow - firstRow + 1) + " rows");
         }

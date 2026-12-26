@@ -200,7 +200,7 @@ TEST_F(PanelDockTest, TheFloatingFramesAreOwnedByThePanelsController) {
 TEST_F(PanelDockTest, AFrameWhoseWindowWentIsForgottenAndThePanelCanDockOrFloatAgain) {
     curvy::Panel& document = window().documentPanel();
     layout().tearOff("document", 200.0f, 200.0f);
-    ::DestroyWindow(window().panels().floatingFrame("document")->frameHandle());
+    ::DestroyWindow(newui::win32::toHWND(window().panels().floatingFrame("document")->frameHandle()));
     curvytest::settleRunLoop();   // the frame frees itself on the next turn of the loop
     EXPECT_EQ(nullptr, window().panels().floatingFrame("document"));
     EXPECT_EQ(nullptr, document.parent()) << "the panel belongs to the window's root view and outlives the frame";

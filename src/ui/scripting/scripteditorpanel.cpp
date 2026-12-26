@@ -302,7 +302,7 @@ namespace curvy {
         }
         // Whole lines, so a selection that starts after a line's indentation still runs.
         TextFoldingControl* control = editor_->textControl();
-        const std::wstring& text = control->text();
+        const std::u16string& text = control->text();
         std::size_t start = text.size();
         std::size_t end = 0;
         for (const text::TextRange& range : control->selection().ranges()) {
@@ -311,10 +311,10 @@ namespace curvy {
                 end = (std::max)(end, range.end());
             }
         }
-        const std::size_t lineStart = start == 0 ? 0 : text.rfind(L'\n', start - 1) + 1;
-        const std::size_t newline = text.find(L'\n', end);
-        const std::size_t lineEnd = newline == std::wstring::npos ? text.size() : newline;
-        code = dedented(wideToUtf8(text.substr(lineStart == std::wstring::npos ? 0 : lineStart, lineEnd - lineStart)));
+        const std::size_t lineStart = start == 0 ? 0 : text.rfind(u'\n', start - 1) + 1;
+        const std::size_t newline = text.find(u'\n', end);
+        const std::size_t lineEnd = newline == std::u16string::npos ? text.size() : newline;
+        code = dedented(utf16ToUtf8(text.substr(lineStart == std::u16string::npos ? 0 : lineStart, lineEnd - lineStart)));
         name += " (selection)";
     }
 

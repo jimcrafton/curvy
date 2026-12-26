@@ -12,8 +12,8 @@ namespace {
             second_->setBounds(newui::Rect(0.0f, 30.0f, 100.0f, 24.0f));
             first_->setVisible(true);
             second_->setVisible(true);
-            first_->setText(L"64");
-            second_->setText(L"0");
+            first_->setText(u"64");
+            second_->setText(u"0");
             frame_.rootView().addChild(first_);   // the view tree owns them from here
             frame_.rootView().addChild(second_);
         }
@@ -54,7 +54,7 @@ TEST_F(TextSelectionTest, aMultilineControlBehavesTheSame) {
     auto* control = new newui::TextControl();
     control->setBounds(newui::Rect(0.0f, 60.0f, 100.0f, 60.0f));
     control->setVisible(true);
-    control->setText(L"one\ntwo");
+    control->setText(u"one\ntwo");
     frame_.rootView().addChild(control);
     frame_.rootView().setFocusedSubView(control);
     control->selectAll();

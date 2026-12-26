@@ -272,7 +272,7 @@ TEST_F(PaletteImageDialogTest, aFileThatIsNotAnImageKeepsTheOldOneAndSaysNothing
 TEST_F(PaletteImageDialogTest, createTakesTheTypedNameAndCancelEndsWithoutIt) {
     TempImage image("curvyDialogName.png", kRed, kBlue);
     open(image.path());
-    find<newui::TextField>("newName")->setText(L"Sunset");
+    find<newui::TextField>("newName")->setText(u"Sunset");
     click("ok");
     EXPECT_EQ(result_, newui::DialogResult::Ok);
     EXPECT_EQ(model_.name(), "Sunset");
@@ -285,7 +285,7 @@ TEST_F(PaletteImageDialogTest, createTakesTheTypedNameAndCancelEndsWithoutIt) {
 TEST_F(PaletteImageDialogTest, aBlankNameStopsCreate) {
     TempImage image("curvyDialogBlank.png", kRed, kBlue);
     open(image.path());
-    find<newui::TextField>("newName")->setText(L"");
+    find<newui::TextField>("newName")->setText(u"");
     click("ok");
     EXPECT_EQ(result_, newui::DialogResult::None);
     EXPECT_FALSE(session_->createEnabled());

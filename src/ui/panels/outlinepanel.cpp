@@ -66,7 +66,7 @@ namespace curvy {
         });
         connect(filterField_->model().onChanged, [this](Model&) {
             if (!updating_) {
-                setFilter(wideToUtf8(filterField_->text()));
+                setFilter(utf16ToUtf8(filterField_->text()));
             }
             return SyncReturn(SyncReturn::Ignored);
         });
@@ -247,9 +247,9 @@ namespace curvy {
             return;
         }
         filter_ = filter;
-        if (wideToUtf8(filterField_->text()) != filter) {
+        if (utf16ToUtf8(filterField_->text()) != filter) {
             updating_ = true;
-            filterField_->setText(utf8ToWide(filter));
+            filterField_->setText(utf8ToUtf16(filter));
             updating_ = false;
         }
         refresh();
@@ -453,7 +453,7 @@ namespace curvy {
         }
         renameNode_ = node;
         renameField_->setBounds(*rect);
-        renameField_->setText(utf8ToWide(objectLabel(document_.node(node))));
+        renameField_->setText(utf8ToUtf16(objectLabel(document_.node(node))));
         renameField_->setVisible(true);
         if (RootView* rootView = renameField_->rootView()) {
             rootView->setFocusedSubView(renameField_);
@@ -480,7 +480,7 @@ namespace curvy {
             return;
         }
         const NodeRef node = renameNode_;
-        const std::string label = wideToUtf8(renameField_->text());
+        const std::string label = utf16ToUtf8(renameField_->text());
         renameNode_ = NodeRef();
         renameField_->setVisible(false);   // first: renaming rebuilds the rows, and losing the focus comes back here
         if (keep && node.valid() && document_.hasNode(node) && label != objectLabel(document_.node(node))) {
@@ -501,7 +501,7 @@ namespace curvy {
             say("Only a layer, a group or a shape can be renamed");
             return false;
         }
-        renameField_->setText(utf8ToWide(label));
+        renameField_->setText(utf8ToUtf16(label));
         const std::size_t depth = document_.undoStack().depth();
         endRename(true);
         return document_.undoStack().depth() > depth;

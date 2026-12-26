@@ -80,7 +80,7 @@ namespace curvy::pdfpagesdialog {
         // Reads the choice into pages(). False, with what is wrong said in the hint, when the field cannot be used.
         bool accept() {
             std::string problem;
-            if (pagesFor(mode(), value_ != nullptr ? wideToUtf8(value_->text()) : std::string(), pageCount_, pages_, problem)) {
+            if (pagesFor(mode(), value_ != nullptr ? utf16ToUtf8(value_->text()) : std::string(), pageCount_, pages_, problem)) {
                 return true;
             }
             if (hint_ != nullptr) {
@@ -103,8 +103,8 @@ namespace curvy::pdfpagesdialog {
             }
             if (value_ != nullptr) {
                 value_->setEnabled(chosen != Mode::all);
-                if (chosen == Mode::first && wideToUtf8(value_->text()).find_first_not_of("0123456789") != std::string::npos) {
-                    value_->setText(L"1");
+                if (chosen == Mode::first && utf16ToUtf8(value_->text()).find_first_not_of("0123456789") != std::string::npos) {
+                    value_->setText(u"1");
                 }
             }
             if (hint_ != nullptr) {

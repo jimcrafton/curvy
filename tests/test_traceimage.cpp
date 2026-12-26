@@ -382,12 +382,12 @@ TEST_F(TraceImageToolTest, aSizeTypedInTheCardFieldIsAppliedWithEnterAndARefused
     auto* field = dynamic_cast<newui::TextField*>(card.controlOf(0));
     ASSERT_NE(nullptr, field);
     const TraceImage before = image();
-    field->setText(L"300pt");
+    field->setText(u"300pt");
     (*field).onReturnPressed(*field);
     EXPECT_NEAR(300.0, image().width, 1e-6);
     EXPECT_EQ(card.textOf(0), curvy::sizetext::format(window().document(), image().width)) << "the field shows the stored size";
     const double width = image().width;
-    field->setText(L"wide");
+    field->setText(u"wide");
     (*field).onReturnPressed(*field);
     EXPECT_EQ(width, image().width);
     EXPECT_EQ(card.textOf(0), curvy::sizetext::format(window().document(), width)) << "a refused text goes back to the kept value";

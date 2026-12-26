@@ -552,7 +552,7 @@ namespace curvy {
             return;
         }
         if (!text.empty() && !setClipboard.syncCallFirst(*this, text).handled()) {
-            ClipboardManager::setText(utf8ToWide(text));
+            ClipboardManager::setText(utf8ToUtf16(text));
         }
         std::string said;
         if (text.empty()) {
@@ -571,9 +571,9 @@ namespace curvy {
     void CanvasInputController::pasteClipboard(bool inPlace) {
         std::string text;
         if (!getClipboard.syncCallFirst(*this, text).handled()) {
-            std::wstring wide;
+            std::u16string wide;
             if (ClipboardManager::getText(wide)) {
-                text = wideToUtf8(wide);
+                text = utf16ToUtf8(wide);
             }
         }
         if (!SketchDocument::isCopiedItems(text)) {

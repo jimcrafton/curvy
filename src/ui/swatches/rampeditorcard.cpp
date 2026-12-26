@@ -128,19 +128,19 @@ namespace curvy {
         }
         if (position_ != nullptr) {
             connect(position_->onReturnPressed, [this](TextField&) {
-                setPositionText(wideToUtf8(position_->text()));
+                setPositionText(utf16ToUtf8(position_->text()));
                 return SyncReturn::Handled;
             });
         }
         if (value_ != nullptr) {
             connect(value_->onReturnPressed, [this](TextField&) {
-                setValueText(wideToUtf8(value_->text()));
+                setValueText(utf16ToUtf8(value_->text()));
                 return SyncReturn::Handled;
             });
         }
         if (text_ != nullptr) {
             connect(text_->onReturnPressed, [this](TextField&) {
-                setRampText(wideToUtf8(text_->text()));
+                setRampText(utf16ToUtf8(text_->text()));
                 return SyncReturn::Handled;
             });
         }
@@ -236,10 +236,10 @@ namespace curvy {
             pointLabel_->setText("Point " + std::to_string(selected + 1) + " of " + std::to_string(model_->size()));
         }
         if (position_ != nullptr && !position_->isFocused()) {
-            position_->setText(utf8ToWide(number(point.pos)));
+            position_->setText(utf8ToUtf16(number(point.pos)));
         }
         if (value_ != nullptr && !value_->isFocused()) {
-            value_->setText(utf8ToWide(number(point.value)));
+            value_->setText(utf8ToUtf16(number(point.value)));
         }
         if (interpolation_ != nullptr) {
             for (std::size_t i = 0; i < std::size(kInterps); ++i) {
@@ -249,7 +249,7 @@ namespace curvy {
             }
         }
         if (text_ != nullptr && !text_->isFocused()) {
-            text_->setText(utf8ToWide(model_->text()));
+            text_->setText(utf8ToUtf16(model_->text()));
         }
         if (error_ != nullptr) {
             error_->setText("");
@@ -356,11 +356,11 @@ namespace curvy {
     }
 
     std::string RampEditorCard::positionText() const {
-        return position_ != nullptr ? wideToUtf8(position_->text()) : std::string();
+        return position_ != nullptr ? utf16ToUtf8(position_->text()) : std::string();
     }
 
     std::string RampEditorCard::valueText() const {
-        return value_ != nullptr ? wideToUtf8(value_->text()) : std::string();
+        return value_ != nullptr ? utf16ToUtf8(value_->text()) : std::string();
     }
 
     std::size_t RampEditorCard::interpolationIndex() const {

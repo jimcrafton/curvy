@@ -96,7 +96,7 @@ TEST_F(PenDirectTest, aPressAfterALostLiftStartsANewContact) {
 
 TEST_F(PenDirectTest, aViewWithADragSourceStaysWithWindows) {
     auto source = std::make_unique<newui::DropSource>();
-    source->onProvideText += [](newui::DropSource&, std::wstring&) { return newui::SyncReturn::Handled; };
+    source->onProvideText += [](newui::DropSource&, std::u16string&) { return newui::SyncReturn::Handled; };
     probe_->setDragSource(std::move(source));
     EXPECT_FALSE(pen(WM_POINTERDOWN, 50.0f, 50.0f, 10.0));
     EXPECT_EQ(0, downs_);
