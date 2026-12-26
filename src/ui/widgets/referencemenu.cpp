@@ -5,8 +5,7 @@
 #include <newui/clipboardmgr.h>
 #include <newui/menus.h>
 #include <newui/rootview.h>
-
-#include <windows.h>
+#include <newui/uiinputmanager.h>
 
 namespace curvy {
 
@@ -31,10 +30,9 @@ namespace curvy {
         add("Copy reference", true, menu.copy);
         add("Paste reference", menu.canPaste, menu.paste);
         add("Paste reference (absolute)", menu.canPaste, menu.pasteAbsolute);
-        POINT at{};
-        ::GetCursorPos(&at);
+        const Point at = UIInputManager::instance().pointerScreenPosition();
         ContextMenu popup;
-        popup.show(root->windowHandle(), *items, at.x, at.y);
+        popup.show(root->windowHandle(), *items, int(at.x), int(at.y));
         items->free();
     }
 

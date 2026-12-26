@@ -5,13 +5,11 @@
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
+#include <newui/keyboard_constants.h>
+#include <newui/system.h>
 #include <pybind11/eval.h>
 #include <pyHandles.h>
 #include <pyRuntime.h>
-
-#define WIN32_LEAN_AND_MEAN
-#define NOMINMAX
-#include <windows.h>
 
 #include <algorithm>
 #include <atomic>
@@ -26,34 +24,7 @@ namespace py = pybind11;
 
 namespace curvy {
 
-    namespace {
-
-        bool escapePressedInThisProcess() {
-            if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) == 0) {
-                return false;
-            }
-            DWORD owner = 0;
-            GetWindowThreadProcessId(GetForegroundWindow(), &owner);
-            return owner == GetCurrentProcessId();
-        }
-
-    }
-
-    std::filesystem::path executableDirectory() {
-        std::wstring path(MAX_PATH, L'\0');
-        for (;;) {
-            const DWORD length = GetModuleFileNameW(nullptr, path.data(), static_cast<DWORD>(path.size()));
-            if (length == 0) {
-                return {};
-            }
-            if (length < path.size()) {
-                path.resize(length);
-                break;
-            }
-            path.resize(path.size() * 2);
-        }
-        return std::filesystem::path(path).parent_path();
-    }
+    std::filesystem::path executableDirectory() { return std::filesystem::u8path(newui::executablePath()).parent_path(); }
 
     std::filesystem::path findPythonHome(const std::filesystem::path& executableDir, const std::filesystem::path& developmentHome) {
         const std::filesystem::path bundled = executableDir / "python";
@@ -222,7 +193,7 @@ namespace curvy {
             while (!stop.load()) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(25));
                 const bool late = limit.count() > 0 && std::chrono::steady_clock::now() - started >= limit;
-                const bool wanted = late || cancelRequested.load() || (cancelOnEscape.load() && escapePressedInThisProcess());
+                const bool wanted = late || cancelRequested.load() || (cancelOnEscape.load() && newui::isKeyDown(newui::vkEscape) && newui::isApplicationActive());
                 if (!wanted || stop.load()) {
                     continue;
                 }

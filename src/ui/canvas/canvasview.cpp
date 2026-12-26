@@ -12,9 +12,9 @@
 
 #include <newui/font.h>
 #include <newui/fontmanager.h>
+#include <newui/keyboard_constants.h>
 #include <newui/rootview.h>
-
-#include <windows.h>
+#include <newui/utils.h>
 
 #include <algorithm>
 #include <chrono>
@@ -224,10 +224,11 @@ namespace curvy {
         if (isCameraView()) {
             return SyncReturn::Handled;
         }
-        const float notches = delta / 120.0f;   // WM_MOUSEWHEEL: 120 per notch, positive away from the user
-        if ((::GetKeyState(VK_CONTROL) & 0x8000) != 0) {
+        const float notches = delta / 120.0f;   // 120 per notch, positive away from the user
+        const std::uint32_t keys = currentKeyModifiers();
+        if ((keys & kmCtrl) != 0) {
             zoomAt(pt, zoom_ * std::pow(1.15f, notches));
-        } else if ((::GetKeyState(VK_SHIFT) & 0x8000) != 0) {
+        } else if ((keys & kmShift) != 0) {
             panBy(notches * 40.0f, 0.0f);
         } else {
             panBy(0.0f, notches * 40.0f);

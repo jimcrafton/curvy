@@ -3,14 +3,9 @@
 #include "curvy/document/documentstats.h"
 #include "curvy/services/taskcenter.h"
 
-#include <patchlevel.h>
+#include <newui/system.h>
 
-#ifdef _WIN32
-#define NOMINMAX
-#include <windows.h>
-#include <psapi.h>
-#include <tlhelp32.h>
-#endif
+#include <patchlevel.h>
 
 // Written on every build by cmake/curvyBuildInfo.cmake, and only when a commit changed, so only this file rebuilds then.
 #include "curvyBuildInfo.h"
@@ -42,45 +37,11 @@ namespace curvy {
         return versions;
     }
 
-    std::size_t processMemoryBytes() {
-#ifdef _WIN32
-        PROCESS_MEMORY_COUNTERS counters = {};
-        counters.cb = sizeof(counters);
-        if (GetProcessMemoryInfo(GetCurrentProcess(), &counters, sizeof(counters))) {
-            return std::size_t(counters.WorkingSetSize);
-        }
-#endif
-        return 0;
-    }
-
-    unsigned processThreadCount() {
-#ifdef _WIN32
-        HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
-        if (snapshot == INVALID_HANDLE_VALUE) {
-            return 0;
-        }
-        const DWORD self = GetCurrentProcessId();
-        unsigned threads = 0;
-        PROCESSENTRY32W entry = {};
-        entry.dwSize = sizeof(entry);
-        for (BOOL more = Process32FirstW(snapshot, &entry); more; more = Process32NextW(snapshot, &entry)) {
-            if (entry.th32ProcessID == self) {
-                threads = unsigned(entry.cntThreads);
-                break;
-            }
-        }
-        CloseHandle(snapshot);
-        return threads;
-#else
-        return 0;
-#endif
-    }
-
     SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double canvasPaintMs) {
         SystemStats stats;
         stats.versions = buildVersions();
-        stats.processBytes = processMemoryBytes();
-        stats.threads = processThreadCount();
+        stats.processBytes = newui::processMemoryBytes();
+        stats.threads = newui::processThreadCount();
         stats.canvasPaintMs = canvasPaintMs;
         if (document != nullptr) {
             const DocumentStats counts = DocumentStats::of(*document);

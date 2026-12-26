@@ -125,5 +125,13 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
 ## Editor UI
 The editor front end uses newui, a submodule at `3rdparty/newui`: read and edit newui only there. `C:\code\newui` is a separate
 checkout outside this project: never read, search or edit it (the skill scripts default to `3rdparty/newui`; `NEWUI_DIR` overrides). See "Editor UI" in
-`docs/design.md`. UI screens are HTML mockups converted to `.newui` with the `html-mockup-to-newui` skill, never
+`docs/design.md`.
+
+Win32 only inside newui: no file in `src/` or `include/` includes `windows.h`, another Windows SDK header or a `newui/win32/` header, or
+calls Win32. Use newui's API (`newui/system.h`: keys, screens, process figures, the executable's path, opening a folder;
+`currentKeyModifiers()`, `UIInputManager`, `Frame`, `RootView::paintNow()`, `Dialog::chromeSize()`, `UIColorManager::systemDarkMode()`);
+when something is missing, add a platform-neutral function to newui with its Win32 part in newui's `src/win32`.
+`tools/checkNoWin32.py` fails the build and `NoWin32Test` on any. Tests in `tests/` may use Win32.
+
+UI screens are HTML mockups converted to `.newui` with the `html-mockup-to-newui` skill, never
 hand-written first; validate generated files with `validateNewui.py`.

@@ -1,7 +1,3 @@
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-
 #include "curvy/services/keymap.h"
 #include "curvy/services/settings.h"
 

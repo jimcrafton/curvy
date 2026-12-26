@@ -1,9 +1,6 @@
-#ifndef NOMINMAX
-#define NOMINMAX
-#endif
-
 #include "curvy/services/settings.h"
 
+#include <newui/uicolormanager.h>
 #include <newui/utils.h>
 
 #include <jitnodes/core/tidyJson.h>
@@ -19,10 +16,6 @@
 #include <fstream>
 #include <iomanip>
 #include <sstream>
-
-#ifdef _WIN32
-#include <windows.h>
-#endif
 
 namespace curvy {
 
@@ -359,14 +352,7 @@ namespace curvy {
         if (theme != ThemeChoice::FollowWindows) {
             return theme == ThemeChoice::Dark;
         }
-#ifdef _WIN32
-        DWORD light = 0, size = sizeof(light);
-        if (RegGetValueW(HKEY_CURRENT_USER, L"Software\\Microsoft\\Windows\\CurrentVersion\\Themes\\Personalize", L"AppsUseLightTheme",
-                RRF_RT_REG_DWORD, nullptr, &light, &size) == ERROR_SUCCESS) {
-            return light == 0;
-        }
-#endif
-        return true;
+        return newui::UIColorManager::systemDarkMode().value_or(true);
     }
 
     std::string Settings::toText() const {

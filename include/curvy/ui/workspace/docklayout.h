@@ -43,7 +43,7 @@ namespace curvy {
     public:
         // How far outside its dock a title must be dragged before the panel is torn off.
         static constexpr float kTearOffDistance = 40.0f;
-        static constexpr std::size_t kEnd = ~std::size_t(0);   // not numeric_limits::max(): windows.h defines max
+        static constexpr std::size_t kEnd = ~std::size_t(0);
 
         // Throws std::runtime_error for an empty or taken id. A new panel goes at the end of its dock.
         void add(const PanelInfo& info);

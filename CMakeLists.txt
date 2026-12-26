@@ -172,7 +172,6 @@ add_library(curvy_core STATIC
     src/ui/panels/documentpanel.cpp
     src/ui/panels/artboardlist.cpp
     src/ui/panels/metadatatab.cpp
-    src/ui/workspace/panelframe.cpp
     src/ui/workspace/paneldock.cpp
     src/ui/workspace/popupmenu.cpp
     src/ui/workspace/panel.cpp
@@ -380,6 +379,16 @@ add_custom_command(OUTPUT ${CURVY_VIEW_CHECK_STAMP}
     VERBATIM)
 add_custom_target(checkViewOwnership DEPENDS ${CURVY_VIEW_CHECK_STAMP})
 add_dependencies(curvy_core checkViewOwnership)
+
+# Win32 stays inside newui: fails the build on any in src and include.
+set(CURVY_WIN32_CHECK_STAMP ${CMAKE_CURRENT_BINARY_DIR}/checkNoWin32.stamp)
+add_custom_command(OUTPUT ${CURVY_WIN32_CHECK_STAMP}
+    COMMAND ${NEWUI_REFLECTGEN_PYTHON} ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkNoWin32.py --stamp ${CURVY_WIN32_CHECK_STAMP}
+    DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/tools/checkNoWin32.py ${NEWUI_ROOT}/tools/win32WideNames.txt ${CURVY_CHECK_FILES}
+    COMMENT "Checking that Win32 stays inside newui"
+    VERBATIM)
+add_custom_target(checkNoWin32 DEPENDS ${CURVY_WIN32_CHECK_STAMP})
+add_dependencies(curvy_core checkNoWin32)
 
 newui_add_resources(curvy "${CMAKE_CURRENT_SOURCE_DIR}/Resources")
 

@@ -5,9 +5,9 @@
 
 #include <newui/bundle.h>
 #include <newui/fontmanager.h>
+#include <newui/keyboard_constants.h>
 #include <newui/uicolormanager.h>
-
-#include <windows.h>
+#include <newui/utils.h>
 
 #include <algorithm>
 #include <any>
@@ -37,10 +37,6 @@ namespace curvy {
             char* end = nullptr;
             rgb = std::uint32_t(std::strtoul(text.c_str() + 1, &end, 16));
             return end != nullptr && *end == '\0';
-        }
-
-        bool keyDown(int vk) {
-            return (::GetKeyState(vk) & 0x8000) != 0;
         }
 
         double textWidth(const BLFont& font, const std::string& text) {
@@ -188,9 +184,10 @@ namespace curvy {
             const SelectValueRow* picked = index.has_value() ? model_->row(*index) : nullptr;
             if (picked != nullptr) {
                 SelectionModel::Combine how = SelectionModel::Combine::Replace;
-                if (keyDown(VK_MENU)) {
+                const std::uint32_t keys = newui::currentKeyModifiers();
+                if ((keys & newui::kmAlt) != 0) {
                     how = SelectionModel::Combine::Subtract;
-                } else if (keyDown(VK_SHIFT) || keyDown(VK_CONTROL)) {
+                } else if ((keys & (newui::kmShift | newui::kmCtrl)) != 0) {
                     how = SelectionModel::Combine::Add;
                 }
                 const std::string value = picked->text;

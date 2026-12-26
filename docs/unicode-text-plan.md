@@ -135,7 +135,7 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
   jitnodes' files (`fopen` for PNG, streams for EXR, `.geo` and assets, `path::string()`), `main`'s arguments (`--open`, `--run`,
   `--settings`), and the script panel's open, save and file names. `u8path` / `u8string` calls stay: they are right with either code page.
 - curvyCli's `wmain` and its conversion are gone: a plain `main`, as in curvy.
-- When `GetACP()` is not 65001, curvy logs a warning at start (source "startup").
+- When `GetACP()` is not 65001, newui prints a warning at start, for every application (since CQ-11; before, curvy logged it).
 - Python's `open()` without an `encoding` is UTF-8 in curvy's scripts now.
 - jitnodesTests and jitnodesStress do not link newui and have no manifest; their file names are ASCII.
 

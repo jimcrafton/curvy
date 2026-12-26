@@ -45,8 +45,9 @@ namespace {
 }
 
 TEST(SystemStatsTest, theProcessFiguresAreThere) {
-    EXPECT_GT(curvy::processMemoryBytes(), 0u);
-    EXPECT_GE(curvy::processThreadCount(), 1u);
+    const curvy::SystemStats stats = curvy::systemStats(nullptr, nullptr, 0.0);
+    EXPECT_GT(stats.processBytes, 0u);
+    EXPECT_GE(stats.threads, 1u);
     const curvy::BuildVersions versions = curvy::buildVersions();
     EXPECT_EQ(CURVY_VERSION, versions.curvy);
     EXPECT_FALSE(versions.python.empty());

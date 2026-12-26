@@ -38,11 +38,9 @@ namespace curvy {
     };
 
     BuildVersions buildVersions();
-    std::size_t processMemoryBytes();
-    unsigned processThreadCount();
 
     // Gathers the figures; a null document or task center leaves its part zero. Cooks the artwork if it needs it.
-    // processThreadCount() walks every process on the system: keep this out of anything that runs per edit.
+    // Counting the threads walks every process on the system: keep this out of anything that runs per edit.
     SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double canvasPaintMs);
 
     // The figures as the card's rows, caption and value, in the card's order: version, newui / jitnodes, Python, app memory, artwork

@@ -1,7 +1,6 @@
 #pragma once
 
 #include "curvy/ui/workspace/docklayout.h"
-#include "curvy/ui/workspace/panelframe.h"
 #include "curvy/ui/workspace/paneldock.h"
 #include "curvy/ui/workspace/popupmenu.h"
 #include "curvy/services/settings.h"
@@ -10,6 +9,7 @@
 #include <newui/controllers.h>
 #include <newui/delegate.h>
 #include <newui/frame.h>
+#include <newui/panelframe.h>
 #include <newui/splitter.h>
 #include <newui/subview.h>
 #include <newui/toolframe.h>
@@ -127,7 +127,7 @@ namespace curvy {
         void guardDockDrag(DockSide side);
         void dockDragged(DockSide side);
         void syncFloating();
-        PanelFrame& ensureFloatingFrame(const PanelInfo& info, Panel& panel);
+        newui::PanelFrame& ensureFloatingFrame(const PanelInfo& info, Panel& panel);
         PanelDock* dockFor(DockSide side) const { return side == DockSide::Right ? rightDock_ : nullptr; }
         Panel* panelOf(const std::string& id) const;
 
@@ -137,7 +137,7 @@ namespace curvy {
         DockLayout layout_;
         DockPart dockParts_[Settings::dockCount];
         PanelDock* rightDock_ = nullptr;   // owned by the right area's view tree
-        std::map<std::string, PanelFrame*> floatingFrames_;   // owned by this; null once a frame freed itself
+        std::map<std::string, newui::PanelFrame*> floatingFrames_;   // owned by this; null once a frame freed itself
         std::vector<PanelSpec> specs_;
         float widthBeforeWidening_ = 0.0f;
         bool restored_ = false;   // restore() ran: layout changes are saved from then on

@@ -459,6 +459,9 @@ Subscriptions go through `connect()`. No weak references: a reference that could
 (views derive from `SubView`, models from `newui::Model`, events are Delegates) are in `CLAUDE.md` and enforced by
 `tools/checkViewOwnership.py`; `view-ownership-plan.md` and `cleanup-plan.md` track what is not fixed yet.
 
+curvy itself has no Win32: what it needs from the system comes from newui (`newui/system.h`, `Frame`, `UIInputManager`), and
+`tools/checkNoWin32.py` fails the build on a Windows header, type or call in `src` and `include`.
+
 newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
 key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).
 Input methods compose inside the focused text field, and are off while anything else has the focus, so the canvas keeps its letter shortcuts.

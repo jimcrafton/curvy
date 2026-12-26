@@ -10,10 +10,10 @@
 
 #include <jitnodes/graph/assetLibrary.h>
 #include <newui/dialogs.h>
+#include <newui/keyboard_constants.h>
 #include <newui/rootview.h>
 #include <newui/runloop.h>
-
-#include <windows.h>
+#include <newui/system.h>
 
 #include <cctype>
 #include <chrono>
@@ -311,12 +311,7 @@ namespace curvy {
         // A node runs while the canvas draws, on the main thread: Esc (in this application) stops a runaway one, as it stops a script.
         jitnodes::python::setPythonNodeTimeLimit(std::chrono::seconds(context_.settings.pythonNodeSeconds));
         jitnodes::python::setPythonNodeInterruptCheck([]() {
-            if ((GetAsyncKeyState(VK_ESCAPE) & 0x8000) == 0) {
-                return false;
-            }
-            DWORD owner = 0;
-            GetWindowThreadProcessId(GetForegroundWindow(), &owner);
-            return owner == GetCurrentProcessId();
+            return newui::isKeyDown(newui::vkEscape) && newui::isApplicationActive();
         });
     }
 

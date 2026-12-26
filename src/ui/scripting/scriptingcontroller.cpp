@@ -7,9 +7,7 @@
 #include <newui/controls.h>
 #include <newui/dialogs.h>
 #include <newui/rootview.h>
-#include <newui/win32/nativehandles.h>
-
-#include <shellapi.h>
+#include <newui/system.h>
 
 #include <algorithm>
 #include <cctype>
@@ -261,7 +259,7 @@ namespace curvy {
             // The window closes the way the X button closes it, so everything is torn down in the usual order, but without the prompts a
             // batch run could never answer (and without saving the window placement: a batch run is not the user rearranging the window).
             closingAfterRun_ = true;
-            ::PostMessageW(win32::toHWND(context_.frame.frameHandle()), WM_CLOSE, 0, 0);
+            context_.frame.requestClose();
         }
     }
 
@@ -321,8 +319,7 @@ namespace curvy {
     void ScriptingController::connectPythonPanels() {
         consolePanel_->setSelection(&graph_.selectionModel());
         connect(consolePanel_->onBeforeRun, [this](PyConsolePanel&) {
-            context_.frame.rootView().repaintNow();
-            ::UpdateWindow(win32::toHWND(context_.frame.rootView().windowHandle()));
+            context_.frame.rootView().paintNow();
             return SyncReturn::Handled;
         });
         connect(consolePanel_->onFinished, [this](PyConsolePanel&, const ScriptResult& result) {
@@ -448,7 +445,7 @@ namespace curvy {
         const std::filesystem::path folder = userScriptsFolder();
         std::error_code ignored;
         std::filesystem::create_directories(folder, ignored);
-        ::ShellExecuteW(nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        newui::openFolder(folder.u8string());
     }
 
     std::vector<PanelMenuEntry> ScriptingController::menuEntries() {

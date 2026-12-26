@@ -34,7 +34,7 @@ it ends.
 
 ## Floating windows
 
-One `PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, made on its first tear-off and owned by the controller.
+One `newui::PanelFrame` (a `ToolFrame`) for every panel `DockLayout` says is floating, made on its first tear-off and owned by the controller.
 
 - The panel view moves into the frame and back into its dock, so it keeps its state and its controllers.
 - Closing the frame, or the panel's own Close while it floats, docks the panel back at the bottom of its dock (the layout does that; the

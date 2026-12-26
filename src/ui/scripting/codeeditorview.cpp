@@ -379,7 +379,7 @@ namespace curvy {
         };
         findField_->onReturnPressed += [this](TextField&) {
             // A TextField takes Enter before its controller sees the key (and its modifiers), so Shift is read from the keyboard.
-            findNext((GetKeyState(VK_SHIFT) & 0x8000) != 0);
+            findNext((currentKeyModifiers() & kmShift) != 0);
             return SyncReturn::Handled;
         };
         findField_->model().onChanged.add([this](Model&) {

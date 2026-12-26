@@ -7,9 +7,8 @@
 #include <newui/menus.h>
 #include <newui/mouse_constants.h>
 #include <newui/rootview.h>
+#include <newui/uiinputmanager.h>
 #include <newui/viewstyle.h>
-
-#include <windows.h>
 
 #include <algorithm>
 #include <cmath>
@@ -641,10 +640,9 @@ namespace curvy {
                 return SyncReturn::Handled;
             };
         }
-        POINT at{};
-        ::GetCursorPos(&at);
+        const Point at = UIInputManager::instance().pointerScreenPosition();
         ContextMenu popup;
-        popup.show(root->windowHandle(), *menu, at.x, at.y);
+        popup.show(root->windowHandle(), *menu, int(at.x), int(at.y));
         menu->free();
     }
 
