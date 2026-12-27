@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-12-26",
+    date: "2026-12-27",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -9,7 +9,7 @@
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 0, y: 0 },
-    size: { type: "Size", width: 300, height: 364 }
+    size: { type: "Size", width: 300, height: 504 }
   },
   visible: true,
   name: "nodePanelText",
@@ -40,7 +40,7 @@
       childViews: [
         {
           type: "Label",
-          textRole: "MutedText", text: "Font",
+          text: "Font",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -58,11 +58,12 @@
           desiredSizeOverride: true
         },
         {
-          type: "DropDownList",
+          type: "Button",
+          text: "Arial",
           bounds: {
             type: "Rect",
-            pos: { type: "Point", x: 78, y: 2 },
-            size: { type: "Size", width: 220, height: 24 }
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 220, height: 26 }
           },
           name: "textFont",
           layoutParams: { type: "FlexLayoutParams", weight: 1 }
@@ -103,7 +104,7 @@
             type: "LabelStyle",
             text: "Futura is not installed",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -158,6 +159,366 @@
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
+      name: "textAxis0",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Weight",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          name: "textAxisName0",
+          style: {
+            type: "LabelStyle",
+            text: "Weight",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "textAxisSlider0",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "400",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "textAxisValue0",
+          style: {
+            type: "LabelStyle",
+            text: "400",
+            wordWrap: true,
+            textRole: "ControlText",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 112 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "textAxis1",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Width",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          name: "textAxisName1",
+          style: {
+            type: "LabelStyle",
+            text: "Width",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "textAxisSlider1",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "100",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "textAxisValue1",
+          style: {
+            type: "LabelStyle",
+            text: "100",
+            wordWrap: true,
+            textRole: "ControlText",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 140 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "textAxis2",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Slant",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          name: "textAxisName2",
+          style: {
+            type: "LabelStyle",
+            text: "Slant",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "textAxisSlider2",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "textAxisValue2",
+          style: {
+            type: "LabelStyle",
+            text: "0",
+            wordWrap: true,
+            textRole: "ControlText",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 168 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "textAxis3",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Optical size",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: -3 },
+            size: { type: "Size", width: 70, height: 35 }
+          },
+          name: "textAxisName3",
+          style: {
+            type: "LabelStyle",
+            text: "Optical size",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 35 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "textAxisSlider3",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "12",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "textAxisValue3",
+          style: {
+            type: "LabelStyle",
+            text: "12",
+            wordWrap: true,
+            textRole: "ControlText",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 196 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "textAxis4",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Grade",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          name: "textAxisName4",
+          style: {
+            type: "LabelStyle",
+            text: "Grade",
+            wordWrap: true,
+            textRole: "MutedText",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "textAxisSlider4",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "textAxisValue4",
+          style: {
+            type: "LabelStyle",
+            text: "0",
+            wordWrap: true,
+            textRole: "ControlText",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 224 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
       name: "textAlignRow",
       layout: {
         type: "FlexLayout",
@@ -185,7 +546,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 112 },
+        pos: { type: "Point", x: 0, y: 252 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -202,7 +563,7 @@
       childViews: [
         {
           type: "Label",
-          textRole: "MutedText", text: "Auto kern",
+          text: "Auto kern",
           textAlignment: "Left",
           bounds: {
             type: "Rect",
@@ -235,7 +596,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 140 },
+        pos: { type: "Point", x: 0, y: 280 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -265,7 +626,7 @@
             type: "LabelStyle",
             text: "Kerned pairs: 8",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -285,7 +646,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 168 },
+        pos: { type: "Point", x: 0, y: 308 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -314,7 +675,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -335,7 +696,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -362,7 +723,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 196 },
+        pos: { type: "Point", x: 0, y: 336 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -391,7 +752,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -412,7 +773,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -439,7 +800,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 224 },
+        pos: { type: "Point", x: 0, y: 364 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -468,7 +829,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -489,7 +850,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -516,7 +877,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 252 },
+        pos: { type: "Point", x: 0, y: 392 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -545,7 +906,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -566,7 +927,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -593,7 +954,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 280 },
+        pos: { type: "Point", x: 0, y: 420 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -622,7 +983,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -643,7 +1004,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -670,7 +1031,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 308 },
+        pos: { type: "Point", x: 0, y: 448 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,
@@ -699,7 +1060,7 @@
             type: "LabelStyle",
             text: "A|V",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           },
           desiredSize: { type: "Size", width: 90, height: 17 },
@@ -720,7 +1081,7 @@
             type: "LabelStyle",
             text: "-40",
             wordWrap: true,
-            textColor: "#f0f0f0",
+            textRole: "ControlText",
             textAlignment: "Left"
           }
         },
@@ -747,7 +1108,7 @@
       type: "SubView",
       bounds: {
         type: "Rect",
-        pos: { type: "Point", x: 0, y: 336 },
+        pos: { type: "Point", x: 0, y: 476 },
         size: { type: "Size", width: 300, height: 28 }
       },
       visible: true,

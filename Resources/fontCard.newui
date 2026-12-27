@@ -1,0 +1,210 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-27",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 340, height: 430 }
+  },
+  visible: true,
+  name: "fontCard",
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 340, height: 430 }
+      },
+      visible: true,
+      name: "fontCardPanel",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      style: {
+        type: "ViewStyle",
+        backgroundRole: "ControlBackground",
+        borderWidth: 1,
+        borderRole: "ControlBorder"
+      },
+      desiredSize: { type: "Size", width: 340, height: 430 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 340, height: 28 }
+          },
+          visible: true,
+          name: "fontCardHead",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 6
+          },
+          style: {
+            type: "ViewStyle",
+            backgroundRole: "TitleBackground"
+          },
+          desiredSize: { type: "Size", width: 340, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Font",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 6, y: 5 },
+                size: { type: "Size", width: 302, height: 17 }
+              },
+              name: "fontCardTitle",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "Font",
+                wordWrap: true,
+                font: { type: "Font", name: "", bold: true },
+                textRole: "ControlText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 314, y: 4 },
+                size: { type: "Size", width: 20, height: 20 }
+              },
+              name: "fontCardClose",
+              desiredSize: { type: "Size", width: 20, height: 20 },
+              desiredSizeOverride: true
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 28 },
+            size: { type: "Size", width: 340, height: 34 }
+          },
+          visible: true,
+          name: "fontCardSearchRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            padding: 6
+          },
+          desiredSize: { type: "Size", width: 340, height: 34 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "TextField",
+              placeholder: "Search fonts",
+              textRole: "ControlText",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 6, y: 5 },
+                size: { type: "Size", width: 328, height: 24 }
+              },
+              name: "fontCardSearch",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 62 },
+            size: { type: "Size", width: 340, height: 54 }
+          },
+          visible: true,
+          name: "fontCardFilters",
+          desiredSize: { type: "Size", width: 340, height: 54 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 116 },
+            size: { type: "Size", width: 340, height: 290 }
+          },
+          visible: true,
+          name: "fontCardList",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 406 },
+            size: { type: "Size", width: 340, height: 24 }
+          },
+          visible: true,
+          name: "fontCardFoot",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 6
+          },
+          desiredSize: { type: "Size", width: 340, height: 24 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "212 fonts",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 6, y: 3 },
+                size: { type: "Size", width: 125, height: 17 }
+              },
+              name: "fontCardCount",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 },
+              style: {
+                type: "LabelStyle",
+                text: "212 fonts",
+                wordWrap: true,
+                textRole: "MutedText",
+                textAlignment: "Left"
+              }
+            },
+            {
+              type: "Label",
+              text: "Enter keeps, Esc puts it back",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 137, y: 3 },
+                size: { type: "Size", width: 197, height: 17 }
+              },
+              name: "fontCardHelp",
+              style: {
+                type: "LabelStyle",
+                text: "Enter keeps, Esc puts it back",
+                wordWrap: true,
+                textRole: "MutedText",
+                textAlignment: "Left"
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

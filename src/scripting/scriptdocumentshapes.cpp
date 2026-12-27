@@ -32,6 +32,21 @@ namespace curvy {
 
                 .def("missing_fonts", [](const ScriptDocument& d) { return d.get().missingFonts(); },
                      "The names of the fonts its texts ask for that are not installed, sorted. Such a text is drawn in a substitute until then.")
+                .def("fonts", [](const ScriptDocument& d) {
+                         py::list fonts;
+                         for (const SketchDocument::UsedFont& font : d.get().usedFonts()) {
+                             py::dict entry;
+                             entry["name"] = font.name;
+                             entry["installed"] = font.installed;
+                             entry["texts"] = font.texts;
+                             entry["in_assets"] = font.inAssets;
+                             fonts.append(entry);
+                         }
+                         return fonts;
+                     }, "The fonts its texts ask for, sorted by name: a list of dicts (name, installed, texts: how many ask for it, in_assets: those in asset instances).")
+                .def("replace_font", [](const ScriptDocument& d, const std::string& font, const std::string& by) { return d.get().replaceFont(font, by); },
+                     py::arg("font"), py::arg("by"),
+                     "Gives every text in the font `font` the font `by` as one undo step, and returns how many there were. Texts in asset instances stay as they are.")
                 .def("path_node", [](const ScriptDocument& d, const py::object& node) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef found = doc.pathNodeOf(refOf(doc, node));

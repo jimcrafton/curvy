@@ -139,6 +139,8 @@ add_library(curvy_core STATIC
     src/ui/panels/previewpanel.cpp
     src/ui/panels/sideviewpanel.cpp
     src/ui/panels/effectspanel.cpp
+    src/ui/panels/fontcard.cpp
+    src/ui/panels/fontstab.cpp
     src/ui/panels/textsection.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp
@@ -160,6 +162,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/artboardscontroller.cpp
     src/ui/workspace/camerascontroller.cpp
     src/ui/workspace/effectscontroller.cpp
+    src/ui/workspace/fontscontroller.cpp
     src/ui/workspace/textcontroller.cpp
     src/ui/workspace/motionblurcontroller.cpp
     src/ui/workspace/scrubscontroller.cpp

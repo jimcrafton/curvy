@@ -27,6 +27,11 @@ namespace curvy {
         style.area = node.getFloat("kind") >= 0.5f;
         style.width = std::max(0.0, double(node.getFloat("width")));
         style.height = std::max(0.0, double(node.getFloat("height")));
+        style.weight = double(node.getFloat("weight"));
+        style.fontWidth = double(node.getFloat("fontWidth"));
+        style.slant = double(node.getFloat("slant"));
+        style.opticalSize = double(node.getFloat("opticalSize"));
+        style.axes = axisValuesFromText(node.getString("axes"));
         return style;
     }
 
@@ -39,6 +44,7 @@ namespace curvy {
         declareString("text", "Text");
         declareString("font", textfonts::substitute());
         declareString("kerning", "");
+        declareString("axes", "");
         for (const char* place : {"x", "y"}) {
             declareFloat(place, 0.0f);
             tagParam(place, "quantity:length");
@@ -50,6 +56,15 @@ namespace curvy {
             declareFloat(flag, 0.0f);
             tagParam(flag, "choices:Off,On");
         }
+        declareFloat("weight", float(defaults.weight));
+        tagParam("weight", "unit:1");
+        declareFloat("fontWidth", float(defaults.fontWidth));
+        tagParam("fontWidth", "unit:1");
+        declareFloat("slant", float(defaults.slant));
+        tagParam("slant", "unit:0.1");
+        declareFloat("opticalSize", float(defaults.opticalSize));
+        tagParam("opticalSize", "min:0");
+        tagParam("opticalSize", "quantity:length");
         declareFloat("tracking", float(defaults.tracking));
         tagParam("tracking", "unit:1");
         declareFloat("leading", float(defaults.leading));

@@ -61,6 +61,8 @@ namespace curvy {
     class CamerasController;
     class EffectsController;
     class TextController;
+    class FontsController;
+    class FontCard;
     class MotionBlurController;
     class TopBarMiddleController;
     class RecentDocumentsController;
@@ -335,6 +337,7 @@ namespace curvy {
         // The colour button (null when the top bar has no placeholder for it) and its card.
         ColorController& colorController() { return *color_; }
         FillStrokeCard& colorCard() { return *colorCard_; }
+        FontCard& fontCard() { return *fontCard_; }
         SystemStats aboutStats();
         // The current tool button's drop-down (docs/shell-plan.md S2): the tools used most (Settings::toolUsage), at least kToolMenuLeast
         // (the built tools in the toolbox's order fill it up) and at most kToolMenuMost, then "All tools...", the palette opened on "tools".
@@ -533,6 +536,7 @@ namespace curvy {
         CamerasController* cameras_ = nullptr;
         EffectsController* effects_ = nullptr;
         TextController* texts_ = nullptr;
+        FontsController* fonts_ = nullptr;
         MotionBlurController* motionBlur_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
@@ -547,6 +551,7 @@ namespace curvy {
         newui::Label* documentUnsaved_ = nullptr;   // the amber dot after the name
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
         FillStrokeCard* colorCard_ = nullptr;   // owned by the canvas
+        FontCard* fontCard_ = nullptr;          // owned by the canvas
         ColorController* color_ = nullptr;
         Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
         newui::ToolbarButton* toolButton_ = nullptr;   // the top bar's current tool button

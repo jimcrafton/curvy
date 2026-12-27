@@ -144,6 +144,8 @@ A person's changes (`scrubs.json5` beside the settings, `curvy.scrubs`) and a sh
 | `curvyText` | B | Baseline shift | `baseline` | -1000 .. 1000 | 0.2 | `" pt"` | 1 | -24, -12, -6, 0, 6, 12, 24 | gap |
 | `curvyText` | K | Tracking | `tracking` | -100 .. 800 | 3 |  | 0 | -50, 0, 50, 100, 200, 400 | glyph |
 | `curvyText` | L | Leading | `leading` | 0.8 .. 3 | 0.01 | `"×"` | 2 | 1, 1.2, 1.5, 2 | glyph |
+| `curvyText` | E | Weight | `weight` | 1 .. 1000 | 2 |  | 0 | 100, 200, 300, 400, 500, 600, 700, 800, 900 | glyph |
+| `curvyText` | N | Width | `fontWidth` | 1 .. 1000 | 0.2 | `"%"` | 0 | 50, 62.5, 75, 87.5, 100, 112.5, 125, 150 | glyph |
 | `curvyText` | F | Font | `font` |  | 0.055 |  |  |  | glyph |
 | `curvyArtboard` | W | Width | `width` | 1 .. | 1 | `" pt"` | 0 | 595, 612, 792, 842, 1080, 1920 |  |
 | `curvyArtboard` | H | Height | `height` | 1 .. | 1 | `" pt"` | 0 | 595, 612, 792, 842, 1080, 1920 |  |
@@ -195,7 +197,7 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
   colours, most used first, merge near-duplicates, ignore near white and black; the palette is named after the file) and **Add colours in use** (every colour of
   a colour row that is in no palette, one undo step). A swatch's menu has **Select shapes using this** (selects the shapes whose fill or stroke has the colour,
   or is tied to the linked swatch). The image options (count, order) are not asked for yet.
-- Not built yet: the Library and Fonts tabs (they need symbols, patterns, styles and brushes, and text, which do not exist), the options step of "New palette
+- Not built yet: the Library tab (it needs symbols, patterns, styles and brushes, which do not exist), the options step of "New palette
   from image", and the full layout C of the Swatches tab (palette rows, a details box).
 - Built 2026-11-15 from the mockups (`docs/mockups/swatchesTabPanel.html` -> `Resources/swatchesTab.newui`, `paletteFromImage.html` -> `Resources/paletteFromImage.newui`;
   `swatchesTab.html` stays the interactive prototype; not yet seen live):
@@ -211,7 +213,7 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
     palette button lists the palettes, "..." has New, Duplicate, Rename, Import, From image, Add colours in use and Delete. The colours in use and the details are read when
     something is selected or the tab is shown, not while shapes are drawn. Use as fill sets the selected shape's fill colour (one undo step) and does not tie it to a linked
     swatch (the colour card does that).
-  - Not built: dragging a tile to reorder it (the colour card's strip still does), the Library and Fonts tabs.
+  - Not built: dragging a tile to reorder it (the colour card's strip still does), the Library tab. The Fonts tab came with TX-14 (`FontsTab`).
 - **Swatches tab and palette from image (mockup `docs/mockups/swatchesTab.html`, layout C chosen, proposal):** the tab shows every palette as a row with its colours as a strip
   (click to make it active, Recent last), then the active palette's grid, a details box (name, hex, Linked, used by N shapes in M groups, Select them) and the colours in use
   that are in no palette (+ Add). It shares the strip's `SwatchPaletteController`, so both views agree. "New palette from image" (the "..." menu) takes a PNG/JPG, shrinks it to
@@ -219,7 +221,7 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
   step makes a new active palette of plain swatches named after the file.
   `docs/mockups/documentCard.html` shows the whole document card around it: a floating panel (a newui `TabControl`, one `TabPage` per tab: Document, Swatches, Library, Fonts)
   that opens over the canvas from a top-bar Document button or the name chip (later also the document ring's "..." hub), keeps the canvas live beside it, and sets the
-  modified flag on any edit. Document, Library and Fonts are sketched only; Swatches is live, with shapes on the canvas for Used by, Select them and linked recolouring.
+  modified flag on any edit. Document, Library and Fonts are sketched only (the built Fonts tab is `FontsTab`, TX-14); Swatches is live, with shapes on the canvas for Used by, Select them and linked recolouring.
   **Superseded in part by `docs/mockups/dockPanels.html` (proposal):** the card is a Panel in the right dock (see below), not its own window.
 - **Docks and Panels (mockup `docs/mockups/dockPanels.html`, proposal):** a Dock class holds zero or more Panels. Right dock = panels (the document card with its tabs, and the
   panels the Panels button used to show); left dock = toolbar; bottom dock = timeline; top dock reserved. A Panel has a small title area, scrollable content and `canTearOff`

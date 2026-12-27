@@ -28,6 +28,7 @@ namespace curvy {
 
     class AboutCard;
     class FillStrokeCard;
+    class FontCard;
 
     // Pen, mouse and the canvas's share of the keys: what sits above every tool (Space panning and zooming, the eraser end, guide drags),
     // the tools themselves, their options card and panel, the perspective picker, and the tool, guide, ruler and snap commands. It knows
@@ -120,6 +121,7 @@ namespace curvy {
         void setAboutCard(AboutCard* card) { aboutCard_ = card; }
         // Likewise the colour button's card.
         void setColorCard(FillStrokeCard* card) { colorCard_ = card; }
+        void setFontCard(FontCard* card) { fontCard_ = card; }
         // Opens the options card of a tool at a point of the canvas; false for an unknown tool or one with no options.
         bool showToolOptions(const std::string& toolId, const newui::Point& at);
         // Opens the card of a tool that edits what it has chosen (the picture tool, trace select) at the canvas's top left.
@@ -192,6 +194,7 @@ namespace curvy {
         PerspectivePicker* perspectivePicker_ = nullptr;   // owned by the canvas
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas
         FillStrokeCard* colorCard_ = nullptr;   // owned by the canvas
+        FontCard* fontCard_ = nullptr;          // owned by the canvas
         std::unique_ptr<GuideDrag> guideDrag_;   // above the tools: a press in a ruler or on a guide is its drag
     };
 

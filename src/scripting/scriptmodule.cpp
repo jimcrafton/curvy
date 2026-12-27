@@ -4,6 +4,7 @@
 
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/shapetable.h"
+#include "curvy/document/textlayout.h"
 #include "curvy/services/settings.h"
 #include "curvy/scripting/wranglecheck.h"
 
@@ -310,6 +311,7 @@ namespace curvy {
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
         module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
         module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line, curvyText.");
+        module.def("font_families", []() { return textfonts::families(); }, "The installed font families by name, as Text.font takes them.");
         module.def("node_types", []() {
                        const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
                        const std::vector<std::string> assets = registry.assetNames();

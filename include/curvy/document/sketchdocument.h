@@ -635,6 +635,9 @@ namespace curvy {
         // layer cannot take one.
         void setTextFloats(const std::vector<NodeRef>& objects, const std::map<std::string, float>& values, const std::string& description);
         void setTextFont(const std::vector<NodeRef>& objects, const std::string& font);
+        // The same for Text nodes, wherever they are: as one undo step, or live for a preview, which records nothing.
+        void setTextNodesFont(const std::vector<NodeRef>& nodes, const std::string& font, const std::string& description);
+        void setTextNodesFontLive(const std::vector<NodeRef>& nodes, const std::string& font);
         // Takes out all kerning overrides of these texts, as one undo step.
         void clearTextKerning(const std::vector<NodeRef>& objects);
         // The font the text asks for when it is not installed, so the text is drawn in a substitute; else empty.
@@ -643,6 +646,20 @@ namespace curvy {
         std::string missingFontHint(const NodeRef& ref);
         // Those of the whole document, sorted, each once.
         std::vector<std::string> missingFonts() const;
+        // A font the document's texts ask for. Texts in asset instances are the asset's: they are counted apart, and replaceFont leaves them.
+        // @reflect ignore=true
+        struct UsedFont {
+            std::string name;
+            bool installed = false;
+            std::size_t texts = 0;
+            std::size_t inAssets = 0;
+        };
+        // Sorted by name.
+        std::vector<UsedFont> usedFonts() const;
+        // The Text nodes that ask for this font, those in asset instances left out.
+        std::vector<NodeRef> textNodesIn(const std::string& font) const;
+        // Gives every such text another font, as one undo step; returns how many there were.
+        std::size_t replaceFont(const std::string& font, const std::string& by);
 
         // The transform of a whole layer or group: the parameters of its transform node (tx ty rot sx sy skew px py; degrees, pivot in the
         // object's own space). Throws std::runtime_error when `object` is not a sound layer or group.
@@ -1054,6 +1071,8 @@ namespace curvy {
         };
 
         void requireUnlocked() const;
+        // Visits every Text node; `inAsset`: it is in an asset instance.
+        void forEachTextNode(const std::function<void(const NodeRef& node, bool inAsset)>& visit) const;
         void install(const std::string& name, float width, float height, float ppi, ColorSpace colorMode, const newui::Color& pageColor,
                      const DocumentUnits& units = DocumentUnits());
         void changed();

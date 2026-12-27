@@ -5,6 +5,8 @@
 #include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/workspace/effectscontroller.h"
 #include "curvy/ui/workspace/textcontroller.h"
+#include "curvy/ui/panels/fontcard.h"
+#include "curvy/ui/workspace/fontscontroller.h"
 #include "curvy/ui/workspace/motionblurcontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
@@ -183,6 +185,7 @@ namespace curvy {
         cameras_ = nullptr;
         effects_ = nullptr;
         texts_ = nullptr;
+        fonts_ = nullptr;
         motionBlur_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
@@ -198,6 +201,7 @@ namespace curvy {
         documentUnsaved_ = nullptr;
         aboutCard_ = nullptr;
         colorCard_ = nullptr;
+        fontCard_ = nullptr;
         color_ = nullptr;
         toolbox_ = nullptr;
         toolButton_ = nullptr;
@@ -311,10 +315,15 @@ namespace curvy {
         effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
         motionBlur_ = frame_.rootView().createOwned<MotionBlurController>(*context_, *commands_);
         texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
-        listen(texts_->onFontRequested, [this]() {
-            showDockPanel(nodePanel_);
-            nodePanel_->textSection().focusFont();
-        });
+        fontCard_ = new FontCard();
+        canvas_->addChild(fontCard_);
+        input_->setFontCard(fontCard_);
+        fonts_ = frame_.rootView().createOwned<FontsController>(*context_, graphView_->selectionModel(), *commands_, *settingsController_, *fontCard_);
+        listen(fonts_->onFocusReleased, [this]() { focusSurface(); });
+        listen(texts_->onFontRequested, [this](const std::vector<NodeRef>& texts) { fonts_->pickFor(texts); });
+        listen(nodePanel_->textSection().onFontRequested, [this]() { commands_->run("text.font"); });
+        listen(nodePanel_->textSection().onReplaceRequested, [this](const std::string& font) { fonts_->replace(font); });
+        listen(documentPanel_->fonts().onReplace, [this](const std::string& font) { fonts_->replace(font); });
     }
 
     void WorkspaceController::focusSurface() {
@@ -333,8 +342,14 @@ namespace curvy {
         context_->loop.post(autosave_, [this]() { autosave_->offerRecovery(); });
         listen(documentsController_->graphShown, [this](bool& shown) { shown = graphShown(); });
         listen(documentsController_->showGraph, [this](bool show) { showGraph(show); });
-        listen(documentsController_->onBeforeDiscard, [this]() { input_->textTool().finishEditing(); });
-        listen(documentsController_->onShowing, [this]() { input_->textTool().dropEditing(); });
+        listen(documentsController_->onBeforeDiscard, [this]() {
+            input_->textTool().finishEditing();
+            fonts_->cancel();
+        });
+        listen(documentsController_->onShowing, [this]() {
+            input_->textTool().dropEditing();
+            fonts_->drop();
+        });
         listen(documentsController_->onShown, [this]() {
             assets_->rememberDocument();
             outlinePanel_->refresh();   // a load replaces the graph without a graph change
@@ -1371,6 +1386,10 @@ namespace curvy {
         }
         if (vk == vkEscape && colorCard_ != nullptr && colorCard_->isOpen()) {
             colorCard_->close();
+            return true;
+        }
+        if (vk == vkEscape && fontCard_ != nullptr && fontCard_->isOpen()) {
+            fontCard_->dismiss();
             return true;
         }
         if (input_->closeOnEscape(vk)) {

@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
-#include <set>
+#include <map>
 #include <stdexcept>
 
 namespace curvy {
@@ -203,12 +203,26 @@ namespace curvy {
     }
 
     void SketchDocument::setTextFont(const std::vector<NodeRef>& objects, const std::string& font) {
+        std::vector<NodeRef> nodes;
+        for (const NodeRef& object : objects) {
+            nodes.push_back(textNodeOf(object));
+        }
+        setTextNodesFont(nodes, font, "Set Font");
+    }
+
+    void SketchDocument::setTextNodesFont(const std::vector<NodeRef>& nodes, const std::string& font, const std::string& description) {
         requireUnlocked();
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        for (const NodeRef& object : objects) {
-            setGraphStringLive(textNodeOf(object), "font", font);
+        setTextNodesFontLive(nodes, font);
+        commitGraphEdit(before, description);
+    }
+
+    void SketchDocument::setTextNodesFontLive(const std::vector<NodeRef>& nodes, const std::string& font) {
+        for (const NodeRef& each : nodes) {
+            node(each).setString("font", font);
+            networkOf(each.scope).markDirty(each.id);
         }
-        commitGraphEdit(before, "Set Font");
+        graphChanged();
     }
 
     void SketchDocument::clearTextKerning(const std::vector<NodeRef>& objects) {
@@ -235,21 +249,63 @@ namespace curvy {
         return font.empty() ? font : "The font " + font + " is not installed: " + itemLabel(object) + " is drawn in " + textfonts::substitute();
     }
 
-    std::vector<std::string> SketchDocument::missingFonts() const {
-        std::set<std::string> found;
-        const std::function<void(const jitnodes::Network&)> walk = [&](const jitnodes::Network& network) {
+    void SketchDocument::forEachTextNode(const std::function<void(const NodeRef& node, bool inAsset)>& visit) const {
+        const std::function<void(const jitnodes::Network&, std::uint32_t, bool)> walk = [&](const jitnodes::Network& network, std::uint32_t scope, bool inAsset) {
             for (const NodeId id : network.nodeIds()) {
                 const jitnodes::Node& each = network.node(id);
-                if (each.typeName() == textNodeType && !textfonts::available(each.getString("font"))) {
-                    found.insert(each.getString("font"));
+                if (each.typeName() == textNodeType) {
+                    visit(NodeRef(scope, id), inAsset);
                 }
                 if (each.childNetwork() != nullptr) {
-                    walk(*each.childNetwork());
+                    walk(*each.childNetwork(), scopeOfSubnet(NodeRef(scope, id)), inAsset || each.isAssetInstance());
                 }
             }
         };
-        walk(network());
-        return std::vector<std::string>(found.begin(), found.end());
+        walk(network(), 0, false);
+    }
+
+    std::vector<std::string> SketchDocument::missingFonts() const {
+        std::vector<std::string> missing;
+        for (const UsedFont& font : usedFonts()) {
+            if (!font.installed) {
+                missing.push_back(font.name);
+            }
+        }
+        return missing;
+    }
+
+    std::vector<SketchDocument::UsedFont> SketchDocument::usedFonts() const {
+        std::map<std::string, UsedFont> found;
+        forEachTextNode([&](const NodeRef& text, bool inAsset) {
+            const std::string& name = node(text).getString("font");
+            UsedFont& font = found[name];
+            font.name = name;
+            ++(inAsset ? font.inAssets : font.texts);
+        });
+        std::vector<UsedFont> fonts;
+        for (auto& [name, font] : found) {
+            font.installed = textfonts::available(name);
+            fonts.push_back(font);
+        }
+        return fonts;
+    }
+
+    std::vector<NodeRef> SketchDocument::textNodesIn(const std::string& font) const {
+        std::vector<NodeRef> nodes;
+        forEachTextNode([&](const NodeRef& text, bool inAsset) {
+            if (!inAsset && node(text).getString("font") == font) {
+                nodes.push_back(text);
+            }
+        });
+        return nodes;
+    }
+
+    std::size_t SketchDocument::replaceFont(const std::string& font, const std::string& by) {
+        const std::vector<NodeRef> nodes = textNodesIn(font);
+        if (!nodes.empty()) {
+            setTextNodesFont(nodes, by, "Replace Font");
+        }
+        return nodes.size();
     }
 
 }

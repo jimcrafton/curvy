@@ -16,6 +16,7 @@
 #include "curvy/scripting/scriptmodule.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/textlayout.h"
 #include "curvy/document/timelinerows.h"
 
 #include <gtest/gtest.h>
@@ -3614,10 +3615,35 @@ TEST(ScriptModule, textKerningAndScrubs) {
                              "for bad in (lambda: doc.scrub(t, 'gap', 'K', 60), lambda: doc.scrub(t, 'glyph', 'L', 2), lambda: setattr(t, 'kerning', {1: 5000})):\n"
                              "    try:\n        bad()\n    except ValueError as e:\n        print(e)\n");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "['K', 'Y', 'B'] ['Y', 'K', 'L', 'F', 'O', 'H', 'B']\n{2: 60.0}\n[60.0]\n"
+    EXPECT_EQ(result.output, "['K', 'Y', 'B'] ['Y', 'K', 'L', 'E', 'N', 'F', 'O', 'H', 'B']\n{2: 60.0}\n[60.0]\n"
                              "kerning a pair needs `character`, the one after the gap\nLeading needs two lines\n"
                              "kerning is from -500 to 1000, in 1/1000 of the size\n");
     EXPECT_EQ(document.undoStack().depth(), steps + 1);
+}
+
+TEST(ScriptModule, textFontsAndAxes) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer();
+    auto result = runOn(document, "t = doc.layers[0].add_text('A', 10, 100, font='No Such Font', size=40)\nu = doc.layers[0].add_text('B', 10, 100, font='No Such Font')\n"
+                                  "print(t.weight, t.font_width, t.slant, t.optical_size, t.axes)\n"
+                                  "t.weight = 650\nt.font_width = 80\nt.slant = -5\nt.optical_size = 12\nt.axes = {'GRAD': 80, 'CASL': 0.5}\n"
+                                  "print(t.weight, t.font_width, t.slant, t.optical_size, t.axes)\n"
+                                  "for bad in ({'wght': 700}, {'toolong': 1}):\n    try:\n        t.axes = bad\n    except ValueError as e:\n        print(e)\n"
+                                  "print(doc.fonts())\nfamily = curvy.font_families()[0]\nprint(doc.replace_font('No Such Font', family), t.font == family, u.font == family)\n"
+                                  "print(doc.fonts() == [{'name': family, 'installed': True, 'texts': 2, 'in_assets': 0}], doc.missing_fonts())\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "400.0 100.0 0.0 0.0 {}\n650.0 80.0 -5.0 12.0 {'CASL': 0.5, 'GRAD': 80.0}\n"
+                             "weight, font_width, slant and optical_size set the axes wght, wdth, slnt and opsz\n"
+                             "an axis is named by its tag of four characters, such as 'GRAD'\n"
+                             "[{'name': 'No Such Font', 'installed': False, 'texts': 2, 'in_assets': 0}]\n2 True True\nTrue []\n");
+    if (curvy::textfonts::available("Bahnschrift")) {
+        result = runOn(document, "t = doc.layers[0].items[0]\nt.font = 'Bahnschrift'\n"
+                                 "print([(a['tag'], a['minimum'] < a['default'] or a['default'] < a['maximum']) for a in t.font_axes])\n");
+        ASSERT_TRUE(result.ok) << result.error;
+        EXPECT_EQ(result.output, "[('wght', True), ('wdth', True)]\n");
+    }
 }
 
 TEST(ScriptModule, areaTexts) {

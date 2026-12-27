@@ -1,14 +1,13 @@
 #include "curvy/ui/panels/textsection.h"
 
-#include "curvy/base/utf8.h"
 #include "curvy/document/textcaret.h"
 #include "curvy/document/textnode.h"
 
 #include <newui/bundle.h>
-#include <newui/rootview.h>
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <exception>
 #include <optional>
 #include <stdexcept>
@@ -29,6 +28,14 @@ namespace curvy {
             return found;
         }
 
+        constexpr double kWholeSteps = 50.0;   // an axis with a range this wide moves in whole numbers
+
+        std::string axisNumber(double value) {
+            char text[32];
+            std::snprintf(text, sizeof(text), "%.5g", std::round(value * 10.0) / 10.0);
+            return text;
+        }
+
     }
 
     TextSection::TextSection(SketchDocument& document) : document_(document) {
@@ -42,7 +49,8 @@ namespace curvy {
             throw std::runtime_error("Resources/nodePanelText.newui did not load");
         }
         addChild(content_);
-        font_ = need<DropDownList>(*content_, "textFont");
+        font_ = need<Button>(*content_, "textFont");
+        replace_ = need<Button>(*content_, "textReplace");
         missingRow_ = need<View>(*content_, "textMissingRow");
         missing_ = need<Label>(*content_, "textMissing");
         style_ = need<SegmentedControl>(*content_, "textStyle");
@@ -53,20 +61,15 @@ namespace curvy {
         style_->setSegments({"Regular", "Bold", "Italic", "Bold Italic"});
         align_->setSegments({"Left", "Centre", "Right", "Justify"});
         autoKern_->setSegments({"Off", "Metrics"});
-        auto* fonts = new StringListModel();
-        for (const std::string& family : textfonts::families()) {
-            fonts->addItem(family);
-        }
-        font_->setModel(fonts);
-
-        connect(font_->onSelectionChanged, [this](DropDownList& list) {
-            if (!updating_ && list.selectedIndex()) {
-                setFont(textfonts::families().at(*list.selectedIndex()));
-            }
+        connect(font_->onClick, [this](Control&) {
+            onFontRequested(*this);
             return SyncReturn(SyncReturn::Handled);
         });
-        connect(need<Button>(*content_, "textReplace")->onClick, [this](Control&) {
-            focusFont();
+        connect(replace_->onClick, [this](Control&) {
+            const std::string font = document_.missingFontOf(text_);
+            if (!font.empty()) {
+                onReplaceRequested(*this, font);
+            }
             return SyncReturn(SyncReturn::Handled);
         });
         connect(style_->onSelectionChanged, [this](SegmentedControl& control) {
@@ -102,6 +105,32 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Handled);
             });
         }
+        for (std::size_t i = 0; i < kAxes; ++i) {
+            const std::string number = std::to_string(i);
+            axes_[i].row = need<View>(*content_, "textAxis" + number);
+            axes_[i].name = need<Label>(*content_, "textAxisName" + number);
+            axes_[i].slider = need<Slider>(*content_, "textAxisSlider" + number);
+            axes_[i].value = need<Label>(*content_, "textAxisValue" + number);
+            connect(axes_[i].slider->onValueChanged, [this, i](Slider& slider) {
+                if (!updating_) {
+                    setAxisLive(i, double(slider.value()));
+                }
+                return SyncReturn(SyncReturn::Handled);
+            });
+            // A drag that starts on the thumb sends its mouse events to the thumb, not the slider, so both end it.
+            const auto released = [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+                finishAxis();
+                return SyncReturn(SyncReturn::Ignored);
+            };
+            connect(axes_[i].slider->onMouseUp, released);
+            if (axes_[i].slider->thumb() != nullptr) {
+                connect(axes_[i].slider->thumb()->onMouseUp, released);
+            }
+            connect(axes_[i].slider->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
+                finishAxis();
+                return SyncReturn(SyncReturn::Ignored);
+            });
+        }
         need<Button>(*content_, "textOutlines")->setEnabled(false);   // TX-16
         connect(onSizeChanged, [this](View&, const Size& size) {
             content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
@@ -123,6 +152,9 @@ namespace curvy {
     }
 
     void TextSection::show(const NodeRef& text) {
+        if (axisBefore_ && !(text == text_)) {
+            finishAxis();
+        }
         text_ = text.valid() && document_.isText(text) ? text : kNoNode;
         setVisible(text_.valid());
         if (!text_.valid()) {
@@ -131,13 +163,14 @@ namespace curvy {
         const jitnodes::Node& node = document_.node(document_.textNodeOf(text_));
         const TextStyle style = textStyleOf(node);
         updating_ = true;
-        const std::vector<std::string>& families = textfonts::families();
-        const auto found = std::find(families.begin(), families.end(), style.font);
-        font_->setSelectedIndex(found == families.end() ? std::nullopt : std::optional<std::size_t>(std::size_t(found - families.begin())));
+        font_->setText(style.font);
         style_->setSelectedIndex((style.bold ? 1u : 0u) + (style.italic ? 2u : 0u));
         align_->setSelectedIndex(style.justify ? 3u : std::size_t(std::lround(style.align * 2.0)));
         autoKern_->setSelectedIndex(style.autoKern ? 1u : 0u);
         updating_ = false;
+        if (!axisBefore_) {   // a slider that moves is not set by what it sets
+            showAxes(style);
+        }
         const std::string missing = document_.missingFontOf(text_);
         missingRow_->setVisible(!missing.empty());
         missing_->setText(missing + " is not installed");
@@ -186,10 +219,6 @@ namespace curvy {
         }
     }
 
-    void TextSection::setFont(const std::string& font) {
-        edit([&] { document_.setTextFont({text_}, font); });
-    }
-
     void TextSection::setStyle(std::size_t index) {
         edit([&] {
             document_.setTextFloats({text_}, {{"bold", index % 2 == 1 ? 1.0f : 0.0f}, {"italic", index >= 2 ? 1.0f : 0.0f}}, "Set Style");
@@ -216,10 +245,66 @@ namespace curvy {
         edit([&] { document_.clearTextKerning({text_}); });
     }
 
-    void TextSection::focusFont() {
-        if (RootView* root = rootView(); root != nullptr && isVisible()) {
-            root->setFocusedSubView(font_);
+    std::string TextSection::axisText(std::size_t row) const {
+        return row < shownAxes_ ? axes_[row].name->text() + " " + axes_[row].value->text() : std::string();
+    }
+
+    void TextSection::showAxes(const TextStyle& style) {
+        std::vector<TextAxis> offered = textfonts::axes(style);
+        offered.erase(std::remove_if(offered.begin(), offered.end(), [](const TextAxis& axis) { return axis.hidden; }), offered.end());
+        shownAxes_ = (std::min)(offered.size(), kAxes);
+        updating_ = true;
+        for (std::size_t i = 0; i < kAxes; ++i) {
+            Axis& row = axes_[i];
+            row.row->setVisible(i < shownAxes_);
+            if (i >= shownAxes_) {
+                continue;
+            }
+            row.axis = offered[i];
+            const double value = textfonts::axisValue(style, row.axis);
+            row.name->setText(row.axis.name);
+            row.slider->setInteger(row.axis.highest - row.axis.lowest >= kWholeSteps);
+            row.slider->setRange(float(row.axis.lowest), float(row.axis.highest));
+            row.slider->setValue(float(value));
+            row.value->setText(axisNumber(value));
         }
+        updating_ = false;
+    }
+
+    void TextSection::setAxisLive(std::size_t row, double value) {
+        if (row >= shownAxes_ || !text_.valid() || !document_.isText(text_)) {
+            return;
+        }
+        if (!axisBefore_) {
+            axisBefore_ = document_.snapshotGraph();
+        }
+        const TextAxis& axis = axes_[row].axis;
+        axisName_ = axis.name;
+        const NodeRef inner = document_.textNodeOf(text_);
+        const char* param = axis.tag == "wght" ? "weight" : axis.tag == "wdth" ? "fontWidth" : axis.tag == "slnt" ? "slant" : axis.tag == "opsz" ? "opticalSize" : nullptr;
+        if (param != nullptr) {
+            const bool written = document_.setGraphFloatLive(inner, param, float(value));
+            if (written && axis.tag == "wght" && document_.node(inner).getFloat("bold") >= 0.5f) {
+                document_.setGraphFloatLive(inner, "bold", 0.0f);
+            }
+        } else {
+            AxisValues values = axisValuesFromText(document_.node(inner).getString("axes"));
+            values.erase(std::remove_if(values.begin(), values.end(), [&axis](const auto& each) { return each.first == axis.tag; }), values.end());
+            values.emplace_back(axis.tag, value);
+            document_.setGraphStringLive(inner, "axes", axisValuesToText(values));
+        }
+        axes_[row].value->setText(axisNumber(textfonts::axisValue(textStyleOf(document_.node(inner)), axis)));
+    }
+
+    void TextSection::finishAxis() {
+        if (!axisBefore_) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = std::move(*axisBefore_);
+        axisBefore_.reset();
+        document_.commitGraphEdit(before, "Set " + axisName_);
+        show(text_);
+        onEdited(*this);
     }
 
 }

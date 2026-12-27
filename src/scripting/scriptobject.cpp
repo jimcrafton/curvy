@@ -82,6 +82,47 @@ namespace curvy {
                                   "In points.")
                     .def_property("bold", flag("bold"), setFlag("bold"), "The family's bold face, where it has one.")
                     .def_property("italic", flag("italic"), setFlag("italic"), "The family's italic face, where it has one.")
+                    .def_property("weight", number("weight"), setNumber("weight"),
+                                  "How heavy a variable font is drawn, 1 to 1000 (400), kept in the font's range. Bold makes it at least 700; other fonts take no notice.")
+                    .def_property("font_width", number("fontWidth"), setNumber("fontWidth"), "How wide a variable font is drawn, in percent (100).")
+                    .def_property("slant", number("slant"), setNumber("slant"), "How far a variable font leans, in degrees (0); most lean right below 0.")
+                    .def_property("optical_size", number("opticalSize"), setNumber("opticalSize"),
+                                  "The size in points a variable font is drawn as made for; 0 leaves the font's own.")
+                    .def_property("axes",
+                                  [](const ScriptText& text) {
+                                      py::dict values;
+                                      for (const auto& [tag, value] : axisValuesFromText(text.textNode().getString("axes"))) {
+                                          values[py::str(tag)] = value;
+                                      }
+                                      return values;
+                                  },
+                                  [](const ScriptText& text, const std::map<std::string, double>& values) {
+                                      for (const auto& [tag, value] : values) {
+                                          if (tag.size() != 4 || tag.find_first_of(":,") != std::string::npos) {
+                                              throw py::value_error("an axis is named by its tag of four characters, such as 'GRAD'");
+                                          }
+                                          if (tag == "wght" || tag == "wdth" || tag == "slnt" || tag == "opsz") {
+                                              throw py::value_error("weight, font_width, slant and optical_size set the axes wght, wdth, slnt and opsz");
+                                          }
+                                      }
+                                      text.setString("axes", axisValuesToText(AxisValues(values.begin(), values.end())));
+                                  },
+                                  "The values of a variable font's own axes: {tag: value}, such as {'GRAD': 80}. {} for none.")
+                    .def_property_readonly("font_axes",
+                                           [](const ScriptText& text) {
+                                               py::list axes;
+                                               for (const TextAxis& axis : textfonts::axes(textStyleOf(text.textNode()))) {
+                                                   py::dict entry;
+                                                   entry["tag"] = axis.tag;
+                                                   entry["name"] = axis.name;
+                                                   entry["minimum"] = axis.lowest;
+                                                   entry["default"] = axis.standard;
+                                                   entry["maximum"] = axis.highest;
+                                                   axes.append(entry);
+                                               }
+                                               return axes;
+                                           },
+                                           "The axes its font can be set to: a list of dicts (tag, name, minimum, default, maximum), empty when it is no variable font.")
                     .def_property("tracking", number("tracking"), setNumber("tracking"), "Extra space between letters, in 1/1000 of the size (0).")
                     .def_property("leading", number("leading"), setNumber("leading"), "From one baseline to the next, times the size (1.2).")
                     .def_property("baseline", number("baseline"), setNumber("baseline"), "How far the letters are raised above their lines, in points (0).")

@@ -503,6 +503,30 @@ namespace curvy {
         return std::string();
     }
 
+    namespace {
+
+        // A text's weight or width goes as far as its font does, or nowhere.
+        void keepToAxis(const jitnodes::Node& text, ScrubEntry& entry) {
+            const bool weight = entry.param == "weight";
+            const TextStyle style = textStyleOf(text);
+            for (const TextAxis& axis : textfonts::axes(style)) {
+                if (axis.tag == (weight ? "wght" : "wdth")) {
+                    entry.minimum = axis.lowest * entry.scale;
+                    entry.maximum = axis.highest * entry.scale;
+                    return;
+                }
+            }
+            const std::string font = textfonts::available(style.font) ? style.font : textfonts::substitute();
+            entry.refusal = font + (weight ? " has no weight to set: use Bold, or a variable font" : " has no width to set: use a variable font that has one");
+        }
+
+        // Bold is a weight of its own: what is scrubbed is the weight that shows.
+        bool isTextWeight(const jitnodes::Node& node, const ScrubEntry& entry) {
+            return entry.channel == ScrubEntry::Channel::Value && entry.param == "weight" && node.typeName() == textNodeType;
+        }
+
+    }
+
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part) {
         std::vector<ScrubEntry> entries;
         if (part == ShapePart::None) {
@@ -528,6 +552,9 @@ namespace curvy {
                 }
                 if (chained.typeName() == textNodeType && entry.param == "leading" && textLayoutOf(chained).lines.size() < 2) {
                     entry.refusal = "Leading needs two lines";
+                }
+                if (chained.typeName() == textNodeType && (entry.param == "weight" || entry.param == "fontWidth")) {
+                    keepToAxis(chained, entry);
                 }
                 entries.erase(std::remove_if(entries.begin(), entries.end(), [&entry](const ScrubEntry& e) { return e.key == entry.key; }), entries.end());
                 entries.push_back(std::move(entry));
@@ -621,8 +648,17 @@ namespace curvy {
             return 0.0;
         }
         switch (entry.channel) {
-            case ScrubEntry::Channel::Value:
-                return double(document.networkOf(entry.node.scope).paramValue(entry.node.id, entry.param)) * entry.scale;
+            case ScrubEntry::Channel::Value: {
+                double value = double(document.networkOf(entry.node.scope).paramValue(entry.node.id, entry.param));
+                if (isTextWeight(document.node(entry.node), entry)) {
+                    TextStyle style = textStyleOf(document.node(entry.node));
+                    style.weight = value;
+                    value = weightOf(style);
+                }
+                value *= entry.scale;
+                const bool axis = document.node(entry.node).typeName() == textNodeType && (entry.param == "weight" || entry.param == "fontWidth");
+                return axis ? entry.fit(value, false) : value;   // a font draws no weight outside its range
+            }
             case ScrubEntry::Channel::Hue:
                 return double(scrubColor(document, entry).toHSV().h);
             case ScrubEntry::Channel::Saturation:
@@ -661,6 +697,9 @@ namespace curvy {
         }
         if (!entry.isColor()) {
             document.writeGraphFloat(entry.node, entry.param, float(value / entry.scale));
+            if (isTextWeight(document.node(entry.node), entry) && document.node(entry.node).getFloat("bold") >= 0.5f) {
+                document.writeGraphFloat(entry.node, "bold", 0.0f);
+            }
             return;
         }
         swatchlinks::Channels channels;

@@ -278,7 +278,7 @@ TEST_F(TextScrubTest, theGapAndTheLetterShowTheirKeys) {
     ASSERT_TRUE(scrub().chipShown());
     EXPECT_EQ(scrub().part(), ShapePart::Glyph);
     EXPECT_EQ(scrub().character(), 2u);
-    EXPECT_EQ(chipKeys(), "YKLFOHB");
+    EXPECT_EQ(chipKeys(), "YKLENFOHB");
 
     moveTo(letterAt(3));
     EXPECT_TRUE(scrub().chipShown()) << "the chip stays from letter to letter";
@@ -377,9 +377,9 @@ TEST_F(TextScrubTest, aStrokedLettersStrokeIsItsOutline) {
         return keys;
     };
     EXPECT_EQ(keysOn(ShapePart::Outline), "OHW");
-    EXPECT_EQ(keysOn(ShapePart::Glyph), "YKLFOHB");
+    EXPECT_EQ(keysOn(ShapePart::Glyph), "YKLENFOHB");
     document().setShapesColor({node}, curvy::SketchDocument::LookKind::Fill, std::nullopt);
-    EXPECT_EQ(keysOn(ShapePart::Glyph), "YKLFOHW") << "without a fill a letter has its stroke's keys";
+    EXPECT_EQ(keysOn(ShapePart::Glyph), "YKLENFOHW") << "without a fill a letter has its stroke's keys";
 }
 
 TEST_F(TextScrubTest, everythingPaints) {
@@ -566,17 +566,12 @@ TEST_F(TextScrubTest, theNodePanelShowsTheTextsSectionAndEditsIt) {
     EXPECT_EQ(section.pairCount(), 1u);
     section.clearKerning();
     EXPECT_EQ(section.pairCount(), 0u);
-    const std::size_t last = curvy::textfonts::families().size() - 1;
-    ASSERT_NE(inner().getString("font"), curvy::textfonts::families()[last]);
-    section.fontList().setSelectedIndex(last);
-    EXPECT_EQ(inner().getString("font"), curvy::textfonts::families()[last]);
-    EXPECT_EQ(document().undoStack().depth(), steps + 6);
+    EXPECT_EQ(section.fontButton().text(), inner().getString("font"));
+    EXPECT_EQ(document().undoStack().depth(), steps + 5);
 
     document().setGraphString(document().textNodeOf(text_), "font", "No Such Font");
     EXPECT_EQ(section.missingText(), "No Such Font is not installed");
-    EXPECT_FALSE(section.fontList().selectedIndex().has_value());
-    window().menu().onCommand(window().menu(), "text.font");
-    EXPECT_EQ(frame_.rootView().focusedSubView(), &section.fontList());
+    EXPECT_EQ(section.fontButton().text(), "No Such Font");
 
     window().graph().selectionModel().set(document().textNodeOf(text_));
     const auto shown = [&panel](const std::string& param) {

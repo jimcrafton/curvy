@@ -187,7 +187,7 @@ system:
   Arrange. `TextController` has its commands; they work on every selected text as one step.
 - **Python**: `Text.kerning`, `Text.baseline`, `doc.scrubs` / `doc.scrub` with 'gap' and 'glyph'.
 - **Checks**: curvyTests 2636 pass, 2 skipped; GUI suite 78 files, 460 tests, 4 skipped, OK (new: `test_curvy_textscrub.py`). newui was not changed.
-- **Left for later steps**: E weight and N width, their toast included, and the font card (TX-14); To path (TX-15); Outlines (TX-16). The last two are dimmed.
+- **Left for later steps**: E weight and N width and the font card (built with TX-14); To path (TX-15); Outlines (TX-16). The last two are dimmed.
 
 ### TX-14 Fonts
 
@@ -198,6 +198,23 @@ system:
   text that uses it.
 - **Variable fonts**: axes (weight, width, and others the font has) as parameters; E and N scrubs. Blend2D has
   `BLFontVariationSettings`: check that outlines follow the axes; if not, record it and leave variable fonts for later.
+
+**As built (2026-12-27)**
+
+- **Variable fonts, the check**: Blend2D accepts `BLFontVariationSettings` and draws the same outlines: it does not apply the font's `gvar`. HarfBuzz does, in all
+  six variable fonts of this PC (Bahnschrift, Segoe UI Variable, Sitka Text and its Italic, Cascadia Code, Ubuntu Sans Mono), at 1 to 70 µs a glyph. The owner
+  chose to draw them with HarfBuzz (2026-12-27), for text in documents; the controls stay on Blend2D.
+- **newui**: `fontAxes`, `ShapingOptions::axes`, `addGlyphOutline` (`textshaping.h`).
+- **Text node**: `weight`, `fontWidth`, `slant`, `opticalSize` (keyable) and `axes` (a string, for the font's own axes such as GRAD; not keyable). Each is kept in the font's
+  range when drawn. Bold on a font with a weight axis is a weight of at least 700, not a separate face.
+- **E and N**: on a letter, in the font's range. For another font the key says that the font has no weight or width. Scrubbing the weight turns `bold` off.
+- **Font card** (`FontCard`, `FontsController`): as planned, beside the texts. Its All filter comes first; a family says "variable" and "in document"; Ctrl+B or the star
+  marks a favourite. The kinds are the font's own (OS/2 class, PANOSE, fixed pitch), else its name. Recent holds the last 12 fonts kept with the card, not those
+  scrubbed with F. Closing it without keeping one leaves the document as it was, unmodified too. Ctrl+T works on the canvas and in the graph, not while text is typed.
+- **Fonts tab** (`FontsTab`, Document panel): each font with its number of texts; a missing one has Replace. Texts in asset instances are counted apart and not replaced.
+- **Node panel**: the font list became a button that opens the card; a slider for each of up to five axes, one undo step a drag.
+- **Python**: `Text.weight`, `font_width`, `slant`, `optical_size`, `axes`, `font_axes`; `doc.fonts()`, `doc.replace_font()`; `curvy.font_families()`.
+- **Checks**: curvyTests 2659 pass, 2 skipped; newui 2276 (Windows Release), 2280 (Debug), 1029 with 24 skipped (Linux) pass; GUI suite 79 files, 466 tests, 4 skipped, OK (new: `test_curvy_fontcard.py`). Mac not built.
 
 ### TX-15 Text on a path
 

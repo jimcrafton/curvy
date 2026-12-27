@@ -936,6 +936,12 @@ first), in 1/1000 of the size; reading gives a copy, setting replaces them all a
 `Text.baseline` raises the letters (points, keyable as `baseline` on the Text node). `doc.scrubs(t, 'glyph')` and `doc.scrubs(t, 'gap')` list the keys of a letter and of
 the gap between two (a `Text` or a node of its chain); `character=` says which gap, and `doc.scrub(t, 'gap', 'K', 60, character=2)` needs it. In
 `curvy.scrubs` an entry's `part` may be 'gap', 'glyph' or 'text' (both) for `curvyText`. Test: `ScriptModule.textKerningAndScrubs`.
+**Fonts (TX-14):** `curvy.font_families()` lists the installed families. `Text.weight`, `Text.font_width` (percent), `Text.slant` (degrees) and
+`Text.optical_size` (points, 0 for the font's own) set a variable font's `wght`, `wdth`, `slnt` and `opsz` axes (the Text node's `weight`, `fontWidth`,
+`slant`, `opticalSize`, keyable); `Text.axes` is a dict `{tag: value}` for the font's own other axes. Values are kept in the font's range when it is
+drawn, and other fonts take no notice. `Text.font_axes` lists what the font has (`tag`, `name`, `minimum`, `default`, `maximum`). `doc.fonts()` lists the
+fonts the texts ask for (`name`, `installed`, `texts`, `in_assets`), and `doc.replace_font(font, by)` gives every text in one font another as one
+undo step and returns how many (texts in asset instances stay). The font card is not scripted. Test: `ScriptModule.textFontsAndAxes`.
 
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`

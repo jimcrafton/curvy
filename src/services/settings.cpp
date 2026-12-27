@@ -78,6 +78,34 @@ namespace curvy {
             }
         }
 
+        // A list of names, each once, at most `most`; a missing key leaves the field.
+        void readNames(const json5::value& from, const char* key, std::size_t most, std::vector<std::string>& field) {
+            json5::value v;
+            if (!find(from, key, v)) {
+                return;
+            }
+            field.clear();
+            const json5::array_view list(v);
+            for (std::size_t i = 0; list.is_valid() && i < list.size() && field.size() < most; ++i) {
+                const std::string name = list[i].is_string() ? std::string(list[i].get_c_str()) : std::string();
+                if (!name.empty() && std::find(field.begin(), field.end(), name) == field.end()) {
+                    field.push_back(name);
+                }
+            }
+        }
+
+        // `name` first in the list, once, dropping the last ones past `most`.
+        void putFirst(std::vector<std::string>& names, const std::string& name, std::size_t most) {
+            if (name.empty()) {
+                return;
+            }
+            names.erase(std::remove(names.begin(), names.end(), name), names.end());
+            names.insert(names.begin(), name);
+            if (names.size() > most) {
+                names.resize(most);
+            }
+        }
+
         template <std::size_t N>
         void readChoice(const json5::value& from, const char* key, int& field, const char* const (&names)[N]) {
             json5::value v;
@@ -178,14 +206,11 @@ namespace curvy {
     }
 
     void Settings::addRecentNode(const std::string& type) {
-        if (type.empty()) {
-            return;
-        }
-        recentNodes.erase(std::remove(recentNodes.begin(), recentNodes.end(), type), recentNodes.end());
-        recentNodes.insert(recentNodes.begin(), type);
-        if (recentNodes.size() > kRecentNodes) {
-            recentNodes.resize(kRecentNodes);
-        }
+        putFirst(recentNodes, type, kRecentNodes);
+    }
+
+    void Settings::addRecentFont(const std::string& family) {
+        putFirst(recentFonts, family, kRecentFonts);
     }
 
     void Settings::addRecentScript(const std::string& path) {
@@ -471,19 +496,23 @@ namespace curvy {
         }
         b["toolUsage"] = b.pop();
 
+        const auto names = [&b](const char* key, const std::vector<std::string>& list) {
+            b.push_array();
+            for (const std::string& name : list) {
+                b += b.new_string(name);
+            }
+            b[key] = b.pop();
+        };
         b.push_object();
-        b.push_array();
-        for (const std::string& type : recentNodes) {
-            b += b.new_string(type);
-        }
-        b["recentNodes"] = b.pop();
+        names("recentNodes", recentNodes);
         flag("nodeBrowserTiles", nodeBrowserTiles);
-        b.push_array();
-        for (const std::string& type : favouriteNodes) {
-            b += b.new_string(type);
-        }
-        b["favouriteNodes"] = b.pop();
+        names("favouriteNodes", favouriteNodes);
         b["graph"] = b.pop();
+
+        b.push_object();
+        names("recent", recentFonts);
+        names("favourites", favouriteFonts);
+        b["fonts"] = b.pop();
 
         b.push_object();
         text("fill", lookColorText(nextFill));
@@ -704,28 +733,13 @@ namespace curvy {
             }
         }
         if (group(root, "graph", g)) {
-            json5::value recent;
-            if (find(g, "recentNodes", recent)) {
-                recentNodes.clear();
-                const json5::array_view list(recent);
-                for (std::size_t i = 0; list.is_valid() && i < list.size() && recentNodes.size() < kRecentNodes; ++i) {
-                    if (list[i].is_string() && *list[i].get_c_str() != '\0') {
-                        recentNodes.push_back(list[i].get_c_str());
-                    }
-                }
-            }
+            readNames(g, "recentNodes", kRecentNodes, recentNodes);
             readBool(g, "nodeBrowserTiles", nodeBrowserTiles);
-            json5::value favourites;
-            if (find(g, "favouriteNodes", favourites)) {
-                favouriteNodes.clear();
-                const json5::array_view list(favourites);
-                for (std::size_t i = 0; list.is_valid() && i < list.size(); ++i) {
-                    const std::string type = list[i].is_string() ? std::string(list[i].get_c_str()) : std::string();
-                    if (!type.empty() && std::find(favouriteNodes.begin(), favouriteNodes.end(), type) == favouriteNodes.end()) {
-                        favouriteNodes.push_back(type);
-                    }
-                }
-            }
+            readNames(g, "favouriteNodes", std::size_t(-1), favouriteNodes);
+        }
+        if (group(root, "fonts", g)) {
+            readNames(g, "recent", kRecentFonts, recentFonts);
+            readNames(g, "favourites", std::size_t(-1), favouriteFonts);
         }
         if (group(root, "nextShape", g)) {
             readLookColor(g, "fill", nextFill);

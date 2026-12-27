@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Font card (converter input)</title>
+<!-- TX-14: the font card of text.html (its #fontCard) as html2newui.py reads it. FontCard (src/ui/panels/fontcard.cpp) draws fontCardFilters (the
+     chips) and fontCardList (a row per family, drawn in itself) in code; the elements marked data-newui-skip are sample content. fontCardClose gets
+     its icon in code.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/fontCard.html -o Resources/fontCard.newui --name fontCard --fragment -->
+<style>
+  body { width: 340px; height: 430px; margin: 0; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #fontCardPanel { display: flex; flex-direction: column; width: 340px; height: 430px; background: #1E1E1EF2; border: 1px solid #4A4A4A; }
+  #fontCardHead { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 28px; padding: 4px 8px; background: #2E2E2E; }
+  #fontCardTitle { flex-grow: 1; font-weight: 700; }
+  #fontCardClose { width: 20px; height: 20px; }
+  #fontCardSearchRow { display: flex; flex-direction: row; align-items: center; height: 34px; padding: 4px 8px; }
+  #fontCardSearch { flex-grow: 1; background: #121212; color: #F0F0F0; }
+  #fontCardFilters { height: 54px; }
+  #fontCardList { flex-grow: 1; background: #191919; }
+  #fontCardFoot { display: flex; flex-direction: row; align-items: center; gap: 6px; height: 24px; padding: 4px 8px; }
+  #fontCardCount { flex-grow: 1; color: #A0A0A0; }
+  #fontCardHelp { color: #A0A0A0; }
+  .chip { display: inline-block; padding: 1px 8px; border-radius: 10px; background: #121212; border: 1px solid #4A4A4A; margin: 3px; }
+  .frow { padding: 3px 8px; font-size: 19px; }
+</style>
+</head>
+<body>
+  <div id="fontCardPanel">
+    <div id="fontCardHead">
+      <span id="fontCardTitle">Font</span>
+      <canvas id="fontCardClose" data-newui-type="ToolbarButton"></canvas>
+    </div>
+    <div id="fontCardSearchRow"><input id="fontCardSearch" type="text" value="" placeholder="Search fonts"></div>
+    <div id="fontCardFilters" data-newui-type="SubView">
+      <div data-newui-skip><span class="chip">All</span><span class="chip">Document</span><span class="chip">Recent</span><span class="chip">Favourites</span><span class="chip">Serif</span><span class="chip">Sans</span><span class="chip">Mono</span></div>
+    </div>
+    <div id="fontCardList" data-newui-type="SubView">
+      <div data-newui-skip><div class="frow" style="font-family: Arial">Arial</div><div class="frow" style="font-family: Bahnschrift">Bahnschrift</div><div class="frow" style="font-family: Georgia">Georgia</div></div>
+    </div>
+    <div id="fontCardFoot"><span id="fontCardCount">212 fonts</span><span id="fontCardHelp">Enter keeps, Esc puts it back</span></div>
+  </div>
+</body>
+</html>

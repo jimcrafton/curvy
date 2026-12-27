@@ -89,6 +89,10 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `shift`, `rotate`, `scale` and `opacity`. A font that is not installed is drawn in the UI font and marked in the Outline (`SketchDocument::missingFonts`).
   Area text (TX-12) wraps the shaped paragraph in the node's box (`TextLayout::lines`, `overflows`); `TextCarets` (`textcaret.h`) gives the caret,
   selection and hit places from the same layout, and `SketchDocument::textAt`, `textToDocument` and `setTextBoxLive` are what the tools use.
+  Variable fonts (TX-14): the outlines of a face at other axis values come from HarfBuzz (`newui::addGlyphOutline`, `ShapingOptions::axes`), as
+  Blend2D does not apply them; such a face is named `family@wght:700,...` in `TextLayout::faces`. `FontsController` runs the font card (`FontCard`,
+  a child of the canvas): a preview writes the Text nodes' fonts without an undo step (`setTextNodesFontLive`), keeping one puts the old fonts back
+  and then makes one step. Anything else the user does (another command, a new selection, the keyboard elsewhere) cancels it.
   **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
   each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
   the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a

@@ -389,6 +389,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | fill(self: curvy.Document, node: object) -> object
     | 
     | The shape's fill as (r, g, b, a), or None when it has no visible fill. `node` is any node of the shape's chain.
+  curvy.Document.fonts: instancemethod
+    | fonts(*args, **kwargs) -> object
+    | 
+    | fonts(self: curvy.Document) -> list
+    | 
+    | The fonts its texts ask for, sorted by name: a list of dicts (name, installed, texts: how many ask for it, in_assets: those in asset instances).
   curvy.Document.fps: property(get/set)
     | Frames per second. One undo step; keys keep their times, so their frame numbers change. Raises unless 0 < fps <= 240.
   curvy.Document.frame_range: property(get/set)
@@ -709,6 +715,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | reorder_layers(*args, **kwargs) -> object
     | 
     | reorder_layers(self: curvy.Document, arg0: collections.abc.Sequence) -> None
+  curvy.Document.replace_font: instancemethod
+    | replace_font(*args, **kwargs) -> object
+    | 
+    | replace_font(self: curvy.Document, font: str, by: str) -> int
+    | 
+    | Gives every text in the font `font` the font `by` as one undo step, and returns how many there were. Texts in asset instances stay as they are.
   curvy.Document.replace_swatch: instancemethod
     | replace_swatch(*args, **kwargs) -> object
     | 
@@ -1557,6 +1569,8 @@ class curvy.Text(curvy.Object)
     | 'left', 'centre' or 'right' of its x, or in its box; 'justify' spreads the wrapped lines to the box's width (left without a box).
   curvy.Text.auto_kern: property(get/set)
     | Whether the font's own pair kerning is used (True).
+  curvy.Text.axes: property(get/set)
+    | The values of a variable font's own axes: {tag: value}, such as {'GRAD': 80}. {} for none.
   curvy.Text.baseline: property(get/set)
     | How far the letters are raised above their lines, in points (0).
   curvy.Text.bold: property(get/set)
@@ -1565,20 +1579,30 @@ class curvy.Text(curvy.Object)
     | (width, height) of the box it wraps in, its top left corner at the text's x and y; None for text that only breaks at \n.
   curvy.Text.font: property(get/set)
     | The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).
+  curvy.Text.font_axes: property(get)
+    | The axes its font can be set to: a list of dicts (tag, name, minimum, default, maximum), empty when it is no variable font.
+  curvy.Text.font_width: property(get/set)
+    | How wide a variable font is drawn, in percent (100).
   curvy.Text.italic: property(get/set)
     | The family's italic face, where it has one.
   curvy.Text.kerning: property(get/set)
     | The pairs kerned by hand: {character: amount}, the amount in 1/1000 of the size added in the gap before that character of the text (0 is the first). {} for none; 0 takes a pair out.
   curvy.Text.leading: property(get/set)
     | From one baseline to the next, times the size (1.2).
+  curvy.Text.optical_size: property(get/set)
+    | The size in points a variable font is drawn as made for; 0 leaves the font's own.
   curvy.Text.overflows: property(get)
     | Whether some of its lines do not fit the box, and are not drawn.
   curvy.Text.size: property(get/set)
     | In points.
+  curvy.Text.slant: property(get/set)
+    | How far a variable font leans, in degrees (0); most lean right below 0.
   curvy.Text.text: property(get/set)
     | What it says; \n starts a new line.
   curvy.Text.tracking: property(get/set)
     | Extra space between letters, in 1/1000 of the size (0).
+  curvy.Text.weight: property(get/set)
+    | How heavy a variable font is drawn, 1 to 1000 (400), kept in the font's range. Bold makes it at least 700; other fonts take no notice.
 class curvy.TraceImage(pybind11_builtins.pybind11_object)
     | A reference picture on the trace layer, linked by file path (a copy: edit it, then store it with set_trace_image). x, y, width and height are its box in points from the page's top left; opacity runs 0 to 1.
   curvy.TraceImage.__init__: wrapper_descriptor
@@ -1777,6 +1801,10 @@ curvy.check_wrangle: builtin_function_or_method
     | check_wrangle(code: str) -> object
     | 
     | Compiles wrangle code without running it: None when it parses, else (line, column, message), 1-based. What the Node panel's Code editor shows.
+curvy.font_families: builtin_function_or_method
+    | font_families() -> list[str]
+    | 
+    | The installed font families by name, as Text.font takes them.
 curvy.formats: builtin_function_or_method
     | (*args, **kwargs) -> object
 curvy.from_points: builtin_function_or_method

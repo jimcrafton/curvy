@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <initializer_list>
 #include <map>
 #include <mutex>
 #include <set>
@@ -23,6 +24,7 @@ namespace curvy {
         constexpr double kFits = 1e-3;   // points: the box's sides are floats
         constexpr std::size_t kMaxLines = 4096;
         constexpr std::size_t kMaxOutlines = 65536;
+        constexpr char kAxesMark = '@';   // before the axis values in a face's name
 
         std::atomic<std::size_t> shaped{0};
         std::atomic<std::size_t> outlined{0};
@@ -34,8 +36,10 @@ namespace curvy {
         };
 
         struct Style {
-            std::string name;
-            BLFont font;   // at kShapeSize
+            std::string name;   // with the axis values
+            BLFont font;        // at kShapeSize
+            std::vector<newui::FontAxis> axes;
+            std::vector<newui::FontAxisValue> values;   // those that are not the font's own
         };
 
         struct Cache {
@@ -76,7 +80,13 @@ namespace curvy {
             return name;
         }
 
-        Style styleOf(const std::string& family, bool bold, bool italic) {
+        const newui::FontAxis* axisNamed(const std::vector<newui::FontAxis>& axes, const char* tag) {
+            const auto found = std::find_if(axes.begin(), axes.end(), [tag](const newui::FontAxis& axis) { return axis.tag == tag; });
+            return found == axes.end() ? nullptr : &*found;
+        }
+
+        // The family's face for that style, at the font's own axis values.
+        Style faceOf(const std::string& family, bool bold, bool italic) {
             Cache& held = cache();
             const std::string key = family + (bold ? "\nb" : "\n") + (italic ? "i" : "");
             const std::lock_guard<std::mutex> lock(held.mutex);
@@ -84,14 +94,74 @@ namespace curvy {
             if (known != held.styles.end()) {
                 return known->second;
             }
+            const auto load = [&held](const std::string& name, Style& style) {
+                if (!newui::FontManager::isAvailable(name) || !newui::FontManager::createFont(name, kShapeSize, style.font)) {
+                    return false;
+                }
+                style.name = remember(held, style.font.face());
+                style.axes = newui::fontAxes(style.font.face());
+                return true;
+            };
             Style style;
-            for (const std::string& name : faceNames(family, bold, italic)) {
-                if (newui::FontManager::isAvailable(name) && newui::FontManager::createFont(name, kShapeSize, style.font)) {
-                    style.name = remember(held, style.font.face());
-                    break;
+            // A variable font with a weight is its own bold.
+            Style plain;
+            const bool weighted = bold && load(italic ? family + " Italic" : family, plain) && axisNamed(plain.axes, "wght") != nullptr;
+            if (weighted) {
+                style = plain;
+            } else {
+                for (const std::string& name : faceNames(family, bold, italic)) {
+                    if (load(name, style)) {
+                        break;
+                    }
                 }
             }
             held.styles[key] = style;
+            return style;
+        }
+
+        Style faceOf(const TextStyle& style) {
+            return faceOf(textfonts::available(style.font) ? style.font : textfonts::substitute(), style.bold, style.italic);
+        }
+
+        double wantedOf(const TextStyle& style, const std::string& tag, double standard) {
+            if (tag == "wght") {
+                return weightOf(style);
+            }
+            if (tag == "wdth") {
+                return style.fontWidth;
+            }
+            if (tag == "slnt") {
+                return style.slant;
+            }
+            if (tag == "opsz") {
+                return style.opticalSize > 0.0 ? style.opticalSize : standard;
+            }
+            if (tag == "ital") {
+                return style.italic ? 1.0 : 0.0;
+            }
+            const auto found = std::find_if(style.axes.begin(), style.axes.end(), [&tag](const auto& each) { return each.first == tag; });
+            return found == style.axes.end() ? standard : found->second;
+        }
+
+        // Rounded, so that an animated axis meets the same lines and outlines again.
+        double axisValueOf(const TextStyle& style, const std::string& tag, double lowest, double standard, double highest) {
+            const double wanted = wantedOf(style, tag, standard);
+            return std::isfinite(wanted) ? std::clamp(std::round(wanted * 100.0) / 100.0, lowest, highest) : standard;
+        }
+
+        Style styleOf(const TextStyle& wanted) {
+            Style style = faceOf(wanted);
+            AxisValues set;
+            for (const newui::FontAxis& axis : style.axes) {
+                const double value = axisValueOf(wanted, axis.tag, axis.lowest, axis.standard, axis.highest);
+                if (value != axis.standard) {
+                    set.emplace_back(axis.tag, value);
+                    style.values.push_back({axis.tag, value});
+                }
+            }
+            if (!set.empty()) {
+                style.name += kAxesMark + axisValuesToText(set);
+            }
             return style;
         }
 
@@ -109,11 +179,13 @@ namespace curvy {
             newui::ShapingOptions options;
             options.kerning = kerning;
             options.ligatures = ligatures;
+            options.axes = style.values;
             made->line = newui::shapeLine(style.font, text, options);
             ++shaped;
             const std::lock_guard<std::mutex> lock(held.mutex);
             for (const BLFont& font : made->line.fonts) {
-                made->faces.push_back(remember(held, font.face()));
+                const std::string name = remember(held, font.face());
+                made->faces.push_back(font.face().unique_id() == style.font.face().unique_id() ? style.name : name);
             }
             if (held.lines.size() >= kMaxLines) {
                 held.lines.clear();
@@ -187,11 +259,24 @@ namespace curvy {
             return rows;
         }
 
-        std::shared_ptr<const GlyphOutline> readOutline(const BLFontFace& face, std::uint32_t glyph) {
+        // A face's name without its axis values, and those.
+        std::pair<std::string, AxisValues> partsOf(const std::string& face) {
+            const std::size_t mark = face.rfind(kAxesMark);
+            const AxisValues values = mark == std::string::npos ? AxisValues() : axisValuesFromText(face.substr(mark + 1));
+            return {values.empty() ? face : face.substr(0, mark), values};
+        }
+
+        std::shared_ptr<const GlyphOutline> readOutline(const BLFontFace& face, const AxisValues& axes, std::uint32_t glyph) {
             auto outline = std::make_shared<GlyphOutline>();
             BLFont font;
             BLPath path;
-            if (!face.is_valid() || font.create_from_face(face, kShapeSize) != BL_SUCCESS || font.get_glyph_outlines(glyph, path) != BL_SUCCESS) {
+            if (!axes.empty()) {
+                std::vector<newui::FontAxisValue> values;
+                for (const auto& [tag, value] : axes) {
+                    values.push_back({tag, value});
+                }
+                newui::addGlyphOutline(path, face, glyph, double(kShapeSize), values);
+            } else if (!face.is_valid() || font.create_from_face(face, kShapeSize) != BL_SUCCESS || font.get_glyph_outlines(glyph, path) != BL_SUCCESS) {
                 return outline;
             }
             std::vector<BLPoint> points;   // of the contour being read: anchor, two handles, anchor ...
@@ -292,6 +377,38 @@ namespace curvy {
         return text;
     }
 
+    AxisValues axisValuesFromText(const std::string& text) {
+        std::map<std::string, double> found;
+        for (std::size_t start = 0; start < text.size();) {
+            const std::size_t end = std::min(text.find(',', start), text.size());
+            const std::string item = text.substr(start, end - start);
+            // A tag is four printable characters.
+            if (item.size() > 5 && item[4] == ':') {
+                char* stop = nullptr;
+                const double value = std::strtod(item.c_str() + 5, &stop);
+                if (*stop == '\0' && std::isfinite(value)) {
+                    found[item.substr(0, 4)] = value;
+                }
+            }
+            start = end + 1;
+        }
+        return AxisValues(found.begin(), found.end());
+    }
+
+    std::string axisValuesToText(const AxisValues& values) {
+        std::string text;
+        for (const auto& [tag, value] : values) {
+            char number[32];
+            std::snprintf(number, sizeof(number), "%.6g", value);
+            text += (text.empty() ? "" : ",") + tag + ":" + number;
+        }
+        return text;
+    }
+
+    double weightOf(const TextStyle& style) {
+        return style.bold ? std::max(style.weight, kBoldWeight) : style.weight;
+    }
+
     double kerningAt(const KerningOverrides& overrides, std::size_t character) {
         const auto found = std::find_if(overrides.begin(), overrides.end(), [character](const auto& each) { return each.first == character; });
         return found == overrides.end() ? 0.0 : found->second;
@@ -327,7 +444,7 @@ namespace curvy {
         TextLayout layout;
         layout.align = style.align;
         layout.missingFont = !textfonts::available(style.font);
-        const Style face = styleOf(layout.missingFont ? textfonts::substitute() : style.font, style.bold, style.italic);
+        const Style face = styleOf(style);
         if (!face.font.is_valid()) {
             return layout;
         }
@@ -463,7 +580,11 @@ namespace curvy {
         static const std::vector<std::string> names = [] {
             std::set<std::string> all;
             for (const newui::SystemFontInfo& font : newui::FontManager::listFonts()) {
-                all.insert(font.name);
+                // Windows lists some families ("Cascadia Mono") only by that name.
+                const std::string regular = " Regular";
+                const bool ends = font.name.size() > regular.size() && font.name.compare(font.name.size() - regular.size(), regular.size(), regular) == 0;
+                const std::string family = ends ? font.name.substr(0, font.name.size() - regular.size()) : font.name;
+                all.insert(newui::FontManager::isAvailable(family) ? family : font.name);
             }
             std::vector<std::string> kept;
             for (const std::string& name : all) {
@@ -489,7 +610,74 @@ namespace curvy {
         return names;
     }
 
-    BLFontFace textfonts::face(const std::string& name) {
+    std::vector<TextAxis> textfonts::axes(const TextStyle& style) {
+        std::vector<TextAxis> axes;
+        for (const newui::FontAxis& axis : faceOf(style).axes) {
+            axes.push_back({axis.tag, axis.name, axis.lowest, axis.standard, axis.highest, axis.hidden});
+        }
+        return axes;
+    }
+
+    double textfonts::axisValue(const TextStyle& style, const TextAxis& axis) {
+        return axisValueOf(style, axis.tag, axis.lowest, axis.standard, axis.highest);
+    }
+
+    bool textfonts::variable(const std::string& family) {
+        const Style style = faceOf(family, false, false);
+        return std::any_of(style.axes.begin(), style.axes.end(), [](const newui::FontAxis& axis) { return !axis.hidden; });
+    }
+
+    textfonts::Kind textfonts::kind(const std::string& family) {
+        const BLFontFace found = textfonts::face(family);
+        if (!found.is_valid()) {
+            return Kind::Other;
+        }
+        const auto table = [&found](BLTag tag, std::size_t atLeast) -> const std::uint8_t* {
+            BLFontTable held{};
+            const bool there = found.data().get_table(found.face_index(), &held, tag) == 1 && held.size >= atLeast;
+            return there ? held.data : nullptr;
+        };
+        const std::uint8_t* os2 = table(BL_MAKE_TAG('O', 'S', '/', '2'), 42);
+        const std::uint8_t* post = table(BL_MAKE_TAG('p', 'o', 's', 't'), 16);
+        const int familyClass = os2 != nullptr ? os2[30] : 0;             // sFamilyClass, its high byte
+        const std::uint8_t* panose = os2 != nullptr ? os2 + 32 : nullptr;   // family kind, serif style, weight, proportion ...
+        const int panoseKind = panose != nullptr ? panose[0] : 0;
+        if (panoseKind == 5 || familyClass == 12) {
+            return Kind::Symbol;
+        }
+        const bool fixed = post != nullptr && (post[12] | post[13] | post[14] | post[15]) != 0;
+        if (fixed || (panoseKind == 2 && panose[3] == 9)) {
+            return Kind::Mono;
+        }
+        if (panoseKind == 3 || familyClass == 10) {
+            return Kind::Script;
+        }
+        if (panoseKind == 4 || familyClass == 9) {
+            return Kind::Display;
+        }
+        if (panoseKind == 2 && panose[1] >= 2) {
+            return panose[1] >= 11 ? Kind::Sans : Kind::Serif;
+        }
+        if (familyClass == 8) {
+            return Kind::Sans;
+        }
+        if ((familyClass >= 1 && familyClass <= 5) || familyClass == 7) {
+            return Kind::Serif;
+        }
+        std::string name = family;
+        std::transform(name.begin(), name.end(), name.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        const auto says = [&name](std::initializer_list<const char*> words) {
+            return std::any_of(words.begin(), words.end(), [&name](const char* word) { return name.find(word) != std::string::npos; });
+        };
+        return says({"mono", "code"})                               ? Kind::Mono
+               : says({"sans", "gothic", "grotesk", "grotesque"})   ? Kind::Sans
+               : says({"serif", "roman"})                           ? Kind::Serif
+               : says({"script", "hand"})                           ? Kind::Script
+                                                                    : Kind::Other;
+    }
+
+    BLFontFace textfonts::face(const std::string& named) {
+        const std::string name = partsOf(named).first;
         Cache& held = cache();
         const std::lock_guard<std::mutex> lock(held.mutex);
         const auto known = held.faces.find(name);
@@ -515,7 +703,7 @@ namespace curvy {
                 return known->second;
             }
         }
-        std::shared_ptr<const GlyphOutline> made = readOutline(textfonts::face(face), glyph);
+        std::shared_ptr<const GlyphOutline> made = readOutline(textfonts::face(face), partsOf(face).second, glyph);
         ++outlined;
         const std::lock_guard<std::mutex> lock(held.mutex);
         if (held.outlines.size() >= kMaxOutlines) {

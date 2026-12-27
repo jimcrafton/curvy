@@ -14,6 +14,8 @@ namespace curvy {
     namespace {
         constexpr float kPad = 10.0f;
         constexpr float kLine = 22.0f;
+        constexpr float kTabInset = 5.0f;       // beside the tab headers
+        constexpr float kMostTrimmed = 18.0f;   // of a header: the rest is its text
 
         Label* makeLabel(SubView& parent, bool muted) {
             auto* label = new Label();
@@ -95,8 +97,23 @@ namespace curvy {
             fitHeight();
             return SyncReturn::Handled;
         });
+        auto* fontsTab = new TabPage();
+        fontsTab->setTitle("Fonts");
+        fontsPage_ = tabs_->addTab("Fonts", fontsTab);
+        for (std::size_t i = 0; i < tabs_->tabCount(); ++i) {
+            tabWidths_.push_back(tabs_->tabButton(i)->desiredSize().width);
+        }
+        fonts_ = new FontsTab(document_);
+        fontsPage_->addChild(fonts_);
+        connect(fonts_->onContentHeightChanged, [this](FontsTab&) {
+            fitHeight();
+            return SyncReturn::Handled;
+        });
         tabs_->onTabChanged += [this](TabControl&, std::size_t index) {
-            if (index == 1 || index == 2) {
+            if (index == 3) {
+                fonts_->refresh();
+            }
+            if (index >= 1) {
                 layoutParts();   // the page gets its size as it is shown, after the panel last laid out, so it is laid out again now
             }
             if (index == 1) {
@@ -113,6 +130,19 @@ namespace curvy {
         refresh();
     }
 
+    void DocumentPanel::fitTabs(float width) {
+        float wanted = 0.0f;
+        for (const float each : tabWidths_) {
+            wanted += each;
+        }
+        const float over = wanted - (width - 2.0f * kTabInset);
+        const float trimmed = std::clamp(std::ceil(over / float((std::max)(tabWidths_.size(), std::size_t(1)))), 0.0f, kMostTrimmed);
+        for (std::size_t i = 0; i < tabWidths_.size(); ++i) {
+            SubView* header = tabs_->tabButton(i);
+            header->setDesiredSize(Size(tabWidths_[i] - trimmed, header->desiredSize().height));
+        }
+    }
+
     void DocumentPanel::fitHeight() {
         constexpr float kDocumentRows = 190.0f;   // the name, the page, the colour mode and the units
         constexpr float kMostSwatches = 560.0f;   // beyond this the page scrolls
@@ -123,6 +153,9 @@ namespace curvy {
         }
         if (tabs_->selectedIndex() == 2 && metadata_ != nullptr && metadata_->contentHeight() > 0.0f) {
             content = (std::min)(metadata_->contentHeight(), kMostSwatches);
+        }
+        if (tabs_->selectedIndex() == 3 && fonts_ != nullptr) {
+            content = (std::min)(fonts_->contentHeight(), kMostSwatches);
         }
         setPreferredBodyHeight(kTabStripHeight + content);
     }
@@ -154,6 +187,7 @@ namespace curvy {
         refreshing_ = false;
         mode_->setText(document_.colorMode() == ColorSpace::CMYK ? "CMYK" : document_.colorMode() == ColorSpace::Gray ? "Gray" : "RGB");
         metadata_->refresh();
+        fonts_->refresh();
         layoutParts();
     }
 
@@ -168,7 +202,9 @@ namespace curvy {
     void DocumentPanel::layoutParts() {
         const Rect own = body().bounds();
         body().setContentSize(Size(own.width(), own.height()));   // the tab control fills the body: nothing to scroll
+        fitTabs(own.width());
         tabs_->setBounds(Rect(0.0f, 0.0f, own.width(), own.height()));
+        tabs_->updateLayout();
         const float width = (std::max)(40.0f, own.width() - 2.0f * kPad);
         if (swatchPage_ != nullptr) {
             const Rect page = swatchPage_->bounds();
@@ -178,6 +214,12 @@ namespace curvy {
             const Rect page = metadataPage_->bounds();
             if (page.width() > 0.0f) {
                 metadata_->layoutFor(page.width(), page.height());
+            }
+        }
+        if (fontsPage_ != nullptr && fonts_ != nullptr) {
+            const Rect page = fontsPage_->bounds();
+            if (page.width() > 0.0f) {
+                fonts_->layoutFor(page.width(), page.height());
             }
         }
         fitHeight();

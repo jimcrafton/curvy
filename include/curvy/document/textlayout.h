@@ -62,6 +62,23 @@ namespace curvy {
         bool overflows() const { return shown < lines.size(); }
     };
 
+    // One axis of a variable font: its tag ("wght", "wdth", "slnt", "opsz", or one of the font's own such as "GRAD"), its name and its range.
+    // @reflect ignore=true
+    struct TextAxis {
+        std::string tag;
+        std::string name;
+        double lowest = 0.0;
+        double standard = 0.0;
+        double highest = 0.0;
+        bool hidden = false;   // the font asks not to offer it
+    };
+
+    // Values of a font's axes by tag.
+    using AxisValues = std::vector<std::pair<std::string, double>>;
+    // "GRAD:80,CASL:0.5"; sorted by tag, each once. What cannot be read is skipped.
+    AxisValues axisValuesFromText(const std::string& text);
+    std::string axisValuesToText(const AxisValues& values);
+
     // @reflect ignore=true
     struct TextStyle {
         std::string font;
@@ -77,7 +94,18 @@ namespace curvy {
         bool area = false;       // wrapped in a box of width by height
         double width = 0.0;
         double height = 0.0;
+        // What a variable font is set to, each kept in the font's range; a font without the axis takes no notice.
+        double weight = 400.0;       // wght; bold makes it at least kBoldWeight
+        double fontWidth = 100.0;    // wdth, percent
+        double slant = 0.0;          // slnt, degrees; most fonts lean right below 0
+        double opticalSize = 0.0;    // opsz, points; 0 leaves the font's own
+        AxisValues axes;             // the axes that are the font's own
     };
+
+    // The weight bold stands for in a variable font.
+    inline constexpr double kBoldWeight = 700.0;
+    // The weight a text is drawn with where its font has that axis.
+    double weightOf(const TextStyle& style);
 
     // Overrides of pair kerning: the character (code point of the whole text) a gap is before, and how much wider it is in 1/1000 of the size.
     using KerningOverrides = std::vector<std::pair<std::size_t, double>>;
@@ -109,7 +137,19 @@ namespace curvy {
         // The installed families by name, each once.
         const std::vector<std::string>& families();
 
-        // The face named in TextLayout::faces, or by a font's full name; invalid when there is none.
+        // The axes of the face a text of this style is drawn with; empty when that is no variable font.
+        std::vector<TextAxis> axes(const TextStyle& style);
+        // What the style sets one of them to, kept in its range.
+        double axisValue(const TextStyle& style, const TextAxis& axis);
+
+        // What kind of letters a family has, as the font itself says or else its name. Other when neither does.
+        enum class Kind { Other, Serif, Sans, Mono, Script, Display, Symbol };
+        Kind kind(const std::string& family);
+        // Whether the family has an axis to set.
+        bool variable(const std::string& family);
+
+        // The face named in TextLayout::faces, or by a font's full name; invalid when there is none. A name of TextLayout::faces may end in the
+        // axis values the face is drawn with ("Bahnschrift@wght:700"), which outline() applies and a BLFontFace does not have.
         BLFontFace face(const std::string& name);
         std::shared_ptr<const GlyphOutline> outline(const std::string& face, std::uint32_t glyph);
 

@@ -26,8 +26,8 @@ namespace curvy {
 
         void registerCommands();
 
-        // text.font: the Node panel's font list is wanted.
-        newui::Delegate<TextController> onFontRequested;
+        // text.font: the font card is wanted for these texts.
+        newui::Delegate<TextController, const std::vector<NodeRef>&> onFontRequested;
 
     private:
         std::vector<NodeRef> texts() const;

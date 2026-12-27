@@ -182,6 +182,13 @@ namespace curvy {
         // GD-17: the node types (and assets) starred in the node browser, in the order they were starred; file group graph, key
         // favouriteNodes. Not a preference, so a page reset keeps it.
         std::vector<std::string> favouriteNodes;
+        // TX-14: the font families last given to a text, newest first, at most kRecentFonts, and those starred in the font card, in the order they
+        // were starred; file group fonts. Not preferences, so a page reset keeps them.
+        static constexpr std::size_t kRecentFonts = 12;
+        std::vector<std::string> recentFonts;
+        std::vector<std::string> favouriteFonts;
+        // Puts `family` first in recentFonts (once), dropping the oldest past kRecentFonts.
+        void addRecentFont(const std::string& family);
         // How often each tool (by id) was chosen, leaning on recent use: the current tool button's list of the most used (docs/shell-plan.md S2).
         std::map<std::string, double> toolUsage;
         static constexpr double kToolUsageDecay = 0.98;

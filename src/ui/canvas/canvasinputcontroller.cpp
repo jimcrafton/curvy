@@ -6,6 +6,7 @@
 #include "curvy/scripting/scriptconsole.h"
 
 #include "curvy/ui/swatches/fillstrokecard.h"
+#include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/artboardtool.h"
 #include "curvy/ui/tools/focustool.h"
@@ -900,6 +901,9 @@ namespace curvy {
         }
         if (colorCard_ != nullptr && colorCard_->isOpen() && !colorCard_->contains(pt)) {
             colorCard_->close();
+        }
+        if (fontCard_ != nullptr && fontCard_->isOpen() && !fontCard_->contains(pt)) {
+            fontCard_->dismiss();
         }
         if (optionsCard_ != nullptr && optionsCard_->isOpen() && !optionsCard_->contains(pt)) {
             const Tool* cardTool = tools_.find(optionsCard_->toolId());

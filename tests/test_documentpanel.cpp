@@ -16,8 +16,24 @@ namespace {
 TEST_F(DocumentPanelTest, LivesInTheRightDock) {
     EXPECT_EQ(&window().rightDock(), panel().parent());
     EXPECT_EQ(window().panels().dockArea(DockSide::Right), panel().parent()->parent()->parent());
-    EXPECT_EQ(3u, panel().tabs().tabCount()) << "Document, Swatches, Metadata";
+    EXPECT_EQ(4u, panel().tabs().tabCount()) << "Document, Swatches, Metadata, Fonts";
     EXPECT_EQ("Document", panel().titleText());
+}
+
+TEST_F(DocumentPanelTest, EveryTabHeaderFitsTheDocksUsualWidth) {
+    newui::TabControl& tabs = panel().tabs();
+    const auto right = [&tabs] {
+        const newui::SubView* last = tabs.tabButton(tabs.tabCount() - 1);
+        return last->mapTo(tabs, newui::Rect(0.0f, 0.0f, last->bounds().width(), 1.0f)).right();
+    };
+    panel().setBounds(newui::Rect(0.0f, 0.0f, 250.0f, 400.0f));
+    panel().updateLayout();
+    const float narrow = tabs.tabButton(3)->bounds().width();
+    EXPECT_GT(narrow, 30.0f);
+    EXPECT_LE(right(), tabs.bounds().width());
+    panel().setBounds(newui::Rect(0.0f, 0.0f, 500.0f, 400.0f));
+    panel().updateLayout();
+    EXPECT_GT(tabs.tabButton(3)->bounds().width(), narrow);
 }
 
 TEST_F(DocumentPanelTest, DocumentTabShowsTheDocument) {

@@ -5,6 +5,8 @@
 #include "curvy/ui/tools/texttool.h"
 #include "curvy/ui/workspace/settingscontroller.h"
 
+#include <newui/keyboard_constants.h>
+
 #include <cmath>
 #include <exception>
 
@@ -116,14 +118,16 @@ namespace curvy {
     }
 
     void TextController::registerCommands() {
-        const auto text = [this](const char* id, const char* title, std::function<void()> run) {
-            commands_.add(*this, id, title, "Text", std::move(run)).enabled = [this] { return !texts().empty() && context_.canvas.canEditArtwork(); };
+        const auto text = [this](const char* id, const char* title, std::function<void()> run) -> CommandRegistry::Entry& {
+            CommandRegistry::Entry& entry = commands_.add(*this, id, title, "Text", std::move(run));
+            entry.enabled = [this] { return !texts().empty() && context_.canvas.canEditArtwork(); };
+            return entry;
         };
         text("text.edit", "Edit the text", [this] { edit(); });
-        text("text.font", "Pick the text's font", [this] { act([this](const std::vector<NodeRef>&) {
-            onFontRequested(*this);
-            return std::string("Font: the arrow keys pick, or hold F over the text and move");
-        }); });
+        text("text.font", "Pick the text's font", [this] { act([this](const std::vector<NodeRef>& texts) {
+            onFontRequested(*this, texts);
+            return std::string("Font: type to search, the arrow keys try one, Enter keeps it, Esc puts it back");
+        }); }).bindings = {{"canvas", vkLetterT, kmCtrl}, {"graph", vkLetterT, kmCtrl}};
         text("text.style", "Next style: regular, bold, italic, bold italic", [this] {
             act([this](const std::vector<NodeRef>& texts) { return nextStyle(texts); });
         });

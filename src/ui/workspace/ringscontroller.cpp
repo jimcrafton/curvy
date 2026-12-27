@@ -286,7 +286,7 @@ namespace curvy {
             if (!menu_->isOpen() && command.rfind("graph.browseNodes", 0) != 0) {
                 graph_.cancelAdd();   // a pending add lasts while one ring leads to the next (or to the node browser); addNode used it up already
             }
-            if (command != "graph.rename" && command != "artboard.rename" && command != "text.font") {   // the name field or font list keeps the keyboard
+            if (command != "graph.rename" && command != "artboard.rename" && command != "text.font") {   // the name field or font card keeps the keyboard
                 onCommandDone(*this);
             }
             return SyncReturn::Handled;
