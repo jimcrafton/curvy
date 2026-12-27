@@ -37,6 +37,8 @@ class TextScrub(texttool.TextTool):
         return ast.literal_eval(self.read("t.kerning"))
 
     def rest_on(self, at):
+        self.focus_pasteboard()   # the console took the keyboard
+        self.app.wait_idle()
         point = self.screen(*at)
         self.app.bring_to_front()
         self.app._move_to((point[0] - 2, point[1]))
@@ -79,15 +81,17 @@ class TextScrub(texttool.TextTool):
         self.assertEqual("Arial", self.read("t.font"))
 
     def test_alt_right_kerns_at_the_caret(self):
-        self.app.double_click(self.screen(self.gap[0] + 1, self.gap[1]))
+        self.app.double_click(self.screen(*self.letter))
         self.app.wait_idle()
         self.app.key("home")
         self.app.key("right")
         self.app.key("alt+right")
         self.app.key("alt+right")
         self.app.wait_idle()
+        self.assertEqual("Text", self.hint_tool())
         self.app.key("escape")
         self.app.wait_idle()
+        self.assertEqual("Edit Text", self.read("doc.undo_description"))
         self.assertEqual({1: 40.0}, self.kerning())
 
     def test_a_tick_is_dragged(self):
@@ -102,13 +106,23 @@ class TextScrub(texttool.TextTool):
 
     def test_the_ring_makes_it_bold_and_the_panel_edits_it(self):
         self.run_line("t.kerning = {1: 50}")
+        self.run_line("curvy.commands.run('panels.outline')")   # else the Node panel pushes the console out of the window
         self.rest_on(self.letter)
         self.app.key("space")
         self.app.wait_until(self.ring_open, "the ring to open")
         self.app.key("b")
         self.app.wait_idle()
         self.assertEqual("True", self.read("t.bold"))
-        self.app.click(self.app.find("textClearKerning"))
+        self.rest_on(self.letter)
+        self.app.key("space")
+        self.app.wait_until(self.ring_open, "the ring to open again")
+        self.app.key("f")   # Font: shows the Node panel, the keyboard in its font list
+        self.app.wait_until(lambda: self.app.find("textClearKerning") is not None, "the text section to show")
+        self.app.wait_idle()
+        self.app.key("down")
+        self.app.wait_idle()
+        self.assertNotEqual("Arial", self.read("t.font"), "the arrow keys pick a font")
+        self.app.click("textClearKerning")
         self.app.wait_idle()
         self.assertEqual({}, self.kerning())
 

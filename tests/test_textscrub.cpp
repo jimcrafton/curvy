@@ -537,7 +537,8 @@ TEST_F(TextScrubTest, theViewCommandsSwitchTheSettings) {
 }
 
 TEST_F(TextScrubTest, theNodePanelShowsTheTextsSectionAndEditsIt) {
-    curvy::TextSection& section = window().nodePanel().textSection();
+    curvy::NodePanel& panel = window().nodePanel();
+    curvy::TextSection& section = panel.textSection();
     EXPECT_FALSE(section.isVisible());
     document().setTextKerning(text_, {{1, -40.0}, {3, 20.0}});
     selectText();
@@ -548,6 +549,10 @@ TEST_F(TextScrubTest, theNodePanelShowsTheTextsSectionAndEditsIt) {
     EXPECT_EQ(section.pairText(0), "A|V \xE2\x88\x92" "40");
     EXPECT_EQ(section.pairText(1), "A|T +20");
     EXPECT_EQ(section.missingText(), "");
+    panel.setBounds(Rect(0.0f, 0.0f, 260.0f, 300.0f));
+    panel.updateLayout();
+    ASSERT_TRUE(panel.body().vBar()->isVisible());
+    EXPECT_LE(section.bounds().width(), panel.body().bounds().width() - panel.body().vBar()->bounds().width()) << "beside the scroll bar, not under it";
     const std::size_t steps = document().undoStack().depth();
     section.styles().setSelectedIndex(3);
     EXPECT_EQ(inner().getFloat("bold"), 1.0f);
@@ -570,11 +575,10 @@ TEST_F(TextScrubTest, theNodePanelShowsTheTextsSectionAndEditsIt) {
     document().setGraphString(document().textNodeOf(text_), "font", "No Such Font");
     EXPECT_EQ(section.missingText(), "No Such Font is not installed");
     EXPECT_FALSE(section.fontList().selectedIndex().has_value());
-    window().runCommand("text.font");
+    window().menu().onCommand(window().menu(), "text.font");
     EXPECT_EQ(frame_.rootView().focusedSubView(), &section.fontList());
 
     window().graph().selectionModel().set(document().textNodeOf(text_));
-    curvy::NodePanel& panel = window().nodePanel();
     const auto shown = [&panel](const std::string& param) {
         for (std::size_t row = 0; row < panel.paramCount(); ++row) {
             if (panel.paramCaption(row) == param) {

@@ -636,7 +636,7 @@ namespace curvy {
         const Font plain = uiFont(11.0f);
         const float x = card.left() + 12.0f, right = card.right() - 12.0f;
         ctx.set_fill_style(rgb(theme.textPrimary));
-        text(ctx, plain, x, card.top() + 20.0f, targetName() + "\xC2\xB7 " + scrubbed_.label);
+        text(ctx, plain, x, card.top() + 20.0f, targetName() + " \xC2\xB7 " + scrubbed_.label);
         const int count = int(scrubbed_.choices.size()), now = int(value_);
         const std::string place = std::to_string(count == 0 ? 0 : now + 1) + " / " + std::to_string(count);
         ctx.set_fill_style(rgb(theme.highlight));
@@ -685,7 +685,7 @@ namespace curvy {
         const float baseline = y + 20.0f;
         if (context_.settings.scrubHints == Settings::ScrubHints::Full) {
             ctx.set_fill_style(rgb(theme.textPrimary));
-            text(ctx, font, x + 12.0f, baseline, targetName() + "\xC2\xB7 " + scrubbed_.label + transformNote(scrubbed_));
+            text(ctx, font, x + 12.0f, baseline, targetName() + " \xC2\xB7 " + scrubbed_.label + transformNote(scrubbed_));
         } else {
             const std::string key(1, scrubbed_.key);
             ctx.set_fill_style(rgb(theme.highlight));

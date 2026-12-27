@@ -186,6 +186,7 @@ system:
 - **Text ring** (`ring.text`, context `overText`): also between the letters, where no shape is hit. Its hub opens the Object ring, which has Duplicate, Delete and
   Arrange. `TextController` has its commands; they work on every selected text as one step.
 - **Python**: `Text.kerning`, `Text.baseline`, `doc.scrubs` / `doc.scrub` with 'gap' and 'glyph'.
+- **Checks**: curvyTests 2636 pass, 2 skipped; GUI suite 78 files, 460 tests, 4 skipped, OK (new: `test_curvy_textscrub.py`). newui was not changed.
 - **Left for later steps**: E weight and N width, their toast included, and the font card (TX-14); To path (TX-15); Outlines (TX-16). The last two are dimmed.
 
 ### TX-14 Fonts

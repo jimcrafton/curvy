@@ -76,8 +76,9 @@ namespace curvy {
     // The body shows the whole content when it can; a shorter body scrolls it.
     void NodePanel::layoutContent() {
         const Rect own = body().bounds();
-        const float width = own.width();
         const float height = (std::max)(own.height(), contentHeightFor(kLeastParamRows));
+        const float bar = height > own.height() ? body().vBar()->bounds().width() : 0.0f;   // the scroll bar covers that much
+        const float width = (std::max)(0.0f, own.width() - bar);
         root_.setBounds(Rect(0.0f, 0.0f, width, height));
         body().setContentSize(Size(width, height));
         if (scroll_ != nullptr) {
