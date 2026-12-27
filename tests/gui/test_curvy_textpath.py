@@ -86,11 +86,11 @@ class TextPath(texttool.TextTool):
         self.app.wait_until(lambda: self.app.prop("textPathButton", "text") == "To path", "the button to offer the way back")
         self.assertEqual("none", self.app.prop("textPathName", "text"))   # the console is out of the window here
 
-    def start(self):
+    def text_start(self):
         """Where the text starts on the page: detaching leaves a point text there."""
         self.run_line("t = [i for i in doc.layers[0].items if hasattr(i, 'path')][0]")
         self.run_line("t.path = None")
-        x, y = float(self.read("t.x")), float(self.read("t.y"))
+        x, y = float(self.read("doc.shape_node(t)['x']")), float(self.read("doc.shape_node(t)['y']"))
         self.run_line("doc.undo()")
         self.app.wait_idle()
         return x, y
@@ -103,16 +103,16 @@ class TextPath(texttool.TextTool):
         self.app.key("ctrl+g")
         self.app.wait_idle()
         self.assertEqual("1", self.read("len(doc.layers[0].groups)"))
-        x, y = self.start()
+        x, y = self.text_start()
         self.assertAlmostEqual(200.0, x, delta=2.0)
         self.assertAlmostEqual(400.0, y, delta=0.5)
         self.app.drag(self.screen(450, 400), self.screen(450, 480), steps=12)
         self.app.wait_idle()
-        self.assertAlmostEqual(480.0, self.start()[1], delta=3.0)
+        self.assertAlmostEqual(480.0, self.text_start()[1], delta=3.0)
         self.run_line("c = doc.layers[0].groups[0].items[0]")   # there is no tool for single points yet
-        self.run_line("doc.move_points(c, 0, 100, [0, 1])")
+        self.run_line("doc.move_points(doc.shape_node(c), 0, 100, [0, 1])")
         self.app.wait_idle()
-        self.assertAlmostEqual(580.0, self.start()[1], delta=3.0)
+        self.assertAlmostEqual(580.0, self.text_start()[1], delta=3.0)
 
     def test_deleting_the_curve_leaves_point_text(self):
         self.on_curve()
