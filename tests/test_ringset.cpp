@@ -36,7 +36,7 @@ namespace {
 TEST(RingSet, theShippedFileLoadsWithoutProblems) {
     const curvy::RingSet set = shipped();
     EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
-    EXPECT_EQ(set.rings().size(), 32u);
+    EXPECT_EQ(set.rings().size(), 33u);
     for (const curvy::RadialRing& ring : set.rings()) {
         EXPECT_EQ(ring.slots.empty(), !ring.dynamic.empty()) << ring.id << ": only a ring the editor fills ships empty";
         const bool timeline = ring.id.rfind("ring.timeline", 0) == 0;
@@ -107,7 +107,7 @@ TEST(RingSet, eachContextOpensTheRingOpenRingShowedBefore) {
     const curvy::RingSet set = shipped();
     const std::vector<std::pair<std::string, std::string>> expected = {
         {"timeline", "ring.timeline"}, {"node", "ring.node"}, {"noDocument", "ring.new"}, {"tracing", "ring.trace"},
-        {"overShape", "ring.object"}, {"artboard", "ring.artboard"}, {"page", "ring.create"}, {"workspace", "ring.document"}, {"graphEmpty", "ring.nodes"}};
+        {"overText", "ring.text"}, {"overShape", "ring.object"}, {"artboard", "ring.artboard"}, {"page", "ring.create"}, {"workspace", "ring.document"}, {"graphEmpty", "ring.nodes"}};
     for (const auto& [context, id] : expected) {
         const curvy::RadialRing* ring = set.ringFor(context);
         ASSERT_NE(ring, nullptr) << context;

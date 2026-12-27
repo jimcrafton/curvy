@@ -72,6 +72,7 @@ namespace curvy {
         artboardDrag_.cancel();
         cameraDrag_.cancel();
         lightDrag_.cancel();
+        kerningDrag_.cancel();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -179,6 +180,9 @@ namespace curvy {
             handle_ = BoxHandle();
             gestureBox_ = handleBox().value_or(BLBox(pressAt_.x, pressAt_.y, pressAt_.x, pressAt_.y));
             drag_ = Drag::Pressed;
+            return true;
+        }
+        if (kerningDrag_.press(event)) {
             return true;
         }
         const BoxHandle grabbed = handleAt(event.document);
@@ -610,8 +614,14 @@ namespace curvy {
         if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::TextBox || (drag_ == Drag::Pressed && handle_.valid)) {
             return boxhandles::cursor(handle_);
         }
+        if (kerningDrag_.pressed()) {
+            return CursorKind::SizeWE;
+        }
         if (drag_ != Drag::None || event.buttons != 0) {
             return std::nullopt;
+        }
+        if (kerningDrag_.over(event.view)) {
+            return CursorKind::SizeWE;
         }
         if (boxhandles::pivotAt(pivotMarks(), event.document, double(context_.canvas.zoom())).has_value()) {
             return CursorKind::SizeAll;
@@ -707,6 +717,10 @@ namespace curvy {
             cameraDrag_.move(event);
             return;
         }
+        if (kerningDrag_.pressed()) {
+            kerningDrag_.move(event);
+            return;
+        }
         if (drag_ != Drag::None) {
             pointerView_ = event.view;
             if ((event.buttons & mbmLeftButton) == 0) {
@@ -724,7 +738,7 @@ namespace curvy {
             return;
         }
         if (!marquee_.active()) {
-            if (event.buttons == 0 && !context_.canvas.isParallax()) {
+            if (event.buttons == 0 && !context_.canvas.isParallax() && !kerningDrag_.over(event.view)) {
                 scrub_.hover(event.view);
             } else {
                 scrub_.hide();
@@ -749,6 +763,10 @@ namespace curvy {
         }
         if (cameraDrag_.pressed()) {
             cameraDrag_.release(event);
+            return;
+        }
+        if (kerningDrag_.pressed()) {
+            kerningDrag_.release(event);
             return;
         }
         if (drag_ == Drag::Pressed) {
@@ -804,6 +822,13 @@ namespace curvy {
             if (event.vk == vkEscape) {
                 artboardDrag_.cancel();
                 cameraDrag_.cancel();
+                context_.say("Cancelled");
+            }
+            return true;
+        }
+        if (kerningDrag_.pressed()) {
+            if (event.vk == vkEscape) {
+                kerningDrag_.cancel();
                 context_.say("Cancelled");
             }
             return true;
@@ -989,6 +1014,12 @@ namespace curvy {
                 cameraframe::paintHandles(ctx, *camera, tone);
             }
         }
+        if (context_.settings.showTypeGuides && context_.documentOpen() && !context_.graphShown() && !context_.canvas.isCameraView()) {
+            for (const NodeRef& text : selectedTexts(context_)) {
+                paintTypeGuides(ctx, context_, text);
+            }
+        }
+        kerningDrag_.paint(ctx);
         scrub_.paint(ctx);
         const BLPoint documentOrigin = context_.canvas.toView(BLPoint(0.0, 0.0));
         const double zoom = double(context_.canvas.zoom());

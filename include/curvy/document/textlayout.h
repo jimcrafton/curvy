@@ -38,7 +38,8 @@ namespace curvy {
     struct LaidLine {
         std::size_t first = 0;     // the characters in it: [first, end), its \n not among them
         std::size_t end = 0;
-        double left = 0.0;         // where it starts and how wide it is, both without overrides; white space it was wrapped at does not count
+        std::size_t filled = 0;    // the end without the white space it was wrapped at, which is not kerned
+        double left = 0.0;       // where it starts and how wide it is, both without overrides; white space it was wrapped at does not count
         double width = 0.0;
         double baseline = 0.0;
         bool wrapped = false;      // the paragraph goes on in the next line
@@ -51,6 +52,9 @@ namespace curvy {
         std::vector<LaidLine> lines;
         double ascent = 0.0;              // of the font, at the text's size
         double descent = 0.0;
+        double xHeight = 0.0;
+        double capHeight = 0.0;
+        double tracking = 0.0;            // points between letters
         double align = 0.0;               // TextStyle::align
         std::size_t shown = 0;            // the lines that fit the box; the rest are laid out but not to be drawn
         bool missingFont = false;
@@ -66,6 +70,7 @@ namespace curvy {
         double size = 48.0;
         double tracking = 0.0;   // 1/1000 of the size, between letters
         double leading = 1.2;    // from baseline to baseline, times the size
+        double baseline = 0.0;   // points the lines are raised by; what fits a box goes by the lines unraised
         double align = 0.0;      // 0 left, 0.5 centre, 1 right of x = 0, or in the box
         bool justify = false;    // in a box: wrapped lines are spread to its width
         bool autoKern = true;    // the font's own pair kerning
@@ -80,6 +85,13 @@ namespace curvy {
     // "3:-40,7:20"; sorted by character. What cannot be read is skipped.
     KerningOverrides kerningFromText(const std::string& text);
     std::string kerningToText(const KerningOverrides& overrides);
+    // How far the editor lets a gap be kerned by hand.
+    inline constexpr double kLowestKerning = -500.0;
+    inline constexpr double kHighestKerning = 1000.0;
+    // What the gap before a character is changed by; 0 without an override.
+    double kerningAt(const KerningOverrides& overrides, std::size_t character);
+    // The overrides with that gap's set to a whole number of thousandths; 0 takes it out.
+    KerningOverrides kerningWith(KerningOverrides overrides, std::size_t character, double amount);
     // The overrides of a text in which `removed` characters from `at` gave way to `inserted` others: those after go along, and those of
     // pairs that are no longer beside each other are gone.
     KerningOverrides kerningAfterEdit(const KerningOverrides& overrides, std::size_t at, std::size_t removed, std::size_t inserted);
@@ -94,6 +106,8 @@ namespace curvy {
         // Whether a font family is there; one that is not is drawn in substitute().
         bool available(const std::string& family);
         const std::string& substitute();
+        // The installed families by name, each once.
+        const std::vector<std::string>& families();
 
         // The face named in TextLayout::faces, or by a font's full name; invalid when there is none.
         BLFontFace face(const std::string& name);

@@ -76,6 +76,10 @@ namespace curvy {
         // Tools that make shapes show and offer the new shape's dimensions while drawing (view.toggleDimensions). The Dimension tool shows
         // them whatever this says.
         bool showDimensions = false;
+        // Over the selected texts: a tick on every gap to kern it by (view.kerning), and the fonts' baseline, x-height and cap height
+        // (view.typographyGuides).
+        bool showKerning = false;
+        bool showTypeGuides = false;
         bool hintsFade = true;
         int recentLength = 10;
         // The .curvy files opened or saved, newest first (full paths, once each, at most recentLength); file key workspace.recentDocuments.

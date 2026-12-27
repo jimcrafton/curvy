@@ -177,6 +177,14 @@ namespace curvy {
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
         context.duplicatedByDrag = [this](const std::vector<NodeRef>& copies, float dx, float dy) { duplicate_->remember(copies, dx, dy); };
         context.runCommand = [this](const std::string& command) { commands_.run(command); };
+        context.runKey = [this](std::uint32_t vk) {
+            for (const KeyMap::Binding& binding : commands_.keyMap().bindings()) {
+                if (binding.context == "canvas" && binding.key == KeyMap::Key{vk, kmUndefined}) {
+                    commands_.run(binding.command);
+                    return;
+                }
+            }
+        };
         context.pickPerspective = [this]() {
             // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
             // waits until the click handler has returned.

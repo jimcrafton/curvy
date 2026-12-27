@@ -3,7 +3,7 @@
 The ring (`RadialMenu`, `include/curvy/ui/workspace/radialmenu.h`) is the editor's only menu. Right press (pen barrel or mouse), a Space tap, or a click that the Select
 tool treats as a "ring click" opens it at the pointer. Which ring opens depends only on context; it is decided in one place,
 `RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`), which names a context (`timeline`, `node`, `graphEmpty`, `noDocument`, `tracing`,
-`overShape`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
+`overText`, `overShape`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
 (`RingSet`, `include/curvy/services/ringset.h`; plan and schema in `docs/ring-menu-designer-plan.md`): edit the file, not C++, and run
 `rings.reload` to see a change without restarting. A `null` slot is an empty position. Problems in the file go to the message log (source `rings`).
 A user's changes are kept apart, in `rings.json5` next to `settings.json5` (only what they changed: a ring's title, caption or hub, single slots,
@@ -34,7 +34,8 @@ Checked in this order, first match wins:
 | 2 | No document open | **New** | Create... (new-document dialog) |
 | 2b | Camera view on (EX-25), wherever the pointer is on the canvas | **Document** | Setup... |
 | 2a | Artboard tool current, pointer over an artboard or its name (also over artwork) | **Artboard** (`ring.artboard`; the artboard is selected and becomes active) | Create... |
-| 3 | Pointer over a shape that is not dimmed | **Object** (selects the shape first unless it is already selected) | Properties... |
+| 2c | Pointer over a text, on a letter or between two (TX-13; selects the text first unless it is already selected) | **Text** (`ring.text`) | Object... |
+| 3 | Pointer over another shape that is not dimmed | **Object** (selects the shape first unless it is already selected) | Properties... |
 | 3a | Pointer on an artboard's name, or on the selected artboard, no shape | **Artboard** | Create... |
 | 4 | Pointer on another artboard, no shape | **Create** | Shape options... |
 | 5 | Pointer on the grey workspace around the artboards | **Document** | Setup... |
@@ -58,7 +59,8 @@ Which ring each context opens (in the order `openRing` checks them):
 | `graphEmpty` | node graph shown, the pointer over empty graph or a wire; graph.addAfter; a wire dropped on empty graph | `ring.nodes` |
 | `noDocument` | no document open | `ring.new` |
 | `tracing` | a trace tool is current | `ring.trace` |
-| `overShape` | pointer over a shape | `ring.object` |
+| `overText` | pointer over a text, also between its letters | `ring.text` |
+| `overShape` | pointer over another shape | `ring.object` |
 | `artboard` | pointer over an artboard with the Artboard tool; else on an artboard's name, or on the selected artboard | `ring.artboard` |
 | `page` | pointer on another artboard | `ring.create` |
 | `workspace` | pointer on the grey workspace | `ring.document` |
@@ -166,6 +168,8 @@ Opened from `ring.nodes`, slot 0 (Shapes). Hub: "Back" -> `ring.nodes`. Opens wh
 | 3 | Polygon | P | `node.add.polygon` |  |
 | 4 | Star | S | `node.add.star` |  |
 | 5 | Line | L | `node.add.line` |  |
+| 6 | Text | T | `node.add.curvyText` |  |
+| 7 | Glyphs | G | `node.add.curvyGlyphs` |  |
 
 ### Paint (`ring.nodes.paint`)
 
@@ -380,9 +384,24 @@ Opened from `ring.trace`, slot 0 (Draw). Hub: "Back" -> `ring.trace`.
 | 4 | Arc | A | `tool.traceArc` | `options.traceArc` |
 | 5 | PolyLine | P | `tool.tracePolyline` | `options.tracePolyline` |
 
+### Text (`ring.text`)
+
+Opened by the context `overText`. Hub: "Object..." -> `ring.object`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Edit | T | `text.edit` |  |
+| 1 | Font | F | `text.font` |  |
+| 2 | Style | B | `text.style` |  |
+| 3 | Align | A | `text.align` |  |
+| 4 | To path | P | `text.toPath` |  |
+| 5 | Outlines | O | `text.toOutlines` |  |
+| 6 | Fill | C | `text.fill` |  |
+| 7 | Clear kern | K | `text.clearKerning` |  |
+
 ### Object (`ring.object`)
 
-Opened by the context `overShape`. Hub: "Properties..." -> `dialog.object`.
+Opened by the context `overShape`. Opened from `ring.text`, the hub. Hub: "Properties..." -> `dialog.object`.
 
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
@@ -507,6 +526,8 @@ Opened from `ring.view`, slot 2 (Rulers). Hub: "Back" -> `ring.view`.
 | 2 | Lock guides | L | `view.lockGuides` |  |
 | 3 | Clear guides | C | `view.clearGuides` |  |
 | 4 | Reset origin | O | `view.resetRulerOrigin` |  |
+| 5 | Kerning | K | `view.kerning` |  |
+| 6 | Type guides | T | `view.typographyGuides` |  |
 
 ### New artboard (`ring.newArtboard`)
 

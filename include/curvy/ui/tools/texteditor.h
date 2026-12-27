@@ -2,6 +2,7 @@
 
 #include "curvy/document/noderef.h"
 #include "curvy/document/textcaret.h"
+#include "curvy/ui/tools/textguides.h"
 #include "curvy/ui/tools/tool.h"
 
 #include <jitnodes/core/matrix2d.h>
@@ -49,6 +50,9 @@ namespace curvy {
         void insert(const std::u16string& text);
         void undo();
         void redo();
+        // Alt+Left and Alt+Right (Ctrl: five times as far): the gap at the caret, or every gap in the selection, wider by this many
+        // thousandths of the size.
+        void kern(double amount);
         // The selected text; empty when nothing is selected.
         std::u16string selected() const;
 
@@ -91,6 +95,7 @@ namespace curvy {
         void replace(std::size_t from, std::size_t to, const std::u16string& text);
         void replaceSelection(const std::u16string& text);
         void step(bool forward);
+        void setKerning(const KerningOverrides& kerning);
         // The model changed: its text and kerning go into the Text node.
         void write();
         void redraw();
@@ -107,6 +112,15 @@ namespace curvy {
         newui::text::HistoryTextModel* model_;   // owned by this
         KerningOverrides kerning_;
         std::map<std::u16string, KerningOverrides> kerningOf_;   // of the states undo may come back to; empty for a text without overrides
+        // Kerning by keys, undone in turn with the model's steps: `depth` is how many of those there were.
+        struct KerningStep {
+            KerningOverrides before;
+            KerningOverrides after;
+            std::size_t depth = 0;
+        };
+        std::vector<KerningStep> kerned_;
+        std::vector<KerningStep> unkerned_;
+        GapFlash flash_;
         std::size_t caret_ = 0;
         std::size_t anchor_ = 0;
         std::optional<double> column_;   // where Up and Down keep to, in the layout

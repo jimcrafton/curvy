@@ -2,6 +2,7 @@
 
 #include "curvy/document/scrubtags.h"
 #include "curvy/document/shapegeometry.h"
+#include "curvy/ui/tools/textguides.h"
 #include "curvy/ui/tools/tool.h"
 #include "curvy/ui/widgets/numberscrubber.h"
 
@@ -9,6 +10,7 @@
 #include <newui/color.h>
 #include <newui/geometry.h>
 
+#include <chrono>
 #include <cstdint>
 #include <optional>
 #include <string>
@@ -25,12 +27,17 @@ namespace curvy {
     // the mode): their key boxes are drawn in the handles' colour of that mode and the hint names "(object)" or "(local)".
     // EX-22: with an artboard selected, resting on its name or on it where there is no artwork shows the artboard's own keys (scrubEntriesOf).
     // EX-25: with a camera selected, resting on its edge or name shows the camera's.
+    // TX-13: over a text the parts are a letter (outlined as the font draws it) and the gap between two letters (an amber line), found in the
+    // text's layout; the chip stays while the pointer goes from letter to letter. A kerning scrub shows the pair and its value at the gap,
+    // a font scrub a list of the fonts around the one shown. A tap on the font's key runs that key's own command.
     // @reflect ignore=true
     // @ui role=tool: the Select tool's scrub chip and card: handles the held key and the pointer while scrubbing, paints the part's outline, the chip and the card
     class SelectScrub {
     public:
         // How long the pointer rests on a part before the chip shows.
         static constexpr int restMs = 150;
+        // A font key let go sooner than this, without a change, was a tap.
+        static constexpr int tapMs = 400;
 
         explicit SelectScrub(const ToolContext& context);
         ~SelectScrub();
@@ -48,6 +55,12 @@ namespace curvy {
         ShapePart part() const { return part_; }
         // The artboard or camera whose keys the chip is for; invalid when it is for a part of a shape.
         const NodeRef& sheet() const { return sheet_; }
+        // The text whose letter or gap the pointer is on, and the letter's first character or the gap's (TextCarets); else invalid.
+        const NodeRef& textTarget() const { return text_; }
+        // The text at a canvas point, its strokes included; invalid under another shape.
+        NodeRef textAt(const newui::Point& view);
+        std::size_t character() const { return character_; }
+        const GapFlash& flash() const { return flash_; }
         // What the chip offers, in chain order (an expression-driven entry is listed but never scrubbed).
         const std::vector<ScrubEntry>& entries() const { return entries_; }
 
@@ -93,6 +106,15 @@ namespace curvy {
         NodeRef artboardUnder(const newui::Point& view, bool overShape) const;
         // The selected camera when `view` is on its edge or name.
         NodeRef cameraUnder(const newui::Point& view) const;
+        // What the pointer is on in a text; None when it is on none, or on something above it.
+        struct TextTarget {
+            NodeRef text;
+            ShapePart part = ShapePart::None;
+            std::size_t character = 0;
+        };
+        TextTarget textUnder(const newui::Point& view, const std::optional<ShapeHit>& hit);
+        // Whether the shape is drawn above every letter of the text.
+        bool covers(const ShapeHit& hit, const NodeRef& text);
         bool sheetSelected(const NodeRef& sheet) const;
         std::vector<ScrubEntry> readEntries() const;
         std::string targetName() const;
@@ -103,6 +125,7 @@ namespace curvy {
         void paintPart(BLContext& ctx) const;
         void paintChip(BLContext& ctx) const;
         void paintCard(BLContext& ctx) const;
+        void paintFontCard(BLContext& ctx, const newui::Rect& card) const;
 
         ToolContext context_;
         newui::Point pointer_;
@@ -110,6 +133,14 @@ namespace curvy {
         std::size_t shape_ = 0;
         ShapePart part_ = ShapePart::None;
         NodeRef sheet_;
+        NodeRef text_;
+        std::size_t character_ = 0;
+        GapFlash flash_;
+        // covers()'s last answer, and for what.
+        jitnodes::GeometryHandle coveredIn_;
+        std::string coveredBy_;
+        NodeRef coveredText_;
+        bool covered_ = false;
         NodeRef node_;
         std::vector<ScrubEntry> entries_;
         TransformMode mode_ = TransformMode::Local;   // the Select tool's mode the entries were read for
@@ -119,6 +150,7 @@ namespace curvy {
         bool scrubbing_ = false;
         ScrubEntry scrubbed_;
         std::uint32_t heldVk_ = 0;
+        std::chrono::steady_clock::time_point heldSince_;
         newui::Point anchor_;
         double startValue_ = 0.0;
         double value_ = 0.0;

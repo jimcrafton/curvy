@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cwctype>
+#include <iterator>
 #include <stdexcept>
 #include <utility>
 
@@ -22,6 +23,9 @@ namespace curvy {
     using namespace newui;
 
     namespace {
+
+        constexpr double kKernStep = 20.0;   // thousandths of the size
+        constexpr double kKernLeap = 5.0;
 
         enum class CharacterKind { Space, Word, Other };
 
@@ -71,7 +75,7 @@ namespace curvy {
 
     }
 
-    TextEditor::TextEditor(ToolContext context) : context_(std::move(context)), model_(createOwned<text::HistoryTextModel>()) {
+    TextEditor::TextEditor(ToolContext context) : context_(std::move(context)), model_(createOwned<text::HistoryTextModel>()), flash_(context_) {
         connect(blink_.onVisibilityChanged, [this](text::Caret&) {
             redraw();
             return SyncReturn(SyncReturn::Handled);
@@ -122,6 +126,8 @@ namespace curvy {
         model_->setText(says);
         kerning_ = kerningFromText(inner.getString("kerning"));
         kerningOf_.clear();
+        kerned_.clear();
+        unkerned_.clear();
         if (!kerning_.empty()) {
             kerningOf_[says] = kerning_;
         }
@@ -143,6 +149,7 @@ namespace curvy {
         }
         active_ = false;
         before_.reset();
+        flash_.hide();
         blink_.stop();
         if (context_.canvas.textInputClient() == this) {
             context_.canvas.setTextInputClient(nullptr);
@@ -372,6 +379,8 @@ namespace curvy {
         if (from == to && text.empty()) {
             return;
         }
+        unkerned_.clear();
+        flash_.hide();
         if (!kerning_.empty()) {
             const std::size_t at = characterOf(from), removed = characterOf(to) - at;
             kerning_ = kerningAfterEdit(kerning_, at, removed, std::size_t(std::count_if(text.begin(), text.end(), [](char16_t c) { return c < 0xDC00 || c > 0xDFFF; })));
@@ -411,8 +420,59 @@ namespace curvy {
         }
     }
 
+    void TextEditor::setKerning(const KerningOverrides& kerning) {
+        kerning_ = kerning;
+        kerningOf_[model_->text()] = kerning;
+        write();
+    }
+
+    void TextEditor::kern(double amount) {
+        if (!alive()) {
+            return;
+        }
+        const TextCarets carets(layout());
+        const text::TextRange range = inputSelection();
+        std::vector<TextCarets::Gap> gaps;
+        if (range.isEmpty()) {
+            if (const TextCarets::Gap* gap = carets.gapAtCaret(characterOf(caret_))) {
+                gaps.push_back(*gap);
+            }
+        } else {
+            const std::size_t from = characterOf(range.start()), to = characterOf(range.end());
+            std::copy_if(carets.gaps().begin(), carets.gaps().end(), std::back_inserter(gaps),
+                         [&](const TextCarets::Gap& gap) { return std::min(gap.left, gap.right) >= from && std::max(gap.left, gap.right) < to; });
+        }
+        if (gaps.empty()) {
+            context_.say(range.isEmpty() ? "Put the caret between two letters to kern them" : "Select two letters or more to space them");
+            return;
+        }
+        KerningOverrides kerning = kerning_;
+        for (const TextCarets::Gap& gap : gaps) {
+            kerning = kerningWith(kerning, gap.character, std::clamp(kerningAt(kerning, gap.character) + amount, kLowestKerning, kHighestKerning));
+        }
+        model_->breakCoalescing();
+        unkerned_.clear();
+        kerned_.push_back({kerning_, kerning, model_->undoStepCount()});
+        setKerning(kerning);
+        column_.reset();
+        if (range.isEmpty()) {
+            flash_.show(text_, gaps.front().character);
+            context_.say("Kerning " + kerningLabel(utf16ToUtf8(model_->text()), gaps.front(), kerningAt(kerning, gaps.front().character)));
+        } else {
+            context_.say(std::string("Letters spaced ") + (amount > 0.0 ? "wider" : "closer"));
+        }
+    }
+
     void TextEditor::step(bool forward) {
         if (!alive()) {
+            return;
+        }
+        std::vector<KerningStep>& from = forward ? unkerned_ : kerned_;
+        if (!from.empty() && from.back().depth == model_->undoStepCount()) {
+            const KerningStep step = from.back();
+            from.pop_back();
+            (forward ? kerned_ : unkerned_).push_back(step);
+            setKerning(forward ? step.after : step.before);
             return;
         }
         text::TextRange affected;
@@ -441,6 +501,10 @@ namespace curvy {
             return false;
         }
         const bool shift = (event.mask & kmShift) != 0, control = (event.mask & kmCtrl) != 0;
+        if ((event.mask & kmAlt) != 0 && (event.vk == vkLeftArrow || event.vk == vkRightArrow)) {
+            kern((event.vk == vkLeftArrow ? -kKernStep : kKernStep) * (control ? kKernLeap : 1.0));
+            return true;
+        }
         if ((event.mask & kmAlt) != 0) {
             return false;   // AltGr's characters arrive as typed ones
         }
@@ -610,6 +674,7 @@ namespace curvy {
         underline(composed_.start(), clause_.start(), 1.25);
         underline(clause_.start(), clause_.end(), 2.5);
         underline(clause_.end(), composed_.end(), 1.25);
+        flash_.paint(ctx);
 
         if (blink_.isVisible()) {
             const BLBox caret = carets.caretAt(characterOf(caret_));

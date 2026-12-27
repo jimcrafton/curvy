@@ -10,6 +10,7 @@
 #include "curvy/document/guides.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/swatchpalettes.h"
+#include "curvy/document/textlayout.h"
 #include "curvy/document/tracelayer.h"
 #include "curvy/document/transformtarget.h"
 #include "curvy/base/units.h"
@@ -623,6 +624,19 @@ namespace curvy {
         BLBox textBox(const NodeRef& object) const;
         // One step of a drag of that box's sides (no undo step): `box` is in the same space, and the text's x, y, width and height become it.
         void setTextBoxLive(const NodeRef& object, const BLBox& box);
+        // The text's kerning overrides (textlayout.h).
+        KerningOverrides textKerning(const NodeRef& object) const;
+        // Replaces them: as one undo step, or live for a drag, whose own step the caller records.
+        void setTextKerning(const NodeRef& object, const KerningOverrides& kerning);
+        void setTextKerningLive(const NodeRef& object, const KerningOverrides& kerning);
+        // The texts that these nodes are or are in, each once.
+        std::vector<NodeRef> textsAmong(const std::vector<NodeRef>& nodes);
+        // Float parameters of these texts' Text nodes, as one undo step. Throws LayerRefusal, changing nothing, when the active animation
+        // layer cannot take one.
+        void setTextFloats(const std::vector<NodeRef>& objects, const std::map<std::string, float>& values, const std::string& description);
+        void setTextFont(const std::vector<NodeRef>& objects, const std::string& font);
+        // Takes out all kerning overrides of these texts, as one undo step.
+        void clearTextKerning(const std::vector<NodeRef>& objects);
         // The font the text asks for when it is not installed, so the text is drawn in a substitute; else empty.
         std::string missingFontOf(const NodeRef& object) const;
         // A sentence saying so, for the text `ref` is or is in; empty when its font is installed.

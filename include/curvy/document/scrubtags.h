@@ -27,12 +27,23 @@ namespace curvy {
     //   scrubRange:<lo>,<hi>     the range a scrub keeps to (either side may be empty); default min: / max: tags, then floatMinimum / floatMaximum.
     //   scrubRate:<step>         how much one pixel of travel changes the stored value; default the unit:<step> tag, then 1.
     //   snaps:<a>,<b>,...        what Shift snaps to, stored values.
-    // Where an entry shows. Default: as the chain gives it (a stroke node's on the outline, a fill node's on the fill, the other nodes' on both).
-    enum class ScrubParts { Default, Outline, Fill, Both };
+    // Where an entry shows. Default: as the chain gives it (defaultScrubParts). Gap, Glyph and Text (both of those) are a text's.
+    enum class ScrubParts { Default, Outline, Fill, Both, Gap, Glyph, Text };
+
+    // A stroke node's entries show on the outline, a fill node's on the fill, a Text node's on its gaps and letters, the other nodes' on both.
+    ScrubParts defaultScrubParts(const std::string& nodeType);
+    // A letter is filled, so what shows on a fill (or on both) shows on it too; a gap shows only what names it.
+    bool scrubShowsOn(ScrubParts shows, ShapePart part);
+    // Whether some part shows both.
+    bool scrubPartsMeet(ScrubParts a, ScrubParts b);
+    // "outline", "fill", "both", "gap", "glyph", "text"; "" for Default.
+    const char* scrubPartsName(ScrubParts parts);
+    std::optional<ScrubParts> scrubPartsNamed(const std::string& name);
 
     // @reflect ignore=true
     struct ScrubEntry {
-        enum class Channel { Value, Hue, Saturation, Brightness };
+        // Kerning and Font are what a Text node's `kerning` and `font` give; a template names them as Value.
+        enum class Channel { Value, Hue, Saturation, Brightness, Kerning, Font };
 
         char key = 0;
         std::string label;
@@ -52,8 +63,11 @@ namespace curvy {
         // any other parameter.
         enum class Transform { None, Local, Object };
         Transform transform = Transform::None;
+        std::optional<std::size_t> character;   // Kerning: whose gap (TextCarets::Gap::character); without it there is nothing to write
+        std::vector<std::string> choices;       // Font: the families; the value is an index
+        std::string refusal;                    // why it cannot be scrubbed now ("Leading needs two lines"); empty when it can
 
-        bool isColor() const { return channel != Channel::Value; }
+        bool isColor() const { return channel == Channel::Hue || channel == Channel::Saturation || channel == Channel::Brightness; }
         // The value kept in range and, when `snap`, moved to the nearest snap.
         double fit(double value, bool snap) const;
         // "2.5 pt", "40%".
@@ -83,6 +97,9 @@ namespace curvy {
         std::string id() const;
     };
 
+    // The parameters that are not numbers and can still be scrubbed: a Text node's `kerning` and `font`; empty for any other type.
+    std::vector<std::string> scrubStringParams(const jitnodes::Node& node);
+
     // Node type (jitnodes' Node::typeName()) -> its entries in chip order.
     using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;
 
@@ -95,7 +112,8 @@ namespace curvy {
     std::vector<ScrubEntry> scrubEntriesOf(const GraphDocument& document, const NodeRef& node);
 
     // What a part of the shape that `node` belongs to scrubs, in chain order: the stroke nodes' entries for the outline, the fill nodes' for the
-    // fill, and the shape's other nodes (generator, transforms) for both. Of two entries with one key, the one later in the chain wins.
+    // fill, and the shape's other nodes (generator, transforms) for both. Of two entries with one key, the one later in the chain wins. On a
+    // letter of a text without a visible fill the stroke's entries take the fill's place.
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part);
     // DG-45: the same, for the Select tool's mode. Local: as above, the entries on the shape's transform node marked Transform::Local. Object:
     // the transform entries (move, rotate, scale: transformParamNames) write the object transform the handles write (transformObjectOf: the

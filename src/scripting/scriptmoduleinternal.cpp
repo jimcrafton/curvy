@@ -342,7 +342,13 @@ namespace curvy {
             if (part == "fill") {
                 return ShapePart::Fill;
             }
-            throw py::value_error("part must be 'outline' or 'fill', not '" + part + "'");
+            if (part == "gap") {
+                return ShapePart::Gap;
+            }
+            if (part == "glyph") {
+                return ShapePart::Glyph;
+            }
+            throw py::value_error("part must be 'outline', 'fill', 'gap' or 'glyph', not '" + part + "'");
         }
 
         py::object lookColor(SketchDocument& document, const py::object& node, SketchDocument::LookKind kind) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 
 namespace curvy {
 
@@ -11,7 +12,13 @@ namespace curvy {
             std::size_t first = 0;
             double left = 0.0;
             double right = 0.0;
+            double kern = 0.0;
+            double moved = 0.0;
         };
+
+        // How much of the letter beside it a gap may take.
+        constexpr double kGapShare = 0.3;
+        constexpr double kLeastGapReach = 0.3;   // of the reach asked for
 
     }
 
@@ -37,7 +44,7 @@ namespace curvy {
                 x += kern;
                 kerned += kern;
                 if (clusters.empty() || clusters.back().first != glyph.character) {
-                    clusters.push_back({glyph.character, x, x});
+                    clusters.push_back({glyph.character, x, x, kern, kerned});
                 }
                 x += glyph.advance;
                 clusters.back().right = x;
@@ -66,6 +73,28 @@ namespace curvy {
                     place.right = place.left + each;
                     place.leftwards = leftwards;
                 }
+
+                Letter letter;
+                letter.first = cluster.first;
+                letter.end = end;
+                letter.line = i;
+                letter.moved = cluster.moved - back;
+                letter.box = BLBox(cluster.left - back, line.top, cluster.right - back, line.bottom);
+                if (c > 0 && cluster.first < laid.filled && letters_.back().first < laid.filled) {
+                    const Letter& before = letters_.back();
+                    Gap gap;
+                    gap.character = cluster.first;
+                    gap.left = line.places[before.first - line.first].leftwards ? before.first : before.end - 1;
+                    gap.right = leftwards ? end - 1 : cluster.first;
+                    gap.line = i;
+                    gap.space = cluster.kern + layout.tracking;
+                    gap.x = letter.box.x0 - gap.space * 0.5;
+                    gap.beside = std::min(before.box.x1 - before.box.x0, letter.box.x1 - letter.box.x0);
+                    gap.top = line.top;
+                    gap.bottom = line.bottom;
+                    gaps_.push_back(gap);
+                }
+                letters_.push_back(letter);
             }
             lines_.push_back(std::move(line));
         }
@@ -118,13 +147,79 @@ namespace curvy {
         return best;
     }
 
-    std::size_t TextCarets::characterAt(const BLPoint& at) const {
+    std::size_t TextCarets::lineAtHeight(double y) const {
         // Lines set closer than the font is high share the height between their baselines.
         std::size_t line = 0;
-        while (line + 1 < lines_.size() && at.y > (lines_[line].bottom + lines_[line + 1].top) / 2.0) {
+        while (line + 1 < lines_.size() && y > (lines_[line].bottom + lines_[line + 1].top) / 2.0) {
             ++line;
         }
-        return characterInLine(line, at.x);
+        return line;
+    }
+
+    std::size_t TextCarets::characterAt(const BLPoint& at) const {
+        return characterInLine(lineAtHeight(at.y), at.x);
+    }
+
+    const TextCarets::Gap* TextCarets::gapOf(std::size_t character) const {
+        const auto found = std::find_if(gaps_.begin(), gaps_.end(), [character](const Gap& gap) { return gap.character == character; });
+        return found == gaps_.end() ? nullptr : &*found;
+    }
+
+    const TextCarets::Gap* TextCarets::gapAtCaret(std::size_t character) const {
+        const auto found = std::find_if(gaps_.begin(), gaps_.end(), [character](const Gap& gap) {
+            return character > 0 && std::min(gap.left, gap.right) == character - 1 && std::max(gap.left, gap.right) == character;
+        });
+        return found == gaps_.end() ? nullptr : &*found;
+    }
+
+    const TextCarets::Gap* TextCarets::gapAt(const BLPoint& at, double reach) const {
+        const std::size_t line = lineAtHeight(at.y);
+        const Gap* best = nullptr;
+        double nearest = HUGE_VAL;
+        for (const Gap& gap : gaps_) {
+            if (gap.line != line || at.y < gap.top || at.y > gap.bottom) {
+                continue;
+            }
+            const double distance = std::fabs(at.x - gap.x);
+            const double near = std::max(std::clamp(gap.beside * kGapShare, reach * kLeastGapReach, reach), gap.space * 0.5);
+            if (distance <= near && distance < nearest) {
+                nearest = distance;
+                best = &gap;
+            }
+        }
+        return best;
+    }
+
+    const TextCarets::Letter* TextCarets::letterAt(const BLPoint& at) const {
+        const std::size_t line = lineAtHeight(at.y);
+        for (const Letter& letter : letters_) {
+            if (letter.line == line && at.x >= letter.box.x0 && at.x <= letter.box.x1 && at.y >= letter.box.y0 &&
+                at.y <= letter.box.y1) {
+                return &letter;
+            }
+        }
+        return nullptr;
+    }
+
+    std::string kerningPair(const std::string& text, const TextCarets::Gap& gap) {
+        std::vector<std::string> letters;
+        for (const char c : text) {
+            if ((static_cast<unsigned char>(c) & 0xC0) != 0x80 || letters.empty()) {
+                letters.push_back(std::string());
+            }
+            letters.back() += c;
+        }
+        const auto letter = [&letters](std::size_t at) {
+            const std::string found = at < letters.size() ? letters[at] : std::string();
+            return found == " " ? std::string("\xE2\x90\xA3") : found;
+        };
+        return letter(gap.left) + "|" + letter(gap.right);
+    }
+
+    std::string kerningLabel(const std::string& text, const TextCarets::Gap& gap, double amount) {
+        const long value = std::lround(amount);
+        const std::string sign = value > 0 ? "+" : value < 0 ? "\xE2\x88\x92" : "";
+        return kerningPair(text, gap) + " " + sign + std::to_string(std::labs(value));
     }
 
     std::vector<BLBox> TextCarets::boxes(std::size_t from, std::size_t to) const {

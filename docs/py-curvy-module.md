@@ -229,7 +229,7 @@ change only the opacity or width, pass the current colour (`doc.set_fill(s, doc.
 the stroke node stores but the canvas does not draw yet (it reads only `stroke.width`); expose them when the renderer honours them.
 
 Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
-`'fill'` as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
+`'fill'` (a text's `'glyph'` or `'gap'`, TX-13) as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
 sets one in shown units (percent, degrees, points), kept in its range, as one undo step (`SketchDocument::setScrubValue`). An unknown part or
 key, or an expression-driven parameter, raises `ValueError`. Both take `mode='local'` (DG-45, as the Select tool's mode,
 `doc.selection.transform_mode`): with `'object'` the move, rotate and scale keys write the object transform the handles write
@@ -931,6 +931,11 @@ C++: `SketchDocument::addText`, `ScriptText`. Test: `ScriptModule.texts`.
 **Text in a box (TX-12):** `add_text(..., box=(width, height))` makes a text that wraps in a box whose top left corner is (x, y). `Text.box` reads and sets it
 (one undo step; `None` makes it point text; ValueError for a side not above 0), `Text.overflows` says whether some lines do not fit and are
 not drawn, and `align` may also be 'justify'. Test: `ScriptModule.areaTexts`.
+**Kerning (TX-13):** `Text.kerning` is a dict `{character: amount}` of the pairs kerned by hand: the gap before that character of the text (0 is the
+first), in 1/1000 of the size; reading gives a copy, setting replaces them all as one undo step, 0 takes a pair out, ValueError outside -500 to 1000.
+`Text.baseline` raises the letters (points, keyable as `baseline` on the Text node). `doc.scrubs(t, 'glyph')` and `doc.scrubs(t, 'gap')` list the keys of a letter and of
+the gap between two (a `Text` or a node of its chain); `character=` says which gap, and `doc.scrub(t, 'gap', 'K', 60, character=2)` needs it. In
+`curvy.scrubs` an entry's `part` may be 'gap', 'glyph' or 'text' (both) for `curvyText`. Test: `ScriptModule.textKerningAndScrubs`.
 
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`

@@ -9,6 +9,7 @@
 #include <newui/keyboard_constants.h>
 #include <newui/rootview.h>
 
+#include <algorithm>
 #include <cctype>
 #include <filesystem>
 #include <fstream>
@@ -486,7 +487,7 @@ namespace curvy {
             showContext("tracing", ringPoint(), byPress);
             return;
         }
-        // Over a shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
+        // Over a text: the text ring, over another shape: the object ring (the shape is selected first, unless it already is, so Group and Arrange act on the whole selection).
         // Over an artboard: the creation ring. Over the grey workspace around them: the document ring.
         // In Camera view and with the parallax shown, where nothing under the pointer can be picked, the document ring too.
         const Point at = ringPoint();
@@ -496,18 +497,26 @@ namespace curvy {
         }
         const std::optional<ShapeHit> hit = context_.canvas.shapeAt(at);
         const bool overShape = hit.has_value() && !hit->key.empty() && !graph_.selectionModel().isShapeKeyDimmed(hit->key);
-        if (const std::optional<NodeRef> artboard = artboardForRing(at, overShape); artboard && rings_.ringFor("artboard") != nullptr) {
+        // Between a text's letters nothing is hit, and it is still the text.
+        const NodeRef text = hit.has_value() && !overShape ? kNoNode : input_.selectTool().scrub().textAt(at);
+        const bool overText = text.valid() && rings_.ringFor("overText") != nullptr;
+        if (const std::optional<NodeRef> artboard = artboardForRing(at, overShape || overText); artboard && rings_.ringFor("artboard") != nullptr) {
             document.setActiveArtboard(*artboard);
             graph_.selectionModel().set(*artboard);
             showContext("artboard", at, byPress);
             return;
         }
-        if (overShape) {
+        if (overText || overShape) {
             SelectionModel& selection = graph_.selectionModel();
-            if (!selection.isShapeKeySelected(hit->key)) {
+            if (overText) {
+                const std::vector<NodeRef> selected = document.textsAmong(selection.items());
+                if (std::find(selected.begin(), selected.end(), text) == selected.end()) {
+                    selection.selectNodes({text}, SelectionModel::Combine::Replace);
+                }
+            } else if (!selection.isShapeKeySelected(hit->key)) {
                 selection.set(selection.pickShapeKey(hit->key));
             }
-            showContext("overShape", at, byPress);
+            showContext(overText ? "overText" : "overShape", at, byPress);
             return;
         }
         const BLPoint world = context_.canvas.toDocument(at);

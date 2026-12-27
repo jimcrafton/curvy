@@ -121,6 +121,7 @@ namespace curvy {
             };
         }
         buildCodeSection();
+        buildTextSection();
         makePicker();
         scroll_ =dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));
         viewport_ = dynamic_cast<SubView*>(root_.findView("graphParamViewport"));
@@ -148,6 +149,54 @@ namespace curvy {
             }
         }
         show(NodeRef());
+    }
+
+    // One child of the content, placed after the data button.
+    void NodePanel::buildTextSection() {
+        textSection_ = new TextSection(document_);
+        root_.addChild(textSection_);
+        const auto& children = root_.childViews();
+        for (std::size_t i = 0; i < children.size(); ++i) {
+            if (children[i]->name() == "graphDataRow") {
+                root_.reorderChild(textSection_, i + 1);
+                break;
+            }
+        }
+        connect(textSection_->onEdited, [this](TextSection&) {
+            onEdited(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(textSection_->onRefused, [this](TextSection&, const std::string& why) {
+            onRefused(*this, why);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(document_.afterEdit, [this](GraphDocument&, const std::string&) {
+            followTextEdit();
+            return SyncReturn(SyncReturn::Ignored);
+        });
+    }
+
+    void NodePanel::updateText(const NodeRef& node) {
+        const std::vector<NodeRef> texts = node.valid() && graph_ == nullptr ? document_.textsAmong({node}) : std::vector<NodeRef>();
+        const bool wasShown = textSection_->isVisible();
+        const float height = textSection_->desiredSize().height;
+        textSection_->show(texts.empty() ? kNoNode : texts.front());
+        if (wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height) {
+            layoutContent();
+        }
+    }
+
+    void NodePanel::followTextEdit() {
+        if (!textSection_->isVisible() || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+            return;
+        }
+        updateText(node_);
+        for (std::size_t row = 0; row < rows_.size() && row < entries_.size(); ++row) {
+            if (!entries_[row].isRamp() && !rows_[row].field->isFocused()) {
+                fillRow(row);
+            }
+        }
+        root_.style().markDirty();
     }
 
     // The fragment is one child of the content, placed after the data button: a row with the toggle, then the editor section when open.
@@ -446,6 +495,7 @@ namespace curvy {
         node_ = node;
         const bool have = node.valid() && graph().hasNode(node);
         const jitnodes::Node* shown = have ? &graph().node(node) : nullptr;
+        updateText(have ? node : kNoNode);
         const auto set = [&](const char* labelName, const std::string& text) {
             if (Label* l = label(labelName)) {
                 l->setText(text);

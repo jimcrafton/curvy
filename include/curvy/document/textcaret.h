@@ -5,6 +5,7 @@
 #include <blend2d/blend2d.h>
 
 #include <cstddef>
+#include <string>
 #include <vector>
 
 namespace curvy {
@@ -32,6 +33,35 @@ namespace curvy {
         // What a selection of [from, to) covers, a box or more per line. A selected line break shows as a bit of space.
         std::vector<BLBox> boxes(std::size_t from, std::size_t to) const;
 
+        // The space between two letters that stand beside each other in a line.
+        struct Gap {
+            std::size_t character = 0;   // whose kerning override it is
+            std::size_t left = 0;        // the characters at its sides, as drawn
+            std::size_t right = 0;
+            std::size_t line = 0;
+            double x = 0.0;              // its middle
+            double space = 0.0;          // what tracking and the override put in it
+            double beside = 0.0;         // how wide the narrower letter at its sides is
+            double top = 0.0;
+            double bottom = 0.0;
+        };
+        // One letter, or those a font draws as one.
+        struct Letter {
+            std::size_t first = 0;
+            std::size_t end = 0;
+            std::size_t line = 0;
+            double moved = 0.0;   // by the overrides, from where the layout has its glyphs
+            BLBox box;
+        };
+        const std::vector<Gap>& gaps() const { return gaps_; }
+        const std::vector<Letter>& letters() const { return letters_; }
+        const Gap* gapOf(std::size_t character) const;
+        // The gap a caret before `character` stands in; null at the ends of a line and inside letters drawn as one.
+        const Gap* gapAtCaret(std::size_t character) const;
+        // The gap whose middle is within `reach` of the point, less between narrow letters so that they can still be pointed at.
+        const Gap* gapAt(const BLPoint& at, double reach) const;
+        const Letter* letterAt(const BLPoint& at) const;
+
     private:
         struct Place {
             double left = 0.0;
@@ -49,9 +79,17 @@ namespace curvy {
         };
 
         double xIn(const Line& line, std::size_t character) const;
+        std::size_t lineAtHeight(double y) const;
 
         std::vector<Line> lines_;   // never empty
+        std::vector<Gap> gaps_;
+        std::vector<Letter> letters_;
         double breakWidth_ = 0.0;
     };
+
+    // The two letters of a gap, "A|V" (a space as an open box).
+    std::string kerningPair(const std::string& text, const TextCarets::Gap& gap);
+    // "A|V +20", or "A|V -40" with a minus sign.
+    std::string kerningLabel(const std::string& text, const TextCarets::Gap& gap, double amount);
 
 }

@@ -347,6 +347,8 @@ for it merged into the one step ("Add Rectangle"); the shape is selected and the
   through the document. The document cannot reach `services`, so the set hands its current list to the
   document (`GraphDocument::setScrubTypes`, a `shared_ptr<const ScrubTypes>` of `ScrubTemplate`s from `document/scrubtags.h`) on load, reload and save.
   `scrubEntriesOf` takes the node's own scrub tags first, then its type's entries; an own key replaces the type's (`docs/scrub-designer-plan.md`).
+  Which part of a shape an entry shows on is `ScrubParts` (`scrubShowsOn`); a text has the parts gap and glyph, found with `TextCarets`, and two
+  entries that are not strings of digits, its kerning and its font (`ScrubEntry::Channel`), of which kerning also needs the gap (`ScrubEntry::character`).
   `ScrubsController` also owns the scrub designer (`scrubs.designer`), a `ToolFrame` holding a `ScrubDesigner` view that edits a
   `ScrubDesignModel` draft (a `ScrubSet` copy with its own undo) until Save. Its preview is a `CanvasView` on a sample `SketchDocument` of its own
   (`buildScrubSample`: a circle with a fill and a stroke, the picked type in the chain) with a real `SelectScrub`, so the chip and the Try it scrub

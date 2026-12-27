@@ -280,6 +280,8 @@ namespace curvy {
             case SettingsPage::Workspace:
                 rulersVisible = defaults.rulersVisible;
                 showDimensions = defaults.showDimensions;
+                showKerning = defaults.showKerning;
+                showTypeGuides = defaults.showTypeGuides;
                 hintsFade = defaults.hintsFade;
                 recentLength = defaults.recentLength;
                 topBarMiddle = defaults.topBarMiddle;
@@ -374,6 +376,8 @@ namespace curvy {
         b.push_object();
         flag("rulersVisible", rulersVisible);
         flag("showDimensions", showDimensions);
+        flag("showKerning", showKerning);
+        flag("showTypeGuides", showTypeGuides);
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
         text("topBarMiddle", topBarMiddleNames[int(topBarMiddle)]);
@@ -549,6 +553,8 @@ namespace curvy {
         if (group(root, "workspace", g)) {
             readBool(g, "rulersVisible", rulersVisible);
             readBool(g, "showDimensions", showDimensions);
+            readBool(g, "showKerning", showKerning);
+            readBool(g, "showTypeGuides", showTypeGuides);
             readBool(g, "hintsFade", hintsFade);
             readInt(g, "recentLength", recentLength, 0, 50);
             choice = int(topBarMiddle);

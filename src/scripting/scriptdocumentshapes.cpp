@@ -11,6 +11,16 @@ namespace curvy {
 
     namespace scripting::detail {
 
+        namespace {
+
+            // A text's scrub entries are those of its Text node's chain.
+            NodeRef scrubNodeOf(SketchDocument& document, const py::object& node) {
+                const NodeRef ref = refOf(document, node);
+                return document.isText(ref) ? document.textNodeOf(ref) : ref;
+            }
+
+        }
+
         void bindDocumentShapes(py::module_& module) {
             documentClass(module)
                 .def_property_readonly("selection", [](const ScriptDocument& d) -> py::object {
@@ -176,9 +186,13 @@ namespace curvy {
                          d.get().setShapeLook(refOf(d.get(), node), SketchDocument::LookKind::Stroke, values);
                      }, py::arg("node"), py::arg("color"), py::arg("width") = py::none(), py::arg("opacity") = py::none(),
                      "Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.")
-                .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& mode) {
+                .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& mode,
+                                  const std::optional<std::size_t>& character) {
                          py::list list;
-                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
+                         for (ScrubEntry& entry : scrubEntries(d.get(), scrubNodeOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
+                             if (entry.channel == ScrubEntry::Channel::Kerning) {
+                                 entry.character = character;
+                             }
                              py::dict item;
                              item["key"] = std::string(1, entry.key);
                              item["label"] = entry.label;
@@ -193,26 +207,36 @@ namespace curvy {
                              list.append(item);
                          }
                          return list;
-                     }, py::arg("node"), py::arg("part"), py::arg("mode") = "local",
-                     "What the Select tool's scrub chip offers on the shape's 'outline' or 'fill': a list of dicts (key, label, value and text in "
+                     }, py::arg("node"), py::arg("part"), py::arg("mode") = "local", py::arg("character") = py::none(),
+                     "What the Select tool's scrub chip offers on the shape's 'outline' or 'fill', or on a text's 'glyph' (a letter) or 'gap' (between two; "
+                     "`character` is the one after it, as in Text.kerning, and says which pair the kerning is of): a list of dicts (key, label, value and text in "
                      "shown units, minimum, maximum, expression, transform), from the parameters tagged scrub:<key>. `mode` is the Select tool's "
                      "('object' or 'local', as doc.selection.transform_mode): in 'object' the move, rotate and scale keys write the object "
                      "transform; `transform` says which an entry writes ('object', 'local', or None for any other parameter).")
                 .def("scrub", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& key, double value,
-                                 const std::string& mode) {
-                         for (const ScrubEntry& entry : scrubEntries(d.get(), refOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
+                                 const std::string& mode, const std::optional<std::size_t>& character) {
+                         for (ScrubEntry& entry : scrubEntries(d.get(), scrubNodeOf(d.get(), node), scrubPartOf(part), transformModeArg(mode))) {
                              if (key.size() == 1 && entry.key == char(std::toupper(static_cast<unsigned char>(key[0])))) {
                                  if (entry.expression) {
                                      throw py::value_error(entry.label + " is driven by an expression");
+                                 }
+                                 if (!entry.refusal.empty()) {
+                                     throw py::value_error(entry.refusal);
+                                 }
+                                 if (entry.channel == ScrubEntry::Channel::Kerning) {
+                                     if (!character) {
+                                         throw py::value_error("kerning a pair needs `character`, the one after the gap");
+                                     }
+                                     entry.character = character;
                                  }
                                  d.get().setScrubValue(entry, value);
                                  return;
                              }
                          }
                          throw py::value_error("the " + part + " has no scrub key '" + key + "'");
-                     }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"), py::arg("mode") = "local",
-                     "Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept "
-                     "in its range; `mode` as in scrubs. One undo step.")
+                     }, py::arg("node"), py::arg("part"), py::arg("key"), py::arg("value"), py::arg("mode") = "local", py::arg("character") = py::none(),
+                     "Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill', or a text's 'glyph' or 'gap', sets, in shown units (percent, degrees, points), kept "
+                     "in its range; `mode` and `character` as in scrubs. One undo step.")
                 .def("scrub_keys", [](const ScriptDocument& d, const py::object& node, const std::string& name) {
                          const NodeRef ref = refOf(d.get(), node);
                          if (!d.get().hasNode(ref)) {

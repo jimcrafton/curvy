@@ -13,7 +13,8 @@
 namespace curvy {
 
     // Which part of a shape a point is on: its outline (the stroke) or its fill.
-    enum class ShapePart { None, Outline, Fill };
+    // Gap and Glyph are a text's: the space between two letters, and a letter (textcaret.h finds them, not partAt).
+    enum class ShapePart { None, Outline, Fill, Gap, Glyph };
 
     // @reflect ignore=true
     struct ShapeHit {

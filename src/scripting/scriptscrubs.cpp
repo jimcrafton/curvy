@@ -51,7 +51,7 @@ namespace curvy {
             result.key = t.key == 0 ? std::string() : std::string(1, t.key);
             result.param = t.param;
             result.channel = scrubChannelName(t.channel);
-            result.part = t.part == ScrubParts::Outline ? "outline" : t.part == ScrubParts::Fill ? "fill" : t.part == ScrubParts::Both ? "both" : "";
+            result.part = scrubPartsName(t.part);
             result.name = t.name;
             result.unit = t.unit;
             if (t.hasRange) {
@@ -95,7 +95,8 @@ namespace curvy {
                 .def_readonly("unit", &ScriptScrubEntry::unit)
                 .def_readonly("digits", &ScriptScrubEntry::digits)
                 .def_readonly("snaps", &ScriptScrubEntry::snaps, "The values Shift snaps to, stored values.")
-                .def_readonly("part", &ScriptScrubEntry::part, "'outline', 'fill' or 'both'; '' leaves it to the node (a stroke the outline, a fill the fill).")
+                .def_readonly("part", &ScriptScrubEntry::part, "'outline', 'fill', 'both', or on a text 'gap', 'glyph' or 'text' (both of those); '' leaves it to the node (a stroke the "
+                              "outline, a fill the fill, a text its gaps and letters).")
                 .def_readonly("overridden", &ScriptScrubEntry::overridden, "True when you changed this entry.")
                 .def("__repr__", [](const ScriptScrubEntry& e) { return "Entry('" + e.id + "', '" + e.key + "')"; });
 
@@ -157,15 +158,11 @@ namespace curvy {
                         t.snaps = py::cast<std::vector<double>>(value);
                     } else if (name == "part") {
                         const std::string part = py::cast<std::string>(value);
-                        if (part == "outline") {
-                            t.part = ScrubParts::Outline;
-                        } else if (part == "fill") {
-                            t.part = ScrubParts::Fill;
-                        } else if (part == "both") {
-                            t.part = ScrubParts::Both;
-                        } else {
-                            throw std::invalid_argument("the part '" + part + "' is not 'outline', 'fill' or 'both'");
+                        const std::optional<ScrubParts> named = scrubPartsNamed(part);
+                        if (!named) {
+                            throw std::invalid_argument("the part '" + part + "' is not 'outline', 'fill', 'both', 'gap', 'glyph' or 'text'");
                         }
+                        t.part = *named;
                     } else {
                         throw std::invalid_argument("unknown field '" + name + "': key, name, low, high, rate, scale, unit, digits, snaps or part");
                     }

@@ -18,6 +18,8 @@ namespace {
         changed.uiTextSize = Settings::UiTextSize::Large;
         changed.rulersVisible = true;
         changed.showDimensions = true;
+        changed.showKerning = true;
+        changed.showTypeGuides = true;
         changed.hintsFade = false;
         changed.recentLength = 25;
         changed.topBarMiddle = Settings::MiddleMode::PathAndSearch;
@@ -97,6 +99,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(Settings::UiTextSize::Large, back.uiTextSize);
     EXPECT_TRUE(back.rulersVisible);
     EXPECT_TRUE(back.showDimensions);
+    EXPECT_TRUE(back.showKerning);
+    EXPECT_TRUE(back.showTypeGuides);
     EXPECT_FALSE(back.hintsFade);
     EXPECT_EQ(25, back.recentLength);
     EXPECT_EQ(Settings::MiddleMode::PathAndSearch, back.topBarMiddle);

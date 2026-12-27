@@ -78,6 +78,8 @@ namespace curvy {
         // The Select tool's Alt-drag made these copies, now (dx, dy) from their originals, as one undo step (DuplicateController::remember).
         std::function<void(const std::vector<NodeRef>& copies, float dx, float dy)> duplicatedByDrag;
         std::function<void(const std::string& command)> runCommand;
+        // Runs the command a key without modifiers has on the canvas: for a claimed key that was only tapped.
+        std::function<void(std::uint32_t vk)> runKey;
         // Edits a text with the Text tool, the caret at the document point; the Select tool is current again afterwards.
         std::function<void(const NodeRef& text, const BLPoint& at)> editText;
         // Plain text to and from the clipboard; empty when it holds none.

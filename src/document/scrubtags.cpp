@@ -4,6 +4,7 @@
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/swatchpalettes.h"
+#include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/network.h>
 
@@ -200,24 +201,118 @@ namespace curvy {
             return entry;
         }
 
-        ScrubEntry entryFrom(const jitnodes::Node& node, const NodeRef& ref, const ScrubTemplate& t) {
-            return t.channel == ScrubEntry::Channel::Value ? valueEntry(node, ref, t) : colorEntry(node, ref, t);
+        // A Text node's kerning (of a gap named later) or font.
+        ScrubEntry textEntry(const NodeRef& ref, const ScrubTemplate& t) {
+            const bool font = t.param == "font";
+            ScrubEntry entry;
+            entry.key = t.key;
+            entry.node = ref;
+            entry.param = t.param;
+            entry.part = t.part;
+            entry.channel = font ? ScrubEntry::Channel::Font : ScrubEntry::Channel::Kerning;
+            entry.label = t.name.value_or(font ? "Font" : "Kerning");
+            entry.rate = t.rate.value_or(1.0);
+            if (font) {
+                entry.choices = textfonts::families();
+                entry.minimum = 0.0;
+                entry.maximum = entry.choices.empty() ? 0.0 : double(entry.choices.size() - 1);
+                return entry;
+            }
+            if (t.hasRange) {
+                entry.minimum = t.low;
+                entry.maximum = t.high;
+            }
+            entry.unit = t.unit.value_or("");
+            entry.digits = t.digits.value_or(0);
+            entry.snaps = t.snaps.value_or(std::vector<double>());
+            return entry;
         }
 
-        // Whether the node has what the template names: a float parameter, or a kind:color group with r, g and b.
+        bool isStringParam(const jitnodes::Node& node, const std::string& name) {
+            const std::vector<std::string> names = scrubStringParams(node);
+            return std::find(names.begin(), names.end(), name) != names.end();
+        }
+
+        ScrubEntry entryFrom(const jitnodes::Node& node, const NodeRef& ref, const ScrubTemplate& t) {
+            if (t.channel != ScrubEntry::Channel::Value) {
+                return colorEntry(node, ref, t);
+            }
+            return isStringParam(node, t.param) ? textEntry(ref, t) : valueEntry(node, ref, t);
+        }
+
+        // Whether the node has what the template names: a float parameter, a text's kerning or font, or a kind:color group with r, g and b.
         bool fits(const jitnodes::Node& node, const ScrubTemplate& t) {
             if (t.channel == ScrubEntry::Channel::Value) {
                 const std::vector<std::string> names = node.floatNames();
-                return std::find(names.begin(), names.end(), t.param) != names.end();
+                return std::find(names.begin(), names.end(), t.param) != names.end() || isStringParam(node, t.param);
             }
             swatchlinks::Channels channels;
             return swatchlinks::channels(node, t.param, channels);
         }
 
-        bool isLook(const jitnodes::Node& node, ShapePart part) {
-            return node.typeName() == (part == ShapePart::Fill ? fillNodeType : strokeNodeType);
+        std::string lowerCase(std::string text) {
+            std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+            return text;
         }
 
+        const std::pair<ScrubParts, const char*> kPartNames[] = {{ScrubParts::Outline, "outline"}, {ScrubParts::Fill, "fill"},
+                                                                 {ScrubParts::Both, "both"},       {ScrubParts::Gap, "gap"},
+                                                                 {ScrubParts::Glyph, "glyph"},     {ScrubParts::Text, "text"}};
+
+    }
+
+    ScrubParts defaultScrubParts(const std::string& nodeType) {
+        return nodeType == strokeNodeType ? ScrubParts::Outline
+               : nodeType == fillNodeType ? ScrubParts::Fill
+               : nodeType == textNodeType ? ScrubParts::Text
+                                          : ScrubParts::Both;
+    }
+
+    bool scrubShowsOn(ScrubParts shows, ShapePart part) {
+        switch (part) {
+            case ShapePart::Outline:
+                return shows == ScrubParts::Outline || shows == ScrubParts::Both;
+            case ShapePart::Fill:
+                return shows == ScrubParts::Fill || shows == ScrubParts::Both;
+            case ShapePart::Gap:
+                return shows == ScrubParts::Gap || shows == ScrubParts::Text;
+            case ShapePart::Glyph:
+                return shows == ScrubParts::Glyph || shows == ScrubParts::Text || shows == ScrubParts::Fill || shows == ScrubParts::Both;
+            case ShapePart::None:
+                break;
+        }
+        return false;
+    }
+
+    bool scrubPartsMeet(ScrubParts a, ScrubParts b) {
+        for (const ShapePart part : {ShapePart::Outline, ShapePart::Fill, ShapePart::Gap, ShapePart::Glyph}) {
+            if (scrubShowsOn(a, part) && scrubShowsOn(b, part)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    const char* scrubPartsName(ScrubParts parts) {
+        for (const auto& [part, name] : kPartNames) {
+            if (part == parts) {
+                return name;
+            }
+        }
+        return "";
+    }
+
+    std::optional<ScrubParts> scrubPartsNamed(const std::string& name) {
+        for (const auto& [part, known] : kPartNames) {
+            if (name == known) {
+                return part;
+            }
+        }
+        return std::nullopt;
+    }
+
+    std::vector<std::string> scrubStringParams(const jitnodes::Node& node) {
+        return node.typeName() == textNodeType ? std::vector<std::string>{"font", "kerning"} : std::vector<std::string>();
     }
 
     double ScrubEntry::fit(double value, bool snap) const {
@@ -230,10 +325,17 @@ namespace curvy {
         if (maximum) {
             value = std::min(value, *maximum);
         }
+        if (channel == Channel::Kerning || channel == Channel::Font) {
+            value = std::round(value);
+        }
         return value;
     }
 
     std::string ScrubEntry::format(double value) const {
+        if (channel == Channel::Font) {
+            const double index = std::round(value);
+            return index >= 0.0 && index < double(choices.size()) ? choices[std::size_t(index)] : std::string();
+        }
         char text[64];
         std::snprintf(text, sizeof(text), "%.*f%s", digits, value, unit.c_str());
         return text;
@@ -298,6 +400,8 @@ namespace curvy {
     std::string ScrubTemplate::id() const {
         switch (channel) {
             case ScrubEntry::Channel::Value:
+            case ScrubEntry::Channel::Kerning:
+            case ScrubEntry::Channel::Font:
                 return param;
             case ScrubEntry::Channel::Hue:
                 return param + "_hue";
@@ -404,14 +508,26 @@ namespace curvy {
         if (part == ShapePart::None) {
             return entries;
         }
-        const ScrubParts asked = part == ShapePart::Fill ? ScrubParts::Fill : ScrubParts::Outline;
-        for (const NodeRef& ref : shapeChainOf(document, node)) {
+        const std::vector<NodeRef> chain = shapeChainOf(document, node);
+        const auto visible = [&](const char* type) {
+            return std::any_of(chain.begin(), chain.end(), [&](const NodeRef& ref) {
+                const jitnodes::Node& look = document.node(ref);
+                return look.typeName() == type && look.getFloat("visible") != 0.0f;
+            });
+        };
+        const bool strokeOnly = part == ShapePart::Glyph && !visible(fillNodeType) && visible(strokeNodeType);
+        for (const NodeRef& ref : chain) {
             const jitnodes::Node& chained = document.node(ref);
-            const ScrubParts byNode = isLook(chained, ShapePart::Fill) ? ScrubParts::Fill : isLook(chained, ShapePart::Outline) ? ScrubParts::Outline : ScrubParts::Both;
             for (ScrubEntry& entry : scrubEntriesOf(document, ref)) {
-                const ScrubParts shows = entry.part == ScrubParts::Default ? byNode : entry.part;
-                if (shows != ScrubParts::Both && shows != asked) {
+                ScrubParts shows = entry.part == ScrubParts::Default ? defaultScrubParts(chained.typeName()) : entry.part;
+                if (strokeOnly && (shows == ScrubParts::Outline || shows == ScrubParts::Fill)) {
+                    shows = shows == ScrubParts::Outline ? ScrubParts::Fill : ScrubParts::Outline;
+                }
+                if (!scrubShowsOn(shows, part)) {
                     continue;
+                }
+                if (chained.typeName() == textNodeType && entry.param == "leading" && textLayoutOf(chained).lines.size() < 2) {
+                    entry.refusal = "Leading needs two lines";
                 }
                 entries.erase(std::remove_if(entries.begin(), entries.end(), [&entry](const ScrubEntry& e) { return e.key == entry.key; }), entries.end());
                 entries.push_back(std::move(entry));
@@ -451,7 +567,7 @@ namespace curvy {
             }
             ++it;
         }
-        if (mode == TransformMode::Local || part == ShapePart::None) {
+        if (mode == TransformMode::Local || part == ShapePart::None || part == ShapePart::Gap) {
             return entries;
         }
         const NodeRef object = transformObjectOf(document, node, TransformMode::Object);
@@ -513,12 +629,34 @@ namespace curvy {
                 return double(scrubColor(document, entry).toHSV().s) * 100.0;
             case ScrubEntry::Channel::Brightness:
                 return double(scrubColor(document, entry).toHSV().v) * 100.0;
+            case ScrubEntry::Channel::Kerning:
+                return entry.character ? kerningAt(kerningFromText(document.node(entry.node).getString(entry.param)), *entry.character) : 0.0;
+            case ScrubEntry::Channel::Font: {
+                const std::string name = lowerCase(document.node(entry.node).getString(entry.param));
+                const auto at = std::find_if(entry.choices.begin(), entry.choices.end(), [&name](const std::string& each) { return lowerCase(each) == name; });
+                return at == entry.choices.end() ? 0.0 : double(at - entry.choices.begin());
+            }
         }
         return 0.0;
     }
 
     void writeScrubValue(GraphDocument& document, const ScrubEntry& entry, double value, const newui::HSVColor& start) {
         if (!document.hasNode(entry.node)) {
+            return;
+        }
+        if (entry.channel == ScrubEntry::Channel::Kerning || entry.channel == ScrubEntry::Channel::Font) {
+            jitnodes::Node& text = document.node(entry.node);
+            std::string words = entry.format(value);
+            if (entry.channel == ScrubEntry::Channel::Kerning) {
+                words = text.getString(entry.param);
+                if (entry.character) {
+                    words = kerningToText(kerningWith(kerningFromText(words), *entry.character, value));
+                }
+            }
+            if (words != text.getString(entry.param) && (!words.empty() || entry.channel == ScrubEntry::Channel::Kerning)) {
+                text.setString(entry.param, words);
+                document.networkOf(entry.node.scope).markDirty(entry.node.id);
+            }
             return;
         }
         if (!entry.isColor()) {

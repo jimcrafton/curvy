@@ -84,6 +84,27 @@ namespace curvy {
                     .def_property("italic", flag("italic"), setFlag("italic"), "The family's italic face, where it has one.")
                     .def_property("tracking", number("tracking"), setNumber("tracking"), "Extra space between letters, in 1/1000 of the size (0).")
                     .def_property("leading", number("leading"), setNumber("leading"), "From one baseline to the next, times the size (1.2).")
+                    .def_property("baseline", number("baseline"), setNumber("baseline"), "How far the letters are raised above their lines, in points (0).")
+                    .def_property("kerning",
+                                  [](const ScriptText& text) {
+                                      py::dict pairs;
+                                      for (const auto& [character, amount] : text.document().textKerning(text.ref())) {
+                                          pairs[py::int_(character)] = amount;
+                                      }
+                                      return pairs;
+                                  },
+                                  [](const ScriptText& text, const std::map<std::size_t, double>& pairs) {
+                                      KerningOverrides kerning;
+                                      for (const auto& [character, amount] : pairs) {
+                                          if (!(amount >= kLowestKerning && amount <= kHighestKerning)) {
+                                              throw py::value_error("kerning is from -500 to 1000, in 1/1000 of the size");
+                                          }
+                                          kerning = kerningWith(kerning, character, amount);
+                                      }
+                                      text.document().setTextKerning(text.ref(), kerning);
+                                  },
+                                  "The pairs kerned by hand: {character: amount}, the amount in 1/1000 of the size added in the gap before that character of the "
+                                  "text (0 is the first). {} for none; 0 takes a pair out.")
                     .def_property("align",
                                   [](const ScriptText& text) {
                                       return std::string(kAlignNames[std::size_t(std::clamp(std::lround(text.textNode().getFloat("align")), 0L, 3L))]);

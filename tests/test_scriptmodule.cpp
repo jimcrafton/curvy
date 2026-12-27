@@ -3592,6 +3592,34 @@ TEST(ScriptModule, texts) {
                              "the object no longer exists\n");
 }
 
+TEST(ScriptModule, textKerningAndScrubs) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer();
+    auto result = runOn(document, "t = doc.layers[0].add_text('AVA', 10, 100, size=40)\n"
+                                  "print(t.kerning, t.baseline)\n"
+                                  "t.kerning = {2: 25, 1: -40}\nt.baseline = 3\nprint(t.kerning, t.baseline)\n"
+                                  "t.kerning = {1: 0}\nprint(t.kerning)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "{} 0.0\n{1: -40.0, 2: 25.0} 3.0\n{}\n");
+    curvy::ScrubSet scrubs(jitnodes::NodeRegistry::instance());
+    ASSERT_TRUE(scrubs.load((curvy::executableDirectory() / "Resources" / "scrubs.json5").u8string()));
+    document.setScrubTypes(scrubs.shared());
+    const std::size_t steps = document.undoStack().depth();
+    result = runOn(document, "t = doc.layers[0].items[0]\n"
+                             "print([s['key'] for s in doc.scrubs(t, 'gap')], [s['key'] for s in doc.scrubs(t, 'glyph')])\n"
+                             "doc.scrub(t, 'gap', 'K', 60, character=2)\nprint(t.kerning)\n"
+                             "print([s['value'] for s in doc.scrubs(t, 'gap', character=2) if s['key'] == 'K'])\n"
+                             "for bad in (lambda: doc.scrub(t, 'gap', 'K', 60), lambda: doc.scrub(t, 'glyph', 'L', 2), lambda: setattr(t, 'kerning', {1: 5000})):\n"
+                             "    try:\n        bad()\n    except ValueError as e:\n        print(e)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['K', 'Y', 'B'] ['Y', 'K', 'L', 'F', 'O', 'H', 'B']\n{2: 60.0}\n[60.0]\n"
+                             "kerning a pair needs `character`, the one after the gap\nLeading needs two lines\n"
+                             "kerning is from -500 to 1000, in 1/1000 of the size\n");
+    EXPECT_EQ(document.undoStack().depth(), steps + 1);
+}
+
 TEST(ScriptModule, areaTexts) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

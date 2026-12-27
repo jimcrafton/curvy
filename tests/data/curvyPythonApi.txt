@@ -774,9 +774,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.scrub: instancemethod
     | scrub(*args, **kwargs) -> object
     | 
-    | scrub(self: curvy.Document, node: object, part: str, key: str, value: typing.SupportsFloat | typing.SupportsIndex, mode: str = 'local') -> None
+    | scrub(self: curvy.Document, node: object, part: str, key: str, value: typing.SupportsFloat | typing.SupportsIndex, mode: str = 'local', character: typing.SupportsInt | typing.SupportsIndex | None = None) -> None
     | 
-    | Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill' sets, in shown units (percent, degrees, points), kept in its range; `mode` as in scrubs. One undo step.
+    | Sets what a held-key scrub of `key` on the shape's 'outline' or 'fill', or a text's 'glyph' or 'gap', sets, in shown units (percent, degrees, points), kept in its range; `mode` and `character` as in scrubs. One undo step.
   curvy.Document.scrub_keys: instancemethod
     | scrub_keys(*args, **kwargs) -> object
     | 
@@ -786,9 +786,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.scrubs: instancemethod
     | scrubs(*args, **kwargs) -> object
     | 
-    | scrubs(self: curvy.Document, node: object, part: str, mode: str = 'local') -> list
+    | scrubs(self: curvy.Document, node: object, part: str, mode: str = 'local', character: typing.SupportsInt | typing.SupportsIndex | None = None) -> list
     | 
-    | What the Select tool's scrub chip offers on the shape's 'outline' or 'fill': a list of dicts (key, label, value and text in shown units, minimum, maximum, expression, transform), from the parameters tagged scrub:<key>. `mode` is the Select tool's ('object' or 'local', as doc.selection.transform_mode): in 'object' the move, rotate and scale keys write the object transform; `transform` says which an entry writes ('object', 'local', or None for any other parameter).
+    | What the Select tool's scrub chip offers on the shape's 'outline' or 'fill', or on a text's 'glyph' (a letter) or 'gap' (between two; `character` is the one after it, as in Text.kerning, and says which pair the kerning is of): a list of dicts (key, label, value and text in shown units, minimum, maximum, expression, transform), from the parameters tagged scrub:<key>. `mode` is the Select tool's ('object' or 'local', as doc.selection.transform_mode): in 'object' the move, rotate and scale keys write the object transform; `transform` says which an entry writes ('object', 'local', or None for any other parameter).
   curvy.Document.select_where: instancemethod
     | select_where(*args, **kwargs) -> object
     | 
@@ -1557,6 +1557,8 @@ class curvy.Text(curvy.Object)
     | 'left', 'centre' or 'right' of its x, or in its box; 'justify' spreads the wrapped lines to the box's width (left without a box).
   curvy.Text.auto_kern: property(get/set)
     | Whether the font's own pair kerning is used (True).
+  curvy.Text.baseline: property(get/set)
+    | How far the letters are raised above their lines, in points (0).
   curvy.Text.bold: property(get/set)
     | The family's bold face, where it has one.
   curvy.Text.box: property(get/set)
@@ -1565,6 +1567,8 @@ class curvy.Text(curvy.Object)
     | The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).
   curvy.Text.italic: property(get/set)
     | The family's italic face, where it has one.
+  curvy.Text.kerning: property(get/set)
+    | The pairs kerned by hand: {character: amount}, the amount in 1/1000 of the size added in the gap before that character of the text (0 is the first). {} for none; 0 takes a pair out.
   curvy.Text.leading: property(get/set)
     | From one baseline to the next, times the size (1.2).
   curvy.Text.overflows: property(get)
@@ -2049,7 +2053,7 @@ class curvy.scrubs.Entry(pybind11_builtins.pybind11_object)
   curvy.scrubs.Entry.param: property(get)
     | The parameter, or the colour group.
   curvy.scrubs.Entry.part: property(get)
-    | 'outline', 'fill' or 'both'; '' leaves it to the node (a stroke the outline, a fill the fill).
+    | 'outline', 'fill', 'both', or on a text 'gap', 'glyph' or 'text' (both of those); '' leaves it to the node (a stroke the outline, a fill the fill, a text its gaps and letters).
   curvy.scrubs.Entry.rate: property(get)
     | Stored value per pixel of travel.
   curvy.scrubs.Entry.scale: property(get)

@@ -4,7 +4,7 @@
   version: 1,
   contexts: {
     timeline: "ring.timeline", node: "ring.node", graphEmpty: "ring.nodes", noDocument: "ring.new", tracing: "ring.trace",
-    overShape: "ring.object", artboard: "ring.artboard", page: "ring.create", workspace: "ring.document",
+    overText: "ring.text", overShape: "ring.object", artboard: "ring.artboard", page: "ring.create", workspace: "ring.document",
   },
   rings: [
     {
@@ -131,6 +131,19 @@
       ],
     },
     {
+      id: "ring.text", title: "Text", caption: "Object...", hub: "ring.object",
+      slots: [
+        { label: "Edit", key: "T", command: "text.edit" },
+        { label: "Font", key: "F", command: "text.font" },
+        { label: "Style", key: "B", command: "text.style" },
+        { label: "Align", key: "A", command: "text.align" },
+        { label: "To path", key: "P", command: "text.toPath" },
+        { label: "Outlines", key: "O", command: "text.toOutlines" },
+        { label: "Fill", key: "C", command: "text.fill" },
+        { label: "Clear kern", key: "K", command: "text.clearKerning" },
+      ],
+    },
+    {
       id: "ring.rulers", title: "Rulers", caption: "Back", hub: "ring.view",
       slots: [
         { label: "Rulers", key: "R", command: "view.toggleRulers" },
@@ -138,6 +151,8 @@
         { label: "Lock guides", key: "L", command: "view.lockGuides" },
         { label: "Clear guides", key: "C", command: "view.clearGuides" },
         { label: "Reset origin", key: "O", command: "view.resetRulerOrigin" },
+        { label: "Kerning", key: "K", command: "view.kerning" },
+        { label: "Type guides", key: "T", command: "view.typographyGuides" },
       ],
     },
     {

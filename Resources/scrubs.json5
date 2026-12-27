@@ -32,6 +32,14 @@
     line: [
       { key: "C", param: "count", name: "Points", range: [2, 1000], rate: 0.05, digits: 0, part: "both" },
     ],
+    curvyText: [
+      { key: "K", param: "kerning", name: "Kerning", range: [-300, 800], rate: 3, digits: 0, snaps: [-100, -50, 0, 50, 100, 200, 400], part: "gap" },
+      { key: "Y", param: "size", name: "Size", range: [1, 1000], rate: 0.4, unit: " pt", digits: 1, snaps: [8, 10, 12, 14, 16, 18, 24, 32, 36, 48, 64, 72, 96, 128], part: "text" },
+      { key: "B", param: "baseline", name: "Baseline shift", range: [-1000, 1000], rate: 0.2, unit: " pt", digits: 1, snaps: [-24, -12, -6, 0, 6, 12, 24], part: "gap" },
+      { key: "K", param: "tracking", name: "Tracking", range: [-100, 800], rate: 3, digits: 0, snaps: [-50, 0, 50, 100, 200, 400], part: "glyph" },
+      { key: "L", param: "leading", name: "Leading", range: [0.8, 3], rate: 0.01, unit: "×", digits: 2, snaps: [1, 1.2, 1.5, 2], part: "glyph" },
+      { key: "F", param: "font", name: "Font", rate: 0.055, part: "glyph" },
+    ],
     curvyArtboard: [
       { key: "W", param: "width", name: "Width", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },
       { key: "H", param: "height", name: "Height", low: 1, rate: 1, unit: " pt", digits: 0, snaps: [595, 612, 792, 842, 1080, 1920] },

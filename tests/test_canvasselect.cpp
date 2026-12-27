@@ -1294,7 +1294,7 @@ TEST_F(RingChoiceTest, theDocumentRingEntersTheTraceModeAndTheRulersRingNoLonger
     EXPECT_EQ(window().tools().current()->id(), "traceLine");
 
     window().runCommand("ring.rulers");
-    EXPECT_EQ(window().menu().ring().slots.size(), 5u);
+    EXPECT_EQ(window().menu().ring().slots.size(), 7u);
 }
 
 TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {

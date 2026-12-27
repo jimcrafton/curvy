@@ -19,6 +19,7 @@ namespace curvy {
         style.size = std::max(0.0, double(node.getFloat("size")));
         style.tracking = double(node.getFloat("tracking"));
         style.leading = double(node.getFloat("leading"));
+        style.baseline = double(node.getFloat("baseline"));
         const double align = std::clamp(std::round(double(node.getFloat("align"))), 0.0, 3.0);
         style.justify = align == 3.0;
         style.align = style.justify ? 0.0 : align * 0.5;
@@ -53,6 +54,8 @@ namespace curvy {
         tagParam("tracking", "unit:1");
         declareFloat("leading", float(defaults.leading));
         tagParam("leading", "unit:0.01");
+        declareFloat("baseline", 0.0f);
+        tagParam("baseline", "quantity:length");
         declareFloat("align", 0.0f);
         tagParam("align", "choices:Left,Centre,Right,Justify");
         declareFloat("autoKern", 1.0f);

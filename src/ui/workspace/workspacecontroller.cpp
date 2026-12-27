@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/artboardscontroller.h"
 #include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/workspace/effectscontroller.h"
+#include "curvy/ui/workspace/textcontroller.h"
 #include "curvy/ui/workspace/motionblurcontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
@@ -181,6 +182,7 @@ namespace curvy {
         artboards_ = nullptr;
         cameras_ = nullptr;
         effects_ = nullptr;
+        texts_ = nullptr;
         motionBlur_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
@@ -308,6 +310,11 @@ namespace curvy {
         cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
         effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
         motionBlur_ = frame_.rootView().createOwned<MotionBlurController>(*context_, *commands_);
+        texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
+        listen(texts_->onFontRequested, [this]() {
+            showDockPanel(nodePanel_);
+            nodePanel_->textSection().focusFont();
+        });
     }
 
     void WorkspaceController::focusSurface() {
@@ -1101,6 +1108,7 @@ namespace curvy {
         artboards_->registerCommands();
         cameras_->registerCommands();
         effects_->registerCommands();
+        texts_->registerCommands();
         motionBlur_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);

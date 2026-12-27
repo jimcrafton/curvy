@@ -4,6 +4,7 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/textnode.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/workspace/theme.h"
@@ -28,7 +29,8 @@ namespace curvy {
 
         const char* const textFields[] = {"typeFilter", "entryKey", "entryName", "entryLow", "entryHigh", "entryRate",
                                           "entryScale", "entryUnit", "entryDigits", "entrySnaps"};
-        const ScrubParts partChoices[] = {ScrubParts::Default, ScrubParts::Outline, ScrubParts::Fill, ScrubParts::Both};
+        const ScrubParts partChoices[] = {ScrubParts::Default, ScrubParts::Outline, ScrubParts::Fill, ScrubParts::Both,
+                                          ScrubParts::Gap,     ScrubParts::Glyph,   ScrubParts::Text};
 
         std::string number(double value) {
             char buffer[32];
@@ -76,22 +78,21 @@ namespace curvy {
 
         // Where an entry of `type` shows: its own part, else as the chain gives it.
         ScrubParts shownOn(const std::string& type, const ScrubTemplate& t) {
-            if (t.part != ScrubParts::Default) {
-                return t.part;
-            }
-            return type == strokeNodeType ? ScrubParts::Outline : type == fillNodeType ? ScrubParts::Fill : ScrubParts::Both;
+            return t.part != ScrubParts::Default ? t.part : defaultScrubParts(type);
         }
 
         const char* partText(ScrubParts part) {
             switch (part) {
-            case ScrubParts::Outline:
-                return "outline";
-            case ScrubParts::Fill:
-                return "fill";
-            case ScrubParts::Both:
-                return "both";
-            default:
+            case ScrubParts::Default:
                 return "the node's own";
+            case ScrubParts::Gap:
+                return "gap (of a text)";
+            case ScrubParts::Glyph:
+                return "glyph (of a text)";
+            case ScrubParts::Text:
+                return "text (gap and glyph)";
+            default:
+                return scrubPartsName(part);
             }
         }
     }
@@ -99,6 +100,15 @@ namespace curvy {
     NodeRef buildScrubSample(SketchDocument& document, const std::string& type) {
         document.newBlank("Scrub sample", 240.0f, 160.0f);
         const NodeRef layer = document.addLayer();
+        if (type == textNodeType) {
+            SketchDocument::PathLook look;
+            look.hasFill = true;
+            look.fill = Color(0.36f, 0.55f, 0.86f, 1.0f);
+            look.hasStroke = false;
+            const NodeRef text = document.addText(layer, "Curvy", 120.0f, 104.0f, std::string(), 72.0f, look);
+            document.setGraphParam(document.textNodeOf(text), "align", 1.0f);
+            return document.textNodeOf(text);
+        }
         const NodeRef fill = document.addCircle(layer, 120.0f, 80.0f, 48.0f, Color(0.36f, 0.55f, 0.86f, 1.0f));
         document.setShapesColor({fill}, SketchDocument::LookKind::Stroke, Color(0.94f, 0.94f, 0.94f, 1.0f));
         const NodeRef stroke = findInShape(document, SelectionModel::Role::Stroke, fill);
@@ -535,7 +545,8 @@ namespace curvy {
             scrub_->cancel();
             sampleType_ = type;
             const NodeRef fill = buildScrubSample(*sample_, type);
-            setLabel("previewCrumb", fill.valid() ? "circle" + (type == fillNodeType || type == strokeNodeType ? std::string() : " > " + type) +
+            setLabel("previewCrumb", type == textNodeType ? type + " > fill: hover a letter or the gap between two"
+                                     : fill.valid()       ? "circle" + (type == fillNodeType || type == strokeNodeType ? std::string() : " > " + type) +
                                                         " > stroke > fill: hover the outline or the fill"
                                                   : type + " has no place in a shape: no sample");
             canvas_->zoomToFit(4.0f);
@@ -796,7 +807,10 @@ namespace curvy {
                 head += (head.empty() ? "" : " > ") + type;
             }
             rows->addItem(head);
-            for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
+            const std::vector<std::pair<ShapePart, const char*>> parts =
+                chain.front() == textNodeType ? std::vector<std::pair<ShapePart, const char*>>{{ShapePart::Gap, "gap"}, {ShapePart::Glyph, "glyph"}}
+                                              : std::vector<std::pair<ShapePart, const char*>>{{ShapePart::Outline, "outline"}, {ShapePart::Fill, "fill"}};
+            for (const auto& [part, partLabel] : parts) {
                 std::string keys;
                 std::string seen;
                 std::string twice;
@@ -806,8 +820,7 @@ namespace curvy {
                         continue;
                     }
                     for (const ScrubTemplate& t : *entries) {
-                        const ScrubParts shows = shownOn(*type, t);
-                        if (t.key == 0 || (shows != ScrubParts::Both && shows != part)) {
+                        if (t.key == 0 || !scrubShowsOn(shownOn(*type, t), part)) {
                             continue;
                         }
                         if (seen.find(t.key) != std::string::npos) {
@@ -820,7 +833,7 @@ namespace curvy {
                 for (const char key : seen) {
                     keys += std::string(" ") + key + (twice.find(key) != std::string::npos ? "!" : "");
                 }
-                rows->addItem(std::string("     ") + partText(part) + ":" + (keys.empty() ? std::string(" nothing") : keys));
+                rows->addItem(std::string("     ") + partLabel + ":" + (keys.empty() ? std::string(" nothing") : keys));
             }
         }
         coverageList_->setModel(rows);

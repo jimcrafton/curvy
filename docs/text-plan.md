@@ -168,6 +168,26 @@ system:
   (cycles the swatches), Clear kern. Over empty canvas the creation ring gets a Text slot.
 - docs/ui-design.md, ring-menus.md and the scrubs table (`tools/scrubsDoc.py`) updated.
 
+**As built (2026-12-26).**
+
+- **Gaps and letters**: `TextCarets::gaps()` and `letters()` come from the layout the text is drawn with, overrides included; a gap is found within a few
+  pixels of its middle, and a narrow letter keeps its own middle. White space a line wrapped at has no gap. A right-to-left pair belongs to the
+  letter on its right.
+- **Scrubs**: `ShapePart` and `ScrubParts` have Gap and Glyph, and `text` for both. K may be kerning on a gap and tracking on a letter; two entries of
+  one letter may not share a key. A letter has its fill's entries, or its stroke's when it has no fill; on a visible stroke the outline's keys show. Another shape lying over the
+  text is scrubbed instead. The chip stays while the pointer goes from letter to letter.
+- **Baseline shift** is a parameter of the Text node (`baseline`, keyable): it raises the whole text, not one letter.
+- **F**: held and moved it steps through the installed families, with a card of five names; a tap shorter than 0.4 s runs the key's own command (the Focus
+  tool). L on a one-line text says "Leading needs two lines".
+- **Kerning while typing** belongs to the session's own undo, in order with the letters. With a selection the keys kern every gap inside it.
+- **`view.kerning`, `view.typographyGuides`**: Rulers ring K and T, saved with the settings; they show for the selected texts (guides also for the one being typed).
+- **Node box**: `TextSection` (`ui/panels/textsection.h`) in the Node panel, shown when any node of a text is selected. The font button is a list of the
+  installed families; Replace puts the keyboard in it. It lists up to six pairs and their number. It follows edits made on the canvas.
+- **Text ring** (`ring.text`, context `overText`): also between the letters, where no shape is hit. Its hub opens the Object ring, which has Duplicate, Delete and
+  Arrange. `TextController` has its commands; they work on every selected text as one step.
+- **Python**: `Text.kerning`, `Text.baseline`, `doc.scrubs` / `doc.scrub` with 'gap' and 'glyph'.
+- **Left for later steps**: E weight and N width, their toast included, and the font card (TX-14); To path (TX-15); Outlines (TX-16). The last two are dimmed.
+
 ### TX-14 Fonts
 
 - **Font card** (Ctrl+T, the ring's Font, the HUD's font button): search, filters (Document, Recent, Favourites, Serif, Sans, Mono,

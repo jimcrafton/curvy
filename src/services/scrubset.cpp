@@ -4,6 +4,7 @@
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/cameranode.h"
 #include "curvy/document/swatchpalettes.h"
+#include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/network.h>
 #include <json5/json5.hpp>
@@ -59,21 +60,7 @@ namespace curvy {
                     return "saturation";
                 case ScrubEntry::Channel::Brightness:
                     return "brightness";
-                case ScrubEntry::Channel::Value:
-                    break;
-            }
-            return "";
-        }
-
-        const char* partName(ScrubParts part) {
-            switch (part) {
-                case ScrubParts::Outline:
-                    return "outline";
-                case ScrubParts::Fill:
-                    return "fill";
-                case ScrubParts::Both:
-                    return "both";
-                case ScrubParts::Default:
+                default:
                     break;
             }
             return "";
@@ -194,15 +181,11 @@ namespace curvy {
             }
             if (has("part")) {
                 const std::string part = text(f["part"]);
-                if (part == "outline") {
-                    t.part = ScrubParts::Outline;
-                } else if (part == "fill") {
-                    t.part = ScrubParts::Fill;
-                } else if (part == "both") {
-                    t.part = ScrubParts::Both;
-                } else {
-                    return bad("the part \"" + part + "\" is not outline, fill or both");
+                const std::optional<ScrubParts> named = scrubPartsNamed(part);
+                if (!named) {
+                    return bad("the part \"" + part + "\" is not outline, fill, both, gap, glyph or text");
                 }
+                t.part = *named;
             }
             return true;
         }
@@ -278,17 +261,26 @@ namespace curvy {
         }
 
         // The keys the entries of a node of `type` put on `part`.
-        std::string keysOn(const std::string& type, const std::vector<ScrubTemplate>& entries, ScrubParts part) {
-            const ChainRole role = chainRoleOf(type);
-            const ScrubParts byType = role == ChainRole::Stroke ? ScrubParts::Outline : role == ChainRole::Fill ? ScrubParts::Fill : ScrubParts::Both;
+        std::string keysOn(const std::string& type, const std::vector<ScrubTemplate>& entries, ShapePart part) {
             std::string keys;
             for (const ScrubTemplate& t : entries) {
-                const ScrubParts shows = t.part == ScrubParts::Default ? byType : t.part;
-                if (t.key != 0 && (shows == ScrubParts::Both || shows == part)) {
+                if (t.key != 0 && scrubShowsOn(t.part == ScrubParts::Default ? defaultScrubParts(type) : t.part, part)) {
                     keys += t.key;
                 }
             }
             return keys;
+        }
+
+        struct NamedPart {
+            ShapePart part;
+            const char* name;
+        };
+        // The parts a chain with nodes of both types has: a text's letters and gaps, or any other shape's outline and fill.
+        std::vector<NamedPart> partsOf(const std::string& a, const std::string& b) {
+            if (a == textNodeType || b == textNodeType) {
+                return {{ShapePart::Gap, "gap"}, {ShapePart::Glyph, "glyph"}};
+            }
+            return {{ShapePart::Outline, "outline"}, {ShapePart::Fill, "fill"}};
         }
 
         bool sameTemplate(const ScrubTemplate& a, const ScrubTemplate& b) {
@@ -399,7 +391,7 @@ namespace curvy {
                 fields.push_back("snaps: [" + snaps + "]");
             }
             if (wants("part", t.part != ScrubParts::Default)) {
-                fields.push_back(std::string("part: ") + quoted(partName(t.part)));
+                fields.push_back(std::string("part: ") + quoted(scrubPartsName(t.part)));
             }
             std::string out = "{ ";
             for (std::size_t i = 0; i < fields.size(); ++i) {
@@ -859,6 +851,9 @@ namespace curvy {
                 ids.push_back(name);
             }
         }
+        for (const std::string& name : scrubStringParams(*node)) {
+            ids.push_back(name);
+        }
         for (const std::string& group : groups) {
             for (const char* channel : {"hue", "saturation", "brightness"}) {
                 ids.push_back(group + "_" + channel);
@@ -1050,7 +1045,10 @@ namespace curvy {
             entries.clear();
             return;
         }
-        const std::vector<std::string> floats = node->floatNames();
+        std::vector<std::string> values = node->floatNames();
+        const std::vector<std::string> strings = scrubStringParams(*node);
+        values.insert(values.end(), strings.begin(), strings.end());
+        const auto partsShown = [&type](const ScrubTemplate& t) { return t.part == ScrubParts::Default ? defaultScrubParts(type) : t.part; };
         std::vector<ScrubTemplate> kept;
         for (ScrubTemplate t : entries) {
             const std::string id = t.id();
@@ -1060,7 +1058,7 @@ namespace curvy {
                 continue;
             }
             if (t.channel == ScrubEntry::Channel::Value) {
-                if (std::find(floats.begin(), floats.end(), t.param) == floats.end()) {
+                if (std::find(values.begin(), values.end(), t.param) == values.end()) {
                     drop("the type has no parameter " + t.param);
                     continue;
                 }
@@ -1091,7 +1089,10 @@ namespace curvy {
                 t.snaps = inside;
             }
             if (t.key != 0) {
-                const auto twin = std::find_if(kept.begin(), kept.end(), [&t](const ScrubTemplate& k) { return k.key == t.key; });
+                // One key may be a gap's and a letter's.
+                const auto twin = std::find_if(kept.begin(), kept.end(), [&](const ScrubTemplate& k) {
+                    return k.key == t.key && (type != textNodeType || scrubPartsMeet(partsShown(k), partsShown(t)));
+                });
                 if (twin != kept.end()) {
                     drop(std::string("the key ") + t.key + " is " + twin->id() + "'s already; this entry is left out");
                     continue;
@@ -1119,7 +1120,7 @@ namespace curvy {
             if (!shareChain(other, type)) {
                 continue;
             }
-            for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
+            for (const auto& [part, name] : partsOf(type, other)) {
                 if (keysOn(type, mine, part).find(key) != std::string::npos && keysOn(other, entries, part).find(key) != std::string::npos) {
                     users.push_back(other);
                     break;
@@ -1135,12 +1136,12 @@ namespace curvy {
                 if (!shareChain(a->first, b->first)) {
                     continue;
                 }
-                for (const ScrubParts part : {ScrubParts::Outline, ScrubParts::Fill}) {
+                for (const auto& [part, name] : partsOf(a->first, b->first)) {
                     const std::string first = keysOn(a->first, a->second, part);
                     const std::string second = keysOn(b->first, b->second, part);
                     for (const char key : first) {
                         if (second.find(key) != std::string::npos) {
-                            problems.push_back({b->first, std::string("gives ") + key + " to the " + partName(part) + " as " + a->first +
+                            problems.push_back({b->first, std::string("gives ") + key + " to the " + name + " as " + a->first +
                                                               " does: in one chain the one later hides the other", true});
                         }
                     }

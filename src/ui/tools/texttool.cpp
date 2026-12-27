@@ -256,6 +256,9 @@ namespace curvy {
 
     void TextTool::paintOverlay(BLContext& ctx) const {
         if (editor_.active()) {
+            if (context_.settings.showTypeGuides) {
+                paintTypeGuides(ctx, context_, editor_.text());
+            }
             editor_.paint(ctx);
             paintTextOverflow(ctx, context_, editor_.text());
         } else {

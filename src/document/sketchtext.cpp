@@ -3,6 +3,7 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/textnode.h"
 
+#include <algorithm>
 #include <cmath>
 #include <functional>
 #include <set>
@@ -149,6 +150,74 @@ namespace curvy {
         setGraphFloatLive(inner, "y", y + float(box.y0));
         setGraphFloatLive(inner, "width", float(box.x1 - box.x0));
         setGraphFloatLive(inner, "height", float(box.y1 - box.y0));
+    }
+
+    KerningOverrides SketchDocument::textKerning(const NodeRef& object) const {
+        const NodeRef inner = textNodeOf(object);
+        return inner.valid() ? kerningFromText(node(inner).getString("kerning")) : KerningOverrides();
+    }
+
+    void SketchDocument::setTextKerning(const NodeRef& object, const KerningOverrides& kerning) {
+        const NodeRef inner = textNodeOf(object);
+        if (inner.valid()) {
+            requireUnlocked();
+            setGraphString(inner, "kerning", kerningToText(kerning));
+        }
+    }
+
+    void SketchDocument::setTextKerningLive(const NodeRef& object, const KerningOverrides& kerning) {
+        const NodeRef inner = textNodeOf(object);
+        if (inner.valid()) {
+            setGraphStringLive(inner, "kerning", kerningToText(kerning));
+        }
+    }
+
+    std::vector<NodeRef> SketchDocument::textsAmong(const std::vector<NodeRef>& nodes) {
+        std::vector<NodeRef> found;
+        for (const NodeRef& each : nodes) {
+            const NodeRef object = isText(each) ? each : each.valid() ? itemOf(each) : kNoNode;
+            if (object.valid() && isText(object) && std::find(found.begin(), found.end(), object) == found.end()) {
+                found.push_back(object);
+            }
+        }
+        return found;
+    }
+
+    void SketchDocument::setTextFloats(const std::vector<NodeRef>& objects, const std::map<std::string, float>& values, const std::string& description) {
+        requireUnlocked();
+        for (const NodeRef& object : objects) {
+            for (const auto& [name, value] : values) {
+                const std::string why = refuseGraphFloat(textNodeOf(object), name, value);
+                if (!why.empty()) {
+                    refuseLayerWrite(why);
+                }
+            }
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& object : objects) {
+            for (const auto& [name, value] : values) {
+                writeGraphFloat(textNodeOf(object), name, value);
+            }
+        }
+        commitGraphEdit(before, description);
+    }
+
+    void SketchDocument::setTextFont(const std::vector<NodeRef>& objects, const std::string& font) {
+        requireUnlocked();
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& object : objects) {
+            setGraphStringLive(textNodeOf(object), "font", font);
+        }
+        commitGraphEdit(before, "Set Font");
+    }
+
+    void SketchDocument::clearTextKerning(const std::vector<NodeRef>& objects) {
+        requireUnlocked();
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& object : objects) {
+            setTextKerningLive(object, {});
+        }
+        commitGraphEdit(before, "Clear Kerning");
     }
 
     std::string SketchDocument::missingFontOf(const NodeRef& object) const {

@@ -6,11 +6,13 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cctype>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <map>
 #include <mutex>
+#include <set>
 #include <unordered_map>
 
 namespace curvy {
@@ -290,6 +292,22 @@ namespace curvy {
         return text;
     }
 
+    double kerningAt(const KerningOverrides& overrides, std::size_t character) {
+        const auto found = std::find_if(overrides.begin(), overrides.end(), [character](const auto& each) { return each.first == character; });
+        return found == overrides.end() ? 0.0 : found->second;
+    }
+
+    KerningOverrides kerningWith(KerningOverrides overrides, std::size_t character, double amount) {
+        amount = std::round(amount);
+        overrides.erase(std::remove_if(overrides.begin(), overrides.end(), [character](const auto& each) { return each.first == character; }),
+                        overrides.end());
+        if (amount != 0.0) {
+            const auto after = std::find_if(overrides.begin(), overrides.end(), [character](const auto& each) { return each.first > character; });
+            overrides.insert(after, {character, amount});
+        }
+        return overrides;
+    }
+
     KerningOverrides kerningAfterEdit(const KerningOverrides& overrides, std::size_t at, std::size_t removed, std::size_t inserted) {
         if (removed == 0 && inserted == 0) {
             return overrides;
@@ -318,6 +336,9 @@ namespace curvy {
         const BLFontMetrics metrics = face.font.metrics();
         layout.ascent = double(metrics.ascent) * scale;
         layout.descent = double(metrics.descent) * scale;
+        layout.xHeight = double(metrics.x_height) * scale;
+        layout.capHeight = double(metrics.cap_height) * scale;
+        layout.tracking = tracking;
         const double top = style.area ? layout.ascent : 0.0;
         std::size_t character = 0;   // where the paragraph starts
         std::size_t word = 0;
@@ -357,11 +378,13 @@ namespace curvy {
                 line.first = character + from;
                 line.end = character + to;
                 line.wrapped = row + 1 < rows.size();
-                line.baseline = top + double(layout.lines.size()) * style.leading * style.size;
+                const double unraised = top + double(layout.lines.size()) * style.leading * style.size;
+                line.baseline = unraised - style.baseline;
                 std::size_t filled = to;   // without the white space the line was wrapped at
                 while (style.area && filled > from && hangs(characters[filled - 1])) {
                     --filled;
                 }
+                line.filled = character + filled;
 
                 double kerned = 0.0;
                 std::vector<std::size_t> spaces, gaps;   // clusters that justified text puts more space after
@@ -408,7 +431,7 @@ namespace curvy {
                     x += laid.advance;
                     layout.glyphs.push_back(laid);
                 }
-                if (!style.area || line.baseline + layout.descent <= style.height + kFits) {
+                if (!style.area || unraised + layout.descent <= style.height + kFits) {
                     layout.shown = layout.lines.size() + 1;
                 }
                 layout.lines.push_back(line);
@@ -433,6 +456,37 @@ namespace curvy {
             return newui::FontManager::listFonts().front().name;
         }();
         return name;
+    }
+
+    const std::vector<std::string>& textfonts::families() {
+        // The list names faces: a family's bold and italic ones are reached by a text's bold and italic, the other weights by name.
+        static const std::vector<std::string> names = [] {
+            std::set<std::string> all;
+            for (const newui::SystemFontInfo& font : newui::FontManager::listFonts()) {
+                all.insert(font.name);
+            }
+            std::vector<std::string> kept;
+            for (const std::string& name : all) {
+                bool styled = false;
+                for (const char* style : {" Regular", " Bold Italic", " Bold Oblique", " Bold", " Italic", " Oblique"}) {
+                    const std::string ending(style);
+                    if (name.size() > ending.size() && name.compare(name.size() - ending.size(), ending.size(), ending) == 0) {
+                        const std::string family = name.substr(0, name.size() - ending.size());
+                        styled = styled || all.count(family) > 0 || newui::FontManager::isAvailable(family);
+                    }
+                }
+                if (!styled) {
+                    kept.push_back(name);
+                }
+            }
+            const auto lower = [](std::string text) {
+                std::transform(text.begin(), text.end(), text.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+                return text;
+            };
+            std::stable_sort(kept.begin(), kept.end(), [&lower](const std::string& a, const std::string& b) { return lower(a) < lower(b); });
+            return kept;
+        }();
+        return names;
     }
 
     BLFontFace textfonts::face(const std::string& name) {

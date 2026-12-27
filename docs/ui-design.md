@@ -107,7 +107,7 @@ Borrowed from ZBrush (hotkey on a slider, hold and sweep, Shift snaps, bracket k
 - **A fixed slider** appears where the key went down and stays put; only its value changes with the pointer's travel along the scrub axis from there.
   Nothing follows the pointer.
 - **Context from the pointer:** the part under it is outlined and picks the keys: outline (W width, O opacity, H hue), solid fill (O, H, L lightness),
-  gradient (A angle, H hue shift, O), between characters (K spacing, Y height, B baseline), on a glyph (Y, H, O). Letters are placeholders and
+  gradient (A angle, H hue shift, O), between characters (K kerning, Y size, B baseline shift), on a glyph (Y size, K tracking, L leading, hold F fonts, and the fill's H, O; TX-13). Letters are placeholders and
   remappable; the same letter keeps its meaning where it can.
 - **One property at a time.** Two keys at once (second driven by vertical travel) was tried and rejected as hard to control.
 - **Hints:** names and keys in full at first, then keycaps with a small icon only as the user learns them, with an Off setting. A hint retires after
@@ -132,6 +132,25 @@ A person's changes (`scrubs.json5` beside the settings, `curvy.scrubs`) and a sh
 | `curvyFill` | H | Hue | `color` hue |  |  |  |  |  |  |
 | `curvyFill` | B | Brightness | `color` brightness |  |  |  |  |  |  |
 | `circle` | R | Radius | `radius` | 0.5 .. | 0.5 | `" pt"` | 1 |  | both |
+| `rect` | R | Corner radius | `radius` | 0 .. | 0.5 | `" pt"` | 1 |  | both |
+| `polygon` | S | Sides | `sides` | 3 .. 64 | 0.05 |  | 0 |  | both |
+| `polygon` | R | Corner radius | `cornerRadius` | 0 .. | 0.5 | `" pt"` | 1 |  | both |
+| `star` | P | Points | `points` | 3 .. 64 | 0.05 |  | 0 |  | both |
+| `star` | I | Inner radius | `inner` | 0 .. | 0.5 | `" pt"` | 1 |  | both |
+| `star` | R | Corner radius | `cornerRadius` | 0 .. | 0.5 | `" pt"` | 1 |  | both |
+| `line` | C | Points | `count` | 2 .. 1000 | 0.05 |  | 0 |  | both |
+| `curvyText` | K | Kerning | `kerning` | -300 .. 800 | 3 |  | 0 | -100, -50, 0, 50, 100, 200, 400 | gap |
+| `curvyText` | Y | Size | `size` | 1 .. 1000 | 0.4 | `" pt"` | 1 | 8, 10, 12, 14, 16, 18, 24, 32, 36, 48, 64, 72, 96, 128 | text |
+| `curvyText` | B | Baseline shift | `baseline` | -1000 .. 1000 | 0.2 | `" pt"` | 1 | -24, -12, -6, 0, 6, 12, 24 | gap |
+| `curvyText` | K | Tracking | `tracking` | -100 .. 800 | 3 |  | 0 | -50, 0, 50, 100, 200, 400 | glyph |
+| `curvyText` | L | Leading | `leading` | 0.8 .. 3 | 0.01 | `"×"` | 2 | 1, 1.2, 1.5, 2 | glyph |
+| `curvyText` | F | Font | `font` |  | 0.055 |  |  |  | glyph |
+| `curvyArtboard` | W | Width | `width` | 1 .. | 1 | `" pt"` | 0 | 595, 612, 792, 842, 1080, 1920 |  |
+| `curvyArtboard` | H | Height | `height` | 1 .. | 1 | `" pt"` | 0 | 595, 612, 792, 842, 1080, 1920 |  |
+| `curvyCamera` | Z | Zoom | `zoom` | 0.01 .. | 0.01 |  | 2 | 0.5, 1, 1.5, 2, 3, 4 |  |
+| `curvyCamera` | R | Rotation | `rotation` |  | 0.5 | `"°"` | 1 | -90, -45, 0, 45, 90 |  |
+| `curvyCamera` | X | Centre X | `x` |  | 1 | `" pt"` | 0 |  |  |
+| `curvyCamera` | Y | Centre Y | `y` |  | 1 | `" pt"` | 0 |  |  |
 
 ### Colour, gradient and stroke editing (mockup `docs/mockups/appearance.html`)
 Each editor opens at the pen from a held key (or from the object ring), works with the pen alone, and commits on release as one undo step. The

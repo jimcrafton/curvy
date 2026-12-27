@@ -8,6 +8,7 @@
 #include "curvy/ui/tools/artboarddrag.h"
 #include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/cameradrag.h"
+#include "curvy/ui/tools/kerningdrag.h"
 #include "curvy/ui/tools/lightdrag.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/tool.h"
@@ -56,14 +57,14 @@ namespace curvy {
     class SelectTool : public Tool {
     public:
         explicit SelectTool(ToolContext context)
-            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_), lightDrag_(context_),
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_), lightDrag_(context_), kerningDrag_(context_),
               snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
 
         void cancel() override;
-        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None || artboardDrag_.pressed() || cameraDrag_.pressed() || lightDrag_.pressed(); }
+        bool busy() const override { return marquee_.active() || scrub_.scrubbing() || drag_ != Drag::None || artboardDrag_.pressed() || cameraDrag_.pressed() || lightDrag_.pressed() || kerningDrag_.pressed(); }
         // There it only selects and drags lights.
         bool worksInCameraView() const override { return true; }
         std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
@@ -167,6 +168,7 @@ namespace curvy {
         ArtboardDrag artboardDrag_;
         CameraDrag cameraDrag_;
         LightDrag lightDrag_;
+        KerningDrag kerningDrag_;
         std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;

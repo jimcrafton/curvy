@@ -2,6 +2,8 @@
 
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/textcaret.h"
+#include "curvy/document/textnode.h"
 #include "curvy/services/settings.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/selecttool.h"
@@ -37,6 +39,12 @@ namespace curvy {
         constexpr float kTrackTop = 34.0f;
         constexpr float kTrackHeight = 6.0f;
         constexpr float kThumbRadius = 7.0f;
+        constexpr int kFontRowsAround = 2;   // the current font has this many above and below it
+        constexpr float kFontRow = 24.0f;
+        constexpr float kFontHead = 30.0f;
+        constexpr double kGapReach = 7.0;    // pixels
+        constexpr double kTextReach = 4.0;
+        constexpr float kStrokeReach = 1.0f;
 
         // Keeps [at, at + size) inside [0, limit) with a margin; when it cannot fit, its start stays at the margin.
         float clampedStart(float at, float size, float limit) {
@@ -62,7 +70,18 @@ namespace curvy {
             return text;
         }
 
-        const char* partName(ShapePart part) { return part == ShapePart::Outline ? "Outline" : "Fill"; }
+        const char* partName(ShapePart part) {
+            switch (part) {
+                case ShapePart::Outline:
+                    return "Outline";
+                case ShapePart::Gap:
+                    return "Between characters";
+                case ShapePart::Glyph:
+                    return "Text";
+                default:
+                    return "Fill";
+            }
+        }
 
         // Which transform a move / rotate / scale entry writes, as the hint says it: " (object)", " (local)", or nothing.
         std::string transformNote(const ScrubEntry& entry) {
@@ -100,7 +119,7 @@ namespace curvy {
 
     }
 
-    SelectScrub::SelectScrub(const ToolContext& context) : context_(context) {}
+    SelectScrub::SelectScrub(const ToolContext& context) : context_(context), flash_(context) {}
 
     SelectScrub::~SelectScrub() {
         stopRest();
@@ -159,7 +178,90 @@ namespace curvy {
         if (!node_.valid() || !context_.document.hasNode(node_)) {
             return {};
         }
-        return sheet_.valid() ? scrubEntriesOf(context_.document, node_) : scrubEntries(context_.document, node_, part_, mode_);
+        if (sheet_.valid()) {
+            return scrubEntriesOf(context_.document, node_);
+        }
+        std::vector<ScrubEntry> entries = scrubEntries(context_.document, node_, part_, mode_);
+        if (part_ == ShapePart::Gap) {
+            for (ScrubEntry& entry : entries) {
+                if (entry.channel == ScrubEntry::Channel::Kerning) {
+                    entry.character = character_;
+                }
+            }
+        }
+        return entries;
+    }
+
+    bool SelectScrub::covers(const ShapeHit& hit, const NodeRef& text) {
+        SketchDocument& document = context_.document;
+        const jitnodes::GeometryHandle artwork = document.artwork();
+        if (artwork == nullptr) {
+            return false;
+        }
+        if (artwork == coveredIn_ && hit.key == coveredBy_ && text == coveredText_) {
+            return covered_;
+        }
+        coveredIn_ = artwork;
+        coveredBy_ = hit.key;
+        coveredText_ = text;
+        covered_ = true;
+        const std::uint32_t scope = document.textNodeOf(text).scope;
+        for (std::size_t i = artwork->shapes().size(); i > hit.shape && covered_; --i) {
+            covered_ = document.nodeForShapeKey(std::string(artwork->shapes()[i - 1].key)).scope != scope;
+        }
+        return covered_;
+    }
+
+    SelectScrub::TextTarget SelectScrub::textUnder(const Point& view, const std::optional<ShapeHit>& hit) {
+        SketchDocument& document = context_.document;
+        const BLPoint at = context_.canvas.toDocument(view);
+        const double zoom = double(context_.canvas.zoom());
+        const NodeRef text = document.textAt(at, kTextReach / zoom);
+        if (!text.valid()) {
+            return {};
+        }
+        if (const NodeRef isolated = context_.selection.isolation(); isolated.valid()) {
+            NodeRef up = text;
+            while (up.valid() && up != isolated) {
+                up = document.parentOfScope(up.scope);
+            }
+            if (!up.valid()) {
+                return {};
+            }
+        }
+        if (hit.has_value() && !hit->key.empty()) {
+            if (covers(*hit, text)) {
+                return {};
+            }
+            if (document.nodeForShapeKey(hit->key).scope == document.textNodeOf(text).scope &&
+                context_.canvas.partAt(*hit, view, kStrokeReach) == ShapePart::Outline) {
+                return {};   // on its stroke
+            }
+        }
+        const jitnodes::Matrix2D m = document.textToDocument(text);
+        const auto [x, y] = m.inverse().apply(at.x, at.y);
+        const double scale = zoom * std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
+        const TextLayout layout = textLayoutOf(document.node(document.textNodeOf(text)));
+        const TextCarets carets(layout);
+        if (const TextCarets::Gap* gap = carets.gapAt(BLPoint(x, y), kGapReach / scale); gap != nullptr && gap->line < layout.shown) {
+            return {text, ShapePart::Gap, gap->character};
+        }
+        if (const TextCarets::Letter* letter = carets.letterAt(BLPoint(x, y)); letter != nullptr && letter->line < layout.shown) {
+            return {text, ShapePart::Glyph, letter->first};
+        }
+        return {};
+    }
+
+    NodeRef SelectScrub::textAt(const Point& view) {
+        const std::optional<ShapeHit> hit = context_.canvas.shapeAt(view);
+        if (const NodeRef text = textUnder(view, hit).text; text.valid()) {
+            return text;
+        }
+        if (!hit.has_value() || hit->key.empty()) {
+            return kNoNode;
+        }
+        const std::vector<NodeRef> texts = context_.document.textsAmong({context_.document.nodeForShapeKey(hit->key)});
+        return texts.empty() ? kNoNode : texts.front();
     }
 
     std::string SelectScrub::targetName() const {
@@ -199,7 +301,10 @@ namespace curvy {
         }
         const std::optional<ShapeHit> hit = pickableShapeAt(context_, view);
         NodeRef sheet = cameraUnder(view);
-        const ShapePart part = !sheet.valid() && hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view) : ShapePart::None;
+        const TextTarget text = sheet.valid() ? TextTarget() : textUnder(view, hit);
+        const ShapePart part = text.text.valid()                                       ? text.part
+                               : !sheet.valid() && hit.has_value() && !hit->key.empty() ? context_.canvas.partAt(*hit, view)
+                                                                                        : ShapePart::None;
         if (!sheet.valid() && part == ShapePart::None) {
             sheet = artboardUnder(view, hit.has_value());
         }
@@ -207,19 +312,23 @@ namespace curvy {
             hide();
             return;
         }
-        const std::string key = sheet.valid() ? std::string() : hit->key;
-        if (key == shapeKey_ && part == part_ && sheet == sheet_) {
-            if (chip_ && mode_ != context_.selection.transformMode()) {
-                settle();   // the mode changed while the chip showed
+        const std::string key = sheet.valid() || text.text.valid() ? std::string() : hit->key;
+        if (key == shapeKey_ && part == part_ && sheet == sheet_ && text.text == text_) {
+            const bool sameCharacter = text.character == character_;
+            character_ = text.character;
+            if (chip_ && (mode_ != context_.selection.transformMode() || !sameCharacter)) {
+                settle();   // the mode changed while the chip showed, or it is another letter of the text
             } else if (chip_) {
                 context_.canvas.style().markDirty();   // the chip follows the pointer
             }
             return;
         }
         shapeKey_ = key;
-        shape_ = sheet.valid() ? 0 : hit->shape;
+        shape_ = key.empty() ? 0 : hit->shape;
         part_ = part;
         sheet_ = sheet;
+        text_ = text.text;
+        character_ = text.character;
         chip_ = false;
         entries_.clear();
         context_.canvas.style().markDirty();
@@ -230,7 +339,7 @@ namespace curvy {
         if (scrubbing_ || !hasTarget() || !mayShow()) {
             return;
         }
-        node_ = sheet_.valid() ? sheet_ : context_.document.nodeForShapeKey(shapeKey_);
+        node_ = sheet_.valid() ? sheet_ : text_.valid() ? context_.document.textNodeOf(text_) : context_.document.nodeForShapeKey(shapeKey_);
         mode_ = context_.selection.transformMode();
         entries_ = readEntries();
         chip_ = !entries_.empty();
@@ -245,6 +354,8 @@ namespace curvy {
         chip_ = false;
         part_ = ShapePart::None;
         sheet_ = NodeRef();
+        text_ = NodeRef();
+        coveredIn_ = nullptr;
         shapeKey_.clear();
         node_ = NodeRef();
         entries_.clear();
@@ -285,8 +396,14 @@ namespace curvy {
             }
             return false;
         }
+        const ScrubEntry& entry = *entryFor(key);
+        if (!entry.refusal.empty()) {
+            context_.say(entry.refusal);
+            return true;
+        }
         heldVk_ = key.vk;
-        begin(*entryFor(key));
+        heldSince_ = std::chrono::steady_clock::now();
+        begin(entry);
         return true;
     }
 
@@ -294,12 +411,18 @@ namespace curvy {
         if (!scrubbing_ || key.vk != heldVk_) {
             return false;
         }
-        finish(true);
+        const bool tapped = scrubbed_.channel == ScrubEntry::Channel::Font && value_ == startValue_ &&
+                            std::chrono::steady_clock::now() - heldSince_ < std::chrono::milliseconds(tapMs);
+        finish(!tapped);
+        if (tapped && context_.runKey) {
+            context_.runKey(key.vk);
+        }
         return true;
     }
 
     void SelectScrub::begin(const ScrubEntry& entry) {
         stopRest();
+        flash_.hide();
         SketchDocument& document = context_.document;
         scrubbed_ = entry;
         anchor_ = pointer_;
@@ -344,6 +467,9 @@ namespace curvy {
         if (keep) {
             document.commitGraphEdit(before_, "Scrub " + scrubbed_.label);
             context_.say(scrubbed_.label + " " + scrubbed_.format(value_));
+            if (scrubbed_.channel == ScrubEntry::Channel::Kerning) {
+                flash_.show(text_, character_);
+            }
         } else if (value_ != startValue_) {
             document.restoreGraph(before_);
             value_ = startValue_;
@@ -361,6 +487,7 @@ namespace curvy {
     }
 
     void SelectScrub::paint(BLContext& ctx) const {
+        flash_.paint(ctx);
         if (!hasTarget() || (!scrubbing_ && (!chip_ || !mayShow()))) {
             return;
         }
@@ -375,6 +502,17 @@ namespace curvy {
     void SelectScrub::paintPart(BLContext& ctx) const {
         if (sheet_.valid()) {
             return;   // the Select tool outlines the selected artboard or camera
+        }
+        if (text_.valid()) {
+            if (scrubbing_ && (scrubbed_.param == "size" || scrubbed_.param == "leading")) {
+                paintTypeGuides(ctx, context_, text_);
+            }
+            if (part_ == ShapePart::Gap) {
+                paintGap(ctx, context_, text_, character_, scrubbing_ && scrubbed_.channel == ScrubEntry::Channel::Kerning);
+            } else {
+                paintLetter(ctx, context_, text_, character_);
+            }
+            return;
         }
         const jitnodes::GeometryHandle artwork = context_.document.artwork();
         if (artwork == nullptr || shape_ >= artwork->shapes().size() || std::string(artwork->shapes()[shape_].key) != shapeKey_) {
@@ -437,7 +575,7 @@ namespace curvy {
             at += font.measureText(title).width + kChipPad;
         }
         for (const ScrubEntry& entry : entries_) {
-            const std::uint32_t alpha = entry.expression ? 0x70 : 0xFF;
+            const std::uint32_t alpha = entry.expression || !entry.refusal.empty() ? 0x70 : 0xFF;
             const float top = y + (kChipHeight - kKeySize) * 0.5f;
             const std::uint32_t handles = transformColor(entry);
             ctx.set_fill_style(rgb(theme.slot, alpha));
@@ -460,7 +598,7 @@ namespace curvy {
     }
 
     std::optional<double> SelectScrub::fraction(double value) const {
-        if (!scrubbed_.minimum.has_value() || !scrubbed_.maximum.has_value() || *scrubbed_.maximum <= *scrubbed_.minimum) {
+        if (scrubbed_.channel == ScrubEntry::Channel::Font || !scrubbed_.minimum.has_value() || !scrubbed_.maximum.has_value() || *scrubbed_.maximum <= *scrubbed_.minimum) {
             return std::nullopt;
         }
         return std::clamp((value - *scrubbed_.minimum) / (*scrubbed_.maximum - *scrubbed_.minimum), 0.0, 1.0);
@@ -469,6 +607,11 @@ namespace curvy {
     Rect SelectScrub::cardBounds() const {
         const Rect client = context_.canvas.getClientBounds();
         const float span = kCardWidth - 2.0f * kTrackInset;
+        if (scrubbed_.channel == ScrubEntry::Channel::Font) {
+            const float height = kFontHead + kFontRow * float(2 * kFontRowsAround + 1) + 6.0f;
+            return Rect(clampedStart(anchor_.x + kChipOffset, kCardWidth, client.width()), clampedStart(anchor_.y + kChipOffset, height, client.height()),
+                        kCardWidth, height);
+        }
         float x = anchor_.x - kCardWidth * 0.5f;
         float y = anchor_.y - kCardHeight * 0.5f;
         if (const std::optional<double> start = fraction(startValue_)) {
@@ -488,6 +631,41 @@ namespace curvy {
         return Point(card.left() + kTrackInset + span * float(*now), card.top() + kTrackTop + kTrackHeight * 0.5f);
     }
 
+    void SelectScrub::paintFontCard(BLContext& ctx, const Rect& card) const {
+        const Theme& theme = Theme::current();
+        const Font plain = uiFont(11.0f);
+        const float x = card.left() + 12.0f, right = card.right() - 12.0f;
+        ctx.set_fill_style(rgb(theme.textPrimary));
+        text(ctx, plain, x, card.top() + 20.0f, targetName() + "\xC2\xB7 " + scrubbed_.label);
+        const int count = int(scrubbed_.choices.size()), now = int(value_);
+        const std::string place = std::to_string(count == 0 ? 0 : now + 1) + " / " + std::to_string(count);
+        ctx.set_fill_style(rgb(theme.highlight));
+        text(ctx, plain, right - plain.measureText(place).width, card.top() + 20.0f, place);
+        ctx.save();
+        ctx.clip_to_rect(BLRect(double(card.left()), double(card.top()), double(card.width()) - 6.0, double(card.height())));
+        for (int row = -kFontRowsAround; row <= kFontRowsAround; ++row) {
+            if (now + row < 0 || now + row >= count) {
+                continue;
+            }
+            const std::string& name = scrubbed_.choices[std::size_t(now + row)];
+            const float top = card.top() + kFontHead + kFontRow * float(row + kFontRowsAround);
+            if (row == 0) {
+                ctx.set_fill_style(rgb(theme.highlight, 0x33));
+                ctx.fill_round_rect(BLRoundRect(double(card.left()) + 6.0, double(top), double(card.width()) - 12.0, double(kFontRow), 4.0));
+            }
+            BLFont own;
+            const BLFontFace face = textfonts::face(name);
+            ctx.set_fill_style(rgb(row == 0 ? theme.highlight : theme.textMuted));
+            const BLPoint at(double(x), double(top) + 17.0);
+            if (face.is_valid() && own.create_from_face(face, 15.0f) == BL_SUCCESS) {
+                newui::fillText(ctx, newui::pixelSnappedText(ctx, at), own, name);
+            } else {
+                text(ctx, plain, float(at.x), float(at.y), name);
+            }
+        }
+        ctx.restore();
+    }
+
     void SelectScrub::paintCard(BLContext& ctx) const {
         const Theme& theme = Theme::current();
         const Font font = uiFont(11.0f);
@@ -496,9 +674,13 @@ namespace curvy {
         const float y = card.top();
 
         ctx.set_fill_style(rgb(theme.bgSurface, 0xF0));
-        ctx.fill_round_rect(BLRoundRect(double(x), double(y), double(kCardWidth), double(kCardHeight), 10.0));
+        ctx.fill_round_rect(BLRoundRect(double(x), double(y), double(card.width()), double(card.height()), 10.0));
         ctx.set_stroke_width(1.0);
-        ctx.stroke_round_rect(BLRoundRect(double(x) + 0.5, double(y) + 0.5, double(kCardWidth) - 1.0, double(kCardHeight) - 1.0, 10.0), rgb(theme.border));
+        ctx.stroke_round_rect(BLRoundRect(double(x) + 0.5, double(y) + 0.5, double(card.width()) - 1.0, double(card.height()) - 1.0, 10.0), rgb(theme.border));
+        if (scrubbed_.channel == ScrubEntry::Channel::Font) {
+            paintFontCard(ctx, card);
+            return;
+        }
 
         const float baseline = y + 20.0f;
         if (context_.settings.scrubHints == Settings::ScrubHints::Full) {
