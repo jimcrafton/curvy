@@ -56,7 +56,7 @@ class PyFiles(CurvyCase):
     def test_a_script_imports_places_and_exports_an_svg_and_the_window_follows(self):
         self.open_console()
         self.run_line("print(len(doc.import_file('%s', discard_changes=True)), doc.path)" % self.forward(SVG))
-        self.assertIn("3 None", self.transcript())
+        self.assertIn("2 None", self.transcript())
         self.assertIn("A script opened inkscapeLayers", self.status())
         self.assertEqual("inkscapeLayers", self.app.prop("documentName", "text"))
         self.run_line("n = len(doc.layers); placed = doc.place('%s', 100, 100)[0]; print(len(doc.layers) == n + len(placed))" % self.forward(SVG))

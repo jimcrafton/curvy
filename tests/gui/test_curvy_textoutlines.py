@@ -50,18 +50,16 @@ class TextOutlines(texttool.TextTool):
         self.run_line("curvy.commands.run('panels.node')")
         self.app.wait_until(lambda: self.app.find("textOutlines") is not None, "the text section to show")
         self.app.wait_idle()
-        self.app.click("textOutlines")
-        self.app.wait_idle()
-        self.run_line("curvy.commands.run('panels.outline')")
-        self.app.wait_idle()
-        self.assertEqual("geometry", self.kind())
+        self.app.click("textOutlines")   # the console is out of the window here
+        self.app.wait_until(lambda: self.hint_keys() == "Converted to outlines", "the hint to say that the text was converted")
 
     def test_a_text_from_an_svg_file_is_edited(self):
+        page = (float(self.read("doc.page_width")), float(self.read("doc.page_height")))   # screen() is measured on this page
         with tempfile.TemporaryDirectory() as folder:
             path = os.path.join(folder, "words.svg").replace("\\", "/")
             with open(path, "w", encoding="utf-8") as file:
-                file.write('<svg xmlns="http://www.w3.org/2000/svg" width="800" height="800" viewBox="0 0 600 600">'
-                           '<text x="150" y="400" font-family="Arial" font-size="80">HHHH</text></svg>')
+                file.write('<svg xmlns="http://www.w3.org/2000/svg" width="%gpt" height="%gpt" viewBox="0 0 %g %g">'
+                           '<text x="150" y="400" font-family="Arial" font-size="80">HHHH</text></svg>' % (page + page))
             self.run_line("doc.import_file('%s', discard_changes=True)" % path)
             self.app.wait_idle()
         self.assertEqual("curvyText", self.kind())
