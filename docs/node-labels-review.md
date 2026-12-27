@@ -25,6 +25,8 @@ Edit the "Proposed label" and "Proposed key" columns as you like; a blank "Propo
 | polygon | P | Polygon | P | |
 | star | S | Star | S | |
 | line | L | Line | L | |
+| curvyText | | Text | T | TX-11; added with its Glyphs and Fill |
+| curvyGlyphs | | Glyphs | G | TX-11 |
 
 ## Paint (P)
 

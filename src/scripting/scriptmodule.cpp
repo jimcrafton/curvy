@@ -309,7 +309,7 @@ namespace curvy {
         module.def("from_points", [](double points, const std::string& unit, double ppi) { return units::fromPoints(points, lengthUnitFrom(unit), ppi); },
                    py::arg("points"), py::arg("unit"), py::arg("ppi") = 72.0, "The inverse of to_points.");
         module.def("blend_modes", []() { return blendmodes::names(); }, "The blend modes an object offers, as names (Normal first).");
-        module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line.");
+        module.def("shape_types", []() { return shapeTypes(); }, "The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line, curvyText.");
         module.def("node_types", []() {
                        const jitnodes::NodeRegistry& registry = jitnodes::NodeRegistry::instance();
                        const std::vector<std::string> assets = registry.assetNames();

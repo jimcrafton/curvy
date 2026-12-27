@@ -10,6 +10,7 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
+#include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/animation.h>
 
@@ -31,6 +32,7 @@ namespace curvy {
         registerCameraNode();
         registerEffectNodes();
         registerLightNode();
+        registerTextNodes();
     }
 
     void GraphDocument::graphChanged() {
@@ -1045,6 +1047,11 @@ namespace curvy {
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         jitnodes::Network& network = *found;
+        if (type == textNodeType && wiring.empty()) {
+            const jitnodes::NodeId text = addTextChain(scope, x, y, name);
+            commitGraphEdit(before, "Add Text");
+            return NodeRef(scope, text);
+        }
         const jitnodes::NodeId id = network.addNode(type, name.empty() ? defaultNodeName(scope, type) : name);
         network.node(id).setPosition(x, y);
         const jitnodes::Node& added = network.node(id);
@@ -1068,6 +1075,33 @@ namespace curvy {
             *wired = takesInput && !wiring.empty();
         }
         return NodeRef(scope, id);
+    }
+
+    jitnodes::NodeId GraphDocument::addTextChain(std::uint32_t scope, float x, float y, const std::string& name) {
+        constexpr float kColumn = 210.0f;
+        jitnodes::Network& network = networkOf(scope);
+        const NodeRef owner = parentOfScope(scope);
+        ObjectNode* container = owner.valid() ? objecttree::asContainer(node(owner)) : nullptr;
+        ObjectNode* holder = nullptr;
+        if (container != nullptr) {
+            holder = &objecttree::addShapeObject(network, container->mergeId(), name.empty() ? "text" : name);
+            holder->setPosition(x, y);
+        }
+        jitnodes::Network& chain = holder != nullptr ? holder->network() : network;
+        const jitnodes::NodeId text = chain.addNode(textNodeType, holder != nullptr ? objecttree::geometryNameOf(*holder) : chain.uniqueName(name.empty() ? "text" : name));
+        chain.node(text).setFloat("y", chain.node(text).getFloat("size"));   // the first line is below the top edge
+        const jitnodes::NodeId glyphs = chain.addNode(glyphsNodeType, chain.uniqueName("glyphs"));
+        const jitnodes::NodeId fill = chain.addNode(fillNodeType, chain.uniqueName("fill"));
+        chain.connect(text, glyphs);
+        chain.connect(glyphs, fill);
+        if (holder != nullptr) {
+            chain.setDisplayNode(fill);
+            return holder->id();
+        }
+        chain.node(text).setPosition(x, y);
+        chain.node(glyphs).setPosition(x + kColumn, y);
+        chain.node(fill).setPosition(x + 2.0f * kColumn, y);
+        return text;
     }
 
     std::string GraphDocument::refuseInsert(const NodeRef& node, const GraphWiring& wire) const {

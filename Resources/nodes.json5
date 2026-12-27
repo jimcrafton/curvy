@@ -16,6 +16,8 @@
       { type: "polygon", label: "Polygon", key: "P" },
       { type: "star", label: "Star", key: "S" },
       { type: "line", label: "Line", key: "L" },
+      { type: "curvyText", label: "Text", key: "T" },
+      { type: "curvyGlyphs", label: "Glyphs", key: "G" },
     ] },
     { id: "paint", label: "Paint", key: "P", color: "#e05d8a", icon: "curvyStroke", nodes: [
       { type: "curvyFill", label: "Fill", key: "F" },

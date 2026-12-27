@@ -2,6 +2,7 @@
 
 #include "curvy/document/objectnode.h"
 #include "curvy/document/shapetable.h"
+#include "curvy/document/textnode.h"
 
 #include <algorithm>
 #include <cctype>
@@ -19,6 +20,9 @@ namespace curvy {
         py::object wrapObject(const std::shared_ptr<DocumentGuard>& guard, const NodeRef& ref) {
             if (guard->get().isLight(ref)) {
                 return py::cast(ScriptLight(guard, ref));
+            }
+            if (guard->get().isText(ref)) {
+                return py::cast(ScriptText(guard, ref));
             }
             return py::cast(ScriptObject(guard, ref));
         }
@@ -286,6 +290,9 @@ namespace curvy {
             const NodeRef path = document.pathNodeOf(ref);
             if (!path.valid()) {
                 const NodeRef generator = document.shapeGenerator(ref);
+                if (generator.valid() && document.node(generator).typeName() == textNodeType) {
+                    throw std::runtime_error("the shape is a text, which has no points to edit");
+                }
                 if (generator.valid()) {
                     throw std::runtime_error("the shape is a live " + document.node(generator).typeName() +
                                              " generator; doc.to_path(shape) makes it a path whose points can be edited");
@@ -300,7 +307,7 @@ namespace curvy {
             const NodeRef ref = refOf(document, node);
             const NodeRef generator = document.shapeGenerator(ref);
             if (generator.valid() && !document.pathNodeOf(ref).valid()) {
-                const jitnodes::GeometryHandle made = document.cook(generator);
+                const jitnodes::GeometryHandle made = document.cook(document.outlineNodeOf(generator));
                 if (made && made->primitiveCount() > 0) {
                     return made->primitives().front();
                 }

@@ -12,6 +12,7 @@
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/swatchpalettes.h"
+#include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
@@ -1393,13 +1394,14 @@ namespace curvy {
     }
 
     const std::vector<std::string>& shapeTypes() {
-        static const std::vector<std::string> types = {"rect", "ellipse", "polygon", "star", "circle", "line"};
+        static const std::vector<std::string> types = {"rect", "ellipse", "polygon", "star", "circle", "line", textNodeType};
         return types;
     }
 
     std::string shapeTitle(const std::string& type) {
         static const std::map<std::string, std::string> titles = {
-            {"rect", "Rectangle"}, {"ellipse", "Ellipse"}, {"polygon", "Polygon"}, {"star", "Star"}, {"circle", "Circle"}, {"line", "Line"}};
+            {"rect", "Rectangle"}, {"ellipse", "Ellipse"}, {"polygon", "Polygon"}, {"star", "Star"}, {"circle", "Circle"}, {"line", "Line"},
+            {textNodeType, "Text"}};
         const auto found = titles.find(type);
         return found == titles.end() ? std::string() : found->second;
     }
@@ -1415,7 +1417,7 @@ namespace curvy {
             throw std::runtime_error("'" + type + "' is not a shape type");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const std::string chainName = name.empty() ? type : name;
+        const std::string chainName = !name.empty() ? name : type == textNodeType ? "text" : type;
         ObjectNode& holder = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
         Network& net = holder.network();
         const NodeId shape = net.addNode(type, objecttree::geometryNameOf(holder));
@@ -1432,7 +1434,12 @@ namespace curvy {
             }
             generator.setFloat(param, value);
         }
-        const NodeId last = appendLook(net, shape, look);
+        NodeId source = shape;
+        if (type == textNodeType) {
+            source = net.addNode(glyphsNodeType, "glyphs");
+            net.connect(shape, source);
+        }
+        const NodeId last = appendLook(net, source, look);
         net.setDisplayNode(last);
         commitGraphEdit(before, "Add " + title);
         return NodeRef(scopeOfSubnet(NodeRef(scopeOfSubnet(object), holder.id())), last);
@@ -1447,6 +1454,17 @@ namespace curvy {
             return kNoNode;
         }
         return shape;
+    }
+
+    NodeRef SketchDocument::outlineNodeOf(const NodeRef& generator) const {
+        if (hasNode(generator) && node(generator).typeName() == textNodeType) {
+            for (const NodeRef& link : shapeChainOf(*this, generator)) {
+                if (node(link).typeName() == glyphsNodeType) {
+                    return link;
+                }
+            }
+        }
+        return generator;
     }
 
     NodeRef SketchDocument::setObjectLabel(const NodeRef& node, const std::string& label) {
@@ -1514,6 +1532,9 @@ namespace curvy {
         if (!generator.valid()) {
             throw std::runtime_error("only a rect, ellipse, polygon, star, circle or line shape becomes a path");
         }
+        if (this->node(generator).typeName() == textNodeType) {
+            throw std::runtime_error("a text cannot become a path yet");
+        }
         const jitnodes::GeometryHandle made = cook(generator);
         if (!made || made->primitiveCount() != 1) {
             throw std::runtime_error("the shape makes no outline to keep");
@@ -1566,7 +1587,7 @@ namespace curvy {
         if (!generator.valid()) {
             throw std::runtime_error("the node has no path (points node) or shape generator upstream");
         }
-        const jitnodes::GeometryHandle made = cook(generator);
+        const jitnodes::GeometryHandle made = cook(outlineNodeOf(generator));
         std::vector<PathPoint> points;
         for (std::size_t i = 0; made && i < made->pointCount(); ++i) {
             points.push_back({made->x()[i], made->y()[i]});

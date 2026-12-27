@@ -4,6 +4,7 @@
 #include "curvy/document/objectnode.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 
 namespace curvy {
@@ -21,6 +22,75 @@ namespace curvy {
                 throw std::runtime_error("the light no longer exists");
             }
             document().setGraphFloats(inner, values, "Edit Light");
+        }
+
+        NodeRef ScriptText::inner() const {
+            (void)node();
+            const NodeRef found = document().textNodeOf(ref());
+            if (!found.valid()) {
+                throw std::runtime_error("the text no longer exists");
+            }
+            return found;
+        }
+
+        void ScriptText::setFloat(const std::string& name, float value) const {
+            if (!std::isfinite(value)) {
+                throw py::value_error("a text's values are finite numbers");
+            }
+            document().setGraphFloats(inner(), {{name, value}}, "Edit Text");
+        }
+
+        void ScriptText::setString(const std::string& name, const std::string& value) const {
+            document().setGraphString(inner(), name, value);
+        }
+
+        namespace {
+
+            const std::array<const char*, 3> kAlignNames = {"left", "centre", "right"};
+
+            void bindText(py::module_& module) {
+                const auto number = [](const char* name) { return [name](const ScriptText& text) { return text.textNode().getFloat(name); }; };
+                const auto setNumber = [](const char* name) { return [name](const ScriptText& text, float value) { text.setFloat(name, value); }; };
+                const auto flag = [](const char* name) { return [name](const ScriptText& text) { return text.textNode().getFloat(name) >= 0.5f; }; };
+                const auto setFlag = [](const char* name) { return [name](const ScriptText& text, bool on) { text.setFloat(name, on ? 1.0f : 0.0f); }; };
+                const auto words = [](const char* name) { return [name](const ScriptText& text) { return text.textNode().getString(name); }; };
+                const auto setWords = [](const char* name) { return [name](const ScriptText& text, const std::string& value) { text.setString(name, value); }; };
+                py::class_<ScriptText, ScriptObject>(module, "Text",
+                                                     "A text in a layer or group: a shape object of a Text node, a Glyphs node and its look. Setting a value is one undo step.")
+                    .def_property("text", words("text"), setWords("text"), "What it says; \\n starts a new line.")
+                    .def_property("font", words("font"), setWords("font"),
+                                  "The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).")
+                    .def_property("size", number("size"),
+                                  [](const ScriptText& text, float size) {
+                                      if (!(size > 0.0f)) {
+                                          throw py::value_error("a text's size is above 0");
+                                      }
+                                      text.setFloat("size", size);
+                                  },
+                                  "In points.")
+                    .def_property("bold", flag("bold"), setFlag("bold"), "The family's bold face, where it has one.")
+                    .def_property("italic", flag("italic"), setFlag("italic"), "The family's italic face, where it has one.")
+                    .def_property("tracking", number("tracking"), setNumber("tracking"), "Extra space between letters, in 1/1000 of the size (0).")
+                    .def_property("leading", number("leading"), setNumber("leading"), "From one baseline to the next, times the size (1.2).")
+                    .def_property("align",
+                                  [](const ScriptText& text) {
+                                      return std::string(kAlignNames[std::size_t(std::clamp(std::lround(text.textNode().getFloat("align")), 0L, 2L))]);
+                                  },
+                                  [](const ScriptText& text, const std::string& align) {
+                                      const auto found = std::find(kAlignNames.begin(), kAlignNames.end(), align);
+                                      if (found == kAlignNames.end()) {
+                                          throw py::value_error("a text is aligned 'left', 'centre' or 'right'");
+                                      }
+                                      text.setFloat("align", float(found - kAlignNames.begin()));
+                                  },
+                                  "'left', 'centre' or 'right' of its x.")
+                    .def_property("auto_kern", flag("autoKern"), setFlag("autoKern"), "Whether the font's own pair kerning is used (True).")
+                    .def("__repr__", [](const ScriptText& text) {
+                        SketchDocument& doc = text.guard()->get();
+                        return !text.stale() && doc.hasNode(text.ref()) ? "Text('" + doc.node(text.ref()).name() + "')" : std::string("Text(<gone>)");
+                    });
+            }
+
         }
 
         void bindObject(py::module_& module) {
@@ -133,6 +203,14 @@ namespace curvy {
                      py::arg("name") = "",
                      "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
                      "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
+                .def("add_text", [](const ScriptObject& o, const std::string& text, float x, float y, const std::string& font, float size, const OptionalRgba& fill,
+                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
+                         return wrapObject(o.guard(), o.document().addText(o.liveRef(), text, x, y, font, size, lookOf(fill, stroke, strokeWidth), name));
+                     }, py::arg("text"), py::arg("x"), py::arg("y"), py::arg("font") = "", py::arg("size") = 48.0f,
+                     py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
+                     py::arg("name") = "",
+                     "Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, "
+                     "font a family's name (empty: the system's font).")
                 .def("add_path", [](const ScriptObject& o, const PointList& points, bool closed, bool curve, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
                          return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf(points), closed, curve, lookOf(fill, stroke, strokeWidth), name));
@@ -299,6 +377,7 @@ namespace curvy {
                     SketchDocument& doc = light.guard()->get();
                     return !light.stale() && doc.hasNode(light.ref()) ? "Light('" + doc.node(light.ref()).name() + "')" : std::string("Light(<gone>)");
                 });
+            bindText(module);
         }
 
     }

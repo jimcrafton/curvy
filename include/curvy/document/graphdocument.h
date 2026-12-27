@@ -172,6 +172,8 @@ namespace curvy {
         // A node that takes no input is added unwired (`wired` false; an insertion then leaves the wire as it was). Throws std::runtime_error
         // and changes nothing when the type is unknown, the document refuses (refuseGraphAdd: a locked layer or group; refuseGraphEdit on
         // the node an insertion rewires) or a wire would make a cycle.
+        // An unwired Text node comes with the Glyphs node and the fill that show it; in a layer or group they are a new shape object, which is
+        // what is returned.
         NodeRef addGraphNodeAt(const std::string& type, std::uint32_t scope, float x, float y, const std::string& name = {},
                                const GraphWiring& wiring = {}, bool* wired = nullptr);
         // GD-18: puts an existing node into a wire of its network (`wire` names it as wireAt does: `into`, `input`): the wire's source then
@@ -434,6 +436,9 @@ namespace curvy {
             (void)type;
             return {};
         }
+        // Adds Text, Glyphs and Fill, wired, to `scope` (addGraphNodeAt), without an undo step: the new shape object, or the Text node where
+        // `scope` is no layer's or group's.
+        jitnodes::NodeId addTextChain(std::uint32_t scope, float x, float y, const std::string& name);
         // The name a node of `type` added to `scope` without one gets; empty for the network's own default (the type's name, numbered).
         virtual std::string defaultNodeName(std::uint32_t scope, const std::string& type) const {
             (void)scope;

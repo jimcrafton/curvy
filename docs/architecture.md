@@ -81,6 +81,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   writer draws it). `SceneLights` finds where the camera sees each and how much of it the shapes and planes in front hide; the render node puts
   that on its result (`RenderResult::lights`, handed on by every `ImageNode`), and `FlareNode` draws around them. The canvas shows them itself
   (`CanvasView::shownLights`, `lightglyph`); in Camera view the Select tool drags them (`LightDrag`).
+  **Text** (TX-11, docs/text-plan.md): a text is a shape object whose chain is `TextNode`, `GlyphsNode` (`textnode.h`) and its look. The Text node
+  makes one point per glyph with its attributes (`textattribs`), the Glyphs node the outlines, a shape of its own for each glyph with the key
+  `...#g<n>`, so hit testing, painting and every writer see plain shapes. Layout is `layoutText` (`textlayout.h`): lines shaped by newui's `shapeLine`
+  (HarfBuzz, fallback faces) and kept per string, face, kerning and ligatures, for any size; outlines are kept per face and glyph. A kerning override is
+  the `kern` of the glyph after the gap, and the Glyphs node moves the rest of the line by it, so a node between the two may change it as it may
+  `shift`, `rotate`, `scale` and `opacity`. A font that is not installed is drawn in the UI font and marked in the Outline (`SketchDocument::missingFonts`).
   **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
   each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
   the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a

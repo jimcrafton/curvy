@@ -1105,7 +1105,7 @@ TEST(ScriptModule, shapesAreLiveGeneratorsAndToPathMakesTheirPointsEditable) {
                               "doc.to_path(l)\n"
                               "print(doc.shape_node(l).type_name(), doc.points(l), doc.is_closed(l))\n");
     ASSERT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle', 'line']\n"
+    EXPECT_EQ(result.output, "['rect', 'ellipse', 'polygon', 'star', 'circle', 'line', 'curvyText']\n"
                              "rect None 24\n"
                              "24\n"
                              "Spark_geo 84\n"
@@ -3561,6 +3561,35 @@ TEST(ScriptModule, pointsOfAShapeObjectAreThoseOfItsShape) {
                               "    print('refused')\n");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "True True 24\nrefused\n");
+}
+
+TEST(ScriptModule, texts) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer();
+    auto result = runOn(document, "layer = doc.layers[0]\ngroup = layer.add_group('G')\nt = layer.add_text('Hi\\nyou', 10, 20, font='No Such Font', size=30)\n"
+                                  "u = group.add_text('x', 1, 2, name='Title')\n"
+                                  "print(t, repr(t.text), t.font, t.size, t.bold, t.italic, t.tracking, round(t.leading, 3), t.align, t.auto_kern)\n"
+                                  "print(u, isinstance(u, curvy.Object), u.is_shape, u.size, doc.missing_fonts())\n"
+                                  "u.text = 'caf\\u00e9'\nu.font = 'Other Missing'\nu.size = 12\nu.bold = True\nu.italic = True\nu.tracking = 40\nu.leading = 2\n"
+                                  "u.align = 'centre'\nu.auto_kern = False\n"
+                                  "print(u.text == 'caf\\u00e9', u.font, u.size, u.bold, u.italic, u.tracking, u.leading, u.align, u.auto_kern)\n"
+                                  "print(doc.missing_fonts(), 'curvyText' in curvy.shape_types(), [type(i).__name__ for i in layer.items])");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Text('text') 'Hi\\nyou' No Such Font 30.0 False False 0.0 1.2 left True\n"
+                             "Text('Title') True True 48.0 ['No Such Font']\n"
+                             "True Other Missing 12.0 True True 40.0 2.0 centre False\n"
+                             "['No Such Font', 'Other Missing'] True ['Object', 'Text']\n");
+    result = runOn(document, "t = doc.layers[0].items[1]\n"
+                             "for bad in (lambda: setattr(t, 'size', 0), lambda: setattr(t, 'align', 'up'), lambda: setattr(t, 'leading', float('nan')),\n"
+                             "            lambda: t.add_text('a', 0, 0), lambda: doc.to_path(t), lambda: doc.set_point(t, 0, 1, 1)):\n"
+                             "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)\n"
+                             "t.remove()\ntry:\n    t.text\nexcept RuntimeError as e:\n    print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "a text's size is above 0\na text is aligned 'left', 'centre' or 'right'\na text's values are finite numbers\n"
+                             "a text goes into a layer or a group\na text cannot become a path yet\nthe shape is a text, which has no points to edit\n"
+                             "the object no longer exists\n");
 }
 
 TEST(ScriptModule, lights) {

@@ -3,6 +3,7 @@
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
+#include "curvy/document/textnode.h"
 #include "curvy/scripting/scriptconsole.h"
 #include "curvy/services/nodecatalogue.h"
 #include "curvy/services/ringset.h"
@@ -132,6 +133,7 @@ TEST(NodeCatalogue, theShippedFileCataloguesOrHidesEveryRegisteredType) {
     curvy::registerCameraNode();
     curvy::registerEffectNodes();
     curvy::registerLightNode();
+    curvy::registerTextNodes();
     curvy::NodeCatalogue catalogue;
     ASSERT_TRUE(catalogue.load(catalogueFile()));
     EXPECT_TRUE(catalogue.problems().empty()) << catalogue.problems().front().where << ": " << catalogue.problems().front().message;

@@ -675,6 +675,7 @@ namespace curvy {
         graphView_->selectionModel().onChanged += [this](Model&) {
             if (canvas_ != nullptr) {
                 canvas_->style().markDirty();   // the outline of the selected shapes
+                sayMissingFont();
             }
             return SyncReturn::Ignored;
         };
@@ -683,6 +684,19 @@ namespace curvy {
         bindTopBar();
         bindToolbox();
         scripting_->bindViews(*panels_);
+    }
+
+    void WorkspaceController::sayMissingFont() {
+        const SelectionModel& selection = graphView_->selectionModel();
+        const bool here = selection.document() == &document_ && document_.hasNode(selection.primary());   // not the library's graph
+        const std::string hint = here ? document_.missingFontHint(selection.primary()) : std::string();
+        if (hint.empty() && !missingFontShown_.empty() && model_->hintKeys() == missingFontShown_) {
+            model_->say(std::string());
+        }
+        if (!hint.empty() && hint != missingFontShown_) {
+            model_->say(hint);
+        }
+        missingFontShown_ = hint;
     }
 
     void WorkspaceController::bindToolbox() {
@@ -806,7 +820,8 @@ namespace curvy {
         if (!chosen.command.empty()) {
             runCommand(chosen.command);
         } else if (chosen.node.valid() && selection.reveal(chosen.node)) {
-            model_->say("Selected " + document_.itemLabel(chosen.node));
+            const std::string missing = document_.missingFontHint(chosen.node);
+            model_->say(missing.empty() ? "Selected " + document_.itemLabel(chosen.node) : missing);
             focusSurface();
         }
     }

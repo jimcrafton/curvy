@@ -1,5 +1,7 @@
 #include "curvy/document/appearancenode.h"
 
+#include "curvy/document/textnode.h"
+
 #include <jitnodes/graph/network.h>
 
 #include <memory>
@@ -62,6 +64,14 @@ namespace curvy {
         const std::pair<const char*, float> values[] = {{"r", getFloat("r")}, {"g", getFloat("g")}, {"b", getFloat("b")}, {"a", alpha}};
         for (const auto& [name, value] : values) {
             fillColumn(geometry, prefix + name, value);
+        }
+        const std::string alphaName = prefix + "a";
+        if (geometry.hasAttrib(jitnodes::AttribClass::primitive, textattribs::glyphOpacity)) {
+            jitnodes::AlignedArray<float>& alphas = geometry.attrib(jitnodes::AttribClass::primitive, alphaName).floats();
+            const jitnodes::AttribArray& own = *geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphOpacity);
+            for (std::size_t i = 0; i < geometry.primitiveCount(); ++i) {
+                alphas[i] *= own.at(i);
+            }
         }
         const char* extras[] = {"evenOdd", "width", "cap", "join", "miter"};
         for (const char* name : extras) {

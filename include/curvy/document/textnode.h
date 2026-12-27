@@ -1,0 +1,54 @@
+#pragma once
+
+#include "curvy/document/textlayout.h"
+
+#include <jitnodes/graph/node.h>
+
+#include <string>
+#include <vector>
+
+namespace curvy {
+
+    inline const char* const textNodeType = "curvyText";
+    inline const char* const glyphsNodeType = "curvyGlyphs";
+
+    // What a Text node puts on its points, one per glyph; nodes between it and the Glyphs node may change them.
+    namespace textattribs {
+        inline const char* const glyph = "glyph";           // the glyph's id in its face
+        inline const char* const font = "font";             // string: the face's name
+        inline const char* const size = "size";             // points
+        inline const char* const advance = "advance";       // points
+        inline const char* const character = "character";
+        inline const char* const word = "word";
+        inline const char* const line = "line";
+        inline const char* const kern = "kern";             // more space before the glyph, 1/1000 of the size; moves what follows in the line
+        inline const char* const shift = "shift";           // points above the baseline
+        inline const char* const rotate = "rotate";         // degrees clockwise, about the middle of its advance on the baseline
+        inline const char* const scale = "scale";           // about the same point
+        inline const char* const opacity = "opacity";
+        inline const char* const align = "text.align";      // detail: TextStyle::align
+        // On the primitives a Glyphs node makes: the glyph's opacity, which a fill or stroke after it multiplies its own by.
+        inline const char* const glyphOpacity = "glyph.opacity";
+    }
+
+    // Lays out a string: one point per glyph (docs/text-plan.md). It makes no primitives, so nothing is drawn without a Glyphs node after it.
+    // @reflect ignore=true
+    class TextNode : public jitnodes::Node {
+    public:
+        TextNode();
+
+        jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
+    };
+
+    // Each glyph's outline at its point, a shape of its own.
+    // @reflect ignore=true
+    class GlyphsNode : public jitnodes::Node {
+    public:
+        GlyphsNode();
+
+        jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
+    };
+
+    void registerTextNodes();
+
+}

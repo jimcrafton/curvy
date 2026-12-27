@@ -606,6 +606,18 @@ namespace curvy {
         // Adds one on top of a layer or group, as one undo step; returns its shape object. An empty label gives "Light <n>".
         NodeRef addLight(const NodeRef& object, const Light& light, const std::string& label = std::string());
 
+        // ---- Text (TX-11, docs/text-plan.md) ----
+        // A text is a shape object whose chain starts with a Text node and a Glyphs node (textnode.h).
+        bool isText(const NodeRef& object) const { return textNodeOf(object).valid(); }
+        // The Text node inside the text; kNoNode for another node.
+        NodeRef textNodeOf(const NodeRef& object) const;
+        // The font the text asks for when it is not installed, so the text is drawn in a substitute; else empty.
+        std::string missingFontOf(const NodeRef& object) const;
+        // A sentence saying so, for the text `ref` is or is in; empty when its font is installed.
+        std::string missingFontHint(const NodeRef& ref);
+        // Those of the whole document, sorted, each once.
+        std::vector<std::string> missingFonts() const;
+
         // The transform of a whole layer or group: the parameters of its transform node (tx ty rot sx sy skew px py; degrees, pivot in the
         // object's own space). Throws std::runtime_error when `object` is not a sound layer or group.
         std::map<std::string, float> objectTransform(const NodeRef& object);
@@ -768,6 +780,11 @@ namespace curvy {
         // group, the type is not a shape type, or a parameter is not one of the generator's floats.
         NodeRef addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
                          const std::string& name = "");
+        // Adds a text on top of a layer or group, its first baseline starting at (x, y), as one undo step; returns its shape object. An empty
+        // font is the default one. A font that is not installed is kept by name (missingFonts). Throws std::runtime_error for another parent or a
+        // size that is not above 0.
+        NodeRef addText(const NodeRef& object, const std::string& text, float x, float y, const std::string& font, float size, const PathLook& look,
+                        const std::string& name = std::string());
         // Where a drawing tool puts a new shape: the isolated layer or group, else the active layer, else the topmost layer, else a new layer
         // (added as its own undo step). With `create` false nothing is added: kNoNode stands for that new layer.
         NodeRef drawingTarget(const SelectionModel& selection, bool create = true);
@@ -776,6 +793,8 @@ namespace curvy {
         jitnodes::Matrix2D contentToDocument(const NodeRef& object);
         // The generator (a node of shapeTypes) at the start of `node`'s chain; kNoNode for a path, an object or another chain.
         NodeRef shapeGenerator(const NodeRef& node) const;
+        // The node whose result is the generator's outline: the Glyphs node after a Text node, else the generator.
+        NodeRef outlineNodeOf(const NodeRef& generator) const;
         // Replaces the shape's generator by a `geometry` node holding the outline it makes now (its expressions and keys go), wired where the
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
         // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.

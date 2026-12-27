@@ -1,0 +1,185 @@
+#include "curvy/document/textnode.h"
+
+#include <jitnodes/geo/geometry.h>
+#include <jitnodes/graph/network.h>
+
+#include <algorithm>
+#include <cmath>
+#include <memory>
+#include <mutex>
+#include <utility>
+
+namespace curvy {
+
+    namespace {
+
+        TextStyle styleFrom(const jitnodes::Node& node) {
+            TextStyle style;
+            style.font = node.getString("font");
+            style.bold = node.getFloat("bold") >= 0.5f;
+            style.italic = node.getFloat("italic") >= 0.5f;
+            style.size = std::max(0.0, double(node.getFloat("size")));
+            style.tracking = double(node.getFloat("tracking"));
+            style.leading = double(node.getFloat("leading"));
+            style.align = std::clamp(std::round(double(node.getFloat("align"))), 0.0, 2.0) * 0.5;
+            style.autoKern = node.getFloat("autoKern") >= 0.5f;
+            return style;
+        }
+
+    }
+
+    TextNode::TextNode() : Node(textNodeType, 0) {
+        const TextStyle defaults;
+        declareString("text", "Text");
+        declareString("font", textfonts::substitute());
+        declareString("kerning", "");
+        for (const char* place : {"x", "y"}) {
+            declareFloat(place, 0.0f);
+            tagParam(place, "quantity:length");
+        }
+        declareFloat("size", float(defaults.size));
+        tagParam("size", "quantity:length");
+        tagParam("size", "min:0");
+        for (const char* flag : {"bold", "italic"}) {
+            declareFloat(flag, 0.0f);
+            tagParam(flag, "choices:Off,On");
+        }
+        declareFloat("tracking", float(defaults.tracking));
+        tagParam("tracking", "unit:1");
+        declareFloat("leading", float(defaults.leading));
+        tagParam("leading", "unit:0.01");
+        declareFloat("align", 0.0f);
+        tagParam("align", "choices:Left,Centre,Right");
+        declareFloat("autoKern", 1.0f);
+        tagParam("autoKern", "choices:Off,Metrics");
+        declareFloat("kind", 0.0f);
+        tagParam("kind", "choices:Point");
+    }
+
+    jitnodes::GeometryHandle TextNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>&) {
+        const TextStyle style = styleFrom(*this);
+        const TextLayout layout = layoutText(getString("text"), style, kerningFromText(getString("kerning")));
+        auto geometry = std::make_shared<jitnodes::Geometry>();
+        const std::size_t count = layout.glyphs.size();
+        geometry->resizePoints(count);
+        const float left = getFloat("x"), top = getFloat("y");
+        const auto column = [&](const char* name, auto value) {
+            float* values = geometry->pointAttrib(name).data();
+            for (std::size_t i = 0; i < count; ++i) {
+                values[i] = float(value(layout.glyphs[i]));
+            }
+        };
+        column("x", [left](const LaidGlyph& g) { return double(left) + g.x; });
+        column("y", [top](const LaidGlyph& g) { return double(top) + g.y; });
+        column(textattribs::glyph, [](const LaidGlyph& g) { return g.id; });
+        column(textattribs::size, [](const LaidGlyph& g) { return g.size; });
+        column(textattribs::advance, [](const LaidGlyph& g) { return g.advance; });
+        column(textattribs::character, [](const LaidGlyph& g) { return g.character; });
+        column(textattribs::word, [](const LaidGlyph& g) { return g.word; });
+        column(textattribs::line, [](const LaidGlyph& g) { return g.line; });
+        column(textattribs::kern, [](const LaidGlyph& g) { return g.kern; });
+        column(textattribs::shift, [](const LaidGlyph&) { return 0.0; });
+        column(textattribs::rotate, [](const LaidGlyph&) { return 0.0; });
+        column(textattribs::scale, [](const LaidGlyph&) { return 1.0; });
+        column(textattribs::opacity, [](const LaidGlyph&) { return 1.0; });
+        jitnodes::AttribArray& fonts = geometry->attrib(jitnodes::AttribClass::point, textattribs::font, jitnodes::AttribType::string);
+        std::vector<std::int32_t> ids;
+        for (const std::string& face : layout.faces) {
+            ids.push_back(fonts.intern(face));
+        }
+        std::int32_t* names = fonts.ints().data();
+        for (std::size_t i = 0; i < count; ++i) {
+            names[i] = ids[layout.glyphs[i].face];
+        }
+        geometry->setDetail(textattribs::align, float(style.align));
+        return geometry;
+    }
+
+    GlyphsNode::GlyphsNode() : Node(glyphsNodeType, 1) {}
+
+    jitnodes::GeometryHandle GlyphsNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) {
+        auto made = std::make_shared<jitnodes::Geometry>();
+        const jitnodes::GeometryHandle& input = inputs.front();
+        const jitnodes::AttribArray* fonts = input != nullptr ? input->findAttrib(jitnodes::AttribClass::point, textattribs::font) : nullptr;
+        if (fonts == nullptr || fonts->type() != jitnodes::AttribType::string || !input->hasPointAttrib("x") || !input->hasPointAttrib(textattribs::glyph)) {
+            return made;   // no text
+        }
+        const std::size_t count = input->pointCount();
+        const auto reader = [&input](const char* name, float fallback) {
+            const jitnodes::AttribArray* found = input->findAttrib(jitnodes::AttribClass::point, name);
+            return [found, fallback](std::size_t i) { return double(found != nullptr ? found->at(i) : fallback); };
+        };
+        const auto x = reader("x", 0.0f), y = reader("y", 0.0f), glyph = reader(textattribs::glyph, 0.0f), size = reader(textattribs::size, 0.0f);
+        const auto advance = reader(textattribs::advance, 0.0f), line = reader(textattribs::line, 0.0f), kern = reader(textattribs::kern, 0.0f);
+        const auto shift = reader(textattribs::shift, 0.0f), rotate = reader(textattribs::rotate, 0.0f), scale = reader(textattribs::scale, 1.0f);
+        const auto opacity = reader(textattribs::opacity, 1.0f);
+
+        // Kerning moves the rest of its line, and a centred or right-aligned line is put back in place.
+        const double align = double(input->detail(textattribs::align, 0.0f));
+        std::vector<double> moved(count, 0.0);
+        for (std::size_t start = 0, end = 0; start < count; start = end) {
+            double total = 0.0;
+            for (end = start; end < count && line(end) == line(start); ++end) {
+                total += end > start ? kern(end) / 1000.0 * size(end) : 0.0;
+                moved[end] = total;
+            }
+            for (std::size_t i = start; i < end; ++i) {
+                moved[i] -= align * total;
+            }
+        }
+
+        std::vector<std::shared_ptr<const GlyphOutline>> outlines(count);
+        std::size_t points = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            outlines[i] = textfonts::outline(fonts->stringAt(i), std::uint32_t(std::max(0.0, std::round(glyph(i)))));
+            points += outlines[i]->points.size();
+        }
+        made->resizePoints(points);
+        float* outX = made->x();
+        float* outY = made->y();
+        std::vector<float> opacities;
+        std::uint32_t at = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            const double angle = rotate(i) * 3.14159265358979323846 / 180.0;
+            const double cosine = std::cos(angle), sine = std::sin(angle);
+            const double em = size(i), grow = scale(i), middle = advance(i) * 0.5;
+            const double left = x(i) + moved[i] + middle, base = y(i) - shift(i);
+            for (const BLPoint& p : outlines[i]->points) {
+                const double px = (p.x * em - middle) * grow, py = p.y * em * grow;
+                outX[at] = float(left + px * cosine - py * sine);
+                outY[at] = float(base + px * sine + py * cosine);
+                ++at;
+            }
+            std::uint32_t start = at - std::uint32_t(outlines[i]->points.size());
+            const std::string key = context.shapeKey("g" + std::to_string(i));
+            for (const std::uint32_t length : outlines[i]->contours) {
+                made->addShapePrimitive({start, length, true, jitnodes::PrimKind::cubic}, key);
+                opacities.push_back(float(std::clamp(opacity(i), 0.0, 1.0)));
+                start += length;
+            }
+        }
+        if (std::any_of(opacities.begin(), opacities.end(), [](float value) { return value != 1.0f; })) {
+            std::copy(opacities.begin(), opacities.end(), made->attrib(jitnodes::AttribClass::primitive, textattribs::glyphOpacity).floats().data());
+        }
+        return made;
+    }
+
+    void registerTextNodes() {
+        static std::once_flag once;
+        std::call_once(once, [] {
+            textfonts::substitute();   // asks the system, on this thread
+            auto& registry = jitnodes::NodeRegistry::instance();
+            jitnodes::NodeTypeInfo text;
+            text.description = "Text laid out in a font: one point per glyph, for a Glyphs node to draw";
+            text.author = "curvy";
+            text.tags = {"text", "font"};
+            registry.registerType(textNodeType, [] { return std::make_unique<TextNode>(); }, std::move(text));
+            jitnodes::NodeTypeInfo glyphs;
+            glyphs.description = "The outlines of a Text node's glyphs, each a shape, moved and turned by its point's attributes";
+            glyphs.author = "curvy";
+            glyphs.tags = {"text", "font"};
+            registry.registerType(glyphsNodeType, [] { return std::make_unique<GlyphsNode>(); }, std::move(glyphs));
+        });
+    }
+
+}

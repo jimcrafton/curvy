@@ -460,6 +460,8 @@ namespace curvy {
         void showTopBarMenu(newui::View& button, const std::vector<PanelMenuEntry>& entries);
         // The toolbox in the left dock, which is made exactly as wide as it.
         void bindToolbox();
+        // In the hint bar, when the selected text's font is not installed.
+        void sayMissingFont();
         // Lights the toolbox's buttons whose command is registered and not only planned; again whenever the registry changes.
         void showToolsBuilt();
         // The current tool's icon and name on the top bar's tool button, which is sized to the name.
@@ -546,6 +548,7 @@ namespace curvy {
         ColorController* color_ = nullptr;
         Toolbox* toolbox_ = nullptr;       // owned by the left dock's body
         newui::ToolbarButton* toolButton_ = nullptr;   // the top bar's current tool button
+        std::string missingFontShown_;     // the hint sayMissingFont() put in the hint bar
         std::string toolboxHintShown_;     // the hint a toolbox button put in the hint bar, taken away when the pointer leaves it
         WorkspaceModel* model_ = nullptr;   // owned by the Controller base (setModel)
         newui::Connections connections_;

@@ -236,6 +236,20 @@ namespace curvy {
             }
         };
 
+        // An object that is a text (SketchDocument::isText).
+        class ScriptText : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+
+            const jitnodes::Node& textNode() const { return document().node(inner()); }
+            // Its Text node's parameters, each call one undo step.
+            void setFloat(const std::string& name, float value) const;
+            void setString(const std::string& name, const std::string& value) const;
+
+        private:
+            NodeRef inner() const;
+        };
+
         // What is selected in the editor: shared with the canvas, graph view and panels, so a script's change shows there and a user's
         // pick is what the script reads. Changing it is not an undo step.
         class ScriptSelection {

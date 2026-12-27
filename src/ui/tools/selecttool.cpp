@@ -60,7 +60,8 @@ namespace curvy {
         }
         if (changed && selection.primary().valid()) {
             context.showSelection();
-            context.say(context.document.itemLabel(selection.primary()));
+            const std::string missing = context.document.missingFontHint(selection.primary());
+            context.say(missing.empty() ? context.document.itemLabel(selection.primary()) : missing);
         }
         return true;
     }

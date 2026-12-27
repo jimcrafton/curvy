@@ -44,7 +44,7 @@ namespace curvy {
                 return "icons/node-stroke.svg";
             }
             const std::string name = asciiLower(type);
-            if (contains(name, "text")) {
+            if (contains(name, "text") || contains(name, "glyphs")) {
                 return "icons/node-text.svg";
             }
             if (contains(name, "image")) {
@@ -124,6 +124,7 @@ namespace curvy {
                 row.icon = document.isLight(item) ? lightIcon : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
                 row.hidden = document.node(item).bypassed();
                 addChip(document, item, row);
+                row.missingFont = !document.missingFontOf(item).empty();
                 rows.push_back(row);
                 for (const NodeRef& link : chain) {
                     OutlineRow step;
@@ -389,6 +390,11 @@ namespace curvy {
             ctx.set_stroke_width(1.0);
             ctx.stroke_rect(BLRect(x + 0.5, y + 0.5, kChipWidth - 1.0, kChipHeight - 1.0));
             ctx.restore();
+            right = x - 6.0;
+        }
+        if (row->missingFont) {
+            const double x = right - kToggleSize;
+            Item::paintItemIcon(ctx, x, centerY, std::string("icons/missing-font.svg"), kToggleSize, 0.0f);
             right = x - 6.0;
         }
         if (!row->summary.empty()) {

@@ -117,6 +117,9 @@ add_library(curvy_core STATIC
     src/document/imagechain.cpp
     src/document/sketcheffects.cpp
     src/document/sketchlights.cpp
+    src/document/textlayout.cpp
+    src/document/textnode.cpp
+    src/document/sketchtext.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp

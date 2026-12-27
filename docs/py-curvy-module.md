@@ -164,6 +164,7 @@ There are two kinds of shape, both a chain wired on top of the object's merge an
 | `add_ellipse(cx, cy, rx, ry, fill, stroke, stroke_width, rotation=0, name='')` | `ellipse` generator (four cubic arcs) |
 | `add_polygon(cx, cy, radius, sides, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `polygon` generator, 3..64 sides |
 | `add_star(cx, cy, outer, inner, points=5, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `star` generator, 3..64 points |
+| `add_text(text, x, y, font='', size=48, fill, stroke, stroke_width, name='')` | a text (below); returns its `Text` object, not a node |
 | `add_shape(type, fill, stroke, stroke_width, name='', **params)` | any generator of `shape_types()` with its parameters by name |
 | `add_circle(cx, cy, radius, fill)` | `circle` generator (96 points), fill only |
 | `add_line(x1, y1, x2, y2, stroke, stroke_width, name='')` | `line` generator (TC-15): open, its ends `x1 y1 x2 y2`, `count` points (2), stroke only |
@@ -918,6 +919,15 @@ of the chain back to the render node. C++: `SketchDocument::imageDisplay` / `set
 `ScriptModule.imageDisplayIsTheEndOfTheEffects`. To add one: `n = doc.add_node('curvyBloom')`, `doc.connect(doc.image_display, n)`,
 `doc.image_display = n`, then its parameters (`n['radius'] = 0.2`). The highlight boost is two parameters of the render node,
 `highlightThreshold` and `highlightGain` (EX-29). Test: `ScriptModule.imageEffectsThroughTheGraph`.
+
+**Texts (2026-12-26, TX-11).** `layer.add_text(...)` (a group has it too) adds a text on top in one undo step and returns a `Text`, a subclass of
+`Object`; `wrapObject` returns one wherever a text is met (`layer.items`, the selection). `text` (`\n` starts a line), `font` (a family's name),
+`size` (points), `bold`, `italic`, `tracking` (1/1000 of the size), `leading` (times the size), `align` ('left', 'centre', 'right') and `auto_kern`
+read and set the Text node's parameters, one undo step each. Everything else goes through the graph: `doc.shape_node(t)` is the Text node
+(`kerning`, `x`, `y`, keys and expressions). `doc.missing_fonts()` lists the fonts asked for that are not installed. ValueError for a size not above
+0, a value that is not finite or another alignment; RuntimeError for a parent that is no layer or group. `doc.to_path` refuses a text (TX-16);
+`doc.points(t)` gives the points of the glyphs' outlines. `curvy.shape_types()` has `curvyText`, so `add_shape('curvyText', size=30)` works too.
+C++: `SketchDocument::addText`, `ScriptText`. Test: `ScriptModule.texts`.
 
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`

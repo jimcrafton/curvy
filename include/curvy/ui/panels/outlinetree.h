@@ -30,6 +30,7 @@ namespace curvy {
         bool chip = false;     // a shape's colour: its fill, else its stroke
         std::uint32_t chipColor = 0;
         double chipAlpha = 1.0;
+        bool missingFont = false;   // a text drawn in a substitute for its font: marked
         bool toggles = false;  // a layer or group: the eye and the lock at the right
         bool hidden = false;   // bypassed (an object that is hidden)
         bool locked = false;

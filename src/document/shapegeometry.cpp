@@ -4,6 +4,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
+#include <string_view>
 
 namespace curvy {
 
@@ -263,6 +265,7 @@ namespace curvy {
     std::vector<std::string> ShapeGeometry::keysInRegion(const std::vector<BLPoint>& polygon, RegionMode mode) const {
         const jitnodes::Geometry& geo = geometry_;
         std::vector<std::string> keys;
+        std::set<std::string> outside;   // what has a part ("#...", a letter of a text) that is not all inside
         if (polygon.size() < 3 || geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
             return keys;
         }
@@ -323,7 +326,15 @@ namespace curvy {
             }
             if (taken) {
                 keys.push_back(std::string(shape.key));
+            } else if (mode == RegionMode::Inside && shape.key.find('#') != std::string_view::npos) {
+                outside.insert(std::string(shape.key.substr(0, shape.key.rfind('#'))));
             }
+        }
+        if (!outside.empty()) {
+            keys.erase(std::remove_if(keys.begin(), keys.end(), [&outside](const std::string& key) {
+                           const std::size_t part = key.rfind('#');
+                           return part != std::string::npos && outside.count(key.substr(0, part)) != 0;
+                       }), keys.end());
         }
         return keys;
     }

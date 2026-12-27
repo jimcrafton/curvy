@@ -74,6 +74,15 @@ Coverage ratings are judgements, not measurements: **Full** means everything the
 
 Formats are told apart by their first bytes, not the file name (`.skb`, gzip, `%PDF-`).
 
+## Text in v2 (TX-11, 2026-12-26)
+
+- **`.curvy`** stores what a text says and how, never outlines: its Text node (`curvyText`) has the strings `text`, `font` (the family's name) and
+  `kerning` (`"3:-40,7:20"`: before character 3 the gap is 40/1000 em narrower; characters are code points, line breaks included) and the numbers `x`, `y`
+  (the first baseline's start), `size`, `bold`, `italic`, `tracking`, `leading`, `align` (0 left, 1 centre, 2 right), `autoKern` and `kind` (0: point text).
+  The Glyphs node (`curvyGlyphs`) stores nothing of its own. Opened where the font is not installed, the text is drawn in a substitute and keeps the font's name.
+- **SVG and PDF export** write each glyph as a filled outline, as any shape; the raster export draws them. Nothing in the files is text.
+- **Import** makes no texts: SVG skips `<text>`, PDF makes outlines.
+
 ## SVG (`.svg`, `.svgz`) - the native document format
 
 Source: `attic/v1-io/include/curvy/io/svg/sketchsvg.h`, `attic/v1-io/src/io/svg/sketchsvg.cpp`. Curvy files are ordinary SVG plus `data-*` attributes carrying what SVG cannot (object type and name, frame angle, original color space, ppi, artboards, layers, guides, swatches, symbols, patterns, brushes, graphic styles, node graph).

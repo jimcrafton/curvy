@@ -20,6 +20,8 @@ namespace curvy {
                     return py::cast(ScriptSelection(d.guard(), *d.selection()));
                 }, "What is selected in the editor, or None when this run has no editor (tests).")
 
+                .def("missing_fonts", [](const ScriptDocument& d) { return d.get().missingFonts(); },
+                     "The names of the fonts its texts ask for that are not installed, sorted. Such a text is drawn in a substitute until then.")
                 .def("path_node", [](const ScriptDocument& d, const py::object& node) -> py::object {
                          SketchDocument& doc = d.get();
                          const NodeRef found = doc.pathNodeOf(refOf(doc, node));

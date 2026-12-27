@@ -485,6 +485,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Folds the layer into the one below it (the base for the bottom one) and removes it, keeping every parameter's result; returns {into, params, every_frame}. One undo step; RuntimeError with the reason when it cannot.
   curvy.Document.meta: property(get)
     | The document's metadata (a Metadata).
+  curvy.Document.missing_fonts: instancemethod
+    | missing_fonts(*args, **kwargs) -> object
+    | 
+    | missing_fonts(self: curvy.Document) -> list[str]
+    | 
+    | The names of the fonts its texts ask for that are not installed, sorted. Such a text is drawn in a substitute until then.
   curvy.Document.move_anim_layer: instancemethod
     | move_anim_layer(*args, **kwargs) -> object
     | 
@@ -1263,6 +1269,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | add_stroke(self: curvy.Object, stroke: curvy::scripting::detail::ScriptStroke, asset: str = '', width: typing.SupportsFloat | typing.SupportsIndex = 2.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0, 0.0, 1.0), name: str = '') -> object
     | 
     | Adds a curvy.input.Stroke as a path drawn by a round nib whose width follows the stroke's `w` attribute, and returns the last node of its chain. With `asset` (an input asset's node type, see curvy.input.assets()) the raw samples go through an instance of it in the graph; with none, a stroke that went through curvy.input.process is added as it came out. ValueError for fewer than two samples or an asset that is not installed.
+  curvy.Object.add_text: instancemethod
+    | add_text(*args, **kwargs) -> object
+    | 
+    | add_text(self: curvy.Object, text: str, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, font: str = '', size: typing.SupportsFloat | typing.SupportsIndex = 48.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | 
+    | Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, font a family's name (empty: the system's font).
   curvy.Object.blend: property(get/set)
     | The blend mode's name, one of curvy.blend_modes() (case does not matter).
   curvy.Object.brightness: property(get/set)
@@ -1534,6 +1546,31 @@ class curvy.Task(pybind11_builtins.pybind11_object)
     | (self: curvy.Task) -> str
   curvy.Task.state: property(get)
     | (self: curvy.Task) -> str
+class curvy.Text(curvy.Object)
+    | A text in a layer or group: a shape object of a Text node, a Glyphs node and its look. Setting a value is one undo step.
+  curvy.Text.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Text.__repr__: instancemethod
+    | __repr__(self: curvy.Text) -> str
+  curvy.Text._pybind11_conduit_v1_: instancemethod
+  curvy.Text.align: property(get/set)
+    | 'left', 'centre' or 'right' of its x.
+  curvy.Text.auto_kern: property(get/set)
+    | Whether the font's own pair kerning is used (True).
+  curvy.Text.bold: property(get/set)
+    | The family's bold face, where it has one.
+  curvy.Text.font: property(get/set)
+    | The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).
+  curvy.Text.italic: property(get/set)
+    | The family's italic face, where it has one.
+  curvy.Text.leading: property(get/set)
+    | From one baseline to the next, times the size (1.2).
+  curvy.Text.size: property(get/set)
+    | In points.
+  curvy.Text.text: property(get/set)
+    | What it says; \n starts a new line.
+  curvy.Text.tracking: property(get/set)
+    | Extra space between letters, in 1/1000 of the size (0).
 class curvy.TraceImage(pybind11_builtins.pybind11_object)
     | A reference picture on the trace layer, linked by file path (a copy: edit it, then store it with set_trace_image). x, y, width and height are its box in points from the page's top left; opacity runs 0 to 1.
   curvy.TraceImage.__init__: wrapper_descriptor
@@ -1763,7 +1800,7 @@ curvy.set_ui_text_size: builtin_function_or_method
 curvy.shape_types: builtin_function_or_method
     | shape_types() -> list[str]
     | 
-    | The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line.
+    | The generator types Object.add_shape makes: rect, ellipse, polygon, star, circle, line, curvyText.
 curvy.tasks: builtin_function_or_method
     | (*args, **kwargs) -> object
 curvy.to_points: builtin_function_or_method

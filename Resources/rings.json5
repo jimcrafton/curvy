@@ -215,6 +215,8 @@
         { label: "Polygon", key: "P", command: "node.add.polygon" },
         { label: "Star", key: "S", command: "node.add.star" },
         { label: "Line", key: "L", command: "node.add.line" },
+        { label: "Text", key: "T", command: "node.add.curvyText" },
+        { label: "Glyphs", key: "G", command: "node.add.curvyGlyphs" },
       ],
     },
     {

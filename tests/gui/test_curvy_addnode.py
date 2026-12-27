@@ -153,7 +153,7 @@ class AddNodeRingsInTheDesigner(graphview.GraphViewCase):
         self.app.wait_idle()
         self.assertIn("12 slots", self.walk_to("ring.nodes"))
         self.assertEqual("graph.browseNodes", self.app.text_of("hubCommand"))
-        self.assertIn("6 slots", self.walk_to("ring.nodes.shapes"))
+        self.assertIn("8 slots", self.walk_to("ring.nodes.shapes"))
         self.assertIn("0 slots", self.walk_to("ring.nodes.assets"), "the Assets ring ships empty: its slots are made when it opens")
         self.assertTrue(self.present("ringDesignerPreview"), "the designer is still up after showing an empty ring")
 

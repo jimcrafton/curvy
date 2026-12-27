@@ -58,6 +58,19 @@ TEST_F(CanvasSelectTest, clickingAShapeSelectsTheNodeThatMadeIt) {
     EXPECT_EQ(selection().fill(), look_);   // the look nodes of that shape are found from it
 }
 
+TEST_F(CanvasSelectTest, clickingATextWhoseFontIsMissingSaysSoNotItsName) {
+    window().document().addText(layer_, "IIII", 100.0f, 400.0f, "No Such Font 123", 120.0f, curvy::SketchDocument::PathLook());
+    double x = 0.0;
+    for (double each = 100.0; each < 200.0 && x == 0.0; each += 2.0) {
+        if (canvas().shapeAt(at(each, 360.0)).has_value()) {
+            x = each + 1.0;
+        }
+    }
+    ASSERT_GT(x, 0.0);
+    ASSERT_TRUE(press(x, 360.0));
+    EXPECT_NE(window().workspace().hintKeys().find("No Such Font 123 is not installed"), std::string::npos) << window().workspace().hintKeys();
+}
+
 TEST_F(CanvasSelectTest, clickingAnotherShapeReplacesTheSelection) {
     press(100.0, 100.0);
     const curvy::NodeRef first = selection().primary();
