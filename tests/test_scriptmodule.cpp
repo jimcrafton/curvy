@@ -3308,9 +3308,13 @@ TEST_F(ScriptFormats, theFormatsAreListedWithTheirOptions) {
     const auto result = runOn(document_, "f = [f for f in curvy.formats() if f['id'] == 'svg'][0]\n"
                                          "print(f['name'], f['extensions'], f['can_read'], f['can_write'], f['import_options'])\n"
                                          "o = {o['key']: o for o in f['export_options']}\n"
-                                         "print(o['precision']['default'], o['structure']['choices'], o['metadata']['default'])");
+                                         "print(o['precision']['default'], o['structure']['choices'], o['metadata']['default'])\n"
+                                         "print(o['text']['default'], o['text']['choices'])\n"
+                                         "p = [f for f in curvy.formats() if f['id'] == 'pdf'][0]\n"
+                                         "print([(o['key'], o['default']) for o in p['import_options']])");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "SVG ['.svg'] True True []\n3 ['layers', 'flat'] True\n");
+    EXPECT_EQ(result.output, "SVG ['.svg'] True True []\n3 ['layers', 'flat'] True\noutlines ['outlines', 'live']\n"
+                             "[('pages', []), ('text', 'live')]\n");
 }
 
 TEST_F(ScriptFormats, importFileReplacesTheDocumentAndReturnsTheWarnings) {
@@ -3584,13 +3588,14 @@ TEST(ScriptModule, texts) {
                              "['No Such Font', 'Other Missing'] True ['Object', 'Text']\n");
     result = runOn(document, "t = doc.layers[0].items[1]\n"
                              "for bad in (lambda: setattr(t, 'size', 0), lambda: setattr(t, 'align', 'up'), lambda: setattr(t, 'leading', float('nan')),\n"
-                             "            lambda: t.add_text('a', 0, 0), lambda: doc.to_path(t), lambda: doc.set_point(t, 0, 1, 1)):\n"
+                             "            lambda: t.add_text('a', 0, 0), lambda: doc.set_point(t, 0, 1, 1)):\n"
                              "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)\n"
+                             "n = len(doc.points(t))\np = doc.to_path(t)\nprint(p.type_name(), n > 10, len(doc.points(p)) == n)\n"
                              "t.remove()\ntry:\n    t.text\nexcept RuntimeError as e:\n    print(e)");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "a text's size is above 0\na text is aligned 'left', 'centre', 'right' or 'justify'\na text's values are finite numbers\n"
-                             "a text goes into a layer or a group\na text cannot become a path yet\nthe shape is a text, which has no points to edit\n"
-                             "the object no longer exists\n");
+                             "a text goes into a layer or a group\nthe shape is a text, which has no points to edit; doc.to_path(shape) makes it a path\n"
+                             "geometry True True\nthe object no longer exists\n");
 }
 
 TEST(ScriptModule, textKerningAndScrubs) {

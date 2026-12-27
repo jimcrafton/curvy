@@ -11,7 +11,9 @@
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/textnode.h"
 #include "curvy/io/svg/svgsyntax.h"
+#include "curvy/io/svg/svgtext.h"
 
 #include <jitnodes/geo/geometry.h>
 #include <jitnodes/graph/network.h>
@@ -20,8 +22,10 @@
 #include <algorithm>
 #include <cmath>
 #include <map>
+#include <optional>
 #include <set>
 #include <unordered_map>
+#include <utility>
 
 namespace curvy {
 
@@ -90,6 +94,7 @@ namespace curvy {
                 splatsAsImage_ = options.get<std::string>("effects", "image") != "omit";
                 metadata_ = options.get<bool>("metadata", true);
                 location_ = options.get<bool>("includeLocation", false);
+                liveText_ = options.get<std::string>("text", "outlines") == "live";
                 decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
             }
 
@@ -129,6 +134,10 @@ namespace curvy {
                 }
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
+                }
+                if (!outlinedTexts_.empty()) {
+                    result.warnings.push_back(std::to_string(outlinedTexts_.size()) + (outlinedTexts_.size() == 1 ? " text" : " texts") +
+                                              " with letters changed one by one written as outlines");
                 }
                 out = std::move(texts);
                 progress_.set(1.0f);
@@ -186,6 +195,9 @@ namespace curvy {
                 for (const jitnodes::NodeId id : network.nodeIds()) {
                     jitnodes::Node& node = network.node(id);
                     byUid_[node.uid()] = &node;
+                    if (liveText_ && node.typeName() == glyphsNodeType) {
+                        glyphs_[node.uid()] = {&network, id};
+                    }
                     if (jitnodes::Network* child = node.childNetwork()) {
                         indexNodes(*child);
                     }
@@ -215,16 +227,38 @@ namespace curvy {
                 }
             }
 
-            static std::string effectAttributes(float opacity, int blend) {
+            // `css`: declarations for its style="", each with its semicolon.
+            static std::string effectAttributes(float opacity, int blend, std::string css = {}) {
                 std::string text;
                 if (opacity < 1.0f) {
                     text += " opacity=\"" + svg::formatNumber(opacity, 3) + "\"";
                 }
                 const std::vector<std::string>& blends = svg::cssBlendModes();
                 if (blend > 0 && std::size_t(blend) < blends.size()) {
-                    text += " style=\"mix-blend-mode:" + blends[std::size_t(blend)] + "\"";
+                    css += "mix-blend-mode:" + blends[std::size_t(blend)];
+                }
+                if (!css.empty()) {
+                    text += " style=\"" + css + "\"";
                 }
                 return text;
+            }
+
+            // A text whose first glyph is this shape, to be written as a <text>.
+            std::optional<svg::LiveText> liveText(const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, std::size_t s,
+                                                  jitnodes::Network*& network) {
+                const std::string key(shapes[s].key);
+                const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+                const auto found = uids.empty() ? glyphs_.end() : glyphs_.find(uids.back());
+                const std::string whole = key.substr(0, key.find('#'));
+                if (found == glyphs_.end() || outlinedTexts_.count(whole) != 0) {
+                    return std::nullopt;
+                }
+                network = found->second.first;
+                std::optional<svg::LiveText> live = svg::liveTextAt(*network, found->second.second, geo, shapes, s);
+                if (!live) {
+                    outlinedTexts_.insert(whole);
+                }
+                return live;
             }
 
             void writeShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects, std::string& text) {
@@ -276,6 +310,14 @@ namespace curvy {
                         continue;
                     }
                     BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+                    jitnodes::Network* textNetwork = nullptr;
+                    const std::optional<svg::LiveText> live = liveText_ ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
+                    if (live) {
+                        for (std::size_t glyph = s + 1; glyph < s + live->shapes; ++glyph) {
+                            path.add_path(shapeGeometry.path(shapes[glyph], 0.0, 0.0, 1.0));
+                        }
+                        s += live->shapes - 1;
+                    }
                     if (leaveOutOutside_ && !onSheet(path, strokeW != nullptr ? double(strokeW[i]) : 0.0)) {
                         continue;
                     }
@@ -369,7 +411,12 @@ namespace curvy {
                             break;
                         }
                     }
-                    std::string element = std::string(open_.size() * 2 + 2, ' ') + "<path";
+                    const std::string indent(open_.size() * 2 + 2, ' ');
+                    std::string element = indent + (live ? "<text" : "<path");
+                    if (live) {
+                        pathMatrix = layers_ ? live->page.then(total.inverse()).then(pathMatrix) : live->page;
+                        strokeScale = std::sqrt(std::fabs(live->page.determinant()));
+                    }
                     if (holder != nullptr) {
                         element += " id=\"" + svg::escapeXml(uniqueId(holder->name())) + "\"";
                         const std::string label = objectLabel(*holder);
@@ -381,7 +428,18 @@ namespace curvy {
                     if (!transform.empty()) {
                         element += " transform=\"" + transform + "\"";
                     }
-                    element += " d=\"" + svg::pathText(path, decimals_) + "\"";
+                    std::string css, content;
+                    if (live) {
+                        element += svg::fontAttributes(textNetwork->node(live->text), decimals_, css) + " xml:space=\"preserve\"";
+                        std::string curve;
+                        const std::string curveId = isPathKind(textNetwork->node(live->text)) ? uniqueId("textPath") : std::string();
+                        content = svg::textContent(*textNetwork, live->text, decimals_, curveId, curve);
+                        if (!curve.empty()) {
+                            text += indent + "<defs><path id=\"" + curveId + "\" d=\"" + curve + "\"/></defs>\n";
+                        }
+                    } else {
+                        element += " d=\"" + svg::pathText(path, decimals_) + "\"";
+                    }
                     if (fillA != nullptr && fillA[i] > 0.0f && fillR != nullptr && fillG != nullptr && fillB != nullptr) {
                         element += " fill=\"" + svg::hexColor(fillR[i], fillG[i], fillB[i]) + "\"";
                         if (fillA[i] < 1.0f) {
@@ -401,12 +459,12 @@ namespace curvy {
                         }
                         const double width = strokeScale > 0.0 ? double(strokeW[i]) / strokeScale : double(strokeW[i]);
                         element += " stroke-width=\"" + svg::formatNumber(width, (std::max)(decimals_, 3)) + "\"";
-                        if (layers_ && !isSimilarity(total)) {
+                        if (live ? !isSimilarity(live->page) : layers_ && !isSimilarity(total)) {
                             ++stretchedStrokes_;
                         }
                     }
-                    element += effectAttributes(opacity, blend);
-                    element += "/>\n";
+                    element += effectAttributes(opacity, blend, css);
+                    element += live ? ">" + content + "</text>\n" : std::string("/>\n");
                     text += element;
                 }
             }
@@ -515,6 +573,7 @@ namespace curvy {
             int frame_ = -1;
             bool layers_ = true;
             bool splatsAsImage_ = true;
+            bool liveText_ = false;
             bool metadata_ = true;
             bool location_ = false;
             int decimals_ = 3;
@@ -523,6 +582,8 @@ namespace curvy {
             float progressStart_ = 0.1f;
             float progressShare_ = 0.8f;
             std::unordered_map<std::uint32_t, const jitnodes::Node*> byUid_;
+            std::unordered_map<std::uint32_t, std::pair<jitnodes::Network*, jitnodes::NodeId>> glyphs_;   // the Glyphs nodes, for live text
+            std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;
             int stretchedStrokes_ = 0;
@@ -544,6 +605,8 @@ namespace curvy {
              OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep layers and groups", "Flatten"}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {"text", "Text", "outlines: the letters as paths, the same everywhere; live: <text>, drawn in the viewer's own copy of the font.",
+             OptionValue(std::string("outlines")), {"outlines", "live"}, {"Convert text to outlines", "Keep text as text"}},
             {"metadata", "Metadata", "Write the title, description and Dublin Core metadata.", OptionValue(true), {}},
             {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
             {"precision", "Precision", "Decimals of the coordinates (0 to 8).", OptionValue(3), {}},

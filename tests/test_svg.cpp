@@ -398,7 +398,7 @@ TEST_F(SvgImport, WhatCurvyCannotDrawIsCountedOnceForEachKind) {
     const auto mentions = [&result](const std::string& text) {
         return std::count_if(result.warnings.begin(), result.warnings.end(), [&text](const std::string& line) { return line.find(text) == 0; });
     };
-    EXPECT_EQ(1, mentions("2 text elements"));
+    EXPECT_EQ(2u, doc_.texts().size());
     EXPECT_EQ(1, mentions("1 image"));
     EXPECT_EQ(1, mentions("1 gradient"));
     EXPECT_EQ(1, mentions("1 pattern"));
@@ -407,7 +407,7 @@ TEST_F(SvgImport, WhatCurvyCannotDrawIsCountedOnceForEachKind) {
     EXPECT_EQ(1, mentions("1 unknown element"));
     EXPECT_EQ(1, mentions("1 element whose transform flattens it"));
     EXPECT_EQ(1, mentions("1 colour"));
-    EXPECT_EQ(9u, result.warnings.size());
+    EXPECT_EQ(8u, result.warnings.size());
 
     jitnodes::Node* fill = nodeOfType(object("grad", &object("Layer1")->network())->network(), curvy::fillNodeType);
     ASSERT_NE(nullptr, fill);
@@ -453,7 +453,7 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     const std::filesystem::path file = std::filesystem::path(__FILE__).parent_path() / "data" / "svg" / "inkscapeLayers.svg";
     const IoResult result = registry.importFile(file.u8string(), doc_, curvy::FormatOptions(), progress_);
     ASSERT_TRUE(result.ok) << result.problem;
-    EXPECT_EQ((std::vector<std::string>{"1 text element skipped (curvy has no text yet)", "1 gradient drawn as a flat average colour",
+    EXPECT_EQ((std::vector<std::string>{"1 gradient drawn as a flat average colour",
                                         "1 stroke with round or square caps or joins drawn with butt caps and miter joins"}),
               result.warnings);
     EXPECT_NEAR(595.276, doc_.pageWidth(), 0.01) << "210 mm in points";
@@ -467,7 +467,7 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     ObjectNode* tower = object("layer2");
     EXPECT_NEAR(10.0 * 72.0 / 25.4, tower->getFloat("tx"), 1e-3) << "the layer's transform, in points (one user unit is a millimetre)";
     EXPECT_FLOAT_EQ(1.0f, tower->getFloat("sx")) << "millimetres are converted into the numbers";
-    EXPECT_EQ((std::vector<std::string>{"g1", "path2"}), objectNames(tower->network()));
+    EXPECT_EQ((std::vector<std::string>{"g1", "path2", "text1"}), objectNames(tower->network()));
     ObjectNode* lamp = object("path1", &object("g1", &tower->network())->network());
     ASSERT_NE(nullptr, lamp);
     jitnodes::Node* stroke = nodeOfType(lamp->network(), curvy::strokeNodeType);

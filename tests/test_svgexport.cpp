@@ -261,15 +261,16 @@ TEST_F(SvgExport, TheFormatOffersItsOptionsWithThePlannedDefaults) {
     for (const curvy::FormatOption& option : options) {
         keys.push_back(option.key);
     }
-    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "metadata", "includeLocation", "precision"}), keys);
+    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "text", "metadata", "includeLocation", "precision"}), keys);
     EXPECT_EQ(-1, std::get<int>(options[0].defaultValue));
     EXPECT_EQ("active", std::get<std::string>(options[1].defaultValue));
     EXPECT_EQ("{doc}-{artboard}", std::get<std::string>(options[2].defaultValue));
     EXPECT_EQ("layers", std::get<std::string>(options[3].defaultValue));
     EXPECT_EQ("image", std::get<std::string>(options[4].defaultValue));
-    EXPECT_TRUE(std::get<bool>(options[5].defaultValue));
-    EXPECT_FALSE(std::get<bool>(options[6].defaultValue));
-    EXPECT_EQ(3, std::get<int>(options[7].defaultValue));
+    EXPECT_EQ("outlines", std::get<std::string>(options[5].defaultValue));
+    EXPECT_TRUE(std::get<bool>(options[6].defaultValue));
+    EXPECT_FALSE(std::get<bool>(options[7].defaultValue));
+    EXPECT_EQ(3, std::get<int>(options[8].defaultValue));
     EXPECT_NE(nullptr, format_.exporter());
 }
 
@@ -386,8 +387,10 @@ TEST_F(SvgExport, LayersAndGroupsKeepTheirNamesLabelsAndOrder) {
     TestOwner owner;
     SketchDocument& document = *owner.make<SketchDocument>();
     ASSERT_TRUE(importFile(document, "inkscapeLayers.svg").ok);
+    FormatOptions options;
+    options.set("text", std::string("live"));   // as outlines its text is a path for each letter
     std::string text;
-    ASSERT_TRUE(exportOf(document, text).ok);
+    ASSERT_TRUE(exportOf(document, text, options).ok);
     TestOwner backOwner;
     SketchDocument& back = *backOwner.make<SketchDocument>();
     ASSERT_TRUE(importInto(back, text).ok);

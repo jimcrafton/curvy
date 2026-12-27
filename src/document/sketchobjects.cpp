@@ -1551,48 +1551,83 @@ namespace curvy {
         return object;
     }
 
-    NodeRef SketchDocument::convertToPath(const NodeRef& node) {
-        const NodeRef generator = shapeGenerator(node);
-        if (!generator.valid()) {
-            throw std::runtime_error("only a rect, ellipse, polygon, star, circle or line shape becomes a path");
-        }
-        if (this->node(generator).typeName() == textNodeType) {
-            throw std::runtime_error("a text cannot become a path yet");
-        }
-        const jitnodes::GeometryHandle made = cook(generator);
-        if (!made || made->primitiveCount() != 1) {
-            throw std::runtime_error("the shape makes no outline to keep");
-        }
-        jitnodes::Primitive prim = made->primitives().front();
-        std::vector<PathPoint> points;
-        for (std::uint32_t i = 0; i < prim.count; ++i) {
-            points.push_back({made->x()[prim.start + i], made->y()[prim.start + i]});
-        }
-        prim.start = 0;
+    std::shared_ptr<jitnodes::Geometry> SketchDocument::outlineToKeep(const NodeRef& generator) {
+        const jitnodes::GeometryHandle made = cook(outlineNodeOf(generator));
+        return made && made->primitiveCount() > 0 ? std::make_shared<jitnodes::Geometry>(*made) : nullptr;
+    }
 
-        const jitnodes::GraphSnapshot before = snapshotGraph();
+    NodeRef SketchDocument::replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline) {
         Network& net = networkOf(generator.scope);
+        const NodeId last = outlineNodeOf(generator).id;
         std::vector<std::pair<NodeId, int>> users;
         for (const NodeId id : net.nodeIds()) {
             for (int i = 0; i < net.node(id).inputCount(); ++i) {
-                if (net.inputOf(id, i) == generator.id) {
+                if (net.inputOf(id, i) == last) {
                     users.emplace_back(id, i);
                 }
             }
         }
         const std::string name = net.node(generator.id).name();
-        const bool shown = net.displayNode() == generator.id;
-        net.removeNode(generator.id);
+        const bool shown = net.displayNode() == last;
+        // The nodes from the outline back to the generator; one that feeds another node as well stays.
+        for (NodeId id = last; id != jitnodes::invalidNodeId && net.hasNode(id);) {
+            if (id != last && !net.consumersOf(id).empty()) {
+                break;
+            }
+            const NodeId upstream = net.node(id).inputCount() > 0 ? net.inputOf(id, 0) : jitnodes::invalidNodeId;
+            net.removeNode(id);
+            id = upstream;
+        }
         const NodeId pathId = net.addNode(pathGeometryType, net.uniqueName(name));
-        net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
+        const std::string own = net.keyPrefix() + net.node(pathId).uidText();
+        for (std::size_t i = 0; i < outline->primitiveCount(); ++i) {
+            const std::string key = outline->shapeKey(i);
+            const std::size_t part = key.find('#');   // which glyph of a text it is
+            outline->setShapeKey(i, part == std::string::npos ? own : own + key.substr(part));
+        }
+        net.node(pathId).setGeometryParam(pathGeometryParam, outline);
         for (const auto& [user, index] : users) {
             net.connect(pathId, user, index);
         }
         if (shown) {
             net.setDisplayNode(pathId);   // a shape object of the generator alone
         }
-        commitGraphEdit(before, "Convert to Path");
         return NodeRef(generator.scope, pathId);
+    }
+
+    NodeRef SketchDocument::convertToPath(const NodeRef& node) {
+        const NodeRef generator = shapeGenerator(node);
+        if (!generator.valid()) {
+            throw std::runtime_error("only a rect, ellipse, polygon, star, circle, line or text shape becomes a path");
+        }
+        const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(generator);
+        if (outline == nullptr) {
+            throw std::runtime_error("the shape makes no outline to keep");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const NodeRef made = replaceByPath(generator, outline);
+        commitGraphEdit(before, "Convert to Path");
+        return made;
+    }
+
+    std::size_t SketchDocument::convertTextsToOutlines(const std::vector<NodeRef>& texts) {
+        requireUnlocked();
+        std::vector<std::pair<NodeRef, std::shared_ptr<jitnodes::Geometry>>> found;
+        for (const NodeRef& text : textsAmong(texts)) {
+            const NodeRef generator = textNodeOf(text);
+            if (const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(generator)) {
+                found.emplace_back(generator, outline);
+            }
+        }
+        if (found.empty()) {
+            return 0;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const auto& [generator, outline] : found) {
+            replaceByPath(generator, outline);
+        }
+        commitGraphEdit(before, "Convert to Outlines");
+        return found.size();
     }
 
     std::vector<SketchDocument::PathPoint> SketchDocument::outlinePoints(const NodeRef& item) {

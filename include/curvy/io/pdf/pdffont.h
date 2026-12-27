@@ -2,6 +2,7 @@
 
 // A PDF font dictionary: which glyph, character and width each code of a text string stands for.
 
+#include "curvy/document/textlayout.h"
 #include "curvy/io/pdf/fontprogram.h"
 #include "curvy/io/pdf/pdfobjects.h"
 
@@ -29,7 +30,16 @@ namespace curvy::pdf {
         // The outline in em units, y up; null when the embedded font has none for the code.
         const BLPath* glyph(unsigned code);
 
+        // Whether character() is what the file says rather than a guess: a symbolic font without an encoding may show anything.
+        bool tells(unsigned code) const;
+        // The font to write its text in: its family, bold, italic and weight. The fonts every PDF reader has (Helvetica, Times, Courier)
+        // become the installed ones with their widths.
+        const TextStyle& style() const { return style_; }
+        // Whether that font is here, in this weight; without it the text is drawn in a substitute.
+        bool installed() const { return installed_; }
+
     private:
+        void readName(const File& file, const Object& dict, const Object& descendant);
         void readProgram(const File& file, const Object& descendant);
         void readWideWidths(const File& file, const Object& descendant);
         void readSimple(const File& file, const Object& dict);
@@ -44,6 +54,9 @@ namespace curvy::pdf {
         bool wide_ = false;
         bool type3_ = false;
         bool macRoman_ = false;
+        bool encoded_ = false;       // the file names an encoding, or says the font has the standard characters
+        bool installed_ = false;
+        TextStyle style_;
         double missingWidth_ = 500.0;
         std::map<unsigned, std::string> characters_;   // from ToUnicode, then /Differences
         std::map<unsigned, double> widths_;

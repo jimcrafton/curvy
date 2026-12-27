@@ -5,6 +5,8 @@
 #include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/network.h>
+#include <jitnodes/graph/paramPath.h>
+#include <jitnodes/graph/pathLinks.h>
 
 #include <algorithm>
 #include <cmath>
@@ -400,6 +402,13 @@ namespace curvy {
         } catch (const std::exception&) {
             return std::nullopt;   // a node that only works inside the graph
         }
+    }
+
+    void textpaths::follow(Network& network, NodeId text, const Network& around, NodeId curve) {
+        jitnodes::Node& node = network.node(text);
+        node.setString("path", jitnodes::paramPathText(jitnodes::pathBetween(jitnodes::nodeChain(network, text), jitnodes::nodeChain(around, curve),
+                                                                               std::string(), false)));
+        node.setFloat("kind", kPathKind);
     }
 
     std::optional<TextBend> textpaths::bendOf(const Network& network, NodeId text, double ascent, double time) {

@@ -3,6 +3,7 @@
 // The XML an SVG file is made of (ported from v1's sketchsvg.cpp, docs/io-plan.md IO-4a): elements, attributes and their text, and the
 // simple <style> rules folded into each element's style="".
 
+#include <cstddef>
 #include <map>
 #include <memory>
 #include <string>
@@ -20,6 +21,7 @@ namespace curvy::svg {
         std::map<std::string, std::string> attrs;
         std::vector<std::unique_ptr<XmlNode>> children;
         std::string text;   // its own character data (entities decoded, CDATA kept), not its children's
+        std::vector<std::size_t> childAt;   // how much of `text` is before each child
 
         const std::string* attr(const std::string& key) const {
             auto found = attrs.find(key);

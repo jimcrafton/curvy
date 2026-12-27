@@ -10,6 +10,7 @@
 #include "curvy/io/pdf/pdfcolor.h"
 #include "curvy/io/pdf/pdffont.h"
 #include "curvy/io/pdf/pdfobjects.h"
+#include "curvy/io/textobject.h"
 
 #include <jitnodes/core/matrix2d.h>
 #include <jitnodes/graph/network.h>
@@ -17,6 +18,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
@@ -36,6 +38,10 @@ namespace curvy {
         constexpr double kPageGap = 40.0;   // between the pages, in points
         constexpr std::size_t kMaxOperations = 20000000;
         constexpr int kMaxFormDepth = 12;
+        constexpr double kSpaceGap = 0.2;       // times the size: room for a space between two letters of a line
+        constexpr double kWordSlack = 2.0;      // thousandths of the size a word, and a letter in one, may be off before it is kerned
+        constexpr double kLetterSlack = 25.0;
+        constexpr double kLeastTracking = 5.0;
 
         // What was approximated or left out, counted per kind and reported as one warning line each (in this order).
         class Tally {
@@ -56,6 +62,11 @@ namespace curvy {
                     {"pages", "page after the first 500 left out", "pages after the first 500 left out"},
                     {"hidden", "layer the file hides, drawn as if shown", "layers the file hides, drawn as if shown"},
                     {"font", "run of text in a font the file does not embed, left out", "runs of text in fonts the file does not embed, left out"},
+                    {"untold", "run of text whose characters the file does not tell, left out", "runs of text whose characters the file does not tell, left out"},
+                    {"substitute", "line of text in a font that is not installed, shown in a substitute",
+                     "lines of text in fonts that are not installed, shown in a substitute"},
+                    {"kept", "run of text kept as outlines, as its font is not installed or its characters are not told",
+                     "runs of text kept as outlines, as their fonts are not installed or their characters are not told"},
                     {"type3", "run of text in a Type 3 font, left out", "runs of text in Type 3 fonts, left out"},
                     {"glyph", "character missing from its embedded font", "characters missing from their embedded fonts"},
                     {"image", "image left out", "images left out"},
@@ -340,7 +351,8 @@ namespace curvy {
         // One PDF import: what it needs while reading, made per call.
         class PdfReader {
         public:
-            PdfReader(SketchDocument& document, TaskProgress& progress) : document_(document), progress_(progress), colors_(file_) {}
+            PdfReader(SketchDocument& document, TaskProgress& progress, bool liveText)
+                : document_(document), progress_(progress), colors_(file_), liveText_(liveText) {}
 
             IoResult read(std::string_view data, std::vector<int> chosen) {
                 IoResult result;
@@ -475,6 +487,7 @@ namespace curvy {
                 pendingClip_ = false;
                 pageBox_ = BLBox(left, 0.0, left + page.width(), page.height());
                 run(content, page.resources != nullptr ? *page.resources : nothing_);
+                finishLine();
             }
 
             Container& open(Container& container) {
@@ -519,12 +532,8 @@ namespace curvy {
 
             void addPath(const BLPath& path, const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke, bool evenOdd,
                          const std::string& label) {
-                SketchDocument::PathLook look;
-                look.hasFill = fill.has_value();
-                look.fill = fill.value_or(look.fill);
-                look.hasStroke = stroke.has_value();
-                look.stroke = stroke.value_or(look.stroke);
-                look.strokeWidth = float((std::max)(0.05, state_.lineWidth * std::sqrt(std::fabs(state_.ctm.determinant()))));
+                finishLine();
+                const SketchDocument::PathLook look = lookOf(fill, stroke);
                 if ((!look.hasFill && !look.hasStroke) || !visible(path, look.hasStroke ? look.strokeWidth / 2.0 : 0.0)) {
                     return;
                 }
@@ -846,7 +855,227 @@ namespace curvy {
                 }
             }
 
-            // One show operation:the glyphs' outlines as one path object, labelled with the text where the font tells it.
+            struct Letter {
+                std::string bytes;         // one character
+                std::optional<BLPoint> at; // where its glyph starts on the page; none for one of a glyph that stands for several
+            };
+
+            // Show operations on one line in one look, which become one text.
+            struct Line {
+                pdf::Font* font = nullptr;
+                Matrix2D em;               // from the font's em (y up) to the page, at the first letter
+                double tracking = 0.0;
+                std::vector<Letter> letters;
+                BLPoint end;               // where the next letter would start
+                std::shared_ptr<Container> container;
+                std::size_t blend = 0;
+                SketchDocument::PathLook look;
+
+                double size() const { return std::hypot(em.c, em.d); }
+                // How far along the line a point of the page is, in units its letters are `size` high in, and how far off it.
+                BLPoint along(const BLPoint& p) const {
+                    const Matrix2D across{em.a / size(), em.b / size(), -em.c / size(), -em.d / size(), em.e, em.f};
+                    const auto [x, y] = across.inverse().apply(p.x, p.y);
+                    return BLPoint(x, y);
+                }
+            };
+
+            static bool sameColor(const newui::Color& a, const newui::Color& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
+
+            bool continues(const Line& next) const {
+                const Line& line = *line_;
+                const double size = line.size();
+                for (const auto part : {&Matrix2D::a, &Matrix2D::b, &Matrix2D::c, &Matrix2D::d}) {
+                    if (std::fabs(line.em.*part - next.em.*part) > 1e-3 * size) {
+                        return false;
+                    }
+                }
+                const SketchDocument::PathLook &a = line.look, &b = next.look;
+                if (line.font != next.font || line.container != next.container || line.blend != next.blend || a.hasFill != b.hasFill ||
+                    a.hasStroke != b.hasStroke || (a.hasFill && !sameColor(a.fill, b.fill)) ||
+                    (a.hasStroke && (!sameColor(a.stroke, b.stroke) || a.strokeWidth != b.strokeWidth)) || std::fabs(line.tracking - next.tracking) > 1.0) {
+                    return false;
+                }
+                const BLPoint start = line.along(BLPoint(next.em.e, next.em.f)), end = line.along(line.end);
+                return std::fabs(start.y) < 0.02 * size && start.x - end.x > -0.3 * size && start.x - end.x < size;
+            }
+
+            static bool isBlank(const std::string& character) { return character.find_first_not_of(" \t\r\n\xC2\xA0") == std::string::npos; }
+
+            // Letters that are read from right to left are in a PDF as they stand, which is not how a text has them.
+            static bool readsLeft(const std::string& character) {
+                const unsigned char lead = character.empty() ? 0 : static_cast<unsigned char>(character[0]);
+                const unsigned char next = character.size() < 2 ? 0 : static_cast<unsigned char>(character[1]);
+                return (lead >= 0xD6 && lead <= 0xDF) || (lead == 0xE0 && next >= 0xA0 && next <= 0xA3) || (lead == 0xEF && next >= 0xAC && next <= 0xBB);
+            }
+
+            void addLine(Line&& next) {
+                if (line_ && continues(next)) {
+                    const double gap = line_->along(next.letters.front().at.value_or(line_->end)).x - line_->along(line_->end).x;
+                    if (gap > kSpaceGap * line_->size() && !isBlank(line_->letters.back().bytes) && !isBlank(next.letters.front().bytes)) {
+                        line_->letters.push_back(Letter{" ", std::nullopt});
+                    }
+                    std::move(next.letters.begin(), next.letters.end(), std::back_inserter(line_->letters));
+                    line_->end = next.end;
+                    return;
+                }
+                finishLine();
+                line_ = std::move(next);
+            }
+
+            // Makes the text of the line read so far, its letters where the file has them: by its tracking, and by kerning where that is off.
+            void finishLine() {
+                if (!line_) {
+                    return;
+                }
+                Line line = std::move(*line_);
+                line_.reset();
+                while (!line.letters.empty() && isBlank(line.letters.back().bytes)) {
+                    line.letters.pop_back();
+                }
+                const auto first = std::find_if(line.letters.begin(), line.letters.end(), [](const Letter& l) { return l.at && !isBlank(l.bytes); });
+                line.letters.erase(line.letters.begin(), first);
+                if (line.letters.empty()) {
+                    return;
+                }
+                line.em.e = line.letters.front().at->x;
+                line.em.f = line.letters.front().at->y;
+                const double size = line.size();
+
+                NewText text;
+                text.style = line.font->style();
+                text.style.size = size;
+                text.style.tracking = line.tracking;
+                for (const Letter& letter : line.letters) {
+                    text.text += letter.bytes;
+                }
+                std::map<std::size_t, double> natural = placesOf(text);
+                if (!line.font->installed()) {
+                    std::size_t last = line.letters.size() - 1;
+                    while (last > 0 && (!line.letters[last].at || natural.count(last) == 0)) {
+                        --last;
+                    }
+                    if (last > 0) {
+                        text.style.tracking += (line.along(*line.letters[last].at).x - natural[last]) / double(last) / size * 1000.0;
+                        natural = placesOf(text);
+                    }
+                } else if (const double each = commonGap(line, natural); std::fabs(each) >= kLeastTracking) {
+                    text.style.tracking += each;
+                    natural = placesOf(text);
+                }
+                double moved = 0.0;
+                for (std::size_t i = 1; i < line.letters.size(); ++i) {
+                    const auto place = natural.find(i);
+                    if (!line.letters[i].at || place == natural.end()) {
+                        continue;
+                    }
+                    const double off = (line.along(*line.letters[i].at).x - place->second - moved) / size * 1000.0;
+                    const bool wordStart = isBlank(line.letters[i - 1].bytes);
+                    if (std::fabs(off) < (wordStart ? kWordSlack : kLetterSlack) || (!wordStart && !line.font->installed())) {
+                        continue;
+                    }
+                    const double kern = std::round(std::clamp(off, -1000.0, 1000.0));
+                    text.kerning.emplace_back(i, kern);
+                    moved += kern / 1000.0 * size;
+                }
+
+                // Written upright and unscaled when it is; otherwise its object has the matrix.
+                const Matrix2D m{line.em.a / size, line.em.b / size, -line.em.c / size, -line.em.d / size, line.em.e, line.em.f};
+                const bool upright = std::fabs(m.a - 1.0) < 1e-4 && std::fabs(m.b) < 1e-4 && std::fabs(m.c) < 1e-4 && std::fabs(m.d - 1.0) < 1e-4;
+                jitnodes::TransformValues values;
+                if (!upright && !jitnodes::decomposeTransform(m, 0.0, 0.0, 0.0, values)) {
+                    return;
+                }
+                Container& into = open(*line.container);
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, "text");
+                queueWire(*into.net, into.merge, holder.id());
+                if (line.blend != 0) {
+                    holder.setFloat("blend", float(line.blend));
+                }
+                if (upright) {
+                    text.x = m.e;
+                    text.y = m.f;
+                } else {
+                    const std::pair<const char*, double> parts[] = {{"tx", values.tx}, {"ty", values.ty}, {"rot", values.rot},
+                                                                    {"sx", values.sx}, {"sy", values.sy}, {"skew", values.skew}};
+                    for (const auto& [name, value] : parts) {
+                        holder.setFloat(name, float(value));
+                    }
+                }
+                Network& net = holder.network();
+                net.setDisplayNode(SketchDocument::appendLook(net, addTextNodes(net, objecttree::geometryNameOf(holder), text), line.look));
+                tally_.add("substitute", line.font->installed() ? 0 : 1);
+            }
+
+            // How much further apart than `natural` most letters of the line are, in thousandths of the size: letters a file spaces by placing
+            // each one. The median, so that single kerns and justified spaces do not count.
+            static double commonGap(const Line& line, const std::map<std::size_t, double>& natural) {
+                std::vector<double> gaps;
+                std::optional<double> last;
+                for (std::size_t i = 0; i < line.letters.size(); ++i) {
+                    const auto place = natural.find(i);
+                    if (!line.letters[i].at || place == natural.end()) {
+                        last.reset();
+                        continue;
+                    }
+                    const double off = line.along(*line.letters[i].at).x - place->second;
+                    if (last) {
+                        gaps.push_back((off - *last) / line.size() * 1000.0);
+                    }
+                    last = off;
+                }
+                if (gaps.size() < 3) {
+                    return 0.0;
+                }
+                std::nth_element(gaps.begin(), gaps.begin() + std::ptrdiff_t(gaps.size() / 2), gaps.end());
+                return gaps[gaps.size() / 2];
+            }
+
+            // Where the glyph of each character starts, unkerned.
+            static std::map<std::size_t, double> placesOf(const NewText& text) {
+                std::map<std::size_t, double> places;
+                for (const LaidGlyph& glyph : layoutText(text.text, text.style).glyphs) {
+                    places.emplace(glyph.character, glyph.x);
+                }
+                return places;
+            }
+
+            // Starts another letter of a line whose glyph is drawn with `m`, after a space where the file only leaves room for one.
+            static void addLetter(Line& line, const Matrix2D& m, bool glyphStart) {
+                const BLPoint at(m.e, m.f);
+                if (line.letters.empty()) {
+                    line.em = m;
+                } else if (glyphStart && line.size() > 0.0 && line.em.invertible() && !isBlank(line.letters.back().bytes) &&
+                           line.along(at).x - line.along(line.end).x > kSpaceGap * line.size()) {
+                    line.letters.push_back(Letter{" ", std::nullopt});
+                }
+                line.letters.push_back(Letter{std::string(), glyphStart ? std::optional<BLPoint>(at) : std::nullopt});
+            }
+
+            // Where a line of text in a font without outlines is, more or less.
+            static BLPath boxAround(const Line& line) {
+                const BLPoint end = line.end, up(line.em.c, line.em.d);
+                BLPath path;
+                path.move_to(line.em.e - up.x * 0.2, line.em.f - up.y * 0.2);
+                path.line_to(end.x - up.x * 0.2, end.y - up.y * 0.2);
+                path.line_to(end.x + up.x * 0.8, end.y + up.y * 0.8);
+                path.line_to(line.em.e + up.x * 0.8, line.em.f + up.y * 0.8);
+                path.close();
+                return path;
+            }
+
+            SketchDocument::PathLook lookOf(const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke) const {
+                SketchDocument::PathLook look;
+                look.hasFill = fill.has_value();
+                look.fill = fill.value_or(look.fill);
+                look.hasStroke = stroke.has_value();
+                look.stroke = stroke.value_or(look.stroke);
+                look.strokeWidth = float((std::max)(0.05, state_.lineWidth * std::sqrt(std::fabs(state_.ctm.determinant()))));
+                return look;
+            }
+
+            // One show operation: part of a live text where its font is installed, or in neither the system nor the file; else the glyphs'
+            // outlines as one path object, labelled with the text where the font tells it.
             void showText(const std::vector<Object>& items) {
                 if (state_.font == nullptr) {
                     return;
@@ -857,6 +1086,9 @@ namespace curvy {
                 std::string text;
                 bool inked = false;
                 std::size_t missing = 0;
+                bool told = true;
+                Line line;
+                const auto pageMatrix = [&]() { return glyphMatrix.then(textMatrix_).then(state_.ctm); };
                 for (const Object& item : items) {
                     if (item.isNum()) {
                         const double gap = -item.n / 1000.0;
@@ -875,13 +1107,24 @@ namespace curvy {
                         const std::string character = font.character(code);
                         const bool blank = character.empty() ? code == 0 || code == 32 : character.find_first_not_of(" \t\r\n\xC2\xA0") == std::string::npos;
                         inked = inked || !blank;
-                        for (const char c : character) {
-                            if ((unsigned char)c >= 32) {
+                        const Matrix2D m = pageMatrix();
+                        told = told && (blank || (font.tells(code) && !character.empty() && !readsLeft(character)));
+                        bool start = true;
+                        for (const char c : blank ? std::string(" ") : character) {
+                            if ((unsigned char)c < 32) {
+                                continue;
+                            }
+                            if (!blank) {
                                 text += c;
                             }
+                            if (((unsigned char)c & 0xC0) != 0x80 || line.letters.empty()) {
+                                addLetter(line, m, start);
+                                start = false;
+                            }
+                            line.letters.back().bytes += c;
                         }
+                        text += blank ? character : std::string();
                         if (const BLPath* glyph = font.glyph(code)) {
-                            const Matrix2D m = glyphMatrix.then(textMatrix_).then(state_.ctm);
                             outlines.add_path(*glyph, BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f));
                         } else if (!blank) {
                             ++missing;
@@ -889,6 +1132,7 @@ namespace curvy {
                         const double spacing = state_.charSpace + (step == 1 && code == 32 ? state_.wordSpace : 0.0);
                         const double advance = (font.width(code) / 1000.0 * state_.fontSize + spacing) * state_.horizontalScale;
                         textMatrix_ = Matrix2D::translation(advance, 0.0).then(textMatrix_);
+                        line.end = BLPoint(pageMatrix().e, pageMatrix().f);
                     }
                 }
                 const int mode = state_.render & 3;
@@ -898,16 +1142,40 @@ namespace curvy {
                 if (mode == 3 || !inked) {   // invisible text (under a scan) and spaces
                     return;
                 }
-                if (font.type3() || !font.embedded()) {
-                    tally_.add(font.type3() ? "type3" : "font");
+                const bool live = liveText_ && !font.type3() && told && (font.installed() || !font.embedded());
+                if (font.type3() || (!font.embedded() && !live)) {
+                    tally_.add(font.type3() ? "type3" : (liveText_ ? "untold" : "font"));
+                    return;
+                }
+                const auto paints = [&]() {
+                    const std::optional<newui::Color> fill = mode != 1 ? colorFor(state_.fill, state_.fillAlpha) : std::nullopt;
+                    return std::make_pair(fill, mode != 0 ? colorFor(state_.stroke, state_.strokeAlpha) : std::nullopt);
+                };
+                if (live) {
+                    const auto [fill, stroke] = paints();
+                    line.look = lookOf(fill, stroke);
+                    if ((!line.look.hasFill && !line.look.hasStroke) || !(line.size() > 1e-6) || !line.em.invertible()) {
+                        return;
+                    }
+                    if (outlines.is_empty()) {
+                        outlines = boxAround(line);
+                    }
+                    if (!visible(outlines, line.look.hasStroke ? line.look.strokeWidth / 2.0 : 0.0)) {
+                        return;
+                    }
+                    line.font = &font;
+                    line.tracking = state_.fontSize != 0.0 ? state_.charSpace / state_.fontSize * 1000.0 : 0.0;
+                    line.container = state_.container;
+                    line.blend = state_.blend;
+                    addLine(std::move(line));
                     return;
                 }
                 tally_.add("glyph", missing);
                 if (outlines.is_empty()) {
                     return;
                 }
-                const std::optional<newui::Color> fill = mode != 1 ? colorFor(state_.fill, state_.fillAlpha) : std::nullopt;
-                const std::optional<newui::Color> stroke = mode != 0 ? colorFor(state_.stroke, state_.strokeAlpha) : std::nullopt;
+                tally_.add("kept", liveText_ ? 1 : 0);
+                const auto [fill, stroke] = paints();
                 addPath(closedSubpaths(outlines), fill, stroke, false, trimmed(text));
             }
 
@@ -1211,6 +1479,8 @@ namespace curvy {
             bool pendingClip_ = false;
             Matrix2D textMatrix_;
             Matrix2D lineMatrix_;
+            std::optional<Line> line_;   // the text being put together
+            bool liveText_ = true;
             const Object* resources_ = &nothing_;
             int depth_ = 0;
             std::size_t operations_ = 0;
@@ -1225,7 +1495,9 @@ namespace curvy {
     }
 
     std::vector<FormatOption> PdfFormat::importOptions() const {
-        return {FormatOption{"pages", "Pages", "The pages to read, such as 1,3-5. Empty: every page.", std::vector<int>(), {}, {}}};
+        return {FormatOption{"pages", "Pages", "The pages to read, such as 1,3-5. Empty: every page.", std::vector<int>(), {}, {}},
+                FormatOption{"text", "Text", "live: text that can be edited, where its font is installed; outlines: the letters as paths.",
+                             std::string("live"), {"live", "outlines"}, {"Text that can be edited", "Outlines"}}};
     }
 
     std::size_t PdfFormat::pageCount(std::string_view data, TaskProgress& progress) const {
@@ -1239,7 +1511,7 @@ namespace curvy {
             result.problem = "not a PDF file (an Illustrator file must be saved with \"Create PDF Compatible File\")";
             return result;
         }
-        return PdfReader(document, progress).read(data, options.get<std::vector<int>>("pages", {}));
+        return PdfReader(document, progress, options.get<std::string>("text", "live") != "outlines").read(data, options.get<std::vector<int>>("pages", {}));
     }
 
 }

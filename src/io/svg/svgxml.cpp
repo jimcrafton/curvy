@@ -197,6 +197,7 @@ namespace curvy::svg {
                         if (!child) {
                             return nullptr;
                         }
+                        node->childAt.push_back(node->text.size());
                         node->children.push_back(std::move(child));
                     }
                 }
@@ -317,11 +318,13 @@ namespace curvy::svg {
     }
 
     std::string XmlNode::allText() const {
-        std::string out = text;
-        for (const auto& entry : children) {
-            out += entry->allText();
+        std::string out;
+        std::size_t done = 0;
+        for (std::size_t i = 0; i < children.size(); ++i) {
+            out += text.substr(done, childAt[i] - done) + children[i]->allText();
+            done = childAt[i];
         }
-        return out;
+        return out + text.substr(done);
     }
 
     const XmlNode* XmlNode::child(const std::string& wanted) const {

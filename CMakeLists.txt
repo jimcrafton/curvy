@@ -189,6 +189,7 @@ add_library(curvy_core STATIC
     src/io/fileformat.cpp
     src/io/drawingimport.cpp
     src/io/pathgeometry.cpp
+    src/io/textobject.cpp
     src/io/pdf/fontprogram.cpp
     src/io/pdf/pdfcolor.cpp
     src/io/pdf/pdfcrypt.cpp
@@ -198,6 +199,8 @@ add_library(curvy_core STATIC
     src/io/pdf/pdfwriter.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgsyntax.cpp
+    src/io/svg/svgtext.cpp
+    src/io/svg/svgtextwriter.cpp
     src/io/svg/svgwriter.cpp
     src/io/svg/svgxml.cpp
     src/ui/dialogs/settingsdialog.cpp

@@ -925,7 +925,8 @@ of the chain back to the render node. C++: `SketchDocument::imageDisplay` / `set
 `size` (points), `bold`, `italic`, `tracking` (1/1000 of the size), `leading` (times the size), `align` ('left', 'centre', 'right') and `auto_kern`
 read and set the Text node's parameters, one undo step each. Everything else goes through the graph: `doc.shape_node(t)` is the Text node
 (`kerning`, `x`, `y`, keys and expressions). `doc.missing_fonts()` lists the fonts asked for that are not installed. ValueError for a size not above
-0, a value that is not finite or another alignment; RuntimeError for a parent that is no layer or group. `doc.to_path` refuses a text (TX-16);
+0, a value that is not finite or another alignment; RuntimeError for a parent that is no layer or group. `doc.to_path(t)` makes a text the outlines
+it draws (TX-16; RuntimeError when it draws nothing);
 `doc.points(t)` gives the points of the glyphs' outlines. `curvy.shape_types()` has `curvyText`, so `add_shape('curvyText', size=30)` works too.
 C++: `SketchDocument::addText`, `ScriptText`. Test: `ScriptModule.texts`.
 **Text in a box (TX-12):** `add_text(..., box=(width, height))` makes a text that wraps in a box whose top left corner is (x, y). `Text.box` reads and sets it

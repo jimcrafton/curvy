@@ -1,6 +1,12 @@
 #include "curvy/io/pdf/pdffont.h"
 
+#include "curvy/base/utf8.h"
+#include "curvy/io/textobject.h"
+
 #include <algorithm>
+#include <cctype>
+#include <utility>
+#include <vector>
 
 namespace curvy::pdf {
 
@@ -39,6 +45,79 @@ namespace curvy::pdf {
             return unsigned(std::clamp(numberOf(&number, 0.0), 0.0, 65535.0));
         }
 
+        // A font's name to compare by: lower case, letters and digits only, without the "PS" and "MT" of PostScript names.
+        std::string plainName(const std::string& name) {
+            std::string plain;
+            for (const char c : asciiLower(name)) {
+                if (std::isalnum(static_cast<unsigned char>(c)) != 0 || (static_cast<unsigned char>(c) & 0x80) != 0) {
+                    plain += c;
+                }
+            }
+            for (const char* ending : {"mt", "ps"}) {
+                const std::string tail(ending);
+                if (plain.size() > tail.size() + 2 && plain.compare(plain.size() - tail.size(), tail.size(), tail) == 0) {
+                    plain.resize(plain.size() - tail.size());
+                }
+            }
+            return plain;
+        }
+
+        const std::map<std::string, std::string>& installedFamilies() {
+            static const std::map<std::string, std::string> families = [] {
+                std::map<std::string, std::string> found;
+                for (const std::string& family : textfonts::families()) {
+                    found.emplace(plainName(family), family);
+                }
+                return found;
+            }();
+            return families;
+        }
+
+        struct NamedFace {
+            std::string family;
+            double weight = 400.0;
+            bool italic = false;
+        };
+
+        // "TimesNewRomanPS-BoldItalicMT" and "Calibri,Bold": a family, then what the face is.
+        NamedFace faceOf(const std::string& name) {
+            NamedFace face;
+            const std::size_t cut = name.find_first_of("-,");
+            face.family = name.substr(0, cut);
+            const std::string kind = cut == std::string::npos ? std::string() : asciiLower(name.substr(cut + 1));
+            const auto says = [&kind](const char* word) { return kind.find(word) != std::string::npos; };
+            face.italic = says("italic") || says("oblique") || kind == "it" || says("boldit") || says("lightit") || says("mediumit");
+            static const std::pair<const char*, double> weights[] = {{"semibold", 600.0}, {"demi", 600.0},     {"extrabold", 800.0}, {"ultrabold", 800.0},
+                                                                     {"extralight", 200.0}, {"ultralight", 200.0}, {"thin", 100.0},      {"light", 300.0},
+                                                                     {"medium", 500.0},   {"black", 900.0},    {"heavy", 900.0},     {"bold", 700.0}};
+            for (const auto& [word, weight] : weights) {
+                if (says(word)) {
+                    face.weight = weight;
+                    break;
+                }
+            }
+            return face;
+        }
+
+        // "TimesNewRomanPSMT" -> "Times New Roman": how the family is most likely called.
+        std::string spacedName(std::string name) {
+            for (const char* ending : {"MT", "PS"}) {
+                const std::string tail(ending);
+                if (name.size() > tail.size() + 2 && name.compare(name.size() - tail.size(), tail.size(), tail) == 0) {
+                    name.resize(name.size() - tail.size());
+                }
+            }
+            std::string spaced;
+            for (std::size_t i = 0; i < name.size(); ++i) {
+                const auto upper = [&name](std::size_t at) { return std::isupper(static_cast<unsigned char>(name[at])) != 0; };
+                if (i > 0 && upper(i) && std::islower(static_cast<unsigned char>(name[i - 1])) != 0) {
+                    spaced += ' ';
+                }
+                spaced += name[i];
+            }
+            return spaced;
+        }
+
     }
 
     Font::Font(const File& file, const Object& dict) {
@@ -60,6 +139,62 @@ namespace curvy::pdf {
         } else {
             readSimple(file, dict);
         }
+        readName(file, dict, source);
+    }
+
+    void Font::readName(const File& file, const Object& dict, const Object& descendant) {
+        const Object& descriptor = file.get(descendant, "FontDescriptor");
+        const Object& encoding = file.get(dict, "Encoding");
+        const unsigned flags = unsigned(std::clamp(numberOf(&file.get(descriptor, "Flags"), 32.0), 0.0, 4294967295.0));
+        encoded_ = encoding.type == Object::Name || file.get(encoding, "BaseEncoding").type == Object::Name || (flags & 4u) == 0;
+
+        std::string name = file.get(dict, "BaseFont").s;
+        if (name.size() > 7 && name[6] == '+') {   // a subset's tag
+            name = name.substr(7);
+        }
+        const std::string plain = plainName(name);
+        if (plain == "symbol" || plain == "zapfdingbats") {
+            encoded_ = false;   // each has an encoding of its own
+        }
+        const NamedFace face = faceOf(name);
+        style_.bold = face.weight >= 600.0;
+        style_.italic = face.italic || (flags & 64u) != 0;
+        const std::string given = file.get(descriptor, "FontFamily").s;
+        std::vector<std::string> candidates = {plain, plainName(face.family)};
+        if (!given.empty()) {
+            candidates.push_back(plainName(given));
+        }
+        static const std::pair<const char*, const char*> twins[] = {{"helvetica", "arial"}, {"times", "timesnewroman"}, {"courier", "couriernew"}};
+        for (const auto& [standard, twin] : twins) {
+            if (candidates[1] == standard) {
+                candidates.emplace_back(twin);
+            }
+        }
+        for (std::size_t i = 0; i < candidates.size() && !installed_; ++i) {
+            const auto found = installedFamilies().find(candidates[i]);
+            if (candidates[i].empty() || found == installedFamilies().end()) {
+                continue;
+            }
+            style_.font = found->second;
+            const bool variable = textfonts::variable(style_.font);
+            if (i == 0) {   // the family has the weight in its name, or the face is the plain one
+                style_.bold = false;
+                installed_ = true;
+            } else if (face.weight == 400.0 || face.weight == kBoldWeight) {
+                installed_ = true;
+            } else if (variable) {
+                style_.bold = false;
+                style_.weight = face.weight;
+                installed_ = true;
+            }
+        }
+        if (!installed_) {
+            style_.font = given.empty() ? spacedName(face.family) : given;
+        }
+    }
+
+    bool Font::tells(unsigned code) const {
+        return characters_.count(code) != 0 || (!wide_ && !type3_ && code >= 32 && encoded_);
     }
 
     void Font::readProgram(const File& file, const Object& descendant) {
@@ -181,7 +316,15 @@ namespace curvy::pdf {
 
     double Font::width(unsigned code) const {
         const auto known = widths_.find(code);
-        return known != widths_.end() ? known->second : missingWidth_;
+        if (known != widths_.end()) {
+            return known->second;
+        }
+        if (widths_.empty() && !wide_ && !embedded() && installed_ && tells(code)) {   // the fonts every reader has come without widths
+            TextStyle style = style_;
+            style.size = 1000.0;
+            return advanceOf(character(code), style);
+        }
+        return missingWidth_;
     }
 
     unsigned Font::glyphIndex(unsigned code) const {

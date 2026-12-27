@@ -71,6 +71,8 @@ namespace curvy {
         newui::Delegate<TextSection, const std::string&> onReplaceRequested;
         // To path, or Detach for a path text.
         newui::Delegate<TextSection> onPathToggled;
+        // Convert to outlines.
+        newui::Delegate<TextSection> onOutlinesRequested;
         newui::Delegate<TextSection, const std::string&> onRefused;
 
     private:

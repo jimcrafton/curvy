@@ -880,8 +880,12 @@ namespace curvy {
         NodeRef outlineNodeOf(const NodeRef& generator) const;
         // Replaces the shape's generator by a `geometry` node holding the outline it makes now (its expressions and keys go), wired where the
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
-        // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes.
+        // A text becomes a path of its glyphs' contours, one shape per glyph, where they are drawn now (along its curve, when it has one).
+        // Throws std::runtime_error, changing nothing, when `node`'s chain starts with no generator of shapeTypes, or it draws nothing.
         NodeRef convertToPath(const NodeRef& node);
+        // The same for the texts these nodes are or are in, as one undo step "Convert to Outlines"; returns how many became paths (one that
+        // draws nothing stays a text).
+        std::size_t convertTextsToOutlines(const std::vector<NodeRef>& texts);
 
         // AN-22: references to parameters, what "Copy reference" and "Paste reference" carry.
         // The expression that reads `param` of `node` from anywhere in the document: `ch("/A/G/circle1/circle1_xform/tx")`. Throws
@@ -1023,6 +1027,9 @@ namespace curvy {
         // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.
         MergeResult foldAnimLayer(std::uint32_t id);
         NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);
+        // A copy of what a generator draws now, null when that is nothing; and a points node holding it put in the generator's place.
+        std::shared_ptr<jitnodes::Geometry> outlineToKeep(const NodeRef& generator);
+        NodeRef replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline);
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);

@@ -323,6 +323,7 @@ namespace curvy {
         listen(texts_->onFontRequested, [this](const std::vector<NodeRef>& texts) { fonts_->pickFor(texts); });
         listen(nodePanel_->textSection().onFontRequested, [this]() { commands_->run("text.font"); });
         listen(nodePanel_->textSection().onPathToggled, [this]() { commands_->run("text.toPath"); });
+        listen(nodePanel_->textSection().onOutlinesRequested, [this]() { commands_->run("text.toOutlines"); });
         listen(nodePanel_->textSection().onReplaceRequested, [this](const std::string& font) { fonts_->replace(font); });
         listen(documentPanel_->fonts().onReplace, [this](const std::string& font) { fonts_->replace(font); });
     }

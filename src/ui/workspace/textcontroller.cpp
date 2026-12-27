@@ -182,6 +182,15 @@ namespace curvy {
             const bool on = std::any_of(found.begin(), found.end(), [this](const NodeRef& each) { return context_.document.isPathText(each); });
             return std::string(on ? "Detach" : "To path");
         };
+        text("text.toOutlines", "Convert the text to outlines", [this] {
+            act([this](const std::vector<NodeRef>& texts) {
+                const std::size_t count = context_.document.convertTextsToOutlines(texts);
+                if (count == 0) {
+                    return std::string("The text draws nothing to make outlines of");
+                }
+                return count == 1 ? std::string("Converted to outlines") : std::to_string(count) + " texts converted to outlines";
+            });
+        });
         text("text.clearKerning", "Clear the text's kerning", [this] {
             act([this](const std::vector<NodeRef>& texts) {
                 context_.document.clearTextKerning(texts);

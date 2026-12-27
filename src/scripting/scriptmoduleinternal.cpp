@@ -291,7 +291,7 @@ namespace curvy {
             if (!path.valid()) {
                 const NodeRef generator = document.shapeGenerator(ref);
                 if (generator.valid() && document.node(generator).typeName() == textNodeType) {
-                    throw std::runtime_error("the shape is a text, which has no points to edit");
+                    throw std::runtime_error("the shape is a text, which has no points to edit; doc.to_path(shape) makes it a path");
                 }
                 if (generator.valid()) {
                     throw std::runtime_error("the shape is a live " + document.node(generator).typeName() +

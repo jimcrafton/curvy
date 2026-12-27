@@ -97,7 +97,7 @@ on 14 installed fonts at 1000 px, compared with DirectWrite; asking for `kern` a
 - An Inside marquee takes a text only when all its letters are inside (`ShapeGeometry::keysInRegion`).
 - **Node browser and rings**: Shapes has Text (T) and Glyphs (G). Text comes with its Glyphs and Fill; in a layer or group it is a new shape object, its first
   line just below the top edge.
-- `doc.to_path` refuses a text until TX-16.
+- `doc.to_path` refuses a text (until TX-16, which made it outlines).
 - **A click selects the Glyphs node**, as it does the node that made any shape; the text's own values are in the Text node before it (TX-13's panel is for them).
 - **Missing font**: the hint is `SketchDocument::missingFontHint`; the Select tool and the command palette say it in place of the object's name.
 - **Checks**: curvyTests 2568 pass, 2 skipped; jitnodesTests 420; newui_tests Release and Debug pass but for one load-sensitive idle-task test that passes
@@ -252,6 +252,21 @@ system:
 - **PDF import**: runs of text as live Text objects (EX-07, which then closes) where the font is installed or readable, positioned as
   in the PDF; an option keeps outlines (as now).
 - **PDF export**: outlines (as from TX-11). Embedded fonts later (section 7).
+
+**As built (2026-12-27).** What each format reads and writes is in `docs/file-formats.md`.
+
+- **Convert to outlines**: `text.toOutlines` (text ring O, the Node panel's button) and Python's `doc.to_path(text)`. Several texts are one undo step; a text
+  that draws nothing stays. A text on a path keeps its place there.
+- **Shared by the readers** (`io/textobject.h`): `addTextNodes` makes a text's nodes, `advanceOf` measures a line.
+- **SVG import** (`io/svg/svgtext.h`): `textBlocks` turns characters with their `x`, `y`, `dx`, `dy` into texts of one style each. Places given letter by letter
+  become kerning. `<textPath>` follows the drawn shape it names, else an unseen curve made for it.
+- **SVG export** (`svgtextwriter.cpp`): the option `text`, `outlines` (default) or `live`. `liveTextAt` finds the matrix between the text's own outline and the page's
+  points, so a text is written live only when that alone explains what the page shows.
+- **PDF import**: the option `text`, `live` (default) or `outlines`; there is no choice in the pages dialog yet. Show operations on one baseline become one
+  text; paragraphs stay a text per line. Even letter spacing becomes tracking. A font that is embedded but not installed keeps its outlines.
+- **Not read**: right-to-left runs in a PDF (outlines), letters turned one by one, vertical text, underlines.
+- **Checks**: `tests/test_textio.cpp`, `tests/gui/test_curvy_textoutlines.py`; a page printed to PDF by Edge, imported, exported as live SVG and opened again,
+  looks as the browser shows it.
 
 ### TX-17 Animating text
 

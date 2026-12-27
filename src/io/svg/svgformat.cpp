@@ -5,9 +5,12 @@
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/textpath.h"
 #include "curvy/io/pathgeometry.h"
 #include "curvy/io/svg/svgsyntax.h"
+#include "curvy/io/svg/svgtext.h"
 #include "curvy/io/svg/svgxml.h"
+#include "curvy/io/textobject.h"
 
 #include <jitnodes/geo/geometry.h>
 #include <jitnodes/graph/network.h>
@@ -20,6 +23,7 @@
 #include <optional>
 #include <set>
 #include <sstream>
+#include <tuple>
 
 namespace curvy {
 
@@ -47,7 +51,12 @@ namespace curvy {
                     const char* what;
                 };
                 static const Line lines[] = {
-                    {"text", "text element", "text elements", "skipped (curvy has no text yet)"},
+                    {"font", "text in a font that is not installed", "texts in fonts that are not installed", "shown in a substitute"},
+                    {"textpath", "text on a path that is missing", "texts on paths that are missing", "skipped"},
+                    {"turned", "text with letters turned one by one", "texts with letters turned one by one", "kept straight"},
+                    {"vertical", "vertical text", "vertical texts", "written across"},
+                    {"decoration", "underlined or struck text", "underlined or struck texts", "drawn without the line"},
+                    {"flowed", "flowed text (<flowRoot>)", "flowed texts (<flowRoot>)", "skipped"},
                     {"image", "image", "images", "skipped"},
                     {"gradient", "gradient", "gradients", "drawn as a flat average colour"},
                     {"pattern", "pattern", "patterns", "drawn as the fallback colour, or left out without one"},
@@ -126,22 +135,64 @@ namespace curvy {
             return out;
         }
 
+        // A plain number; "50%" is 0.5.
+        double number(const std::string* text, double fallback) {
+            if (text == nullptr) {
+                return fallback;
+            }
+            const std::string t = svg::trim(*text);
+            char* end = nullptr;
+            double value = std::strtod(t.c_str(), &end);
+            if (end == t.c_str() || !std::isfinite(value)) {
+                return fallback;
+            }
+            if (*end == '%') {
+                value /= 100.0;
+            }
+            return value;
+        }
+
+        const char* const notInherited[] = {"opacity", "display", "mix-blend-mode", "clip-path", "mask", "filter", "alignment-baseline",
+                                            "baseline-shift", "text-decoration"};
+
         Style styleFor(const XmlNode& node, const Style& inherited) {
             static const char* const keys[] = {"fill", "fill-rule", "fill-opacity", "stroke", "stroke-width", "stroke-opacity", "stroke-linecap",
                                                "stroke-linejoin", "stroke-dasharray", "opacity", "display", "visibility", "mix-blend-mode",
-                                               "color", "marker", "marker-start", "marker-mid", "marker-end", "clip-path", "mask", "filter"};
-            static const char* const notInherited[] = {"opacity", "display", "mix-blend-mode", "clip-path", "mask", "filter"};
+                                               "color", "marker", "marker-start", "marker-mid", "marker-end", "clip-path", "mask", "filter",
+                                               "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-kerning",
+                                               "font-variation-settings", "letter-spacing", "word-spacing", "text-anchor", "text-decoration",
+                                               "dominant-baseline", "alignment-baseline", "baseline-shift", "direction", "writing-mode"};
             Style style = inherited;
             for (const char* key : notInherited) {
                 style.props.erase(key);
             }
+            if (const std::string* space = node.attr("xml:space")) {
+                style.props["white-space"] = *space == "preserve" ? "pre-xml" : "normal";
+            }
+            std::map<std::string, std::string> own;
             for (const char* key : keys) {
                 if (const std::string* value = node.attr(key)) {
-                    style.props[key] = svg::trim(*value);
+                    own[key] = svg::trim(*value);
                 }
             }
             for (const auto& [key, value] : declarations(node)) {
+                if (key == "font") {
+                    svg::expandFont(value, own);   // before its longhands, which come after it in the map
+                } else {
+                    own[key] = value;
+                }
+            }
+            for (const auto& [key, value] : own) {
                 style.props[key] = value;
+            }
+            // Relative to the parent's, so kept as numbers.
+            if (own.count("font-size") != 0 && own["font-size"] != "inherit") {
+                const std::string* parent = inherited.get("font-size");
+                style.props["font-size"] = svg::formatNumber(svg::fontSizeFrom(own["font-size"], number(parent, 16.0)), 6);
+            }
+            if (own.count("font-weight") != 0 && own["font-weight"] != "inherit") {
+                const std::string* parent = inherited.get("font-weight");
+                style.props["font-weight"] = svg::formatNumber(svg::fontWeightFrom(own["font-weight"], number(parent, 400.0)), 0);
             }
             for (auto entry = style.props.begin(); entry != style.props.end();) {
                 if (entry->second != "inherit") {
@@ -168,23 +219,6 @@ namespace curvy {
             }
             const std::string* attribute = node.attr(name);
             return attribute != nullptr ? svg::trim(*attribute) : std::string();
-        }
-
-        // A plain number; "50%" is 0.5.
-        double number(const std::string* text, double fallback) {
-            if (text == nullptr) {
-                return fallback;
-            }
-            const std::string t = svg::trim(*text);
-            char* end = nullptr;
-            double value = std::strtod(t.c_str(), &end);
-            if (end == t.c_str() || !std::isfinite(value)) {
-                return fallback;
-            }
-            if (*end == '%') {
-                value /= 100.0;
-            }
-            return value;
         }
 
         double unitNumber(const std::string* text, double fallback) {
@@ -472,6 +506,7 @@ namespace curvy {
                 const jitnodes::GraphSnapshot before = document_.snapshotGraph();
                 try {
                     readTopLevel(*root);
+                    followCurves();
                     wireAll();
                 } catch (...) {
                     document_.restoreGraph(before);
@@ -717,13 +752,12 @@ namespace curvy {
                                                                   "style", "metadata", "title", "desc", "marker", "script", "filter", "font",
                                                                   "font-face", "cursor", "view", "animate", "animateTransform", "animateMotion",
                                                                   "set"};
-                static const std::set<std::string> texts = {"text", "tspan", "textPath", "flowRoot"};
                 const std::string& name = node.name;
                 if (definitions.count(name) != 0) {
                     return;
                 }
-                if (texts.count(name) != 0) {
-                    tally_.add("text");
+                if (name == "flowRoot") {
+                    tally_.add("flowed");
                     return;
                 }
                 if (name == "image") {
@@ -767,6 +801,10 @@ namespace curvy {
                 static const std::set<std::string> shapes = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"};
                 if (shapes.count(name) != 0) {
                     readShape(node, target, style, own);
+                    return;
+                }
+                if (name == "text") {
+                    readText(node, target, style, own);
                     return;
                 }
                 tally_.add("unknown");
@@ -978,17 +1016,26 @@ namespace curvy {
                 return params;
             }
 
-            void readShape(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
+            // A shape object made for an element, and the matrix from that element's own user space to the page.
+            struct Made {
+                Network* net = nullptr;   // null when it draws nothing
+                NodeId object = jitnodes::invalidNodeId;
+                Matrix2D ctm;
+            };
+
+            Made readShape(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
+                Made made;
                 const std::optional<ShapeSpec> spec = specOf(node);
                 if (!spec) {
-                    return;
+                    return made;
                 }
                 jitnodes::TransformValues values;
                 if (!jitnodes::decomposeTransform(objectMatrix(own), 0.0, 0.0, 0.0, values)) {
                     tally_.add("flat");
-                    return;
+                    return made;
                 }
                 Target& into = open(target);
+                made.ctm = own.then(into.ctm);
                 const std::string fallback = spec->type.empty() ? node.name : (node.name == "circle" ? std::string("circle") : spec->type);
                 ObjectNode& holder = objecttree::makeShapeObject(*into.net, nameOf(node, fallback));
                 queueWire(*into.net, into.merge, holder.id());
@@ -1011,32 +1058,7 @@ namespace curvy {
                     net.node(first).setGeometryParam("geometry", geometryOf(subpaths, net.keyPrefix() + net.node(first).uidText()));
                 }
 
-                SketchDocument::PathLook look;
-                const std::optional<newui::Color> fill = node.name == "line" ? std::nullopt : paintOf(style, "fill", "fill-opacity", true);
-                look.hasFill = fill.has_value();
-                if (fill) {
-                    look.fill = *fill;
-                }
-                const std::optional<newui::Color> stroke = paintOf(style, "stroke", "stroke-opacity", false);
-                double strokeWidth = 1.0;
-                if (const std::string* width = style.get("stroke-width")) {
-                    if (!svg::parseLength(*width, strokeWidth, std::hypot(viewportWidth_, viewportHeight_) / std::sqrt(2.0))) {
-                        strokeWidth = 1.0;
-                    }
-                }
-                look.hasStroke = stroke.has_value() && strokeWidth > 0.0;
-                if (look.hasStroke) {
-                    look.stroke = *stroke;
-                    look.strokeWidth = float(strokeWidth * uniformScale(own.then(into.ctm)));
-                    if (style.given("stroke-dasharray")) {
-                        tally_.add("dash");
-                    }
-                    const std::string* cap = style.get("stroke-linecap");
-                    const std::string* join = style.get("stroke-linejoin");
-                    if ((cap != nullptr && *cap != "butt") || (join != nullptr && *join != "miter")) {
-                        tally_.add("capjoin");
-                    }
-                }
+                const SketchDocument::PathLook look = lookOf(style, uniformScale(made.ctm), node.name != "line");
                 for (const char* marker : {"marker", "marker-start", "marker-mid", "marker-end"}) {
                     if (style.given(marker)) {
                         tally_.add("marker");
@@ -1053,6 +1075,347 @@ namespace curvy {
                 }
                 net.setDisplayNode(last);
                 applyObjectSettings(holder, node, style);
+                made.net = into.net;
+                made.object = holder.id();
+                made_.emplace(&node, made);
+                return made;
+            }
+
+            // The fill and stroke a style asks for; `scale` turns its stroke width into points.
+            SketchDocument::PathLook lookOf(const Style& style, double scale, bool filled) {
+                SketchDocument::PathLook look;
+                const std::optional<newui::Color> fill = filled ? paintOf(style, "fill", "fill-opacity", true) : std::nullopt;
+                look.hasFill = fill.has_value();
+                if (fill) {
+                    look.fill = *fill;
+                }
+                const std::optional<newui::Color> stroke = paintOf(style, "stroke", "stroke-opacity", false);
+                double strokeWidth = 1.0;
+                if (const std::string* width = style.get("stroke-width")) {
+                    if (!svg::parseLength(*width, strokeWidth, std::hypot(viewportWidth_, viewportHeight_) / std::sqrt(2.0))) {
+                        strokeWidth = 1.0;
+                    }
+                }
+                look.hasStroke = stroke.has_value() && strokeWidth > 0.0;
+                if (look.hasStroke) {
+                    look.stroke = *stroke;
+                    look.strokeWidth = float(strokeWidth * scale);
+                    if (style.given("stroke-dasharray")) {
+                        tally_.add("dash");
+                    }
+                    const std::string* cap = style.get("stroke-linecap");
+                    const std::string* join = style.get("stroke-linejoin");
+                    if ((cap != nullptr && *cap != "butt") || (join != nullptr && *join != "miter")) {
+                        tally_.add("capjoin");
+                    }
+                }
+                return look;
+            }
+
+            // ---- Text (docs/text-plan.md, TX-16) ----
+
+            // The <textPath> a run of characters is in.
+            struct TextPath {
+                const XmlNode* node = nullptr;
+                const XmlNode* curve = nullptr;
+            };
+
+            // The characters of one <text>, in order.
+            struct TextContent {
+                std::vector<svg::TextCharacter> characters;
+                std::vector<svg::TextFormat> formats;
+                std::vector<Style> styles;               // of each format
+                std::map<std::string, std::size_t> known;
+                std::vector<TextPath> paths;
+                bool turned = false;
+            };
+
+            // A text whose curve is found or made once every element has been read: it may come after the text.
+            struct Follower {
+                Network* net = nullptr;
+                NodeId text = jitnodes::invalidNodeId;
+                TextPath path;
+                double along = 0.0;      // from where the path's text starts, in the file's units
+                double size = 0.0;
+                Target target;           // what the text is in
+                Matrix2D own;            // from the text's user space into that
+            };
+
+            static std::size_t formatOf(const Style& style, TextContent& content) {
+                std::string key;
+                for (const auto& [name, value] : style.props) {
+                    if (std::find(std::begin(notInherited), std::end(notInherited), name) == std::end(notInherited) || name == "alignment-baseline" ||
+                        name == "baseline-shift") {
+                        key += name + ":" + value + ";";
+                    }
+                }
+                const auto [found, added] = content.known.emplace(key, content.formats.size());
+                if (added) {
+                    content.formats.push_back(svg::formatFrom(style.props));
+                    content.styles.push_back(style);
+                }
+                return found->second;
+            }
+
+            static void addCharacters(const std::string& text, const Style& style, int path, TextContent& content) {
+                if (text.empty()) {
+                    return;
+                }
+                const std::size_t format = formatOf(style, content);
+                const bool preserve = content.formats[format].preserve;
+                const std::string* space = style.get("white-space");
+                const bool lines = preserve && space != nullptr && *space != "pre-xml";
+                for (std::size_t i = 0; i < text.size();) {
+                    std::size_t end = i + 1;
+                    while (end < text.size() && (static_cast<unsigned char>(text[end]) & 0xC0) == 0x80) {
+                        ++end;
+                    }
+                    svg::TextCharacter character;
+                    character.bytes = text.substr(i, end - i);
+                    character.format = format;
+                    character.path = path;
+                    i = end;
+                    if (character.bytes == "\r") {
+                        continue;
+                    }
+                    const bool white = character.bytes == " " || character.bytes == "\t" || character.bytes == "\n";
+                    if (white && !(lines && character.bytes == "\n")) {
+                        character.bytes = " ";
+                        if (!preserve && (content.characters.empty() || content.characters.back().bytes == " ")) {
+                            continue;
+                        }
+                    }
+                    content.characters.push_back(std::move(character));
+                }
+            }
+
+            void collectText(const XmlNode& node, const Style& style, int path, TextContent& content) {
+                const std::size_t first = content.characters.size();
+                std::size_t done = 0;
+                for (std::size_t i = 0; i < node.children.size(); ++i) {
+                    addCharacters(node.text.substr(done, node.childAt[i] - done), style, path, content);
+                    done = node.childAt[i];
+                    const XmlNode& child = *node.children[i];
+                    const bool svgOwn = child.prefix.empty() || child.prefix == "svg";
+                    if (!svgOwn || (child.name != "tspan" && child.name != "a" && child.name != "textPath")) {
+                        continue;
+                    }
+                    const Style inner = styleFor(child, style);
+                    const std::string* display = inner.get("display");
+                    const std::string* visibility = inner.get("visibility");
+                    if ((display != nullptr && *display == "none") || (visibility != nullptr && (*visibility == "hidden" || *visibility == "collapse"))) {
+                        continue;
+                    }
+                    if (child.name != "textPath") {
+                        collectText(child, inner, path, content);
+                        continue;
+                    }
+                    if (const XmlNode* curve = curveFor(child)) {
+                        content.paths.push_back(TextPath{&child, curve});
+                        collectText(child, inner, int(content.paths.size()) - 1, content);
+                    } else {
+                        tally_.add("textpath");
+                    }
+                }
+                addCharacters(node.text.substr(done), style, path, content);
+                placeCharacters(node, style, first, content);
+            }
+
+            // The shape a <textPath> names, or one made of its own path data.
+            const XmlNode* curveFor(const XmlNode& node) {
+                static const std::set<std::string> shapes = {"path", "rect", "circle", "ellipse", "line", "polyline", "polygon"};
+                if (const std::string* data = node.attr("path")) {
+                    auto curve = std::make_unique<XmlNode>();
+                    curve->name = "path";
+                    curve->attrs["d"] = *data;
+                    curves_.push_back(std::move(curve));
+                    return curves_.back().get();
+                }
+                const std::string* href = hrefOf(node);
+                const auto found = href != nullptr && href->size() > 1 && (*href)[0] == '#' ? byId_.find(href->substr(1)) : byId_.end();
+                return found != byId_.end() && shapes.count(found->second->name) != 0 ? found->second : nullptr;
+            }
+
+            // The element's x, y, dx and dy, a value per character; those of the elements inside it come first.
+            void placeCharacters(const XmlNode& node, const Style& style, std::size_t first, TextContent& content) {
+                using Place = std::optional<double> svg::TextCharacter::*;
+                const std::tuple<const char*, Place, double> lists[] = {{"x", &svg::TextCharacter::x, viewportWidth_},
+                                                                        {"y", &svg::TextCharacter::y, viewportHeight_},
+                                                                        {"dx", &svg::TextCharacter::dx, viewportWidth_},
+                                                                        {"dy", &svg::TextCharacter::dy, viewportHeight_}};
+                for (const auto& [name, place, base] : lists) {
+                    const std::string* list = node.name != "textPath" ? node.attr(name) : nullptr;
+                    if (list == nullptr) {
+                        continue;
+                    }
+                    std::string words = *list;
+                    std::replace(words.begin(), words.end(), ',', ' ');
+                    std::istringstream in(words);
+                    std::string word;
+                    for (std::size_t i = first; i < content.characters.size() && in >> word; ++i) {
+                        double value = 0.0;
+                        std::optional<double>& at = content.characters[i].*place;
+                        if (!at && svg::lengthInFont(word, number(style.get("font-size"), 16.0), value, base)) {
+                            at = value;
+                        }
+                    }
+                }
+                if (const std::string* turns = node.attr("rotate")) {
+                    const std::vector<double> angles = svg::numberList(*turns);
+                    content.turned = content.turned || std::any_of(angles.begin(), angles.end(), [](double angle) { return angle != 0.0; });
+                }
+            }
+
+            // Each run of one look becomes a text; more than one go into a group that has the element's transform and settings.
+            void readText(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
+                TextContent content;
+                collectText(node, style, -1, content);
+                std::vector<svg::TextBlock> blocks = svg::textBlocks(content.characters, content.formats);
+                if (blocks.empty()) {
+                    return;
+                }
+                if (content.turned) {
+                    tally_.add("turned");
+                }
+                if (const std::string* mode = style.get("writing-mode"); mode != nullptr && (mode->rfind("tb", 0) == 0 || mode->rfind("vertical", 0) == 0)) {
+                    tally_.add("vertical");
+                }
+                fitLength(node, blocks, content);
+                if (blocks.size() == 1) {
+                    jitnodes::TransformValues values;
+                    if (!jitnodes::decomposeTransform(objectMatrix(own), 0.0, 0.0, 0.0, values)) {
+                        tally_.add("flat");
+                        return;
+                    }
+                    ObjectNode& holder = addTextBlock(blocks.front(), content, open(target), nameOf(node, "text"), own);
+                    writeTransform(holder, values);
+                    applyObjectSettings(holder, node, style);
+                    return;
+                }
+                if (std::optional<Target> group = addContainer(target, node, groupTag, own, style)) {
+                    for (const svg::TextBlock& block : blocks) {
+                        addTextBlock(block, content, *group, "text", Matrix2D());
+                    }
+                }
+            }
+
+            // textLength: the letters are spaced so that the line is as long as the file says.
+            static void fitLength(const XmlNode& node, const std::vector<svg::TextBlock>& blocks, TextContent& content) {
+                const std::string* wanted = node.attr("textLength");
+                if (wanted == nullptr || blocks.size() != 1 || blocks.front().text.find('\n') != std::string::npos) {
+                    return;
+                }
+                const svg::TextBlock& block = blocks.front();
+                TextStyle& style = content.formats[block.format].style;
+                const std::size_t letters = std::size_t(std::count_if(block.text.begin(), block.text.end(),
+                                                                      [](char c) { return (static_cast<unsigned char>(c) & 0xC0) != 0x80; }));
+                double length = 0.0;
+                if (letters < 2 || !svg::lengthInFont(*wanted, style.size, length) || !(length > 0.0)) {
+                    return;
+                }
+                const double now = advanceOf(block.text, style) - style.tracking / 1000.0 * style.size;
+                style.tracking += (length - now) / double(letters - 1) / style.size * 1000.0;
+            }
+
+            ObjectNode& addTextBlock(const svg::TextBlock& block, const TextContent& content, Target& into, const std::string& name, const Matrix2D& own) {
+                const svg::TextFormat& format = content.formats[block.format];
+                const Style& style = content.styles[block.format];
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, name);
+                queueWire(*into.net, into.merge, holder.id());
+                Network& net = holder.network();
+                NewText text;
+                text.text = block.text;
+                text.style = format.style;
+                text.style.size = toPoints(format.style.size);
+                text.style.align = block.align;
+                text.style.leading = block.leading;
+                text.kerning = block.kerning;
+                if (block.path < 0) {
+                    const BLPoint at = toPoints(block.x, block.y);
+                    text.x = at.x;
+                    text.y = at.y;
+                } else {
+                    text.style.baseline = -toPoints(block.y);
+                }
+                const std::string inner = objecttree::geometryNameOf(holder);
+                const NodeId glyphs = addTextNodes(net, inner, text);
+                net.setDisplayNode(SketchDocument::appendLook(net, glyphs, lookOf(style, uniformScale(own.then(into.ctm)), true)));
+                if (!textfonts::available(format.style.font)) {
+                    tally_.add("font");
+                }
+                if (style.given("text-decoration")) {
+                    tally_.add("decoration");
+                }
+                if (block.path >= 0) {
+                    Follower follower;
+                    follower.net = &net;
+                    follower.text = net.findNode(inner);
+                    follower.path = content.paths[std::size_t(block.path)];
+                    follower.along = block.x;
+                    follower.size = format.style.size;
+                    follower.target = into;
+                    follower.own = own;
+                    followers_.push_back(std::move(follower));
+                }
+                return holder;
+            }
+
+            // Puts the texts of <textPath>s on their curves: the shape drawn for the path where that is in the same place, else one of its own
+            // that shows nothing.
+            void followCurves() {
+                for (Follower& follower : followers_) {
+                    progress_.check();
+                    const XmlNode& curve = *follower.path.curve;
+                    const Matrix2D turned = curve.attr("transform") ? svg::parseTransform(*curve.attr("transform")) : Matrix2D();
+                    const Matrix2D wanted = turned.then(follower.own).then(follower.target.ctm);
+                    const auto [from, to] = made_.equal_range(&curve);
+                    const auto drawn = std::find_if(from, to, [&wanted](const auto& each) { return sameMatrix(each.second.ctm, wanted); });
+                    Made made;
+                    if (drawn != to) {
+                        made = drawn->second;
+                    } else {
+                        Style unseen;
+                        unseen.props["fill"] = "none";
+                        made = readShape(curve, follower.target, unseen, turned.then(follower.own));
+                        if (made.net != nullptr) {
+                            made.net->node(made.object).setBypassed(false);
+                        }
+                    }
+                    if (made.net == nullptr) {
+                        tally_.add("textpath");
+                        continue;
+                    }
+                    startAlong(follower, made);
+                }
+                followers_.clear();
+            }
+
+            void startAlong(const Follower& follower, const Made& made) {
+                const XmlNode& path = *follower.path.node;
+                jitnodes::Node& text = follower.net->node(follower.text);
+                textpaths::follow(*follower.net, follower.text, *made.net, made.object);
+                if (ownProperty(path, "side") == "right") {
+                    text.setFloat("reverse", 1.0f);
+                }
+                const std::optional<TextBend> bend = textpaths::bendOf(*follower.net, follower.text, 0.0, 0.0);
+                if (!bend) {
+                    return;
+                }
+                const double length = bend->curve.length();
+                const std::string start = ownProperty(path, "startOffset");
+                double offset = 0.0;
+                if (!start.empty() && start.back() == '%') {
+                    offset = number(&start, 0.0) * length;
+                } else if (svg::lengthInFont(start, follower.size, offset)) {
+                    offset = toPoints(offset);
+                }
+                text.setFloat("pathOffset", float((offset + toPoints(follower.along)) / length * 100.0));
+            }
+
+            static bool sameMatrix(const Matrix2D& a, const Matrix2D& b) {
+                const auto same = [](double x, double y, double tolerance) { return std::fabs(x - y) < tolerance; };
+                return same(a.a, b.a, 1e-6) && same(a.b, b.b, 1e-6) && same(a.c, b.c, 1e-6) && same(a.d, b.d, 1e-6) && same(a.e, b.e, 1e-3) &&
+                       same(a.f, b.f, 1e-3);
             }
 
             SketchDocument& document_;
@@ -1069,6 +1432,9 @@ namespace curvy {
             NodeId rootMerge_ = jitnodes::invalidNodeId;
             std::map<std::pair<Network*, NodeId>, std::vector<NodeId>> wires_;
             int useDepth_ = 0;
+            std::multimap<const XmlNode*, Made> made_;   // the shapes, by their elements; a <use> makes more than one
+            std::vector<std::unique_ptr<XmlNode>> curves_;
+            std::vector<Follower> followers_;
         };
 
     }

@@ -265,8 +265,8 @@ namespace {
         }
 
         // Imports a file that must open, with exactly these warnings.
-        void open(const std::string& data, const Lines& warnings = {}) {
-            const IoResult result = import(data);
+        void open(const std::string& data, const Lines& warnings = {}, const FormatOptions& options = FormatOptions()) {
+            const IoResult result = import(data, options);
             ASSERT_TRUE(result.ok) << result.problem;
             EXPECT_EQ(warnings, result.warnings);
         }
@@ -532,10 +532,13 @@ TEST_F(PdfImport, TextInAnEmbeddedFontBecomesOutlinesNamedAfterIt) {
                                 "6 0 obj << /Type /FontDescriptor /Flags 32 /FontFile2 7 0 R >> endobj\n" +
                                 stream(7, "", tinyTrueType()) + "8 0 obj << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> endobj\n"
                                 "9 0 obj << /Type /Font /Subtype /Type3 >> endobj\n";
+    FormatOptions outlines;
+    outlines.set("text", std::string("outlines"));
     open(pdfOf("BT /F1 10 Tf 10 10 Td (A) Tj [(A) -500 (A)] TJ 2 Tr 1 0 0 RG 0 20 Td (AZ) Tj 3 Tr (A) Tj 0 Tr ( ) Tj "
                "/F2 10 Tf (Hello) Tj ( ) Tj /F3 10 Tf (x) Tj ET",
                fonts, objects),
-         {"1 run of text in a font the file does not embed, left out", "1 run of text in a Type 3 font, left out", "1 character missing from its embedded font"});
+         {"1 run of text in a font the file does not embed, left out", "1 run of text in a Type 3 font, left out", "1 character missing from its embedded font"},
+         outlines);
     const std::vector<ObjectNode*> made = shapes();
     ASSERT_EQ(3u, made.size());
     expectBounds(*made[0], 10, 83, 15, 90);
@@ -551,7 +554,8 @@ TEST_F(PdfImport, CompositeFontsFindTheirGlyphsAndNames) {
                                 "6 0 obj << /Type /Font /Subtype /CIDFontType2 /DW 600 /W [1 [500]] /FontDescriptor 8 0 R >> endobj\n" +
                                 stream(7, "", "1 beginbfchar <0001> <00E9> endbfchar 1 beginbfrange <0002> <0003> <0058> endbfrange") +
                                 "8 0 obj << /Type /FontDescriptor /FontFile2 9 0 R >> endobj\n" + stream(9, "", tinyTrueType());
-    open(pdfOf("BT /F1 10 Tf 0 0 Td <00010001> Tj ET", "/Font << /F1 5 0 R >>", objects));
+    open(pdfOf("BT /F1 10 Tf 0 0 Td <00010001> Tj ET", "/Font << /F1 5 0 R >>", objects),
+         {"1 run of text kept as outlines, as its font is not installed or its characters are not told"});
     const std::vector<ObjectNode*> made = shapes();
     ASSERT_EQ(1u, made.size());
     EXPECT_EQ("\xC3\xA9\xC3\xA9", curvy::objectLabel(*made[0]));

@@ -65,7 +65,7 @@ namespace curvy {
                      "shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.")
                 .def("to_path", [](const ScriptDocument& d, const py::object& node) { return wrapNode(d.get(), d.get().convertToPath(refOf(d.get(), node))); },
                      py::arg("node"),
-                     "Turns a live generator shape (rect, ellipse, polygon, star, circle) into a path holding the outline it makes now, so its points "
+                     "Turns a live generator shape (rect, ellipse, polygon, star, circle) or a text into a path holding the outline it makes now, so its points "
                      "can be edited; its generator's expressions and keys go. One undo step. `node` is any node of the shape's chain, which stays "
                      "valid; returns the new points node. RuntimeError for another node.")
                 .def("set_points", [](const ScriptDocument& d, const py::object& node, const PointList& points) {

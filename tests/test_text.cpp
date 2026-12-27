@@ -310,7 +310,7 @@ TEST_F(TextTest, onlyANewStringOrFontShapesAgain) {
     EXPECT_EQ(textfonts::shapedCount(), shaped + 1);
 }
 
-TEST_F(TextTest, theShapeTypeMakesATextAndItCannotBecomeAPath) {
+TEST_F(TextTest, theShapeTypeMakesATextThatCanBecomeAPath) {
     const auto& types = curvy::shapeTypes();
     EXPECT_NE(std::find(types.begin(), types.end(), curvy::textNodeType), types.end());
     const NodeRef last = document_.addShape(layer_, curvy::textNodeType, {{"size", 60.0f}}, SketchDocument::PathLook());
@@ -318,7 +318,10 @@ TEST_F(TextTest, theShapeTypeMakesATextAndItCannotBecomeAPath) {
     EXPECT_TRUE(document_.isText(object));
     EXPECT_EQ(document_.node(object).name(), "text");
     EXPECT_GT(document_.outlinePoints(object).size(), 10u);
-    EXPECT_THROW(document_.convertToPath(object), std::runtime_error);
+    const std::size_t points = document_.outlinePoints(object).size();
+    document_.convertToPath(object);
+    EXPECT_FALSE(document_.isText(object));
+    EXPECT_EQ(document_.outlinePoints(object).size(), points);
 }
 
 TEST_F(TextTest, itIsHitAndMovedAsAShape) {

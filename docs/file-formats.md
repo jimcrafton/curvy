@@ -21,8 +21,12 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 - **Drawing:** each painted path is a shape with a fill and / or a stroke, its points in page coordinates. Opacity and blend mode go on the shape; a
   transparency group drawn with either becomes a group object.
 - **Colour:** gray, RGB, CMYK, Lab, ICC (by component count), Separation / DeviceN (function types 0, 2, 3) and Indexed become RGB.
-- **Text** in an embedded TrueType, OpenType, CFF or Type 1 font becomes the font's outlines, one path per run, labelled with its
-  characters. v2 has no text objects, so text in a font the file does not embed is left out, and there is no `textAsOutlines` option.
+- **Text** (TX-16) is live where its font is installed and the file tells its characters: a Text object per line, made of the show operations that
+  go on along one baseline in one look. Its letters stand where the file has them, by tracking and kerning; a gap of 0.2 em counts as a space; turned,
+  scaled or skewed text has that on its object. Helvetica, Times and Courier are Arial, Times New Roman and Courier New. A font neither installed nor
+  embedded is shown in a substitute, tracked to the file's width, with a warning. Text in an embedded font that is not installed, whose characters are
+  not told, or that reads from right to left becomes the font's outlines, one path per run, labelled with its characters. The option `text=outlines`
+  does that for all text; what no embedded font has is then left out. Type 3 fonts are left out.
 - **Files:** objects are found by scanning, so damaged and incrementally updated files open. Filters: Flate, LZW, ASCIIHex, ASCII85, with PNG
   predictors. RC4 and AES-128 encryption with an empty user password; a file that wants a password, or uses AES-256, is refused with the reason.
 - **Metadata:** title, authors, subject (description), keywords and creation date.
@@ -81,8 +85,15 @@ Formats are told apart by their first bytes, not the file name (`.skb`, gzip, `%
   (the first baseline's start), `size`, `bold`, `italic`, `tracking`, `leading`, `align` (0 left, 1 centre, 2 right, 3 justify), `autoKern`, `kind` (0 point
   text, 1 area text) and for area text the box's `width` and `height`; (`x`, `y`) is then the box's top left corner. Where the lines wrap is not stored.
   The Glyphs node (`curvyGlyphs`) stores nothing of its own. Opened where the font is not installed, the text is drawn in a substitute and keeps the font's name.
-- **SVG and PDF export** write each glyph as a filled outline, as any shape; the raster export draws them. Nothing in the files is text.
-- **Import** makes no texts: SVG skips `<text>`, PDF makes outlines.
+- **SVG and PDF export** write each glyph as a filled outline, as any shape; the raster export draws them.
+- **SVG export with `text=live`** (TX-16) writes `<text>`: a `<tspan>` per line with its start, `dx` for kerning, `font-family` with a generic one after it,
+  and a `<textPath>` for text on a path. It looks the same only where the font is installed. A text whose letters are changed one by one (a node between
+  Text and Glyphs) is written as outlines, with a warning.
+- **SVG import** (TX-16) makes live texts of `<text>`, `<tspan>`, `<a>` and `<textPath>`: `x`, `y`, `dx`, `dy`, `font` and its parts, `text-anchor`,
+  `letter-spacing`, `word-spacing`, `textLength`, `xml:space`. A text has one style, so an element with several looks becomes a group of texts; evenly
+  spaced lines of one look are one text. A font that is not installed keeps its name and is shown in a substitute, with a warning. Not read, with a
+  warning each: `rotate`, vertical writing, `text-decoration`, `<flowRoot>`.
+- **PDF import**: see "Text" in the PDF section above.
 
 ## SVG (`.svg`, `.svgz`) - the native document format
 

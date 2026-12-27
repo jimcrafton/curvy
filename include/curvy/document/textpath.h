@@ -91,6 +91,9 @@ namespace curvy {
         // From the space inside a network to the page's.
         jitnodes::Matrix2D pageOf(const jitnodes::Network& network, double time);
 
+        // Makes a Text node run along the curve of a shape object of the same document; its other values stay.
+        void follow(jitnodes::Network& network, jitnodes::NodeId text, const jitnodes::Network& around, jitnodes::NodeId curve);
+
         // The bend of a Text node of kind Path; `ascent` is its layout's. Nothing when it has no curve to follow now.
         std::optional<TextBend> bendOf(const jitnodes::Network& network, jitnodes::NodeId text, double ascent, double time);
 

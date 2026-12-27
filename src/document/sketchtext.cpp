@@ -257,10 +257,8 @@ namespace curvy {
     void SketchDocument::writeTextOnPath(const NodeRef& object, const TextOnPath& path) {
         const NodeRef inner = textNodeOf(object);
         const NodeRef curve = itemOf(path.curve);
+        textpaths::follow(networkOf(inner.scope), inner.id, networkOf(curve.scope), curve.id);
         jitnodes::Node& text = node(inner);
-        text.setString("path", jitnodes::paramPathText(jitnodes::pathBetween(jitnodes::nodeChain(networkOf(inner.scope), inner.id),
-                                                                              jitnodes::nodeChain(networkOf(curve.scope), curve.id), std::string(), false)));
-        text.setFloat("kind", kPathKind);
         text.setFloat("pathOffset", path.offset);
         text.setFloat("side", path.below ? 1.0f : 0.0f);
         text.setFloat("reverse", path.reverse ? 1.0f : 0.0f);

@@ -154,7 +154,10 @@ namespace curvy {
             });
             endWith(*axes_[i].slider);
         }
-        need<Button>(*content_, "textOutlines")->setEnabled(false);   // TX-16
+        connect(need<Button>(*content_, "textOutlines")->onClick, [this](Control&) {
+            onOutlinesRequested(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
         connect(onSizeChanged, [this](View&, const Size& size) {
             content_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
             content_->updateLayout();
