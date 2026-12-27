@@ -1,5 +1,7 @@
 #include "curvy/document/textlayout.h"
 
+#include "curvy/base/utf8.h"
+
 #include <newui/font.h>
 #include <newui/fontmanager.h>
 #include <newui/textshaping.h>
@@ -438,6 +440,43 @@ namespace curvy {
             }
         }
         return kept;
+    }
+
+    namespace {
+
+        std::u32string charactersOf(const std::string& text) {
+            std::u32string characters;
+            for (const char16_t unit : utf8ToUtf16(text)) {
+                const bool second = unit >= 0xDC00 && unit <= 0xDFFF && !characters.empty() && characters.back() >= 0xD800 && characters.back() <= 0xDBFF;
+                if (second) {
+                    characters.back() = 0x10000 + ((characters.back() - 0xD800) << 10) + (char32_t(unit) - 0xDC00);
+                } else {
+                    characters += char32_t(unit);
+                }
+            }
+            return characters;
+        }
+
+    }
+
+    KerningOverrides kerningAfterChange(const KerningOverrides& overrides, const std::string& before, const std::string& after) {
+        if (overrides.empty() || before == after) {
+            return overrides;
+        }
+        const std::u32string from = charactersOf(before), to = charactersOf(after);
+        const std::size_t shorter = std::min(from.size(), to.size());
+        const std::size_t head = std::size_t(std::mismatch(from.begin(), from.begin() + std::ptrdiff_t(shorter), to.begin()).first - from.begin());
+        const std::size_t tail = std::size_t(std::mismatch(from.rbegin(), from.rbegin() + std::ptrdiff_t(shorter), to.rbegin()).first - from.rbegin());
+        const std::size_t alike = std::min(head + tail, shorter);
+        const std::size_t removed = from.size() - alike, inserted = to.size() - alike;
+        KerningOverrides best = kerningAfterEdit(overrides, head, removed, inserted);
+        for (std::size_t at = head; at > alike - tail && best.size() < overrides.size();) {
+            KerningOverrides kept = kerningAfterEdit(overrides, --at, removed, inserted);
+            if (kept.size() > best.size()) {
+                best = std::move(kept);
+            }
+        }
+        return best;
     }
 
     TextLayout layoutText(const std::string& text, const TextStyle& style, const KerningOverrides& overrides) {

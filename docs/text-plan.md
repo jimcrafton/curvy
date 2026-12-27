@@ -126,7 +126,8 @@ on 14 installed fonts at 1000 px, compared with DirectWrite; asking for `kern` a
   moves is not followed by the caret.
 - **`TextEditor`** (`ui/tools/texteditor.h`, owned by `CanvasInputController`) is the canvas's `TextInputClient`: caret, selection, keys, clipboard, its own undo and
   the drawing. Every change goes into the node at once without an undo step; the end of the session records one, "Add Text" or "Edit Text". Hand-set
-  kerning moves along with the letters (`kerningAfterEdit`); an override whose pair is split goes.
+  kerning moves along with the letters (`kerningAfterEdit`); an override whose pair is split goes. Since TX-18 the document does this for every change
+  of a text (`editTextLive`, `mendAfterString`), so Python's `Text.text` and `set_string` keep the pairs too.
 - **`TextTool`** derives from `BoxDragTool`, which now has `finishClick`. A new text is filled with the next fill, or the next stroke's colour when there is no fill, at 48 points.
   A press elsewhere while typing ends the session and starts nothing. The badge beside the pointer says "click to type" or "edit text".
 - **Keys while typing**: the canvas counts as text input (`CommandsController::editingText`), so letters, Space, Tab and Delete are not shortcuts; Ctrl+Z and

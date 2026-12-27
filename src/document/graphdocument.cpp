@@ -963,9 +963,17 @@ namespace curvy {
         onAutoKeyChanged(*this);
     }
 
-    void GraphDocument::setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value) {
+    void GraphDocument::writeString(const NodeRef& ref, const std::string& name, const std::string& value) {
+        const std::string before = node(ref).getString(name);
         node(ref).setString(name, value);
+        if (value != before) {
+            mendAfterString(ref, name, before);
+        }
         networkOf(ref.scope).markDirty(ref.id);
+    }
+
+    void GraphDocument::setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value) {
+        writeString(ref, name, value);
         graphChanged();
     }
 
@@ -1518,8 +1526,7 @@ namespace curvy {
 
     void GraphDocument::setGraphString(const NodeRef& ref, const std::string& name, const std::string& value) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        node(ref).setString(name, value);
-        networkOf(ref.scope).markDirty(ref.id);
+        writeString(ref, name, value);
         commitGraphEdit(before, "Change " + name);
     }
 

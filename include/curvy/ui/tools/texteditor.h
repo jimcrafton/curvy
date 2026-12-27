@@ -92,11 +92,12 @@ namespace curvy {
         std::size_t backspaceStart(std::size_t offset) const;
         void moveTo(std::size_t offset, bool extend);
         void moveLines(int lines, bool extend);
+        // Changes the model and the Text node, whose kerning goes along.
         void replace(std::size_t from, std::size_t to, const std::u16string& text);
         void replaceSelection(const std::u16string& text);
         void step(bool forward);
         void setKerning(const KerningOverrides& kerning);
-        // The model changed: its text and kerning go into the Text node.
+        // The model's text and the kerning go into the Text node as they are.
         void write();
         void redraw();
 

@@ -356,11 +356,11 @@ namespace curvy {
         SketchDocument& document = context_.document;
         const NodeRef inner = document.textNodeOf(text_);
         try {
+            document.setGraphStringLive(inner, "text", utf16ToUtf8(model_->text()));
             const std::string kerning = kerningToText(kerning_);
             if (document.node(inner).getString("kerning") != kerning) {
                 document.setGraphStringLive(inner, "kerning", kerning);
             }
-            document.setGraphStringLive(inner, "text", utf16ToUtf8(model_->text()));
         } catch (const std::runtime_error& problem) {
             context_.say(problem.what());
         }
@@ -376,10 +376,8 @@ namespace curvy {
         }
         unkerned_.clear();
         flash_.hide();
-        if (!kerning_.empty()) {
-            const std::size_t at = characterOf(from), removed = characterOf(to) - at;
-            kerning_ = kerningAfterEdit(kerning_, at, removed, std::size_t(std::count_if(text.begin(), text.end(), [](char16_t c) { return c < 0xDC00 || c > 0xDFFF; })));
-        }
+        const std::size_t at = characterOf(from), removed = characterOf(to) - at;
+        const std::size_t inserted = std::size_t(std::count_if(text.begin(), text.end(), [](char16_t c) { return c < 0xDC00 || c > 0xDFFF; }));
         if (from == to) {
             model_->insert(from, text);
         } else if (text.empty()) {
@@ -387,9 +385,19 @@ namespace curvy {
         } else {
             model_->replace(text::TextRange(from, to - from), text);
         }
+        if (!alive()) {
+            return;
+        }
+        try {
+            context_.document.editTextLive(text_, utf16ToUtf8(model_->text()), at, removed, inserted);
+        } catch (const std::runtime_error& problem) {
+            context_.say(problem.what());
+        }
+        kerning_ = context_.document.textKerning(text_);
         if (!kerningOf_.empty()) {
             kerningOf_[model_->text()] = kerning_;
         }
+        redraw();
     }
 
     void TextEditor::replaceSelection(const std::u16string& text) {
@@ -398,7 +406,6 @@ namespace curvy {
         caret_ = anchor_ = range.start() + text.size();
         column_.reset();
         blink_.setPosition(text::TextPosition(caret_));
-        write();
     }
 
     void TextEditor::insert(const std::u16string& text) {
@@ -599,7 +606,6 @@ namespace curvy {
         replace(range.start(), range.end(), text);
         caret_ = std::min(caret_, model_->length());
         anchor_ = std::min(anchor_, model_->length());
-        write();
     }
 
     void TextEditor::beginComposition() {

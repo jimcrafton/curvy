@@ -424,6 +424,14 @@ namespace curvy {
         virtual std::string refuseGraphRemoval(const std::vector<NodeRef>& nodes) const;
         // `node` is about to be deleted, inside the undo step: a derived document joins again what its going would part.
         virtual void mendBeforeRemoval(const NodeRef& node) { (void)node; }
+        // Sets a string parameter and what goes along with it (mendAfterString), without a step or an event.
+        void writeString(const NodeRef& ref, const std::string& name, const std::string& value);
+        // A string parameter was set to something else than `before`; still part of the edit that set it.
+        virtual void mendAfterString(const NodeRef& node, const std::string& name, const std::string& before) {
+            (void)node;
+            (void)name;
+            (void)before;
+        }
         // The node has a new name or label; still part of the edit that gave it one.
         virtual void mendAfterRename(const NodeRef& node, const std::string& oldName, const std::string& oldLabel) {
             (void)node;

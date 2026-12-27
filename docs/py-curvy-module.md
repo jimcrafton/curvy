@@ -571,11 +571,11 @@ installed `python/`, not the development copy). `numpyWorksInTheEmbeddedInterpre
 ...`); the install rule copies it. Watch the size, and check the exclude patterns do not drop a folder it needs (a package directory named
 `test`, `tests`, `bin`, `include`, `libs` or `tcl` is excluded wherever it sits).
 
-**Licences:** the install also writes a `licenses/` folder (Python, NumPy, pybind11 texts and `third-party-notices.md`, from
-`docs/third-party-notices.md`). The notice file says which other linked libraries (jitnodes/newui dependencies, zlib, Blend2D) are still
-missing from it.
+**Licences:** the install also writes a `licenses/` folder with the licence text of Python, NumPy, pybind11 and every library of
+newui and jitnodes that is compiled in, and `third-party-notices.md` (from `docs/third-party-notices.md`), which lists them.
+`ThirdPartyNoticesTest` fails when a folder under a `3rdparty` is not in that list.
 
-Not done: an installer/zip step, code signing, the remaining licence notices, and a smaller Python (a custom stripped build).
+Not done: an installer/zip step, code signing, and a smaller Python (a custom stripped build).
 
 ## Adding a feature
 

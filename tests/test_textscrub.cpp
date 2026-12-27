@@ -536,6 +536,41 @@ TEST_F(TextScrubTest, theViewCommandsSwitchTheSettings) {
     EXPECT_FALSE(settings_.showKerning);
 }
 
+TEST_F(TextScrubTest, theNodePanelsPairsFollowAChangeOfTheText) {
+    curvy::TextSection& section = window().nodePanel().textSection();
+    document().setTextKerning(text_, {{1, -40.0}});
+    selectText();
+    ASSERT_EQ(section.pairCount(), 1u);
+    const std::string pair = section.pairText(0);
+    const std::size_t steps = document().undoStack().depth();
+    document().setGraphString(document().textNodeOf(text_), "text", "Big AVATAR");
+    EXPECT_EQ(document().undoStack().depth(), steps + 1);
+    EXPECT_EQ(curvy::kerningToText(document().textKerning(text_)), "5:-40");
+    EXPECT_EQ(section.pairText(0), pair) << "still A|V";
+    document().setGraphString(document().textNodeOf(text_), "text", "Hello");
+    EXPECT_EQ(section.pairCount(), 0u);
+    window().runCommand("edit.undo");
+    window().runCommand("edit.undo");
+    EXPECT_EQ(inner().getString("text"), "AVATAR");
+    EXPECT_EQ(section.pairText(0), pair);
+}
+
+TEST_F(TextScrubTest, typingBesideTheSameLetterKeepsThePairThatWasKerned) {
+    document().setTextKerning(text_, {{1, -40.0}});
+    window().runCommand("tool.text");
+    ASSERT_TRUE(controller().textTool().edit(text_));
+    editor().selectInput(newui::text::TextRange(0, 0));
+    editor().typed(U'A');
+    EXPECT_EQ(inner().getString("text"), "AAVATAR");
+    EXPECT_EQ(curvy::kerningToText(document().textKerning(text_)), "2:-40");
+    editor().selectInput(newui::text::TextRange(2, 0));
+    editor().typed(U'A');
+    EXPECT_EQ(document().textKerning(text_).size(), 0u) << "typed between the two, though the text alone does not say so";
+    editor().undo();
+    editor().undo();
+    EXPECT_EQ(curvy::kerningToText(document().textKerning(text_)), "1:-40");
+}
+
 TEST_F(TextScrubTest, theNodePanelShowsTheTextsSectionAndEditsIt) {
     curvy::NodePanel& panel = window().nodePanel();
     curvy::TextSection& section = panel.textSection();

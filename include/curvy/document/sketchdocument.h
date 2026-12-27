@@ -659,6 +659,9 @@ namespace curvy {
         // One step of a drag of that point (no undo step): it goes to the place on the curve nearest to `at`.
         void slidePathTextLive(const NodeRef& object, const BLPoint& at);
 
+        // What a text says from now on, without an undo step: `inserted` characters took the place of `removed` ones at `at`, and the kerning
+        // overrides behind them go along. setGraphString finds out by itself where the text changed; this is for a caller that knows.
+        void editTextLive(const NodeRef& object, const std::string& text, std::size_t at, std::size_t removed, std::size_t inserted);
         // The text's kerning overrides (textlayout.h).
         KerningOverrides textKerning(const NodeRef& object) const;
         // Replaces them: as one undo step, or live for a drag, whose own step the caller records.
@@ -1002,6 +1005,8 @@ namespace curvy {
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
         void mendBeforeRemoval(const NodeRef& node) override;
+        // The kerning overrides of a text go along with its letters when it says something else.
+        void mendAfterString(const NodeRef& node, const std::string& name, const std::string& before) override;
         // It and everything it is in are shown.
         bool shownWithin(const NodeRef& object) const;
         void writeTextOnPath(const NodeRef& object, const TextOnPath& path);
@@ -1026,6 +1031,10 @@ namespace curvy {
         // Moves an item (a shape's generator, a layer's or group's node) by (dx, dy) in document space through its transform, as
         // transformItems does; no undo step, no event.
         void moveItemBy(const NodeRef& item, float dx, float dy);
+        // The same for items copied together: a text on a curve that is one of them, or inside one, goes along with the curve.
+        void moveCopiesBy(const std::vector<NodeRef>& copies, float dx, float dy);
+        // `item` is one of `items` or inside one.
+        bool isWithin(const NodeRef& item, const std::vector<NodeRef>& items) const;
         // ED-06: one item being transformed (ItemTransformSession): its transform node, and what it was when read.
         struct ItemTarget {
             NodeRef item;

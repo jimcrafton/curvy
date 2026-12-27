@@ -123,6 +123,9 @@ namespace curvy {
     // The overrides of a text in which `removed` characters from `at` gave way to `inserted` others: those after go along, and those of
     // pairs that are no longer beside each other are gone.
     KerningOverrides kerningAfterEdit(const KerningOverrides& overrides, std::size_t at, std::size_t removed, std::size_t inserted);
+    // The same for a text (UTF-8) that became another, when only the two are known: what they begin and end with alike stayed. Where more than one
+    // place fits (an A typed beside an A), it is the one that keeps the most overrides.
+    KerningOverrides kerningAfterChange(const KerningOverrides& overrides, const std::string& before, const std::string& after);
 
     // Point text: lines end at \n, the first baseline is y = 0. In a box: lines also wrap at its width, and the box's top left corner is
     // (0, 0), the first line hanging from its top. Without a character there is still one line.

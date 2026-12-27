@@ -423,6 +423,11 @@ namespace curvy {
                 }
             }
             reportRewrites(jitnodes::relinkPaths(network(), kept, moves));
+            for (const NodeRef& text : texts()) {
+                if (isPathText(text) && !textCurveOf(text).valid() && isWithin(text, pasted)) {
+                    writeDetached(text);
+                }
+            }
             double mx = dx;
             double my = dy;
             double x0 = 0.0;
@@ -440,9 +445,7 @@ namespace curvy {
             mx = std::abs(mx) < 1e-3 ? 0.0 : mx;
             my = std::abs(my) < 1e-3 ? 0.0 : my;
             // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
-            for (const NodeRef& item : pasted) {
-                moveItemBy(item, float(mx), float(my));
-            }
+            moveCopiesBy(pasted, float(mx), float(my));
         } catch (...) {
             if (movesOut == nullptr) {
                 pendingRewrites_.clear();

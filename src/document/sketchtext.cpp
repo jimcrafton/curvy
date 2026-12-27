@@ -344,6 +344,22 @@ namespace curvy {
         setGraphFloatLive(textNodeOf(object), "pathOffset", float(curve.nearest(BLPoint(x, y), true) / curve.length() * 100.0));
     }
 
+    void SketchDocument::mendAfterString(const NodeRef& ref, const std::string& name, const std::string& before) {
+        jitnodes::Node& text = node(ref);
+        if (name == "text" && text.typeName() == textNodeType && !text.getString("kerning").empty()) {
+            text.setString("kerning", kerningToText(kerningAfterChange(kerningFromText(text.getString("kerning")), before, text.getString("text"))));
+        }
+    }
+
+    void SketchDocument::editTextLive(const NodeRef& object, const std::string& text, std::size_t at, std::size_t removed, std::size_t inserted) {
+        const NodeRef inner = textNodeOf(object);
+        if (inner.valid()) {
+            const KerningOverrides kerning = kerningAfterEdit(textKerning(object), at, removed, inserted);
+            node(inner).setString("text", text);
+            setGraphStringLive(inner, "kerning", kerningToText(kerning));
+        }
+    }
+
     KerningOverrides SketchDocument::textKerning(const NodeRef& object) const {
         const NodeRef inner = textNodeOf(object);
         return inner.valid() ? kerningFromText(node(inner).getString("kerning")) : KerningOverrides();

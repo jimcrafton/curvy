@@ -238,6 +238,32 @@ namespace curvy {
         }
     }
 
+    bool SketchDocument::isWithin(const NodeRef& item, const std::vector<NodeRef>& items) const {
+        for (NodeRef up = item; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
+            if (std::find(items.begin(), items.end(), up) != items.end()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    void SketchDocument::moveCopiesBy(const std::vector<NodeRef>& copies, float dx, float dy) {
+        std::vector<NodeRef> items;
+        for (const NodeRef& copy : copies) {
+            items.push_back(itemOf(copy));
+        }
+        std::vector<NodeRef> moving;
+        for (std::size_t i = 0; i < copies.size(); ++i) {
+            const NodeRef curve = textCurveOf(items[i]);
+            if (!curve.valid() || !isWithin(curve, items)) {
+                moving.push_back(copies[i]);
+            }
+        }
+        for (const NodeRef& copy : moving) {
+            moveItemBy(copy, dx, dy);
+        }
+    }
+
     void SketchDocument::moveItemBy(const NodeRef& item, float dx, float dy) {
         if (dx == 0.0f && dy == 0.0f) {
             return;

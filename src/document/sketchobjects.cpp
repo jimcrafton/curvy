@@ -173,6 +173,10 @@ namespace curvy {
         }
 
         const jitnodes::GraphSnapshot before = snapshotGraph();
+        splitReferencesToPaths({group}, parent);
+        const std::vector<jitnodes::PathLink> links = jitnodes::allPathLinks(network());
+        jitnodes::ChainMoves moves;
+        jitnodes::NodeChain& moved = moves[jitnodes::nodeChain(networkOf(group.scope), group.id)];
         carryInto({group}, parent, before);   // ED-04: it keeps what it draws (into a group whose transform is G, offset' = G^-1 x offset)
         const std::uint32_t targetScope = scopeOfSubnet(parent);
         Network& from = networkOf(group.scope);
@@ -182,7 +186,15 @@ namespace curvy {
         std::vector<NodeId> order = objecttree::mergeInputs(into, target->mergeId());
         order.insert(order.begin() + std::ptrdiff_t((std::min)(index, order.size())), pasted);
         objecttree::setMergeInputs(into, target->mergeId(), order);
+        moved = jitnodes::nodeChain(into, pasted);
+        const jitnodes::Relinked relinked = jitnodes::relinkPaths(network(), links, moves);
+        if (!relinked.lost.empty()) {
+            restoreGraph(before);
+            throw std::runtime_error("an expression would break: " + relinked.lost.front());
+        }
+        reportRewrites(relinked);
         commitGraphEdit(before, "Move Group");
+        flushRewrites();
         return NodeRef(targetScope, pasted);
     }
 
@@ -1093,6 +1105,8 @@ namespace curvy {
         std::size_t groups = 0;
         std::size_t layers = 0;
         const jitnodes::GraphSnapshot before = snapshotGraph();
+        jitnodes::ChainMoves moves;
+        std::vector<jitnodes::PathLink> links;   // of the copies, read from where their originals are
         for (const auto& [parent, copying] : byParent) {
             Network* net = &network();
             NodeId merge = objecttree::rootMergeOf(*net);
@@ -1112,8 +1126,10 @@ namespace curvy {
                 }
                 const bool object = isObject(item);
                 std::vector<jitnodes::NodeClip> clips;
+                std::vector<jitnodes::NodeChain> sources;
                 for (const NodeRef& part : object ? std::vector<NodeRef>{item} : shapeChainOf(*this, item)) {
                     clips.push_back(jitnodes::copyNode(*net, part.id));
+                    sources.push_back(jitnodes::nodeChain(*net, part.id));
                 }
                 const std::vector<NodeId> added = jitnodes::pasteNodes(*net, clips);
                 for (const NodeId id : added) {
@@ -1126,6 +1142,11 @@ namespace curvy {
                 const NodeRef named(scope, added.front());
                 net->renameNode(named.id, copyName(*net, node(object ? item : shapeOf(*this, item)).name()));
                 renames[node(object ? item : shapeOf(*this, item)).name()] = net->node(named.id).name();
+                for (std::size_t i = 0; i < added.size(); ++i) {
+                    const std::vector<jitnodes::PathLink> found = jitnodes::pathLinksOf(*net, added[i], sources[i]);
+                    links.insert(links.end(), found.begin(), found.end());
+                    moves[sources[i]] = jitnodes::nodeChain(*net, added[i]);
+                }
                 copiedIds.insert(copiedIds.end(), added.begin(), added.end());
                 order.push_back(added.back());
                 result.copies.push_back(named);
@@ -1145,9 +1166,12 @@ namespace curvy {
         }
         // After the merges are set: a shape's new local transform takes the generator's place in what consumes it.
         try {
-            for (const NodeRef& copy : result.copies) {
-                moveItemBy(copy, dx, dy);
-            }
+            // Paths between items of different layers or groups, copied together.
+            links.erase(std::remove_if(links.begin(), links.end(), [&](const jitnodes::PathLink& link) {
+                return link.target.empty() || jitnodes::findChain(network(), jitnodes::movedChain(link.target, moves)).first == nullptr;
+            }), links.end());
+            jitnodes::relinkPaths(network(), links, moves);
+            moveCopiesBy(result.copies, dx, dy);
         } catch (...) {
             restoreGraph(before);
             throw;

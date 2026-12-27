@@ -3665,6 +3665,36 @@ TEST(ScriptModule, areaTexts) {
     EXPECT_EQ(document.undoStack().depth(), steps + 1);
 }
 
+TEST(ScriptModule, aTextsKerningGoesAlongWithItsLetters) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer("Layer");
+    const std::string make = "layer = doc.layers[0]\nlayer.add_path([(10, 100), (210, 100)])\n"
+                             "texts = [layer.add_text('AVATAR', 10, 20), layer.add_text('AVATAR', 10, 40, box=(300, 200)), layer.add_text('AVATAR', path=layer.items[0])]\n"
+                             "for t in texts:\n    t.kerning = {1: -40, 4: 20}\n";
+    const std::string read = "print([(t.text, t.kerning) for t in doc.layers[0].items if hasattr(t, 'kerning')])\n";
+    auto result = runOn(document, make);
+    ASSERT_TRUE(result.ok) << result.error;
+    const std::string first = runOn(document, read).output;
+    std::size_t steps = document.undoStack().depth();
+    result = runOn(document, "for t in doc.layers[0].items[1:]:\n    t.text = 'Big ' + t.text\n    print(t.kerning)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "{5: -40.0, 8: 20.0}\n{5: -40.0, 8: 20.0}\n{5: -40.0, 8: 20.0}\n") << "point, area and path text";
+    EXPECT_EQ(document.undoStack().depth(), steps + 1);
+    const std::string moved = runOn(document, read).output;
+    document.undoStack().undo();
+    EXPECT_EQ(runOn(document, read).output, first) << "undo brings both back";
+    document.undoStack().redo();
+    EXPECT_EQ(runOn(document, read).output, moved);
+
+    steps = document.undoStack().depth();
+    result = runOn(document, "t = doc.layers[0].items[1]\nt.text = 'Hello'\nprint(t.kerning)\ndoc.undo()\nprint(t.text, t.kerning)\n"
+                             "doc.set_string(doc.shape_node(t), 'text', 'Bi AVATAR')\nprint(t.kerning)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "{}\nBig AVATAR {5: -40.0, 8: 20.0}\n{4: -40.0, 7: 20.0}\n");
+}
+
 TEST(ScriptModule, textsOnAPath) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

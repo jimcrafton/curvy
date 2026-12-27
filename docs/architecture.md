@@ -99,7 +99,12 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   it is safe while other networks cook, and gives a `TextBend`; the Text node writes each glyph's place and `turn`, straight, by the middle of its advance.
   Every transform around the text is taken off again, so it stays on the curve wherever its object goes; `ItemTransformSession` passes over path
   texts. The caret, hits and overlays go through `SketchDocument::textPlace` (`TextPlace::apply`, `back`), not `textToDocument`, which knows no
-  curve. Deleting the curve detaches its texts in the same step (`mendBeforeRemoval`). `PathTextDrag` is the Select tool's handle.
+  curve. Deleting the curve detaches its texts in the same step (`mendBeforeRemoval`). `moveGroup` and `duplicateItems` relink paths as `moveItemsInto` and
+  `pasteItems` do; `moveCopiesBy` leaves out a text copied with its curve, which moves with it; a text pasted where its curve is not becomes point text.
+  **Kerning overrides follow the text** (TX-18): `setGraphString` and `setGraphStringLive` write through `GraphDocument::writeString`, whose hook
+  `mendAfterString` lets `SketchDocument` remap a Text node's `kerning` when its `text` changes, in the same undo step (`kerningAfterChange`: the common
+  start and end of the two strings give the edit). `TextEditor` knows its edit exactly and hands it to `editTextLive`. A write straight to the jitnodes
+  node (`n['text'] = ...`, no undo step) does not go through the document and remaps nothing. `PathTextDrag` is the Select tool's handle.
   **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
   each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
   the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a

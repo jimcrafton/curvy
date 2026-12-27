@@ -195,6 +195,21 @@ TEST(TextKerningTest, anEditMovesTheOverridesBehindItAndDropsThoseItSplits) {
     EXPECT_EQ(curvy::kerningAfterEdit(before, 0, 7, 0), KerningOverrides());
 }
 
+TEST(TextKerningTest, betweenTwoTextsTheEditIsWhatTheyDoNotShare) {
+    const KerningOverrides pair = {{1, -40.0}};   // A|V of AVATAR
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "Big AVATAR"), (KerningOverrides{{5, -40.0}}));
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "AVATARS"), pair);
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "AVOCET"), pair) << "it still begins with AV";
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "A VATAR"), KerningOverrides()) << "typed into the pair";
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "Hello"), KerningOverrides());
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", ""), KerningOverrides());
+    EXPECT_EQ(curvy::kerningAfterChange({{5, -40.0}}, "Big AVATAR", "AVATAR"), pair);
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AVATAR", "AVATAR"), pair);
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AV", "AAV"), (KerningOverrides{{2, -40.0}})) << "an A beside an A: A and V stay a pair";
+    EXPECT_EQ(curvy::kerningAfterChange({{2, -40.0}}, "AAV", "AV"), pair);
+    EXPECT_EQ(curvy::kerningAfterChange(pair, "AV", "\xF0\x9F\x98\x80\xC3\xA9" "AV"), (KerningOverrides{{3, -40.0}})) << "characters, not bytes";
+}
+
 TEST_F(AreaTextTest, onlyTheLinesThatFitAreDrawn) {
     const NodeRef text = add(kWords, 100.0f, 50.0f, BLSize(100.0, 50.0));
     ASSERT_TRUE(document_.isAreaText(text));
