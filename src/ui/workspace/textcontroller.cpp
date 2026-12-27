@@ -1,0 +1,146 @@
+#include "curvy/ui/workspace/textcontroller.h"
+
+#include "curvy/document/textnode.h"
+#include "curvy/ui/canvas/canvasinputcontroller.h"
+#include "curvy/ui/tools/texttool.h"
+#include "curvy/ui/workspace/settingscontroller.h"
+
+#include <cmath>
+#include <exception>
+
+namespace curvy {
+
+    using namespace newui;
+
+    namespace {
+
+        bool sameByte(float a, float b) {
+            return std::lround(a * 255.0f) == std::lround(b * 255.0f);
+        }
+
+    }
+
+    TextController::TextController(WorkspaceContext& context, SelectionModel& selection, CommandsController& commands, CanvasInputController& input,
+                                   SettingsController& settings)
+        : context_(context), selection_(selection), commands_(commands), input_(input), settings_(settings) {}
+
+    std::vector<NodeRef> TextController::texts() const {
+        if (!context_.model.documentOpen()) {
+            return {};
+        }
+        if (input_.editingText()) {
+            return {input_.textTool().editor().text()};
+        }
+        return context_.document.textsAmong(selection_.items());
+    }
+
+    void TextController::act(const std::function<std::string(const std::vector<NodeRef>&)>& change) {
+        if (input_.editingText()) {
+            input_.textTool().finishEditing();
+        }
+        const std::vector<NodeRef> found = texts();
+        if (found.empty()) {
+            context_.model.say("Select a text first");
+            return;
+        }
+        try {
+            context_.model.say(change(found));
+        } catch (const std::exception& problem) {
+            context_.model.say(problem.what());
+        }
+    }
+
+    void TextController::edit() {
+        const std::vector<NodeRef> found = texts();
+        if (input_.editingText() || found.empty()) {
+            return;
+        }
+        const std::string current = input_.tools().current()->id();
+        input_.tools().setCurrent("text");
+        if (!input_.textTool().edit(found.front(), std::nullopt, current == "text" ? std::string() : current)) {
+            input_.tools().setCurrent(current);
+            context_.model.say("This text cannot be edited now");
+        }
+    }
+
+    std::string TextController::nextStyle(const std::vector<NodeRef>& texts) {
+        static const char* const names[] = {"Regular", "Bold", "Italic", "Bold Italic"};
+        const TextStyle style = textStyleOf(context_.document.node(context_.document.textNodeOf(texts.front())));
+        const std::size_t next = ((style.bold ? 1u : 0u) + (style.italic ? 2u : 0u) + 1u) % 4u;
+        context_.document.setTextFloats(texts, {{"bold", next % 2 == 1 ? 1.0f : 0.0f}, {"italic", next >= 2 ? 1.0f : 0.0f}}, "Set Style");
+        return std::string("Style: ") + names[next];
+    }
+
+    std::string TextController::nextAlignment(const std::vector<NodeRef>& texts) {
+        static const char* const names[] = {"left", "centre", "right", "justify"};
+        const TextStyle style = textStyleOf(context_.document.node(context_.document.textNodeOf(texts.front())));
+        const std::size_t now = style.justify ? 3u : std::size_t(std::lround(style.align * 2.0));
+        // Only a text in a box has a width to justify to.
+        const std::size_t next = (now + 1u) % (style.area ? 4u : 3u);
+        context_.document.setTextFloats(texts, {{"align", float(next)}}, "Set Alignment");
+        return std::string("Align ") + names[next];
+    }
+
+    std::string TextController::nextFill(const std::vector<NodeRef>& texts) {
+        SketchDocument& document = context_.document;
+        const Palette& palette = document.palettes().at(document.activePalette());
+        if (palette.swatches.empty()) {
+            return "The palette " + palette.name + " has no swatches";
+        }
+        std::size_t next = 0;
+        if (const std::optional<Color> now = document.shapeColor(document.textNodeOf(texts.front()), SketchDocument::LookKind::Fill)) {
+            for (std::size_t i = 0; i < palette.swatches.size(); ++i) {
+                const Swatch& each = palette.swatches[i];
+                if (sameByte(each.r, now->r) && sameByte(each.g, now->g) && sameByte(each.b, now->b)) {
+                    next = (i + 1) % palette.swatches.size();
+                    break;
+                }
+            }
+        }
+        const Swatch& swatch = palette.swatches[next];
+        std::vector<NodeRef> shapes;
+        for (const NodeRef& text : texts) {
+            shapes.push_back(document.textNodeOf(text));
+        }
+        document.setShapesColor(shapes, SketchDocument::LookKind::Fill, Color(swatch.r, swatch.g, swatch.b, swatch.a));
+        return "Fill: " + (swatch.name.empty() ? "swatch " + std::to_string(next + 1) : swatch.name) + " of " + palette.name;
+    }
+
+    void TextController::toggleView(const char* id, const char* title, const char* said, bool Settings::* setting) {
+        commands_.add(*this, id, title, "View", [this, said, setting] {
+            context_.settings.*setting = !(context_.settings.*setting);
+            settings_.save();
+            context_.canvas.style().markDirty();
+            context_.model.say(std::string(said) + (context_.settings.*setting ? ": on" : ": off"));
+        }).checked = [this, setting] { return context_.settings.*setting; };
+    }
+
+    void TextController::registerCommands() {
+        const auto text = [this](const char* id, const char* title, std::function<void()> run) {
+            commands_.add(*this, id, title, "Text", std::move(run)).enabled = [this] { return !texts().empty() && context_.canvas.canEditArtwork(); };
+        };
+        text("text.edit", "Edit the text", [this] { edit(); });
+        text("text.font", "Pick the text's font", [this] { act([this](const std::vector<NodeRef>&) {
+            onFontRequested(*this);
+            return std::string("Font: the arrow keys pick, or hold F over the text and move");
+        }); });
+        text("text.style", "Next style: regular, bold, italic, bold italic", [this] {
+            act([this](const std::vector<NodeRef>& texts) { return nextStyle(texts); });
+        });
+        text("text.align", "Next alignment: left, centre, right, justify", [this] {
+            act([this](const std::vector<NodeRef>& texts) { return nextAlignment(texts); });
+        });
+        text("text.fill", "Fill the text with the next swatch", [this] {
+            act([this](const std::vector<NodeRef>& texts) { return nextFill(texts); });
+        });
+        text("text.clearKerning", "Clear the text's kerning", [this] {
+            act([this](const std::vector<NodeRef>& texts) {
+                context_.document.clearTextKerning(texts);
+                return std::string("Kerning cleared");
+            });
+        });
+        toggleView("view.kerning", "Kerning ticks on the selected texts", "Kerning ticks", &Settings::showKerning);
+        toggleView("view.typographyGuides", "Typography guides on the selected texts", "Typography guides", &Settings::showTypeGuides);
+    }
+
+}

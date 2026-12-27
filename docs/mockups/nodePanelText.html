@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node panel text section (converter input)</title>
+<!-- TX-13: what the Node panel shows for a text, as the node box of text.html. TextSection (src/ui/panels/textsection.cpp) fills it, hides the
+     rows a text has no use for (textMissingRow, the pairs) and shows one row per kerned pair, up to six.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelText.html -o Resources/nodePanelText.newui --name nodePanelText --fragment -->
+<style>
+  body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px; height: 28px; }
+  .cap { width: 70px; color: #a0a0a0; }
+  .grow { flex-grow: 1; }
+  .pair { width: 90px; }
+  .small { width: 26px; }
+</style>
+</head>
+<body>
+  <div class="row" id="textFontRow"><span class="cap">Font</span><select id="textFont" class="grow"><option>Arial</option></select></div>
+  <div class="row" id="textMissingRow"><span id="textMissing" class="grow">Futura is not installed</span><button id="textReplace">Replace...</button></div>
+  <div class="row" id="textStyleRow"><canvas id="textStyle" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="textAlignRow"><canvas id="textAlign" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="textKernRow"><span class="cap">Auto kern</span><canvas id="textAutoKern" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="textPairsRow"><span id="textPairs" class="grow">Kerned pairs: 8</span><button id="textClearKerning">Clear</button></div>
+  <div class="row" id="textPair0"><span id="textPairName0" class="pair">A|V</span><span id="textPairValue0" class="grow">-40</span><button id="textPairRemove0" class="small">x</button></div>
+  <div class="row" id="textPair1"><span id="textPairName1" class="pair">A|V</span><span id="textPairValue1" class="grow">-40</span><button id="textPairRemove1" class="small">x</button></div>
+  <div class="row" id="textPair2"><span id="textPairName2" class="pair">A|V</span><span id="textPairValue2" class="grow">-40</span><button id="textPairRemove2" class="small">x</button></div>
+  <div class="row" id="textPair3"><span id="textPairName3" class="pair">A|V</span><span id="textPairValue3" class="grow">-40</span><button id="textPairRemove3" class="small">x</button></div>
+  <div class="row" id="textPair4"><span id="textPairName4" class="pair">A|V</span><span id="textPairValue4" class="grow">-40</span><button id="textPairRemove4" class="small">x</button></div>
+  <div class="row" id="textPair5"><span id="textPairName5" class="pair">A|V</span><span id="textPairValue5" class="grow">-40</span><button id="textPairRemove5" class="small">x</button></div>
+  <div class="row" id="textOutlinesRow"><button id="textOutlines">Convert to outlines</button></div>
+</body>
+</html>
