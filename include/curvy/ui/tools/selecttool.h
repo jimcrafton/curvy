@@ -9,6 +9,7 @@
 #include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/cameradrag.h"
 #include "curvy/ui/tools/kerningdrag.h"
+#include "curvy/ui/tools/pathtextdrag.h"
 #include "curvy/ui/tools/lightdrag.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/tool.h"
@@ -57,7 +58,7 @@ namespace curvy {
     class SelectTool : public Tool {
     public:
         explicit SelectTool(ToolContext context)
-            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_), lightDrag_(context_), kerningDrag_(context_),
+            : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_), lightDrag_(context_), kerningDrag_(context_), pathTextDrag_(context_),
               snapper_(context_.document, &context_.settings.snap) {}
 
         std::string id() const override { return "select"; }
@@ -169,6 +170,7 @@ namespace curvy {
         CameraDrag cameraDrag_;
         LightDrag lightDrag_;
         KerningDrag kerningDrag_;
+        PathTextDrag pathTextDrag_;
         std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;

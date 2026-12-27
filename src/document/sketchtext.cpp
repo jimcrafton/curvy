@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <functional>
+#include <iterator>
 #include <map>
 #include <stdexcept>
 
@@ -26,7 +27,8 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::addText(const NodeRef& object, const std::string& text, float x, float y, const std::string& font, float size,
-                                    const PathLook& look, const std::string& name, const std::optional<BLSize>& box) {
+                                    const PathLook& look, const std::string& name, const std::optional<BLSize>& box,
+                                    const std::optional<TextOnPath>& path) {
         requireUnlocked();
         ObjectNode* owner = hasNode(object) ? objecttree::asContainer(node(object)) : nullptr;
         if (owner == nullptr) {
@@ -37,6 +39,9 @@ namespace curvy {
         }
         if (box.has_value() && !(std::isfinite(box->w) && std::isfinite(box->h) && box->w > 0.0 && box->h > 0.0)) {
             throw std::runtime_error("the sides of a text's box are above 0");
+        }
+        if (path.has_value() && !curveOf(path->curve).has_value()) {
+            throw std::runtime_error("there is no curve there for a text to follow");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         ObjectNode& holder = objecttree::addShapeObject(owner->network(), owner->mergeId(), name.empty() ? "text" : name);
@@ -51,7 +56,7 @@ namespace curvy {
         inner.setFloat("y", y);
         inner.setFloat("size", size);
         if (box.has_value()) {
-            inner.setFloat("kind", 1.0f);
+            inner.setFloat("kind", kAreaKind);
             inner.setFloat("width", float(box->w));
             inner.setFloat("height", float(box->h));
         }
@@ -59,6 +64,9 @@ namespace curvy {
         chain.connect(id, glyphs);
         chain.setDisplayNode(appendLook(chain, glyphs, look));
         const NodeRef made(scopeOfSubnet(object), holder.id());
+        if (path.has_value()) {
+            writeTextOnPath(made, *path);
+        }
         commitGraphEdit(before, "Add Text");
         return made;
     }
@@ -99,24 +107,41 @@ namespace curvy {
         return m.then(contentToDocument(object));
     }
 
-    NodeRef SketchDocument::textAt(const BLPoint& at, double reach) {
-        const auto shown = [this](NodeRef up) {
-            for (; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
-                if (!objectVisible(up)) {
-                    return false;
-                }
+    TextPlace SketchDocument::textPlace(const NodeRef& object) {
+        TextPlace place;
+        const NodeRef inner = textNodeOf(object);
+        if (!inner.valid()) {
+            return place;
+        }
+        if (isPathText(object)) {
+            place.bend = textpaths::bendOf(networkOf(inner.scope), inner.id, textLayoutOf(node(inner)).ascent, network().time());
+        }
+        place.matrix = textToDocument(object);
+        if (place.bend.has_value()) {
+            // The curve is where it is: the text's own x and y do not move it.
+            place.matrix = jitnodes::Matrix2D::translation(-double(node(inner).getFloat("x")), -double(node(inner).getFloat("y"))).then(place.matrix);
+        }
+        return place;
+    }
+
+    bool SketchDocument::shownWithin(const NodeRef& object) const {
+        for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
+            if (!objectVisible(up)) {
+                return false;
             }
-            return true;
-        };
+        }
+        return true;
+    }
+
+    NodeRef SketchDocument::textAt(const BLPoint& at, double reach) {
         const std::vector<NodeRef> found = texts();
         for (auto it = found.rbegin(); it != found.rend(); ++it) {
-            const jitnodes::Matrix2D m = textToDocument(*it);
-            if (!m.invertible() || !shown(*it) || itemLocked(*it)) {
+            const TextPlace place = textPlace(*it);
+            if (!place.usable() || !shownWithin(*it) || itemLocked(*it)) {
                 continue;
             }
-            const auto [x, y] = m.inverse().apply(at.x, at.y);
-            const double scale = std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
-            const double near = reach / scale;
+            const auto [x, y] = place.back(at);
+            const double near = reach / place.scale();
             const auto holds = [&, x = x, y = y](const BLBox& box) { return x >= box.x0 - near && x <= box.x1 + near && y >= box.y0 - near && y <= box.y1 + near; };
             const TextLayout layout = textLayoutOf(node(textNodeOf(*it)));
             if (isAreaText(*it)) {
@@ -150,6 +175,173 @@ namespace curvy {
         setGraphFloatLive(inner, "y", y + float(box.y0));
         setGraphFloatLive(inner, "width", float(box.x1 - box.x0));
         setGraphFloatLive(inner, "height", float(box.y1 - box.y0));
+    }
+
+    // ---- Text on a path ----
+
+    bool SketchDocument::isPathText(const NodeRef& object) const {
+        const NodeRef inner = textNodeOf(object);
+        return inner.valid() && isPathKind(node(inner));
+    }
+
+    NodeRef SketchDocument::textCurveOf(const NodeRef& object) const {
+        if (!isPathText(object)) {
+            return kNoNode;
+        }
+        const NodeRef inner = textNodeOf(object);
+        const auto [around, id] = networkOf(inner.scope).linkedNode(inner.id, "path");
+        if (around == nullptr) {
+            return kNoNode;
+        }
+        std::vector<NodeId> path;
+        for (const jitnodes::Network* net = around; net->parent() != nullptr; net = net->parent()) {
+            path.insert(path.begin(), net->ownerNode());
+        }
+        return NodeRef(scopeOf(path), id);
+    }
+
+    std::vector<NodeRef> SketchDocument::textsOn(const NodeRef& curve) {
+        std::vector<NodeRef> found;
+        for (const NodeRef& text : texts()) {
+            if (textCurveOf(text) == curve) {
+                found.push_back(text);
+            }
+        }
+        return found;
+    }
+
+    std::optional<MeasuredCurve> SketchDocument::curveOf(const NodeRef& node) {
+        const NodeRef object = node.valid() ? itemOf(node) : kNoNode;
+        return object.valid() && !isText(object) ? textpaths::onPage(networkOf(object.scope), object.id, network().time()) : std::nullopt;
+    }
+
+    SketchDocument::TextOnPath SketchDocument::textOnPathAt(const NodeRef& curve, const BLPoint& at) {
+        TextOnPath path;
+        path.curve = itemOf(curve);
+        if (const std::optional<MeasuredCurve> found = curveOf(curve)) {
+            const double distance = found->nearest(at, true);
+            path.reverse = found->at(distance).along.x < -1e-6;
+            path.offset = float((path.reverse ? found->length() - distance : distance) / found->length() * 100.0);
+        }
+        return path;
+    }
+
+    NodeRef SketchDocument::nearestFreeCurve(const BLPoint& at) {
+        NodeRef best;
+        double least = HUGE_VAL;
+        const std::function<void(const NodeRef&)> walk = [&](const NodeRef& parent) {
+            for (const NodeRef& item : itemsOf(parent)) {
+                if (!objectVisible(item)) {
+                    continue;
+                }
+                if (objecttree::asContainer(node(item)) != nullptr) {
+                    walk(item);
+                } else if (const std::optional<MeasuredCurve> curve = curveOf(item)) {
+                    const BLPoint near = curve->at(curve->nearest(at, true)).at;
+                    const double away = std::hypot(at.x - near.x, at.y - near.y);
+                    if (away < least && textsOn(item).empty()) {
+                        least = away;
+                        best = item;
+                    }
+                }
+            }
+        };
+        for (const NodeRef& layer : childrenOf()) {
+            if (objectVisible(layer)) {
+                walk(layer);
+            }
+        }
+        return best;
+    }
+
+    void SketchDocument::writeTextOnPath(const NodeRef& object, const TextOnPath& path) {
+        const NodeRef inner = textNodeOf(object);
+        const NodeRef curve = itemOf(path.curve);
+        jitnodes::Node& text = node(inner);
+        text.setString("path", jitnodes::paramPathText(jitnodes::pathBetween(jitnodes::nodeChain(networkOf(inner.scope), inner.id),
+                                                                              jitnodes::nodeChain(networkOf(curve.scope), curve.id), std::string(), false)));
+        text.setFloat("kind", kPathKind);
+        text.setFloat("pathOffset", path.offset);
+        text.setFloat("side", path.below ? 1.0f : 0.0f);
+        text.setFloat("reverse", path.reverse ? 1.0f : 0.0f);
+    }
+
+    void SketchDocument::putTextOnPath(const NodeRef& object, const TextOnPath& path) {
+        requireUnlocked();
+        const NodeRef inner = textNodeOf(object);
+        if (!inner.valid()) {
+            throw std::runtime_error("only a text runs along a curve");
+        }
+        if (!curveOf(path.curve).has_value()) {
+            throw std::runtime_error("there is no curve there for a text to follow");
+        }
+        if (!std::isfinite(path.offset)) {
+            throw std::runtime_error("a text's place on its curve is finite");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        writeTextOnPath(object, path);
+        if (const NodeRef local = localTransformOf(inner); local.valid()) {
+            const double scale = std::sqrt(std::fabs(transformMatrixAt(local, network().time()).determinant()));
+            jitnodes::Node& transform = node(local);
+            if (!node(inner).isAnimated("size") && scale > 0.0) {
+                node(inner).setFloat("size", float(double(node(inner).getFloat("size")) * scale));
+            }
+            for (const std::string& name : jitnodes::transformParamNames()) {
+                transform.clearAnimation(name);
+                transform.setFloat(name, jitnodes::transformParamDefault(name));
+            }
+            transform.setTransformOffset(jitnodes::Matrix2D());
+        }
+        commitGraphEdit(before, "Text To Path");
+    }
+
+    void SketchDocument::writeDetached(const NodeRef& object) {
+        const std::optional<TextBend> bend = textPlace(object).bend;
+        jitnodes::Node& text = node(textNodeOf(object));
+        if (bend.has_value()) {
+            const BLPoint start = bend->apply(0.0, 0.0);
+            text.setFloat("x", float(start.x));
+            text.setFloat("y", float(start.y));
+        }
+        text.setFloat("kind", kPointKind);
+        text.setString("path", std::string());
+        for (const char* name : {"pathOffset", "side", "reverse"}) {
+            text.clearAnimation(name);
+            text.setFloat(name, 0.0f);
+        }
+    }
+
+    std::size_t SketchDocument::detachTexts(const std::vector<NodeRef>& objects) {
+        requireUnlocked();
+        std::vector<NodeRef> found;
+        std::copy_if(objects.begin(), objects.end(), std::back_inserter(found), [this](const NodeRef& object) { return isPathText(object); });
+        if (found.empty()) {
+            return 0;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        for (const NodeRef& object : found) {
+            writeDetached(object);
+        }
+        commitGraphEdit(before, "Detach Text");
+        return found.size();
+    }
+
+    std::optional<BLPoint> SketchDocument::pathTextStart(const NodeRef& object) {
+        const TextPlace place = textPlace(object);
+        if (!place.bend.has_value()) {
+            return std::nullopt;
+        }
+        return place.apply(0.0, -place.bend->drop);
+    }
+
+    void SketchDocument::slidePathTextLive(const NodeRef& object, const BLPoint& at) {
+        const TextPlace place = textPlace(object);
+        if (!place.bend.has_value() || !place.usable()) {
+            return;
+        }
+        const auto [x, y] = place.matrix.inverse().apply(at.x, at.y);
+        const MeasuredCurve& curve = place.bend->curve;
+        setGraphFloatLive(textNodeOf(object), "pathOffset", float(curve.nearest(BLPoint(x, y), true) / curve.length() * 100.0));
     }
 
     KerningOverrides SketchDocument::textKerning(const NodeRef& object) const {

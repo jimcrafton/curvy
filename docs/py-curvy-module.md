@@ -942,6 +942,11 @@ the gap between two (a `Text` or a node of its chain); `character=` says which g
 drawn, and other fonts take no notice. `Text.font_axes` lists what the font has (`tag`, `name`, `minimum`, `default`, `maximum`). `doc.fonts()` lists the
 fonts the texts ask for (`name`, `installed`, `texts`, `in_assets`), and `doc.replace_font(font, by)` gives every text in one font another as one
 undo step and returns how many (texts in asset instances stay). The font card is not scripted. Test: `ScriptModule.textFontsAndAxes`.
+**On a path (TX-15):** `add_text(..., path=obj, path_offset=25)` makes a text along the outline of a shape object (`x` and `y` are not used, and may be left out).
+`Text.path` reads and sets that object (`None` detaches: point text where it started; one undo step), `Text.path_offset` is where it starts in percent of the
+length (keyable as `pathOffset` on the Text node), `Text.path_side` 'above' or 'below', `Text.path_reverse` whether it reads from the end. ValueError for a
+box as well as a path or an object of another document, TypeError for what is no object, RuntimeError for one without an outline (a layer, a text). Test:
+`ScriptModule.textsOnAPath`.
 
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`

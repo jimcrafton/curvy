@@ -5,6 +5,7 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textnode.h"
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/textguides.h"
 #include "curvy/ui/workspace/theme.h"
 
 #include <newui/keyboard_constants.h>
@@ -66,11 +67,6 @@ namespace curvy {
                 }
             }
             return out;
-        }
-
-        BLPoint apply(const jitnodes::Matrix2D& m, double x, double y) {
-            const auto [ax, ay] = m.apply(x, y);
-            return BLPoint(ax, ay);
         }
 
     }
@@ -218,9 +214,8 @@ namespace curvy {
     }
 
     std::size_t TextEditor::offsetAt(const BLPoint& document) const {
-        const jitnodes::Matrix2D m = context_.document.textToDocument(text_);
         const TextCarets carets(layout());
-        const std::size_t offset = offsetOf(carets.characterAt(apply(m.inverse(), document.x, document.y)));
+        const std::size_t offset = offsetOf(carets.characterAt(context_.document.textPlace(text_).back(document)));
         // Between the parts of what reads as one character there is no caret.
         const text::TextStorage& storage = model_->storage();
         const std::size_t before = offset > 0 ? storage.previousCaretStop(offset) : 0;
@@ -232,9 +227,9 @@ namespace curvy {
         if (!alive()) {
             return Rect();
         }
-        const jitnodes::Matrix2D m = context_.document.textToDocument(text_);
+        const TextPlace place = context_.document.textPlace(text_);
         const BLBox at = TextCarets(layout()).caretAt(characterOf(offset));
-        const BLPoint top = context_.canvas.toView(apply(m, at.x0, at.y0)), bottom = context_.canvas.toView(apply(m, at.x1, at.y1));
+        const BLPoint top = context_.canvas.toView(place.apply(at.x0, at.y0)), bottom = context_.canvas.toView(place.apply(at.x1, at.y1));
         const Rect canvas = context_.canvas.screenBounds();
         return Rect(canvas.left() + float(std::min(top.x, bottom.x)), canvas.top() + float(std::min(top.y, bottom.y)),
                     std::max(1.0f, float(std::fabs(top.x - bottom.x))), std::max(1.0f, float(std::fabs(top.y - bottom.y))));
@@ -628,15 +623,17 @@ namespace curvy {
             return;
         }
         SketchDocument& document = context_.document;
-        const jitnodes::Matrix2D m = document.textToDocument(text_);
-        const auto at = [&](double x, double y) { return context_.canvas.toView(apply(m, x, y)); };
+        const TextPlace place = document.textPlace(text_);
+        const jitnodes::Matrix2D view = viewMatrix(context_.canvas);
         const Theme& theme = Theme::current();
         const BLRgba32 accent(Theme::argb(theme.accent));
         const TextLayout laid = layout();
         const TextCarets carets(laid);
         const auto line = [&](double x0, double y0, double x1, double y1, double width) {
+            BLPath path;
+            place.addLine(path, BLPoint(x0, y0), BLPoint(x1, y1), view);
             ctx.set_stroke_width(width);
-            ctx.stroke_line(at(x0, y0), at(x1, y1), accent);
+            ctx.stroke_path(path, accent);
         };
 
         if (document.isAreaText(text_)) {
@@ -655,11 +652,7 @@ namespace curvy {
         if (!range.isEmpty()) {
             BLPath path;
             for (const BLBox& box : carets.boxes(characterOf(range.start()), characterOf(range.end()))) {
-                path.move_to(at(box.x0, box.y0));
-                path.line_to(at(box.x1, box.y0));
-                path.line_to(at(box.x1, box.y1));
-                path.line_to(at(box.x0, box.y1));
-                path.close();
+                place.addBox(path, box, view);
             }
             ctx.fill_path(path, BLRgba32((Theme::argb(theme.accent) & 0x00FFFFFFu) | 0x59000000u));
         }

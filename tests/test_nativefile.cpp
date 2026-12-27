@@ -10,6 +10,8 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
+#include <regex>
 #include <sstream>
 
 using curvy::ColorSpace;
@@ -245,6 +247,13 @@ namespace {
         return buffer.str();
     }
 
+    // A file's text without when it was saved: two saves of one test may be in different seconds.
+    std::string withoutSaveTimes(const std::string& text) {
+        static const std::regex time("(saved|modified): \"[0-9T:Z-]+\"");
+        EXPECT_EQ(std::distance(std::sregex_iterator(text.begin(), text.end(), time), std::sregex_iterator()), 2);
+        return std::regex_replace(text, time, "$1: \"\"");
+    }
+
     void expectSamePicture(const jitnodes::GeometryHandle& a, const jitnodes::GeometryHandle& b, double time) {
         ASSERT_TRUE(a && b) << "at " << time;
         ASSERT_EQ(a->pointCount(), b->pointCount()) << "at " << time;
@@ -300,7 +309,7 @@ TEST_F(NativeFile, SaveLoadSaveGivesTheSameTextAndTheSamePicture) {
     ASSERT_TRUE(loaded.load(file_)) << loaded.lastError();
     const std::string again = curvytest::tempFile("curvy_test_native_again.curvy").u8string();
     ASSERT_TRUE(loaded.save(again));
-    EXPECT_EQ(readText(again), first);
+    EXPECT_EQ(withoutSaveTimes(readText(again)), withoutSaveTimes(first));
     std::filesystem::remove(std::filesystem::u8path(again));
 
     for (double t : {0.0, 1.0, 2.5}) {

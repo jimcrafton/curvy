@@ -3665,6 +3665,29 @@ TEST(ScriptModule, areaTexts) {
     EXPECT_EQ(document.undoStack().depth(), steps + 1);
 }
 
+TEST(ScriptModule, textsOnAPath) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer("Layer");
+    auto result = runOn(document, "layer = doc.layers[0]\nlayer.add_path([(10, 100), (210, 100)])\ncurve = layer.items[0]\n"
+                                  "t = layer.add_text('along', path=curve, path_offset=25)\n"
+                                  "print(t.path.id == curve.id, t.path_offset, t.path_side, t.path_reverse, t.box)\n"
+                                  "t.path_offset = 50\nt.path_side = 'below'\nt.path_reverse = True\nprint(t.path_offset, t.path_side, t.path_reverse)\n"
+                                  "u = layer.add_text('free', 5, 6)\nprint(u.path)\nu.path = curve\nprint(u.path.id == curve.id)\nu.path = None\nprint(u.path)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True 25.0 above False None\n50.0 below True\nNone\nTrue\nNone\n");
+    const std::size_t steps = document.undoStack().depth();
+    result = runOn(document, "layer = doc.layers[0]\ncurve, t, u = layer.items\n"
+                             "for bad in (lambda: setattr(t, 'path', 'curve'), lambda: setattr(t, 'path', layer), lambda: setattr(t, 'path', u), lambda: setattr(t, 'path_side', 'left'),\n"
+                             "            lambda: layer.add_text('x', path=curve, box=(5, 5)), lambda: setattr(t, 'box', (5, 5)), lambda: setattr(t, 'box', None) or print(t.path.id == curve.id)):\n"
+                             "    try:\n        bad()\n        print('taken')\n    except (TypeError, ValueError, RuntimeError) as e:\n        print(e)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "a text's path is a shape object, or None\nthere is no curve there for a text to follow\nthere is no curve there for a text to follow\n"
+                             "a text is 'above' or 'below' its path\na text is in a box or on a path, not both\na text is in a box or on a path, not both: set its path to None first\nTrue\ntaken\n");
+    EXPECT_EQ(document.undoStack().depth(), steps);
+}
+
 TEST(ScriptModule, lights) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

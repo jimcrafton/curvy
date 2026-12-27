@@ -28,10 +28,6 @@ namespace curvy {
         constexpr double kDot = 3.5;
         constexpr double kDotGap = 5.0;
 
-        double scaleOf(const jitnodes::Matrix2D& m) {
-            return std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
-        }
-
     }
 
     bool KerningDrag::shown() const {
@@ -45,12 +41,12 @@ namespace curvy {
         SketchDocument& document = context_.document;
         const BLPoint at = context_.canvas.toDocument(view);
         for (const NodeRef& text : selectedTexts(context_)) {
-            const jitnodes::Matrix2D m = document.textToDocument(text);
-            if (!m.invertible() || document.itemLocked(text)) {
+            const TextPlace place = document.textPlace(text);
+            if (!place.usable() || document.itemLocked(text)) {
                 continue;
             }
-            const auto [x, y] = m.inverse().apply(at.x, at.y);
-            const double pixel = 1.0 / (scaleOf(m) * double(context_.canvas.zoom()));
+            const auto [x, y] = place.back(at);
+            const double pixel = 1.0 / (place.scale() * double(context_.canvas.zoom()));
             const TextLayout layout = textLayoutOf(document.node(document.textNodeOf(text)));
             const TextCarets carets(layout);
             const TextCarets::Gap* best = nullptr;
@@ -69,9 +65,10 @@ namespace curvy {
     }
 
     double KerningDrag::travel(const Point& view) const {
-        const jitnodes::Matrix2D back = context_.document.textToDocument(tick_.text).inverse();
-        const BLPoint from = context_.canvas.toDocument(pressView_), to = context_.canvas.toDocument(view);
-        return back.apply(to.x, to.y).first - back.apply(from.x, from.y).first;
+        const TextPlace place = context_.document.textPlace(tick_.text);
+        const double run = place.back(context_.canvas.toDocument(view)).x - place.back(context_.canvas.toDocument(pressView_)).x;
+        const bool round = place.bend.has_value() && place.bend->curve.closed();
+        return round ? std::remainder(run, place.bend->curve.length()) : run;
     }
 
     bool KerningDrag::press(const ToolEvent& event) {
@@ -158,15 +155,14 @@ namespace curvy {
         const newui::Font font = uiFont(9.0f);
         BLFont* blFont = font.blFont();
         for (const NodeRef& text : selectedTexts(context_)) {
-            const jitnodes::Matrix2D m = document.textToDocument(text);
+            const TextPlace place = document.textPlace(text);
             const TextLayout layout = textLayoutOf(document.node(document.textNodeOf(text)));
             const KerningOverrides kerning = document.textKerning(text);
             const TextCarets carets(layout);
             const auto at = [&](double x, double y) {
-                const auto [dx, dy] = m.apply(x, y);
-                return context_.canvas.toView(BLPoint(dx, dy));
+                return context_.canvas.toView(place.apply(x, y));
             };
-            const double pixel = 1.0 / std::max(1e-9, scaleOf(m) * double(context_.canvas.zoom()));
+            const double pixel = 1.0 / std::max(1e-9, place.scale() * double(context_.canvas.zoom()));
             for (const TextCarets::Gap& gap : carets.gaps()) {
                 if (gap.line >= layout.shown) {
                     continue;

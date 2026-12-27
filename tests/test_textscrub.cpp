@@ -474,7 +474,7 @@ TEST_F(TextScrubTest, theTextRingOpensOverLettersAndTheGapsBetweenThem) {
     const auto& slots = window().menu().ring().slots;
     ASSERT_EQ(slots.size(), 8u);
     EXPECT_TRUE(window().menu().commandEnabled("text.style"));
-    EXPECT_FALSE(window().menu().commandEnabled("text.toPath"));
+    EXPECT_FALSE(window().menu().commandEnabled("text.toOutlines"));
     window().graph().selectionModel().clear();
     EXPECT_EQ(ringAt(gapAt(1, 5.0)), "Text");
     EXPECT_FALSE(window().graph().selectionModel().empty());

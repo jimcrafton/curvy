@@ -1,5 +1,7 @@
 #include "curvy/document/textnode.h"
 
+#include "curvy/document/textpath.h"
+
 #include <jitnodes/geo/geometry.h>
 #include <jitnodes/graph/network.h>
 
@@ -24,7 +26,7 @@ namespace curvy {
         style.justify = align == 3.0;
         style.align = style.justify ? 0.0 : align * 0.5;
         style.autoKern = node.getFloat("autoKern") >= 0.5f;
-        style.area = node.getFloat("kind") >= 0.5f;
+        style.area = std::round(node.getFloat("kind")) == kAreaKind;
         style.width = std::max(0.0, double(node.getFloat("width")));
         style.height = std::max(0.0, double(node.getFloat("height")));
         style.weight = double(node.getFloat("weight"));
@@ -33,6 +35,10 @@ namespace curvy {
         style.opticalSize = double(node.getFloat("opticalSize"));
         style.axes = axisValuesFromText(node.getString("axes"));
         return style;
+    }
+
+    bool isPathKind(const jitnodes::Node& node) {
+        return std::round(node.getFloat("kind")) == kPathKind;
     }
 
     TextLayout textLayoutOf(const jitnodes::Node& node) {
@@ -76,16 +82,57 @@ namespace curvy {
         declareFloat("autoKern", 1.0f);
         tagParam("autoKern", "choices:Off,Metrics");
         declareFloat("kind", 0.0f);
-        tagParam("kind", "choices:Point,Area");
+        tagParam("kind", "choices:Point,Area,Path");
         declareFloat("width", 200.0f);
         declareFloat("height", 100.0f);
         for (const char* side : {"width", "height"}) {
             tagParam(side, "quantity:length");
             tagParam(side, "min:0");
         }
+        declareNodePath("path");
+        declareFloat("pathOffset", 0.0f);
+        tagParam("pathOffset", "unit:0.1");
+        declareFloat("side", 0.0f);
+        tagParam("side", "choices:Above,Below");
+        declareFloat("reverse", 0.0f);
+        tagParam("reverse", "choices:Off,On");
     }
 
-    jitnodes::GeometryHandle TextNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>&) {
+    namespace {
+
+        // Puts the glyphs on the curve, each straight, by the middle of its advance; a mark goes with the letter before it.
+        void bend(jitnodes::Geometry& geometry, const TextLayout& layout, std::size_t count, const TextBend& bend) {
+            float* x = geometry.x();
+            float* y = geometry.y();
+            float* turn = geometry.pointAttrib(textattribs::turn).data();
+            float* placed = geometry.pointAttrib(textattribs::kernPlaced).data();
+            for (std::size_t start = 0, end = 0; start < count; start = end) {
+                const std::size_t line = layout.glyphs[start].line;
+                double total = 0.0;
+                for (end = start; end < count && layout.glyphs[end].line == line; ++end) {
+                    total += end > start ? layout.glyphs[end].kern / 1000.0 * layout.glyphs[end].size : 0.0;
+                }
+                double moved = -layout.align * total, middle = 0.0;
+                for (std::size_t i = start; i < end; ++i) {
+                    const LaidGlyph& glyph = layout.glyphs[i];
+                    moved += i > start ? glyph.kern / 1000.0 * glyph.size : 0.0;
+                    const double left = glyph.x + moved;
+                    if (i == start || glyph.advance != 0.0) {
+                        middle = left + glyph.advance * 0.5;
+                    }
+                    const MeasuredCurve::Place place = bend.curve.at(bend.start + middle);
+                    const double across = glyph.y + bend.drop;
+                    x[i] = float(place.at.x + place.along.x * (left - middle) - place.along.y * across);
+                    y[i] = float(place.at.y + place.along.y * (left - middle) + place.along.x * across);
+                    turn[i] = float(std::atan2(place.along.y, place.along.x) * 180.0 / 3.14159265358979323846);
+                    placed[i] = float(glyph.kern);
+                }
+            }
+        }
+
+    }
+
+    jitnodes::GeometryHandle TextNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>&) {
         const TextLayout layout = textLayoutOf(*this);
         auto geometry = std::make_shared<jitnodes::Geometry>();
         const auto hidden = std::find_if(layout.glyphs.begin(), layout.glyphs.end(), [&layout](const LaidGlyph& g) { return g.line >= layout.shown; });
@@ -121,6 +168,11 @@ namespace curvy {
             names[i] = ids[layout.glyphs[i].face];
         }
         geometry->setDetail(textattribs::align, float(layout.align));
+        if (context.network != nullptr && isPathKind(*this)) {
+            if (const std::optional<TextBend> curve = textpaths::bendOf(*context.network, context.node, layout.ascent, context.time)) {
+                bend(*geometry, layout, count, *curve);
+            }
+        }
         return geometry;
     }
 
@@ -141,7 +193,7 @@ namespace curvy {
         const auto x = reader("x", 0.0f), y = reader("y", 0.0f), glyph = reader(textattribs::glyph, 0.0f), size = reader(textattribs::size, 0.0f);
         const auto advance = reader(textattribs::advance, 0.0f), line = reader(textattribs::line, 0.0f), kern = reader(textattribs::kern, 0.0f);
         const auto shift = reader(textattribs::shift, 0.0f), rotate = reader(textattribs::rotate, 0.0f), scale = reader(textattribs::scale, 1.0f);
-        const auto opacity = reader(textattribs::opacity, 1.0f);
+        const auto opacity = reader(textattribs::opacity, 1.0f), turn = reader(textattribs::turn, 0.0f), placed = reader(textattribs::kernPlaced, 0.0f);
 
         // Kerning moves the rest of its line, and a centred or right-aligned line is put back in place.
         const double align = double(input->detail(textattribs::align, 0.0f));
@@ -149,7 +201,7 @@ namespace curvy {
         for (std::size_t start = 0, end = 0; start < count; start = end) {
             double total = 0.0;
             for (end = start; end < count && line(end) == line(start); ++end) {
-                total += end > start ? kern(end) / 1000.0 * size(end) : 0.0;
+                total += end > start ? (kern(end) - placed(end)) / 1000.0 * size(end) : 0.0;
                 moved[end] = total;
             }
             for (std::size_t i = start; i < end; ++i) {
@@ -169,10 +221,13 @@ namespace curvy {
         std::vector<float> opacities;
         std::uint32_t at = 0;
         for (std::size_t i = 0; i < count; ++i) {
-            const double angle = rotate(i) * 3.14159265358979323846 / 180.0;
+            constexpr double radians = 3.14159265358979323846 / 180.0;
+            const double along = std::cos(turn(i) * radians), down = std::sin(turn(i) * radians);   // the way the baseline runs
+            const double angle = (turn(i) + rotate(i)) * radians;
             const double cosine = std::cos(angle), sine = std::sin(angle);
             const double em = size(i), grow = scale(i), middle = advance(i) * 0.5;
-            const double left = x(i) + moved[i] + middle, base = y(i) - shift(i);
+            const double run = moved[i] + middle;
+            const double left = x(i) + run * along + shift(i) * down, base = y(i) + run * down - shift(i) * along;
             for (const BLPoint& p : outlines[i]->points) {
                 const double px = (p.x * em - middle) * grow, py = p.y * em * grow;
                 outX[at] = float(left + px * cosine - py * sine);

@@ -6,7 +6,9 @@
 #include "curvy/ui/workspace/settingscontroller.h"
 
 #include <newui/keyboard_constants.h>
+#include <newui/undostack.h>
 
+#include <algorithm>
 #include <cmath>
 #include <exception>
 
@@ -108,6 +110,42 @@ namespace curvy {
         return "Fill: " + (swatch.name.empty() ? "swatch " + std::to_string(next + 1) : swatch.name) + " of " + palette.name;
     }
 
+    std::string TextController::toggleOnPath(const std::vector<NodeRef>& texts) {
+        SketchDocument& document = context_.document;
+        if (std::any_of(texts.begin(), texts.end(), [&document](const NodeRef& text) { return document.isPathText(text); })) {
+            const std::size_t count = document.detachTexts(texts);
+            return count == 1 ? "Detached from its curve" : std::to_string(count) + " texts detached from their curves";
+        }
+        NodeRef chosen;
+        for (const NodeRef& node : selection_.items()) {
+            const NodeRef item = document.itemOf(node);
+            if (item.valid() && document.curveOf(item).has_value()) {
+                chosen = item;
+                break;
+            }
+        }
+        newui::UndoStack& undo = document.undoStack();
+        const std::size_t mark = undo.depth();
+        std::string on;
+        for (const NodeRef& text : texts) {
+            const TextPlace place = document.textPlace(text);
+            const BLPoint start = place.apply(0.0, 0.0);
+            const NodeRef curve = chosen.valid() ? chosen : document.nearestFreeCurve(start);
+            if (!curve.valid()) {
+                if (on.empty()) {
+                    return "Draw a curve first: every one here has a text, or there is none";
+                }
+                break;
+            }
+            document.putTextOnPath(text, document.textOnPathAt(curve, start));
+            on = document.itemLabel(curve);
+        }
+        if (undo.depth() > mark + 1) {
+            undo.mergeSince(mark, "Text To Path");
+        }
+        return "On the curve of " + on;
+    }
+
     void TextController::toggleView(const char* id, const char* title, const char* said, bool Settings::* setting) {
         commands_.add(*this, id, title, "View", [this, said, setting] {
             context_.settings.*setting = !(context_.settings.*setting);
@@ -137,6 +175,13 @@ namespace curvy {
         text("text.fill", "Fill the text with the next swatch", [this] {
             act([this](const std::vector<NodeRef>& texts) { return nextFill(texts); });
         });
+        text("text.toPath", "Put the text on a curve, or detach it", [this] {
+            act([this](const std::vector<NodeRef>& texts) { return toggleOnPath(texts); });
+        }).label = [this] {
+            const std::vector<NodeRef> found = texts();
+            const bool on = std::any_of(found.begin(), found.end(), [this](const NodeRef& each) { return context_.document.isPathText(each); });
+            return std::string(on ? "Detach" : "To path");
+        };
         text("text.clearKerning", "Clear the text's kerning", [this] {
             act([this](const std::vector<NodeRef>& texts) {
                 context_.document.clearTextKerning(texts);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/noderef.h"
+#include "curvy/document/sketchdocument.h"
 #include "curvy/ui/tools/boxdragtool.h"
 #include "curvy/ui/tools/texteditor.h"
 
@@ -30,7 +31,7 @@ namespace curvy {
         // Ends it without touching the document, which is another one now.
         void dropEditing();
         TextEditor& editor() { return editor_; }
-        // What a click at the pointer would do: "click to type", "edit text", or nothing while a text is edited.
+        // What a click at the pointer would do: "click to type", "text on path", "edit text", "edit path text", or nothing while a text is edited.
         const std::string& badge() const { return badge_; }
 
         void activate() override;
@@ -59,13 +60,17 @@ namespace curvy {
     private:
         // The text under a document point, with a few pixels of reach.
         NodeRef textUnder(const BLPoint& at) const;
-        // A new text at (x, y) of where drawing goes, in a box or not, and its editing.
-        void create(double x, double y, const std::optional<BLSize>& box);
+        // The shape whose outline is under a document point: what a new text would follow.
+        NodeRef curveUnder(const BLPoint& at) const;
+        // A new text on `path`, or at (x, y) of where drawing goes, in a box or not, and its editing.
+        void create(double x, double y, const std::optional<BLSize>& box, const std::optional<SketchDocument::TextOnPath>& path = std::nullopt);
         void setBadge(const std::string& badge);
 
         TextEditor& editor_;
         std::string returnTo_;
         std::string badge_;
+        BLPoint pressAt_;          // where the pointer went down, not snapped
+        NodeRef curve_;            // under the pointer, drawn in amber
         bool selecting_ = false;   // a press in the text, not let go yet
     };
 

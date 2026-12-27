@@ -26,6 +26,9 @@ namespace curvy {
         inline const char* const rotate = "rotate";         // degrees clockwise, about the middle of its advance on the baseline
         inline const char* const scale = "scale";           // about the same point
         inline const char* const opacity = "opacity";
+        // On a curve: the way the baseline runs at the glyph, degrees clockwise, and the kern its place already has.
+        inline const char* const turn = "turn";
+        inline const char* const kernPlaced = "kern.placed";
         inline const char* const align = "text.align";      // detail: TextStyle::align
         // On the primitives a Glyphs node makes: the glyph's opacity, which a fill or stroke after it multiplies its own by.
         inline const char* const glyphOpacity = "glyph.opacity";
@@ -34,6 +37,9 @@ namespace curvy {
     // What a Text node's parameters say now, and the text laid out so. Its x and y are where the layout's (0, 0) goes: the first baseline's
     // start, or the box's top left corner.
     TextStyle textStyleOf(const jitnodes::Node& node);
+    // Whether it runs along a curve (kind Path). While there is no curve to follow it is laid out as point text.
+    bool isPathKind(const jitnodes::Node& node);
+    inline constexpr float kPointKind = 0.0f, kAreaKind = 1.0f, kPathKind = 2.0f;
     TextLayout textLayoutOf(const jitnodes::Node& node);
 
     // Lays out a string: one point per glyph (docs/text-plan.md), but for the lines that do not fit an area text's box. It makes no primitives,

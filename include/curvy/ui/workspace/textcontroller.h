@@ -37,6 +37,8 @@ namespace curvy {
         std::string nextStyle(const std::vector<NodeRef>& texts);
         std::string nextAlignment(const std::vector<NodeRef>& texts);
         std::string nextFill(const std::vector<NodeRef>& texts);
+        // Detaches the path texts; when there are none, puts each on the curve also selected, else on the nearest without a text.
+        std::string toggleOnPath(const std::vector<NodeRef>& texts);
         void toggleView(const char* id, const char* title, const char* said, bool Settings::* setting);
 
         WorkspaceContext& context_;

@@ -29,12 +29,9 @@ namespace curvy {
         struct Placed {
             const jitnodes::Node* node = nullptr;
             TextLayout layout;
-            jitnodes::Matrix2D toDocument;
+            TextPlace place;
 
-            BLPoint at(const CanvasView& canvas, double x, double y) const {
-                const auto [dx, dy] = toDocument.apply(x, y);
-                return canvas.toView(BLPoint(dx, dy));
-            }
+            BLPoint at(const CanvasView& canvas, double x, double y) const { return canvas.toView(place.apply(x, y)); }
         };
 
         Placed place(const ToolContext& context, const NodeRef& text) {
@@ -43,7 +40,7 @@ namespace curvy {
             if (inner.valid()) {
                 placed.node = &context.document.node(inner);
                 placed.layout = textLayoutOf(*placed.node);
-                placed.toDocument = context.document.textToDocument(text);
+                placed.place = context.document.textPlace(text);
             }
             return placed;
         }
@@ -108,17 +105,23 @@ namespace curvy {
             return;
         }
         BLPath path;
+        double middle = 0.0;   // of the glyph the marks after it go with
+        bool first = true;
         for (const LaidGlyph& glyph : placed.layout.glyphs) {
             if (glyph.character != character || glyph.line >= placed.layout.shown) {
                 continue;
             }
             const std::shared_ptr<const GlyphOutline> outline = textfonts::outline(placed.layout.faces[glyph.face], glyph.id);
             const double left = glyph.x + letter->moved;
+            if (first || glyph.advance != 0.0) {
+                middle = left + glyph.advance * 0.5;
+            }
+            first = false;
             std::size_t start = 0;
             for (const std::uint32_t count : outline->contours) {
                 const auto at = [&](std::size_t i) {
                     const BLPoint& p = outline->points[start + i % count];
-                    return placed.at(context.canvas, left + p.x * glyph.size, glyph.y + p.y * glyph.size);
+                    return context.canvas.toView(placed.place.applyRigid(middle, left + p.x * glyph.size, glyph.y + p.y * glyph.size));
                 };
                 path.move_to(at(0));
                 for (std::size_t i = 0; i + 2 < count; i += 3) {
@@ -129,11 +132,7 @@ namespace curvy {
             }
         }
         if (path.is_empty()) {
-            path.move_to(placed.at(context.canvas, letter->box.x0, letter->box.y0));
-            path.line_to(placed.at(context.canvas, letter->box.x1, letter->box.y0));
-            path.line_to(placed.at(context.canvas, letter->box.x1, letter->box.y1));
-            path.line_to(placed.at(context.canvas, letter->box.x0, letter->box.y1));
-            path.close();
+            placed.place.addBox(path, letter->box, viewMatrix(context.canvas));
         }
         dashedOutline(ctx, path);
     }
@@ -154,8 +153,9 @@ namespace curvy {
             const LaidLine& line = placed.layout.lines[i];
             const auto guide = [&](double above, std::uint32_t color) {
                 const double y = line.baseline - above;
-                ctx.stroke_line(placed.at(context.canvas, line.left - over, y), placed.at(context.canvas, line.left + line.width + over, y),
-                                BLRgba32(Theme::argb(color)));
+                BLPath path;
+                placed.place.addLine(path, BLPoint(line.left - over, y), BLPoint(line.left + line.width + over, y), viewMatrix(context.canvas));
+                ctx.stroke_path(path, BLRgba32(Theme::argb(color)));
             };
             guide(0.0, kBaseline);
             guide(placed.layout.xHeight, kXHeight);
@@ -163,6 +163,11 @@ namespace curvy {
         }
         ctx.set_stroke_options(BLStrokeOptions());
         ctx.set_stroke_width(1.0);
+    }
+
+    jitnodes::Matrix2D viewMatrix(const CanvasView& canvas) {
+        const BLPoint origin = canvas.toView(BLPoint(0.0, 0.0));
+        return jitnodes::Matrix2D::scaling(double(canvas.zoom())).then(jitnodes::Matrix2D::translation(origin.x, origin.y));
     }
 
     std::vector<NodeRef> selectedTexts(const ToolContext& context) {

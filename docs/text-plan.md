@@ -107,7 +107,7 @@ on 14 installed fonts at 1000 px, compared with DirectWrite; asking for `kern` a
 
 - **Text tool (T)**: click empty canvas for point text (grows as typed), drag for area text (wraps in the box; justify added; a red +
   marks overflow), click existing text to edit it. Esc or a click elsewhere finishes; text left empty disappears. One undo step per
-  editing session. The hint bar and the hover badge say what a click will do ("text on path" over a curve comes in TX-15).
+  editing session. The hint bar and the hover badge say what a click will do ("text on path" over a curve: TX-15).
 - **Editing in place**: caret, selection, Shift and Ctrl moves by clusters and words, double-click a word, copy and paste, input methods
   composed in place. newui: a small text-input client interface (caret rectangle, insert, delete, composition) that a view other than
   `TextControl` can implement, so the canvas gets the TX-06 behaviour (decision 5). The composition is drawn in the text's own font on
@@ -187,7 +187,7 @@ system:
   Arrange. `TextController` has its commands; they work on every selected text as one step.
 - **Python**: `Text.kerning`, `Text.baseline`, `doc.scrubs` / `doc.scrub` with 'gap' and 'glyph'.
 - **Checks**: curvyTests 2636 pass, 2 skipped; GUI suite 78 files, 460 tests, 4 skipped, OK (new: `test_curvy_textscrub.py`). newui was not changed.
-- **Left for later steps**: E weight and N width and the font card (built with TX-14); To path (TX-15); Outlines (TX-16). The last two are dimmed.
+- **Left for later steps**: E weight and N width and the font card (built with TX-14); To path (built with TX-15); Outlines (TX-16), dimmed.
 
 ### TX-14 Fonts
 
@@ -223,6 +223,24 @@ system:
 - Start offset (an amber handle at the start that slides along the curve in the Select tool), side (above or below), alignment along
   the path; past the end the text goes on straight (as v1, `textwarp.cpp`).
 - To path / Detach in the ring and the HUD; deleting the path detaches the text (it stays where it was, as point text).
+
+**As built (2026-12-27).**
+
+- **Link**: the Text node's `kind` has a third choice, Path, with `path` (the curve's shape object), `pathOffset` (percent of the length, keyable), `side` and
+  `reverse`. `path` is a new kind of jitnodes parameter, a *node path*: edits, keys and moves of the curve reach the text, and renaming, grouping,
+  moving and pasting rewrite it. A copy of the two follows the copied curve; a copy of the text alone the same curve.
+- **On the curve** (`textpath.h`): each letter stays as it is and stands by the middle of its width. The alignment is about the start point: centred text has its middle there.
+  A closed curve goes round; an open one goes on straight past both ends. Fill, stroke and brush of the shape are left out: the text follows its outline.
+- **Always on it**: the text's own object transform and its groups do not take it off its curve, so a move, scale or turn of a path text alone is refused with a
+  message, and together with its curve it goes along once. Its box handles do not show.
+- **Text tool**: within 6 px of a shape's outline (amber); the inside of a filled shape is still "click to type", and a drag there makes a box. On a curve that
+  runs leftwards at the click a new text gets `reverse`, so that it reads from left to right.
+- **Select tool**: the amber handle (`PathTextDrag`), "Slide Text". The caret, selection, kerning ticks, guides and scrub keys follow the curve.
+- **To path / Detach** (`text.toPath`): the ring slot's label changes; the Node panel has the button, a start slider, Above / Below and Along / Backwards. It takes
+  the curve selected with the text, else the nearest visible one without a text. A scale of the text's local transform goes into its size.
+- **Detach** leaves point text at the start point, straight. Deleting the curve, or the group or layer it is in, does it in the same undo step.
+- **Python**: `Text.path`, `path_offset`, `path_side`, `path_reverse`; `add_text(..., path=, path_offset=)`.
+- **Checks**: curvyTests 2685 pass, 2 skipped; jitnodesTests 421 pass; GUI suite 80 files, 471 tests, 4 skipped, OK (new: `test_curvy_textpath.py`). Mac not built.
 
 ### TX-16 Outlines, import and export
 

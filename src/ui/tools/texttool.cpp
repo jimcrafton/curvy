@@ -7,12 +7,15 @@
 #include "curvy/services/settings.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/boxhandles.h"
+#include "curvy/ui/tools/pathtextdrag.h"
+#include "curvy/ui/tools/selecttool.h"
 #include "curvy/ui/workspace/theme.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
 #include <newui/undostack.h>
 
+#include <cmath>
 #include <stdexcept>
 
 namespace curvy {
@@ -22,9 +25,10 @@ namespace curvy {
     namespace {
 
         constexpr double kReach = 4.0;   // pixels
+        constexpr double kCurveReach = 6.0;
         constexpr float kNewTextSize = 48.0f;
 
-        const char* const kHint = "Text: click to type, drag a box for text that wraps, click a text to edit it";
+        const char* const kHint = "Text: click to type, drag a box for text that wraps, click a curve for text on it, click a text to edit it";
         const char* const kEditingHint = "Editing text: Esc or a click elsewhere ends it";
 
     }
@@ -33,7 +37,23 @@ namespace curvy {
         return context_.document.textAt(at, kReach / double(context_.canvas.zoom()));
     }
 
+    NodeRef TextTool::curveUnder(const BLPoint& at) const {
+        SketchDocument& document = context_.document;
+        const BLPoint view = context_.canvas.toView(at);
+        const std::optional<ShapeHit> hit = pickableShapeAt(context_, Point(float(view.x), float(view.y)));
+        const NodeRef shape = hit.has_value() && !hit->key.empty() ? document.nodeForShapeKey(hit->key) : kNoNode;
+        const std::optional<MeasuredCurve> curve = shape.valid() ? document.curveOf(shape) : std::nullopt;
+        if (!curve.has_value()) {
+            return kNoNode;
+        }
+        const BLPoint foot = curve->at(curve->nearest(at, true)).at;
+        return std::hypot(foot.x - at.x, foot.y - at.y) * double(context_.canvas.zoom()) <= kCurveReach ? document.itemOf(shape) : kNoNode;
+    }
+
     void TextTool::setBadge(const std::string& badge) {
+        if (badge.empty()) {
+            curve_ = kNoNode;
+        }
         if (badge_ != badge) {
             badge_ = badge;
             redraw();
@@ -130,6 +150,7 @@ namespace curvy {
             return true;
         }
         setBadge(std::string());
+        pressAt_ = event.document;
         return BoxDragTool::inputDown(event);
     }
 
@@ -160,9 +181,21 @@ namespace curvy {
             return;
         }
         const std::string before = badge_;
-        setBadge(under.valid() ? "edit text" : "click to type");
+        const NodeRef curve = under.valid() ? kNoNode : curveUnder(event.document);
+        if (curve != curve_) {
+            curve_ = curve;
+            redraw();
+        }
+        const std::vector<NodeRef> along = curve.valid() ? context_.document.textsOn(curve) : std::vector<NodeRef>();
+        const NodeRef edited = !along.empty() ? along.back() : under;
+        setBadge(!along.empty() || (under.valid() && context_.document.isPathText(under)) ? "edit path text"
+                 : under.valid()                                                         ? "edit text"
+                 : curve.valid()                                                         ? "text on path"
+                                                                                         : "click to type");
         if (badge_ != before) {
-            context_.say(under.valid() ? "Text: click to edit " + context_.document.itemLabel(under) : std::string(kHint));
+            context_.say(edited.valid()  ? "Text: click to edit " + context_.document.itemLabel(edited)
+                         : curve.valid() ? "Text: click to type along " + context_.document.itemLabel(curve)
+                                         : std::string(kHint));
         }
     }
 
@@ -196,6 +229,15 @@ namespace curvy {
     }
 
     void TextTool::finishClick(const BLPoint& at) {
+        if (const NodeRef curve = curveUnder(pressAt_); curve.valid()) {
+            const std::vector<NodeRef> along = context_.document.textsOn(curve);
+            if (along.empty()) {
+                create(0.0, 0.0, std::nullopt, context_.document.textOnPathAt(curve, pressAt_));
+            } else if (!edit(along.back(), pressAt_)) {
+                context_.say(context_.document.itemLabel(along.back()) + " cannot be edited now");
+            }
+            return;
+        }
         const auto [x, y] = boxSpace().inverse().apply(at.x, at.y);
         create(x, y, std::nullopt);
     }
@@ -204,7 +246,7 @@ namespace curvy {
         create(box.x0, box.y0, BLSize(box.x1 - box.x0, box.y1 - box.y0));
     }
 
-    void TextTool::create(double x, double y, const std::optional<BLSize>& box) {
+    void TextTool::create(double x, double y, const std::optional<BLSize>& box, const std::optional<SketchDocument::TextOnPath>& path) {
         SketchDocument& document = context_.document;
         UndoStack& undo = document.undoStack();
         const std::size_t mark = undo.depth();
@@ -221,7 +263,7 @@ namespace curvy {
             look.hasFill = true;
             look.hasStroke = false;
             const NodeRef target = document.drawingTarget(context_.selection);
-            const NodeRef made = document.addText(target, std::string(), float(x), float(y), std::string(), kNewTextSize, look, std::string(), box);
+            const NodeRef made = document.addText(target, std::string(), float(x), float(y), std::string(), kNewTextSize, look, std::string(), box, path);
             context_.selection.selectNodes({document.outlineNodeOf(document.textNodeOf(made))}, SelectionModel::Combine::Replace);
             if (editor_.begin(made, true, mark)) {
                 returnTo_.clear();
@@ -265,6 +307,7 @@ namespace curvy {
             BoxDragTool::paintOverlay(ctx);
         }
         if (!badge_.empty() && !BoxDragTool::busy()) {
+            paintTextCurve(ctx, context_, curve_, 3.0);
             boxhandles::paintReadout(ctx, badge_, BLPoint(double(pointer().x), double(pointer().y)));
         }
     }

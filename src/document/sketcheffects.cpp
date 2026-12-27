@@ -103,6 +103,22 @@ namespace curvy {
         if (ref.scope == 0 && imagechain::isEffect(network(), ref.id)) {
             imagechain::splice(network(), ref.id);
         }
+        if (movingItems_ || !networkOf(ref.scope).mayBeReadByPath(ref.id)) {
+            return;
+        }
+        const auto goesToo = [this, &ref](NodeRef up) {
+            for (; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
+                if (up == ref) {
+                    return true;
+                }
+            }
+            return false;
+        };
+        for (const NodeRef& text : texts()) {
+            if (goesToo(textCurveOf(text)) && !goesToo(text)) {
+                writeDetached(text);
+            }
+        }
     }
 
 }

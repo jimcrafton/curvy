@@ -2,6 +2,8 @@
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/textcaret.h"
 #include "curvy/document/textnode.h"
+#include "curvy/ui/panels/nodepanel.h"
+#include "curvy/ui/panels/textsection.h"
 #include "curvy/ui/tools/selecttool.h"
 #include "curvy/ui/tools/texttool.h"
 #include "curvy/ui/workspace/documentscontroller.h"
@@ -490,4 +492,225 @@ TEST_F(TextToolTest, theSelectToolResizesTheBoxOfAnAreaText) {
     release(now.x1 - 100.0, 200.0, kmCtrl);
     EXPECT_NEAR(inner(text).getFloat("width"), 400.0f, 1.0f) << "Escape puts it back";
     EXPECT_EQ(undo().depth(), steps + 1);
+}
+
+// ---- Text on a path (TX-15) ----
+
+namespace {
+
+    // A line from (100, 400) to (500, 400), and the Text tool.
+    class TextOnPathTest : public TextToolTest {
+    protected:
+        void SetUp() override {
+            TextToolTest::SetUp();
+            layer_ = document().addLayer("L");
+            curvy::SketchDocument::PathLook look;
+            look.hasFill = false;
+            look.hasStroke = true;
+            curve_ = document().itemOf(document().addPath(layer_, {{100.0f, 400.0f}, {500.0f, 400.0f}}, false, false, look, "line"));
+        }
+        float value(const NodeRef& text, const char* name) { return inner(text).getFloat(name); }
+        BLPoint start(const NodeRef& text) { return document().pathTextStart(text).value_or(BLPoint(-1.0, -1.0)); }
+
+        NodeRef layer_, curve_;
+    };
+
+}
+
+TEST_F(TextOnPathTest, aClickOnACurveTypesAlongItAsOneStep) {
+    const std::size_t steps = undo().depth();
+    moveTo(200.0, 401.0, 0);
+    EXPECT_EQ(tool().badge(), "text on path");
+    click(200.0, 401.0);
+    ASSERT_TRUE(editor().active());
+    type("Hello");
+    key(vkEscape);
+    ASSERT_EQ(texts().size(), 1u);
+    const NodeRef text = texts()[0];
+    EXPECT_EQ(document().textCurveOf(text), curve_);
+    EXPECT_NEAR(value(text, "pathOffset"), 25.0f, 0.3f);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_EQ(undo().undoDescription(), "Add Text");
+
+    moveTo(450.0, 401.0, 0);
+    EXPECT_EQ(tool().badge(), "edit path text") << "the curve has one now";
+    moveTo(215.0, 390.0, 0);
+    EXPECT_EQ(tool().badge(), "edit path text");
+    click(450.0, 401.0);
+    ASSERT_TRUE(editor().active());
+    EXPECT_EQ(editor().text(), text);
+    type("!");
+    key(vkEscape);
+    EXPECT_EQ(says(text), "Hello!");
+    EXPECT_EQ(texts().size(), 1u);
+    moveTo(300.0, 600.0, 0);
+    EXPECT_EQ(tool().badge(), "click to type");
+}
+
+TEST_F(TextOnPathTest, leftEmptyItIsGoneAndADragStillMakesABox) {
+    const std::size_t steps = undo().depth();
+    click(200.0, 400.0);
+    key(vkEscape);
+    EXPECT_TRUE(texts().empty());
+    EXPECT_EQ(undo().depth(), steps);
+    drag(200.0, 400.0, 400.0, 500.0, kmCtrl);
+    type("x");
+    key(vkEscape);
+    ASSERT_EQ(texts().size(), 1u);
+    EXPECT_TRUE(document().isAreaText(texts()[0]));
+}
+
+TEST_F(TextOnPathTest, theInsideOfAFilledShapeIsNotItsCurve) {
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = true;
+    look.hasStroke = false;
+    const NodeRef ring = document().itemOf(document().addShape(layer_, "circle", {{"cx", 300.0f}, {"cy", 200.0f}, {"radius", 80.0f}}, look));
+    moveTo(300.0, 200.0, 0);
+    EXPECT_EQ(tool().badge(), "click to type");
+    moveTo(300.0, 122.0, 0);
+    EXPECT_EQ(tool().badge(), "text on path");
+    click(300.0, 122.0);
+    type("round");
+    for (int i = 0; i < 5; ++i) {
+        const Rect at = editor().caretScreenBounds(std::size_t(i));
+        const Rect canvasAt = canvas().screenBounds();
+        const BLPoint middle = canvas().toDocument(Point(at.left() + at.width() * 0.5f - canvasAt.left(), at.top() + at.height() * 0.5f - canvasAt.top()));
+        EXPECT_NEAR(std::hypot(middle.x - 300.0, middle.y - 200.0), 95.0, 15.0) << i << ": the caret goes round with the letters";
+    }
+    key(vkEscape);
+    EXPECT_EQ(document().textCurveOf(texts()[0]), ring);
+    EXPECT_FALSE(value(texts()[0], "reverse") >= 0.5f && start(texts()[0]).y > 200.0);
+}
+
+TEST_F(TextOnPathTest, theSelectToolSlidesTheStartAsOneStep) {
+    click(200.0, 400.0);
+    type("Hello");
+    key(vkEscape);
+    const NodeRef text = texts()[0];
+    window().runCommand("tool.select");
+    ASSERT_EQ(document().textsAmong(selection().items()).size(), 1u);
+    EXPECT_FALSE(window().canvasInput().selectTool().handleBox().has_value()) << "it is not scaled or moved off its curve";
+    const std::size_t steps = undo().depth();
+    const BLPoint from = start(text);
+    drag(from.x, from.y, from.x + 120.0, from.y + 60.0);
+    EXPECT_NEAR(start(text).x, from.x + 120.0, 0.5);
+    EXPECT_NEAR(start(text).y, 400.0, 0.1) << "it stays on the curve";
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_EQ(undo().undoDescription(), "Slide Text");
+
+    const BLPoint now = start(text);
+    press(now.x, now.y);
+    moveTo(now.x - 100.0, now.y);
+    EXPECT_NEAR(start(text).x, now.x - 100.0, 0.5);
+    key(vkEscape);
+    release(now.x - 100.0, now.y);
+    EXPECT_NEAR(start(text).x, now.x, 1e-3) << "Escape puts it back";
+    click(now.x, now.y);
+    EXPECT_EQ(undo().depth(), steps + 1) << "a click changes nothing";
+    document().setObjectLocked(layer_, true);
+    drag(now.x, now.y, now.x + 50.0, now.y);
+    EXPECT_NEAR(start(text).x, now.x, 1e-3) << "nor does a drag of a locked one";
+}
+
+TEST_F(TextOnPathTest, toPathAndDetachToggle) {
+    click(250.0, 300.0);
+    type("Free");
+    key(vkEscape);
+    const NodeRef text = texts()[0];
+    window().runCommand("tool.select");
+    const auto* entry = window().commands().find("text.toPath");
+    ASSERT_NE(entry, nullptr);
+    EXPECT_FALSE(entry->planned);
+    EXPECT_EQ(entry->label(), "To path");
+    std::size_t steps = undo().depth();
+    window().runCommand("text.toPath");
+    EXPECT_EQ(document().textCurveOf(text), curve_);
+    EXPECT_NEAR(start(text).x, 250.0, 0.6);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    EXPECT_EQ(entry->label(), "Detach");
+    window().runCommand("text.toPath");
+    EXPECT_FALSE(document().isPathText(text));
+    EXPECT_NEAR(value(text, "y"), 400.0f, 0.1f);
+    EXPECT_EQ(undo().undoDescription(), "Detach Text");
+
+    // Another curve that is selected with it is preferred to a nearer one.
+    curvy::SketchDocument::PathLook look;
+    look.hasStroke = true;
+    const NodeRef other = document().itemOf(document().addPath(layer_, {{100.0f, 700.0f}, {500.0f, 700.0f}}, false, false, look));
+    selection().selectNodes({text, other}, curvy::SelectionModel::Combine::Replace);
+    window().runCommand("text.toPath");
+    EXPECT_EQ(document().textCurveOf(text), other);
+
+    document().removeItems({other});
+    document().removeItems({curve_});
+    EXPECT_FALSE(document().isPathText(text));
+    selection().selectNodes({text}, curvy::SelectionModel::Combine::Replace);
+    steps = undo().depth();
+    window().runCommand("text.toPath");
+    EXPECT_FALSE(document().isPathText(text)) << "there is no curve left";
+    EXPECT_EQ(undo().depth(), steps);
+}
+
+TEST_F(TextOnPathTest, severalTextsGoOnThePathInOneStep) {
+    const NodeRef a = typed("One", 200.0, 200.0), b = typed("Two", 200.0, 300.0);
+    window().runCommand("tool.select");
+    selection().selectNodes({a, b, curve_}, curvy::SelectionModel::Combine::Replace);
+    const std::size_t steps = undo().depth();
+    window().runCommand("text.toPath");
+    EXPECT_EQ(document().textsOn(curve_).size(), 2u);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    window().runCommand("text.toPath");
+    EXPECT_TRUE(document().textsOn(curve_).empty());
+    EXPECT_EQ(undo().depth(), steps + 2);
+}
+
+TEST_F(TextOnPathTest, theNodePanelShowsThePathAndEditsIt) {
+    const NodeRef text = typed("Free", 200.0, 300.0);
+    window().runCommand("tool.select");
+    curvy::TextSection& section = window().nodePanel().textSection();
+    ASSERT_TRUE(section.isVisible());
+    EXPECT_EQ(section.pathName(), "none");
+    EXPECT_EQ(section.pathButton().text(), "To path");
+    const float height = section.desiredSize().height;
+    section.pathButton().onClick(section.pathButton());
+    EXPECT_EQ(document().textCurveOf(text), curve_);
+    EXPECT_EQ(section.pathButton().text(), "Detach");
+    EXPECT_EQ(section.pathName(), document().itemLabel(curve_));
+    EXPECT_FLOAT_EQ(section.desiredSize().height, height + 3.0f * 28.0f);
+    const std::size_t steps = undo().depth();
+    section.pathSides().setSelectedIndex(1);
+    EXPECT_EQ(value(text, "side"), 1.0f);
+    section.pathDirections().setSelectedIndex(1);
+    EXPECT_EQ(value(text, "reverse"), 1.0f);
+    section.pathStart().setValue(40.0f);
+    section.pathStart().setValue(60.0f);
+    section.finishAxis();
+    EXPECT_NEAR(value(text, "pathOffset"), 60.0f, 1e-3f);
+    EXPECT_EQ(undo().depth(), steps + 3);
+    EXPECT_EQ(undo().undoDescription(), "Set Path Start");
+    window().runCommand("edit.undo");
+    EXPECT_NEAR(section.pathStart().value(), 25.0f, 1.0f) << "the slider follows undo";
+    section.pathButton().onClick(section.pathButton());
+    EXPECT_FALSE(document().isPathText(text));
+    EXPECT_FLOAT_EQ(section.desiredSize().height, height);
+}
+
+TEST_F(TextOnPathTest, kerningTicksAndGapsAreOnTheCurve) {
+    curvy::SketchDocument::PathLook look;
+    look.hasFill = true;
+    look.hasStroke = false;
+    const NodeRef ring = document().itemOf(document().addShape(layer_, "circle", {{"cx", 300.0f}, {"cy", 200.0f}, {"radius", 100.0f}}, look));
+    const NodeRef text = document().addText(layer_, "HHHH", 0.0f, 0.0f, "", 40.0f, look, "", std::nullopt, curvy::SketchDocument::TextOnPath{ring, 10.0f, false, false});
+    window().runCommand("tool.select");
+    selection().selectNodes({text}, curvy::SelectionModel::Combine::Replace);
+    settings_.showKerning = true;
+    const curvy::TextPlace place = document().textPlace(text);
+    const curvy::TextCarets carets(curvy::textLayoutOf(inner(text)));
+    const auto& gap = carets.gaps().at(1);
+    const BLPoint from = place.apply(gap.x, gap.bottom + 5.0), to = place.apply(gap.x + 8.0, gap.bottom + 5.0);
+    const std::size_t steps = undo().depth();
+    drag(from.x, from.y, to.x, to.y);
+    EXPECT_NEAR(curvy::kerningAt(document().textKerning(text), gap.character), 200.0, 4.0);
+    EXPECT_EQ(undo().depth(), steps + 1);
+    settings_.showKerning = false;
 }

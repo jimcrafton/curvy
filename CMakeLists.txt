@@ -120,6 +120,7 @@ add_library(curvy_core STATIC
     src/document/textlayout.cpp
     src/document/textcaret.cpp
     src/document/textnode.cpp
+    src/document/textpath.cpp
     src/document/sketchtext.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp
@@ -268,6 +269,7 @@ add_library(curvy_core STATIC
     src/ui/tools/texttool.cpp
     src/ui/tools/textguides.cpp
     src/ui/tools/kerningdrag.cpp
+    src/ui/tools/pathtextdrag.cpp
     src/ui/tools/artboarddrag.cpp
     src/ui/tools/cameradrag.cpp
     src/ui/tools/lightdrag.cpp

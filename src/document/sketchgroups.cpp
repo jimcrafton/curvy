@@ -262,7 +262,14 @@ namespace curvy {
             carryInto(items, parent, before);
             commitGraphEdit(before, "Move Into");
             const std::string text = copyItems(items);
-            removeItems(items);
+            {
+                struct Moving {
+                    bool& flag;
+                    explicit Moving(bool& f) : flag(f) { flag = true; }
+                    ~Moving() { flag = false; }
+                } moving(movingItems_);
+                removeItems(items);
+            }
             jitnodes::ChainMoves moves;
             const std::vector<NodeRef> moved = pasteCopiedItems(text, parent, 0.0f, 0.0f, false, &moves);
             relinkMovedPaths(links, moves);

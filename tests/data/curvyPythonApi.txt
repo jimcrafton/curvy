@@ -1284,9 +1284,9 @@ class curvy.Object(pybind11_builtins.pybind11_object)
   curvy.Object.add_text: instancemethod
     | add_text(*args, **kwargs) -> object
     | 
-    | add_text(self: curvy.Object, text: str, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, font: str = '', size: typing.SupportsFloat | typing.SupportsIndex = 48.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '', box: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None) -> object
+    | add_text(self: curvy.Object, text: str, x: typing.SupportsFloat | typing.SupportsIndex = 0.0, y: typing.SupportsFloat | typing.SupportsIndex = 0.0, font: str = '', size: typing.SupportsFloat | typing.SupportsIndex = 48.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '', box: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, path: object = None, path_offset: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> object
     | 
-    | Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y).
+    | Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y). With path, a shape object, it runs along its outline from path_offset percent of its length, and x and y are not used.
   curvy.Object.blend: property(get/set)
     | The blend mode's name, one of curvy.blend_modes() (case does not matter).
   curvy.Object.brightness: property(get/set)
@@ -1593,6 +1593,14 @@ class curvy.Text(curvy.Object)
     | The size in points a variable font is drawn as made for; 0 leaves the font's own.
   curvy.Text.overflows: property(get)
     | Whether some of its lines do not fit the box, and are not drawn.
+  curvy.Text.path: property(get/set)
+    | The shape object whose outline it runs along, or None. The shape stays its own, and the text follows it. Setting None detaches the text: it stays where it starts, straight. Deleting the shape does the same.
+  curvy.Text.path_offset: property(get/set)
+    | Where on its path it starts (its middle or end when aligned so), in percent of the path's length (0). Past an end it goes on straight.
+  curvy.Text.path_reverse: property(get/set)
+    | Whether it reads from its path's end to its start (False).
+  curvy.Text.path_side: property(get/set)
+    | 'above' stands on its path, 'below' hangs under it.
   curvy.Text.size: property(get/set)
     | In points.
   curvy.Text.slant: property(get/set)

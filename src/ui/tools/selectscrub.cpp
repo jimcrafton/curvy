@@ -238,9 +238,9 @@ namespace curvy {
                 return {};   // on its stroke
             }
         }
-        const jitnodes::Matrix2D m = document.textToDocument(text);
-        const auto [x, y] = m.inverse().apply(at.x, at.y);
-        const double scale = zoom * std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
+        const TextPlace place = document.textPlace(text);
+        const auto [x, y] = place.back(at);
+        const double scale = zoom * place.scale();
         const TextLayout layout = textLayoutOf(document.node(document.textNodeOf(text)));
         const TextCarets carets(layout);
         if (const TextCarets::Gap* gap = carets.gapAt(BLPoint(x, y), kGapReach / scale); gap != nullptr && gap->line < layout.shown) {

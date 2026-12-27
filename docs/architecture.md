@@ -93,6 +93,13 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   Blend2D does not apply them; such a face is named `family@wght:700,...` in `TextLayout::faces`. `FontsController` runs the font card (`FontCard`,
   a child of the canvas): a preview writes the Text nodes' fonts without an undo step (`setTextNodesFontLive`), keeping one puts the old fonts back
   and then makes one step. Anything else the user does (another command, a new selection, the keyboard elsewhere) cancels it.
+  Text on a path (TX-15): the Text node's `kind` is Path and its `path` parameter names the curve's shape object. That is a jitnodes *node path parameter*
+  (`Node::declareNodePath`): a link, so edits, keys and moves of the curve or of anything around either of them recook the text, and renames, groups,
+  moves and pastes rewrite it. `textpaths::bendOf` (`textpath.h`) measures the object's outline before its looks with quiet calls on copies of its nodes, so
+  it is safe while other networks cook, and gives a `TextBend`; the Text node writes each glyph's place and `turn`, straight, by the middle of its advance.
+  Every transform around the text is taken off again, so it stays on the curve wherever its object goes; `ItemTransformSession` passes over path
+  texts. The caret, hits and overlays go through `SketchDocument::textPlace` (`TextPlace::apply`, `back`), not `textToDocument`, which knows no
+  curve. Deleting the curve detaches its texts in the same step (`mendBeforeRemoval`). `PathTextDrag` is the Select tool's handle.
   **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
   each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
   the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a

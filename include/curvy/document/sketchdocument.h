@@ -11,6 +11,7 @@
 #include "curvy/document/lightnode.h"
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/textlayout.h"
+#include "curvy/document/textpath.h"
 #include "curvy/document/tracelayer.h"
 #include "curvy/document/transformtarget.h"
 #include "curvy/base/units.h"
@@ -618,12 +619,46 @@ namespace curvy {
         std::vector<NodeRef> texts();
         // From where the text's layout is (textLayoutOf, its (0, 0) at the text's x and y) to the document, at the current time.
         jitnodes::Matrix2D textToDocument(const NodeRef& object);
+        // The same with the curve of a path text in it, which textToDocument leaves out: what the caret, a click and the overlays go by.
+        TextPlace textPlace(const NodeRef& object);
         // The topmost visible, unlocked text whose lines or box are within `reach` of a document point; kNoNode when there is none.
         NodeRef textAt(const BLPoint& at, double reach);
         // The box of an area text in the space textToDocument takes: (0, 0) to its width and height.
         BLBox textBox(const NodeRef& object) const;
         // One step of a drag of that box's sides (no undo step): `box` is in the same space, and the text's x, y, width and height become it.
         void setTextBoxLive(const NodeRef& object, const BLBox& box);
+        // ---- Text on a path (TX-15) ----
+        // A path text follows the outline of another shape object, which stays its own: it is on it wherever either of them is moved or grouped,
+        // and its own object transform does not take it off. Its place along the curve is a share of the curve's length.
+        bool isPathText(const NodeRef& object) const;
+        // Where on which curve a text runs.
+        // @reflect ignore=true
+        struct TextOnPath {
+            NodeRef curve;          // a shape object
+            float offset = 0.0f;    // percent, from where the reading starts; the text's alignment is about that point
+            bool below = false;     // hangs under the curve instead of standing on it
+            bool reverse = false;   // reads from the curve's end to its start
+        };
+        // The object a path text follows; kNoNode when it is gone, or for another text.
+        NodeRef textCurveOf(const NodeRef& object) const;
+        // The path texts that follow an object, bottom first.
+        std::vector<NodeRef> textsOn(const NodeRef& curve);
+        // The curve a text on this object (or the one this node is in) would follow, on the page at the current time; nothing when none can.
+        std::optional<MeasuredCurve> curveOf(const NodeRef& node);
+        // Where along it a new text goes that starts nearest to a point, reading from left to right there.
+        TextOnPath textOnPathAt(const NodeRef& curve, const BLPoint& at);
+        // The visible curve nearest to a point that no text follows yet; kNoNode when there is none.
+        NodeRef nearestFreeCurve(const BLPoint& at);
+        // Puts a text on a curve, as one undo step. A scale of its local transform goes into its size and the rest of that transform goes.
+        // std::runtime_error when the curve is none.
+        void putTextOnPath(const NodeRef& object, const TextOnPath& path);
+        // Makes these path texts point texts that start where they started on their curves, as one undo step; returns how many there were.
+        std::size_t detachTexts(const std::vector<NodeRef>& objects);
+        // The point of the curve a path text is aligned about, on the page; nothing without a curve.
+        std::optional<BLPoint> pathTextStart(const NodeRef& object);
+        // One step of a drag of that point (no undo step): it goes to the place on the curve nearest to `at`.
+        void slidePathTextLive(const NodeRef& object, const BLPoint& at);
+
         // The text's kerning overrides (textlayout.h).
         KerningOverrides textKerning(const NodeRef& object) const;
         // Replaces them: as one undo step, or live for a drag, whose own step the caller records.
@@ -825,10 +860,11 @@ namespace curvy {
                          const std::string& name = "");
         // Adds a text on top of a layer or group, its first baseline starting at (x, y), as one undo step; returns its shape object. With a
         // `box` (its width and height) it is area text, wrapped in the box whose top left corner is (x, y). An empty
-        // font is the default one. A font that is not installed is kept by name (missingFonts). Throws std::runtime_error for another parent, or a
-        // size or a side of the box that is not above 0.
+        // font is the default one. A font that is not installed is kept by name (missingFonts). With `path` it runs along that curve. Throws
+        // std::runtime_error for another parent, a size or a side of the box that is not above 0, or a curve that is none.
         NodeRef addText(const NodeRef& object, const std::string& text, float x, float y, const std::string& font, float size, const PathLook& look,
-                        const std::string& name = std::string(), const std::optional<BLSize>& box = std::nullopt);
+                        const std::string& name = std::string(), const std::optional<BLSize>& box = std::nullopt,
+                        const std::optional<TextOnPath>& path = std::nullopt);
         // Where a drawing tool puts a new shape: the isolated layer or group, else the active layer, else the topmost layer, else a new layer
         // (added as its own undo step). With `create` false nothing is added: kNoNode stands for that new layer.
         NodeRef drawingTarget(const SelectionModel& selection, bool create = true);
@@ -966,6 +1002,10 @@ namespace curvy {
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
         void mendBeforeRemoval(const NodeRef& node) override;
+        // It and everything it is in are shown.
+        bool shownWithin(const NodeRef& object) const;
+        void writeTextOnPath(const NodeRef& object, const TextOnPath& path);
+        void writeDetached(const NodeRef& object);
         // The lens flares that use a light follow its name.
         void mendAfterRename(const NodeRef& node, const std::string& oldName, const std::string& oldLabel) override;
         // The .curvy file (docs/native-format.md): meta, then the page setup and other non-node information, the optional view, then the node graph.
@@ -974,6 +1014,7 @@ namespace curvy {
 
     private:
         std::vector<std::string> pendingRewrites_;
+        bool movingItems_ = false;   // what is being deleted comes back elsewhere, so texts stay on it
         // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.
         MergeResult foldAnimLayer(std::uint32_t id);
         NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);

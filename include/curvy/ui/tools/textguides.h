@@ -5,6 +5,7 @@
 #include "curvy/ui/tools/tool.h"
 
 #include <blend2d/blend2d.h>
+#include <jitnodes/core/matrix2d.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -21,6 +22,8 @@ namespace curvy {
     void paintLetter(BLContext& ctx, const ToolContext& context, const NodeRef& text, std::size_t character);
     // Baseline, x-height and cap height of every line shown.
     void paintTypeGuides(BLContext& ctx, const ToolContext& context, const NodeRef& text);
+    // From the document to the canvas's pixels.
+    jitnodes::Matrix2D viewMatrix(const CanvasView& canvas);
     // The texts the selected items are or are in.
     std::vector<NodeRef> selectedTexts(const ToolContext& context);
 

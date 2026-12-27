@@ -73,6 +73,7 @@ namespace curvy {
         cameraDrag_.cancel();
         lightDrag_.cancel();
         kerningDrag_.cancel();
+        pathTextDrag_.cancel();
         scrub_.cancel();
         marquee_.cancel();
         marqueeHits_.clear();
@@ -182,7 +183,7 @@ namespace curvy {
             drag_ = Drag::Pressed;
             return true;
         }
-        if (kerningDrag_.press(event)) {
+        if (pathTextDrag_.press(event) || kerningDrag_.press(event)) {
             return true;
         }
         const BoxHandle grabbed = handleAt(event.document);
@@ -509,7 +510,7 @@ namespace curvy {
         }
         std::vector<NodeRef> unlocked;
         for (const NodeRef& item : context_.selection.items()) {
-            if (!context_.document.itemLocked(item)) {
+            if (!context_.document.itemLocked(item) && !context_.document.isPathText(context_.document.itemOf(item))) {
                 unlocked.push_back(item);
             }
         }
@@ -614,11 +615,17 @@ namespace curvy {
         if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::TextBox || (drag_ == Drag::Pressed && handle_.valid)) {
             return boxhandles::cursor(handle_);
         }
+        if (pathTextDrag_.pressed()) {
+            return CursorKind::SizeAll;
+        }
         if (kerningDrag_.pressed()) {
             return CursorKind::SizeWE;
         }
         if (drag_ != Drag::None || event.buttons != 0) {
             return std::nullopt;
+        }
+        if (pathTextDrag_.over(event.view)) {
+            return CursorKind::SizeAll;
         }
         if (kerningDrag_.over(event.view)) {
             return CursorKind::SizeWE;
@@ -717,6 +724,10 @@ namespace curvy {
             cameraDrag_.move(event);
             return;
         }
+        if (pathTextDrag_.pressed()) {
+            pathTextDrag_.move(event);
+            return;
+        }
         if (kerningDrag_.pressed()) {
             kerningDrag_.move(event);
             return;
@@ -738,7 +749,7 @@ namespace curvy {
             return;
         }
         if (!marquee_.active()) {
-            if (event.buttons == 0 && !context_.canvas.isParallax() && !kerningDrag_.over(event.view)) {
+            if (event.buttons == 0 && !context_.canvas.isParallax() && !kerningDrag_.over(event.view) && !pathTextDrag_.over(event.view)) {
                 scrub_.hover(event.view);
             } else {
                 scrub_.hide();
@@ -763,6 +774,10 @@ namespace curvy {
         }
         if (cameraDrag_.pressed()) {
             cameraDrag_.release(event);
+            return;
+        }
+        if (pathTextDrag_.pressed()) {
+            pathTextDrag_.release(event);
             return;
         }
         if (kerningDrag_.pressed()) {
@@ -826,9 +841,10 @@ namespace curvy {
             }
             return true;
         }
-        if (kerningDrag_.pressed()) {
+        if (kerningDrag_.pressed() || pathTextDrag_.pressed()) {
             if (event.vk == vkEscape) {
                 kerningDrag_.cancel();
+                pathTextDrag_.cancel();
                 context_.say("Cancelled");
             }
             return true;
@@ -1046,6 +1062,7 @@ namespace curvy {
         artboardDrag_.paint(ctx);
         cameraDrag_.paint(ctx);
         boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
+        pathTextDrag_.paint(ctx);
         if (dragging()) {
             Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);
             boxhandles::paintReadout(ctx, readout(), BLPoint(double(pointerView_.x), double(pointerView_.y)));

@@ -5,9 +5,11 @@
 #include "curvy/document/rendernode.h"
 
 #include <jitnodes/graph/network.h>
+#include <jitnodes/graph/ramp.h>
 #include <jitnodes/graph/serialize.h>
 
 #include <algorithm>
+#include <cctype>
 #include <map>
 #include <set>
 #include <stdexcept>
@@ -231,6 +233,32 @@ namespace curvy {
         return NodeRef(ref.scope, group);
     }
 
+    namespace {
+
+        // Whether an expression or ramp of the node itself reads `name.something`; what only a path of it steps through is relinked instead.
+        bool readsByName(const jitnodes::Node& node, const std::string& name) {
+            const auto wordChar = [](char c) { return std::isalnum(static_cast<unsigned char>(c)) != 0 || c == '_'; };
+            bool reads = false;
+            node.forEachExpression([&](const std::string& text) {
+                bool quoted = false;
+                for (std::size_t i = 0; i < text.size(); ++i) {
+                    quoted = text[i] == '"' ? !quoted : quoted;
+                    const bool starts = i == 0 || (!wordChar(text[i - 1]) && text[i - 1] != '.');
+                    if (!quoted && starts && text.compare(i, name.size(), name) == 0 && i + name.size() < text.size() && text[i + name.size()] == '.') {
+                        reads = true;
+                    }
+                }
+            });
+            if (name == "parent") {
+                for (const std::string& ramp : node.rampNames()) {
+                    reads = reads || !jitnodes::Ramp::parentReference(node.getString(ramp)).empty();
+                }
+            }
+            return reads;
+        }
+
+    }
+
     std::vector<NodeRef> SketchDocument::ungroup(const NodeRef& ref) {
         if (!hasNode(ref) || !node(ref).hasTag(groupTag)) {
             throw std::runtime_error("only a group can be ungrouped");
@@ -250,8 +278,9 @@ namespace curvy {
                 continue;
             }
             for (const std::string& name : inner.node(id).referencedNodes()) {
+                const bool parent = name == "parent" && readsByName(inner.node(id), name);
                 const NodeId other = name == "parent" ? jitnodes::invalidNodeId : inner.findNode(name);
-                if (name == "parent" || other == object.mergeId()) {
+                if (parent || (other != jitnodes::invalidNodeId && other == object.mergeId())) {
                     throw std::runtime_error("an expression would break: '" + inner.node(id).name() + "' reads " +
                                              (name == "parent" ? std::string("parent.") : "the group's own '" + name + "'") + ", which goes with the group");
                 }
@@ -259,7 +288,7 @@ namespace curvy {
         }
         for (const NodeId id : net.nodeIds()) {
             const std::set<std::string>& names = net.node(id).referencedNodes();
-            if (id != ref.id && names.count(groupName) != 0) {
+            if (id != ref.id && names.count(groupName) != 0 && readsByName(net.node(id), groupName)) {
                 throw std::runtime_error("an expression would break: '" + net.node(id).name() + "' reads the group '" + groupName + "', which goes");
             }
         }

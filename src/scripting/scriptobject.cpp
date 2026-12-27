@@ -47,16 +47,35 @@ namespace curvy {
 
         void ScriptText::setBox(const std::optional<std::pair<float, float>>& box) const {
             if (!box.has_value()) {
-                setFloat("kind", 0.0f);
+                if (document().isAreaText(ref())) {
+                    setFloat("kind", kPointKind);
+                }
                 return;
+            }
+            if (document().isPathText(ref())) {
+                throw py::value_error("a text is in a box or on a path, not both: set its path to None first");
             }
             if (!std::isfinite(box->first) || !std::isfinite(box->second) || box->first <= 0.0f || box->second <= 0.0f) {
                 throw py::value_error("the sides of a text's box are above 0");
             }
-            document().setGraphFloats(inner(), {{"kind", 1.0f}, {"width", box->first}, {"height", box->second}}, "Edit Text");
+            document().setGraphFloats(inner(), {{"kind", kAreaKind}, {"width", box->first}, {"height", box->second}}, "Edit Text");
         }
 
         namespace {
+
+            // The place at the start of the object that a script gave as a text's path.
+            SketchDocument::TextOnPath pathOf(const ScriptObject& text, const py::object& curve) {
+                if (!py::isinstance<ScriptObject>(curve)) {
+                    throw py::type_error("a text's path is a shape object, or None");
+                }
+                const ScriptObject& object = curve.cast<const ScriptObject&>();
+                if (object.guard() != text.guard()) {
+                    throw py::value_error("a text and its path are in the same document");
+                }
+                SketchDocument::TextOnPath path;
+                path.curve = object.liveRef();
+                return path;
+            }
 
             const std::array<const char*, 4> kAlignNames = {"left", "centre", "right", "justify"};
 
@@ -161,11 +180,41 @@ namespace curvy {
                     .def_property("box",
                                   [](const ScriptText& text) {
                                       const jitnodes::Node& inner = text.textNode();
-                                      return inner.getFloat("kind") >= 0.5f ? std::optional<std::pair<float, float>>({inner.getFloat("width"), inner.getFloat("height")})
+                                      return textStyleOf(inner).area ? std::optional<std::pair<float, float>>({inner.getFloat("width"), inner.getFloat("height")})
                                                                             : std::nullopt;
                                   },
                                   [](const ScriptText& text, const std::optional<std::pair<float, float>>& box) { text.setBox(box); },
                                   "(width, height) of the box it wraps in, its top left corner at the text's x and y; None for text that only breaks at \\n.")
+                    .def_property("path",
+                                  [](const ScriptText& text) -> py::object {
+                                      const NodeRef curve = text.document().textCurveOf(text.ref());
+                                      return curve.valid() ? wrapObject(text.guard(), curve) : py::object(py::none());
+                                  },
+                                  [](const ScriptText& text, const py::object& curve) {
+                                      if (curve.is_none()) {
+                                          text.document().detachTexts({text.ref()});
+                                          return;
+                                      }
+                                      const jitnodes::Node& inner = text.textNode();
+                                      SketchDocument::TextOnPath path = pathOf(text, curve);
+                                      path.offset = inner.getFloat("pathOffset");
+                                      path.below = inner.getFloat("side") >= 0.5f;
+                                      path.reverse = inner.getFloat("reverse") >= 0.5f;
+                                      text.document().putTextOnPath(text.ref(), path);
+                                  },
+                                  "The shape object whose outline it runs along, or None. The shape stays its own, and the text follows it. Setting None detaches "
+                                  "the text: it stays where it starts, straight. Deleting the shape does the same.")
+                    .def_property("path_offset", number("pathOffset"), setNumber("pathOffset"),
+                                  "Where on its path it starts (its middle or end when aligned so), in percent of the path's length (0). Past an end it goes on straight.")
+                    .def_property("path_side", [](const ScriptText& text) { return std::string(text.textNode().getFloat("side") >= 0.5f ? "below" : "above"); },
+                                  [](const ScriptText& text, const std::string& side) {
+                                      if (side != "above" && side != "below") {
+                                          throw py::value_error("a text is 'above' or 'below' its path");
+                                      }
+                                      text.setFloat("side", side == "below" ? 1.0f : 0.0f);
+                                  },
+                                  "'above' stands on its path, 'below' hangs under it.")
+                    .def_property("path_reverse", flag("reverse"), setFlag("reverse"), "Whether it reads from its path's end to its start (False).")
                     .def_property_readonly("overflows", [](const ScriptText& text) { return textLayoutOf(text.textNode()).overflows(); },
                                            "Whether some of its lines do not fit the box, and are not drawn.")
                     .def_property("auto_kern", flag("autoKern"), setFlag("autoKern"), "Whether the font's own pair kerning is used (True).")
@@ -288,14 +337,23 @@ namespace curvy {
                      "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
                      "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
                 .def("add_text", [](const ScriptObject& o, const std::string& text, float x, float y, const std::string& font, float size, const OptionalRgba& fill,
-                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name, const std::optional<std::pair<float, float>>& box) {
+                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name, const std::optional<std::pair<float, float>>& box, const py::object& path, float pathOffset) {
+                         std::optional<SketchDocument::TextOnPath> along;
+                         if (!path.is_none()) {
+                             if (box.has_value()) {
+                                 throw py::value_error("a text is in a box or on a path, not both");
+                             }
+                             along = pathOf(o, path);
+                             along->offset = pathOffset;
+                         }
                          return wrapObject(o.guard(), o.document().addText(o.liveRef(), text, x, y, font, size, lookOf(fill, stroke, strokeWidth), name,
-                                                                          box ? std::optional<BLSize>(BLSize(box->first, box->second)) : std::nullopt));
-                     }, py::arg("text"), py::arg("x"), py::arg("y"), py::arg("font") = "", py::arg("size") = 48.0f,
+                                                                          box ? std::optional<BLSize>(BLSize(box->first, box->second)) : std::nullopt, along));
+                     }, py::arg("text"), py::arg("x") = 0.0f, py::arg("y") = 0.0f, py::arg("font") = "", py::arg("size") = 48.0f,
                      py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
-                     py::arg("name") = "", py::arg("box") = py::none(),
+                     py::arg("name") = "", py::arg("box") = py::none(), py::arg("path") = py::none(), py::arg("path_offset") = 0.0f,
                      "Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, "
-                     "font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y).")
+                     "font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y). "
+                     "With path, a shape object, it runs along its outline from path_offset percent of its length, and x and y are not used.")
                 .def("add_path", [](const ScriptObject& o, const PointList& points, bool closed, bool curve, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
                          return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf(points), closed, curve, lookOf(fill, stroke, strokeWidth), name));

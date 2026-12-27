@@ -58,6 +58,18 @@ namespace curvy {
         autoKern_ = need<SegmentedControl>(*content_, "textAutoKern");
         pairsLabel_ = need<Label>(*content_, "textPairs");
         clear_ = need<Button>(*content_, "textClearKerning");
+        pathName_ = need<Label>(*content_, "textPathName");
+        pathButton_ = need<Button>(*content_, "textPathButton");
+        startRow_ = need<View>(*content_, "textStartRow");
+        start_ = need<Slider>(*content_, "textStart");
+        startValue_ = need<Label>(*content_, "textStartValue");
+        sideRow_ = need<View>(*content_, "textSideRow");
+        side_ = need<SegmentedControl>(*content_, "textSide");
+        readsRow_ = need<View>(*content_, "textReadsRow");
+        reads_ = need<SegmentedControl>(*content_, "textReads");
+        start_->setRange(0.0f, 100.0f);
+        side_->setSegments({"Above", "Below"});
+        reads_->setSegments({"Along", "Backwards"});
         style_->setSegments({"Regular", "Bold", "Italic", "Bold Italic"});
         align_->setSegments({"Left", "Centre", "Right", "Justify"});
         autoKern_->setSegments({"Off", "Metrics"});
@@ -90,6 +102,29 @@ namespace curvy {
             }
             return SyncReturn(SyncReturn::Handled);
         });
+        connect(pathButton_->onClick, [this](Control&) {
+            onPathToggled(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(side_->onSelectionChanged, [this](SegmentedControl& control) {
+            if (!updating_) {
+                setPathSide(control.selectedIndex() == 1);
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(reads_->onSelectionChanged, [this](SegmentedControl& control) {
+            if (!updating_) {
+                setPathReversed(control.selectedIndex() == 1);
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(start_->onValueChanged, [this](Slider& slider) {
+            if (!updating_) {
+                setPathStartLive(double(slider.value()));
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        endWith(*start_);
         connect(clear_->onClick, [this](Control&) {
             clearKerning();
             return SyncReturn(SyncReturn::Handled);
@@ -117,19 +152,7 @@ namespace curvy {
                 }
                 return SyncReturn(SyncReturn::Handled);
             });
-            // A drag that starts on the thumb sends its mouse events to the thumb, not the slider, so both end it.
-            const auto released = [this](View&, const Point&, std::uint32_t, std::uint32_t) {
-                finishAxis();
-                return SyncReturn(SyncReturn::Ignored);
-            };
-            connect(axes_[i].slider->onMouseUp, released);
-            if (axes_[i].slider->thumb() != nullptr) {
-                connect(axes_[i].slider->thumb()->onMouseUp, released);
-            }
-            connect(axes_[i].slider->onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
-                finishAxis();
-                return SyncReturn(SyncReturn::Ignored);
-            });
+            endWith(*axes_[i].slider);
         }
         need<Button>(*content_, "textOutlines")->setEnabled(false);   // TX-16
         connect(onSizeChanged, [this](View&, const Size& size) {
@@ -138,6 +161,22 @@ namespace curvy {
             return SyncReturn(SyncReturn::Ignored);
         });
         show(kNoNode);
+    }
+
+    void TextSection::endWith(Slider& slider) {
+        // A drag that starts on the thumb sends its mouse events to the thumb, not the slider, so both end it.
+        const auto released = [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+            finishAxis();
+            return SyncReturn(SyncReturn::Ignored);
+        };
+        connect(slider.onMouseUp, released);
+        if (slider.thumb() != nullptr) {
+            connect(slider.thumb()->onMouseUp, released);
+        }
+        connect(slider.onKeyUp, [this](View&, std::uint32_t, int, int, std::uint32_t) {
+            finishAxis();
+            return SyncReturn(SyncReturn::Ignored);
+        });
     }
 
     void TextSection::fitHeight() {
@@ -171,6 +210,7 @@ namespace curvy {
         if (!axisBefore_) {   // a slider that moves is not set by what it sets
             showAxes(style);
         }
+        showPath(node);
         const std::string missing = document_.missingFontOf(text_);
         missingRow_->setVisible(!missing.empty());
         missing_->setText(missing + " is not installed");
@@ -269,6 +309,48 @@ namespace curvy {
             row.value->setText(axisNumber(value));
         }
         updating_ = false;
+    }
+
+    void TextSection::showPath(const jitnodes::Node& node) {
+        const bool on = isPathKind(node);
+        const NodeRef curve = on ? document_.textCurveOf(text_) : kNoNode;
+        pathName_->setText(curve.valid() ? document_.itemLabel(curve) : on ? "its curve is gone" : "none");
+        pathButton_->setText(on ? "Detach" : "To path");
+        startRow_->setVisible(on);
+        sideRow_->setVisible(on);
+        readsRow_->setVisible(on);
+        if (!on) {
+            return;
+        }
+        const double start = double(node.getFloat("pathOffset"));
+        updating_ = true;
+        side_->setSelectedIndex(node.getFloat("side") >= 0.5f ? 1u : 0u);
+        reads_->setSelectedIndex(node.getFloat("reverse") >= 0.5f ? 1u : 0u);
+        if (!axisBefore_) {
+            start_->setValue(float(start));
+        }
+        updating_ = false;
+        startValue_->setText(axisNumber(start) + "%");
+    }
+
+    void TextSection::setPathStartLive(double percent) {
+        if (!text_.valid() || !document_.isPathText(text_)) {
+            return;
+        }
+        if (!axisBefore_) {
+            axisBefore_ = document_.snapshotGraph();
+        }
+        axisName_ = "Path Start";
+        document_.setGraphFloatLive(document_.textNodeOf(text_), "pathOffset", float(percent));
+        startValue_->setText(axisNumber(percent) + "%");
+    }
+
+    void TextSection::setPathSide(bool below) {
+        edit([&] { document_.setTextFloats({text_}, {{"side", below ? 1.0f : 0.0f}}, "Set Side"); });
+    }
+
+    void TextSection::setPathReversed(bool reversed) {
+        edit([&] { document_.setTextFloats({text_}, {{"reverse", reversed ? 1.0f : 0.0f}}, "Set Direction"); });
     }
 
     void TextSection::setAxisLive(std::size_t row, double value) {

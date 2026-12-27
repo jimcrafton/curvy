@@ -5,7 +5,7 @@
 <title>Node panel text section (converter input)</title>
 <!-- TX-13: what the Node panel shows for a text, as the node box of text.html. TextSection (src/ui/panels/textsection.cpp) fills it, hides the
      rows a text has no use for (textMissingRow, the axes, the pairs) and shows one row per axis of a variable font, up to five, and one per
-     kerned pair, up to six. The font button names the font and opens the font card.
+     kerned pair, up to six. The rows after the alignment are for a text on a path (TX-15); without one only the first of them shows. The font button names the font and opens the font card.
      Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelText.html -o Resources/nodePanelText.newui --name nodePanelText --fragment -->
 <style>
   body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
@@ -15,6 +15,7 @@
   .num { width: 40px; text-align: right; }
   .pair { width: 90px; }
   .small { width: 26px; }
+  .wide { width: 74px; }
 </style>
 </head>
 <body>
@@ -27,6 +28,10 @@
   <div class="row" id="textAxis3"><span id="textAxisName3" class="cap">Optical size</span><input type="range" id="textAxisSlider3" class="grow"><span id="textAxisValue3" class="num">12</span></div>
   <div class="row" id="textAxis4"><span id="textAxisName4" class="cap">Grade</span><input type="range" id="textAxisSlider4" class="grow"><span id="textAxisValue4" class="num">0</span></div>
   <div class="row" id="textAlignRow"><canvas id="textAlign" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="textPathRow"><span class="cap">Path</span><span id="textPathName" class="grow">Curve 1</span><button id="textPathButton" class="wide">To path</button></div>
+  <div class="row" id="textStartRow"><span class="cap">Start</span><input type="range" id="textStart" class="grow"><span id="textStartValue" class="num">25%</span></div>
+  <div class="row" id="textSideRow"><canvas id="textSide" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="textReadsRow"><span class="cap">Reads</span><canvas id="textReads" data-newui-type="SegmentedControl" class="grow"></canvas></div>
   <div class="row" id="textKernRow"><span class="cap">Auto kern</span><canvas id="textAutoKern" data-newui-type="SegmentedControl" class="grow"></canvas></div>
   <div class="row" id="textPairsRow"><span id="textPairs" class="grow">Kerned pairs: 8</span><button id="textClearKerning">Clear</button></div>
   <div class="row" id="textPair0"><span id="textPairName0" class="pair">A|V</span><span id="textPairValue0" class="grow">-40</span><button id="textPairRemove0" class="small">x</button></div>

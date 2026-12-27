@@ -5,6 +5,7 @@
 
 #include <jitnodes/graph/network.h>
 
+#include <algorithm>
 #include <cmath>
 #include <set>
 #include <stdexcept>
@@ -335,6 +336,14 @@ namespace curvy {
         if (items.empty()) {
             foundNothing_ = true;
             return refuse(skipped_ > 0 ? "the selection is locked" : "nothing to transform");
+        }
+        const auto onPath = [this](const NodeRef& item) { return document_.isPathText(document_.itemOf(item)); };
+        const NodeRef following = document_.itemOf(items.front());
+        items.erase(std::remove_if(items.begin(), items.end(), onPath), items.end());
+        if (items.empty()) {
+            const NodeRef curve = document_.textCurveOf(following);
+            const std::string name = curve.valid() ? "'" + document_.itemLabel(curve) + "'" : std::string("its path");
+            return refuse("'" + document_.itemLabel(following) + "' follows " + name + ": slide it by the handle at its start, move the path, or detach the text");
         }
         before_ = document_.snapshotGraph();
         try {
