@@ -326,6 +326,8 @@ namespace curvy {
         context_->loop.post(autosave_, [this]() { autosave_->offerRecovery(); });
         listen(documentsController_->graphShown, [this](bool& shown) { shown = graphShown(); });
         listen(documentsController_->showGraph, [this](bool show) { showGraph(show); });
+        listen(documentsController_->onBeforeDiscard, [this]() { input_->textTool().finishEditing(); });
+        listen(documentsController_->onShowing, [this]() { input_->textTool().dropEditing(); });
         listen(documentsController_->onShown, [this]() {
             assets_->rememberDocument();
             outlinePanel_->refresh();   // a load replaces the graph without a graph change
@@ -1129,6 +1131,8 @@ namespace curvy {
                     } else {
                         editor->undo();
                     }
+                } else if (input_->editingText()) {
+                    input_->tools().current()->stepText(forward);
                 }
             });
             entry.allowedWhileBusy = true;
@@ -1327,11 +1331,14 @@ namespace curvy {
         return true;
     }
 
-    // Who gets a canvas key, in this order: Esc stops a running task; an open ring; Esc closes the perspective picker, then the options
+    // Who gets a canvas key, in this order: text being typed on the canvas; Esc stops a running task; an open ring; Esc closes the perspective picker, then the options
     // card; Esc leaves the timeline's full view, Tab over the timeline enters or leaves it; the current tool; the recent colours; Tab
     // cycles the selected shapes, else (without Shift) shows the graph; Space. Keys
     // bound to commands never get here: the run loop takes them first. Changing the order changes what a key does.
     bool WorkspaceController::filterKey(std::uint32_t mask, std::uint32_t vk) {
+        if (input_->editingText() && !menu().isOpen() && input_->toolKeyDown(vk, mask)) {
+            return true;
+        }
         if ((mask & kmAlt) != 0 || ((mask & kmCtrl) != 0 && vk != vkSpaceBar)) {   // Ctrl+Space is the zoom drag
             return false;
         }
@@ -1404,7 +1411,8 @@ namespace curvy {
     void WorkspaceController::paintTop(BLContext& ctx) const {
         if (model_->documentOpen()) {
             const SelectionModel& selection = graphView_->selectionModel();
-            const jitnodes::GeometryHandle artwork = selection.empty() ? nullptr : canvas_->shownArtwork();
+            const bool typing = input_ && input_->editingText();   // the outlines would lie over the text being typed
+            const jitnodes::GeometryHandle artwork = selection.empty() || typing ? nullptr : canvas_->shownArtwork();
             if (artwork != nullptr) {
                 const BLPoint origin = canvas_->toView(BLPoint(0.0, 0.0));
                 ctx.set_stroke_width(2.0);

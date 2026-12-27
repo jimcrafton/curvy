@@ -33,12 +33,29 @@ namespace curvy {
         double kern = 0.0;           // the override before it, in 1/1000 of the size; x and advance do not have it
     };
 
+    // A line as it is drawn: a paragraph (up to a \n), or one row of a paragraph wrapped in a box.
+    // @reflect ignore=true
+    struct LaidLine {
+        std::size_t first = 0;     // the characters in it: [first, end), its \n not among them
+        std::size_t end = 0;
+        double left = 0.0;         // where it starts and how wide it is, both without overrides; white space it was wrapped at does not count
+        double width = 0.0;
+        double baseline = 0.0;
+        bool wrapped = false;      // the paragraph goes on in the next line
+    };
+
     // @reflect ignore=true
     struct TextLayout {
         std::vector<std::string> faces;   // names for textfonts::face()
         std::vector<LaidGlyph> glyphs;
-        std::vector<double> widths;       // of each line, without overrides
+        std::vector<LaidLine> lines;
+        double ascent = 0.0;              // of the font, at the text's size
+        double descent = 0.0;
+        double align = 0.0;               // TextStyle::align
+        std::size_t shown = 0;            // the lines that fit the box; the rest are laid out but not to be drawn
         bool missingFont = false;
+
+        bool overflows() const { return shown < lines.size(); }
     };
 
     // @reflect ignore=true
@@ -49,8 +66,12 @@ namespace curvy {
         double size = 48.0;
         double tracking = 0.0;   // 1/1000 of the size, between letters
         double leading = 1.2;    // from baseline to baseline, times the size
-        double align = 0.0;      // 0 left, 0.5 centre, 1 right of x = 0
+        double align = 0.0;      // 0 left, 0.5 centre, 1 right of x = 0, or in the box
+        bool justify = false;    // in a box: wrapped lines are spread to its width
         bool autoKern = true;    // the font's own pair kerning
+        bool area = false;       // wrapped in a box of width by height
+        double width = 0.0;
+        double height = 0.0;
     };
 
     // Overrides of pair kerning: the character (code point of the whole text) a gap is before, and how much wider it is in 1/1000 of the size.
@@ -59,8 +80,12 @@ namespace curvy {
     // "3:-40,7:20"; sorted by character. What cannot be read is skipped.
     KerningOverrides kerningFromText(const std::string& text);
     std::string kerningToText(const KerningOverrides& overrides);
+    // The overrides of a text in which `removed` characters from `at` gave way to `inserted` others: those after go along, and those of
+    // pairs that are no longer beside each other are gone.
+    KerningOverrides kerningAfterEdit(const KerningOverrides& overrides, std::size_t at, std::size_t removed, std::size_t inserted);
 
-    // Point text: lines end at \n, the first baseline is y = 0.
+    // Point text: lines end at \n, the first baseline is y = 0. In a box: lines also wrap at its width, and the box's top left corner is
+    // (0, 0), the first line hanging from its top. Without a character there is still one line.
     TextLayout layoutText(const std::string& text, const TextStyle& style, const KerningOverrides& overrides = {});
 
     // The faces and shapes that text is made of, kept for the life of the program. Any thread may call these.

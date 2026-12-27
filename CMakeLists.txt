@@ -118,6 +118,7 @@ add_library(curvy_core STATIC
     src/document/sketcheffects.cpp
     src/document/sketchlights.cpp
     src/document/textlayout.cpp
+    src/document/textcaret.cpp
     src/document/textnode.cpp
     src/document/sketchtext.cpp
     src/document/artboardsession.cpp
@@ -258,6 +259,8 @@ add_library(curvy_core STATIC
     src/ui/tools/boxhandles.cpp
     src/ui/tools/boxdragtool.cpp
     src/ui/tools/shapetool.cpp
+    src/ui/tools/texteditor.cpp
+    src/ui/tools/texttool.cpp
     src/ui/tools/artboarddrag.cpp
     src/ui/tools/cameradrag.cpp
     src/ui/tools/lightdrag.cpp

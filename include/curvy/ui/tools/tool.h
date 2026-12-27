@@ -78,6 +78,11 @@ namespace curvy {
         // The Select tool's Alt-drag made these copies, now (dx, dy) from their originals, as one undo step (DuplicateController::remember).
         std::function<void(const std::vector<NodeRef>& copies, float dx, float dy)> duplicatedByDrag;
         std::function<void(const std::string& command)> runCommand;
+        // Edits a text with the Text tool, the caret at the document point; the Select tool is current again afterwards.
+        std::function<void(const NodeRef& text, const BLPoint& at)> editText;
+        // Plain text to and from the clipboard; empty when it holds none.
+        std::function<void(const std::u16string&)> copyText;
+        std::function<std::u16string()> pasteText;
     };
 
     // A canvas tool: it owns its gesture state, turns input into document or selection changes and paints its own overlay. The controller
@@ -113,6 +118,16 @@ namespace curvy {
         virtual bool keyUp(const ToolKeyEvent&) { return false; }
         // Asked before the key map sees a key on the canvas: true takes the key from its command, so it reaches keyDown instead.
         virtual bool claimsKey(const ToolKeyEvent&) const { return false; }
+
+        // True while text is being typed on the canvas: keys are text input then, not shortcuts, and reach keyDown before anything else.
+        virtual bool editingText() const { return false; }
+        // A character typed, or chosen in an input method, while the canvas has the keyboard.
+        virtual void characterTyped(char32_t) {}
+        // Undo or redo within the text.
+        virtual void stepText(bool) {}
+        // The canvas lost the keyboard to another view, or with `windowOnly` to another window, and got it back.
+        virtual void focusLost(bool) {}
+        virtual void focusGained() {}
 
         // Drawn over the canvas, in its pixels, after the selection outline.
         virtual void paintOverlay(BLContext&) const {}

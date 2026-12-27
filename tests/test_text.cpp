@@ -56,7 +56,7 @@ namespace {
     }
 
     double lineWidth(const std::string& text, const TextStyle& style) {
-        return curvy::layoutText(text, style).widths.front();
+        return curvy::layoutText(text, style).lines.front().width;
     }
 
     class TextTest : public ::testing::Test {
@@ -162,9 +162,9 @@ TEST(TextLayoutTest, linesAreCentredAndRightAlignedEachByItsOwnWidth) {
     TextStyle style = styled();
     style.align = 0.5;
     const TextLayout centred = curvy::layoutText("wide line\nhi", style);
-    ASSERT_EQ(centred.widths.size(), 2u);
-    EXPECT_NEAR(centred.glyphs[0].x, -centred.widths[0] / 2.0, 1e-6);
-    EXPECT_NEAR(centred.glyphs[9].x, -centred.widths[1] / 2.0, 1e-6);
+    ASSERT_EQ(centred.lines.size(), 2u);
+    EXPECT_NEAR(centred.glyphs[0].x, -centred.lines[0].width / 2.0, 1e-6);
+    EXPECT_NEAR(centred.glyphs[9].x, -centred.lines[1].width / 2.0, 1e-6);
     style.align = 1.0;
     const TextLayout right = curvy::layoutText("wide line\nhi", style);
     EXPECT_NEAR(right.glyphs.back().x + right.glyphs.back().advance, 0.0, 1e-6);

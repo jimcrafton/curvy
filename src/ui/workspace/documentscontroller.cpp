@@ -211,6 +211,7 @@ namespace curvy {
     }
 
     bool DocumentsController::confirmDiscard() {
+        onBeforeDiscard(*this);
         if (!context_.model.documentOpen() || !context_.document.isModified()) {
             return true;
         }

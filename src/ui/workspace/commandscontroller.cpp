@@ -28,7 +28,7 @@ namespace curvy {
         };
         const Planned planned[] = {
             {"tool.pencil", "Freehand", "Tools"},
-            {"options.pencil", "Freehand options", "Tools"}, {"tool.text", "Text", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
+            {"options.pencil", "Freehand options", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
             {"tool.directSelect", "Direct select", "Tools"}, {"tool.pen", "Pen", "Tools"}, {"tool.scissors", "Scissors", "Tools"},
             {"tool.eraser", "Eraser", "Tools"}, {"tool.shapeBuilder", "Shape builder", "Tools"}, {"tool.eyedropper", "Eyedropper", "Tools"},
             {"tool.lasso", "Lasso", "Tools"}, {"tool.rotate", "Rotate", "Tools"}, {"tool.scale", "Scale", "Tools"},
@@ -152,6 +152,7 @@ namespace curvy {
             model_.say(command.compare(0, 5, "tool.") == 0 ? "The " + command.substr(5) + " tool is not built yet" : entry->title + " is not built yet");
             return;
         }
+        onBeforeCommand(*this, command);
         registry_.run(command);
     }
 
@@ -234,6 +235,11 @@ namespace curvy {
             return {ActionContext("textInput")};
         }
         if (focused == static_cast<const View*>(&canvas_)) {
+            bool typing = false;
+            editingText.syncCallFirst(*this, typing);
+            if (typing) {
+                return {ActionContext("textInput")};
+            }
             bool trace = false;
             traceActive.syncCallFirst(*this, trace);
             return {ActionContext(trace ? "trace" : "canvas")};

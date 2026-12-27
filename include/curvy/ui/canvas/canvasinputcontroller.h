@@ -7,6 +7,7 @@
 #include "curvy/ui/workspace/panelscontroller.h"
 #include "curvy/ui/tools/perspectivepicker.h"
 #include "curvy/ui/tools/selecttool.h"
+#include "curvy/ui/tools/texttool.h"
 #include "curvy/ui/workspace/settingscontroller.h"
 #include "curvy/ui/tools/tool.h"
 #include "curvy/ui/tools/tooloptionscard.h"
@@ -105,6 +106,10 @@ namespace curvy {
         ToolRegistry& tools() { return tools_; }
         const ToolRegistry& tools() const { return tools_; }
         bool traceToolCurrent() const;
+        // Text is being typed on the canvas (Tool::editingText).
+        bool editingText() const { return tools_.current() != nullptr && tools_.current()->editingText(); }
+        // The Text tool; there once makeTools has run.
+        TextTool& textTool() { return *textTool_; }
         // The Select tool; there once makeTools has run.
         SelectTool& selectTool() { return *selectTool_; }
         // Both exist once makeTools has run.
@@ -181,6 +186,8 @@ namespace curvy {
 
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_
+        TextTool* textTool_ = nullptr;       // owned by tools_
+        bool windowLeaving_ = false;         // the window is losing the keyboard, not the canvas in it
         ToolOptionsCard* optionsCard_ = nullptr;   // owned by the canvas
         PerspectivePicker* perspectivePicker_ = nullptr;   // owned by the canvas
         AboutCard* aboutCard_ = nullptr;   // owned by the canvas

@@ -50,7 +50,18 @@ namespace curvy {
             trace = traceToolCurrent();
             return SyncReturn::Handled;
         });
-        connect(commands_.canvasClaimsKey, [this](CommandsController&, std::uint32_t mask, std::uint32_t vk, bool& claimed) {
+        connect(commands_.editingText, [this](CommandsController&, bool& typing) {
+            typing = editingText();
+            return SyncReturn::Handled;
+        });
+        // A command changes the document or what is current: the text being typed is one step by then. Moving the view leaves it.
+        connect(commands_.onBeforeCommand, [this](CommandsController&, const std::string& command) {
+            if (editingText() && command.compare(0, 5, "text.") != 0 && command.compare(0, 5, "view.") != 0) {
+                textTool_->finishEditing();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(commands_.canvasClaimsKey,[this](CommandsController&, std::uint32_t mask, std::uint32_t vk, bool& claimed) {
             if (tools_.current() != nullptr) {
                 ToolKeyEvent keyEvent;
                 keyEvent.vk = vk;
@@ -120,8 +131,35 @@ namespace curvy {
             if (selectTool_ != nullptr && selectTool_->scrub().scrubbing()) {
                 selectTool_->scrub().cancel();
             }
+            if (tools_.current() != nullptr) {
+                tools_.current()->focusLost(windowLeaving_);
+            }
             return SyncReturn(SyncReturn::Ignored);
         });
+        connect(canvas.onGotFocus, [this](View&) {
+            if (tools_.current() != nullptr) {
+                tools_.current()->focusGained();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(canvas.onKeyPress, [this](View&, std::uint32_t, int character, int, std::uint32_t) {
+            if (editingText() && !isRingOpen()) {
+                tools_.current()->characterTyped(char32_t(character));
+                return SyncReturn(SyncReturn::Handled);
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        // The window tells its root view before the view with the focus.
+        if (RootView* root = canvas.rootView()) {
+            connect(root->onLostFocus, [this](View&) {
+                windowLeaving_ = true;
+                return SyncReturn(SyncReturn::Ignored);
+            });
+            connect(root->onGotFocus, [this](View&) {
+                windowLeaving_ = false;
+                return SyncReturn(SyncReturn::Ignored);
+            });
+        }
     }
 
     void CanvasInputController::makeTools() {
@@ -153,7 +191,27 @@ namespace curvy {
                 open();
             }
         };
+        context.editText = [this](const NodeRef& text, const BLPoint& at) {
+            tools_.setCurrent("text");
+            if (!textTool_->edit(text, at, "select")) {
+                tools_.setCurrent("select");
+            }
+        };
+        context.copyText = [this](const std::u16string& text) {
+            if (!setClipboard.syncCallFirst(*this, utf16ToUtf8(text)).handled()) {
+                ClipboardManager::setText(text);
+            }
+        };
+        context.pasteText = [this]() {
+            std::string given;
+            if (getClipboard.syncCallFirst(*this, given).handled()) {
+                return utf8ToUtf16(given);
+            }
+            std::u16string text;
+            return ClipboardManager::getText(text) ? text : std::u16string();
+        };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
+        textTool_ = static_cast<TextTool*>(&tools_.add(std::make_unique<TextTool>(context, *createOwned<TextEditor>(context))));
         tools_.add(std::make_unique<FreehandTool>(context));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
@@ -695,6 +753,7 @@ namespace curvy {
             .bindings = {{"canvas", vkLetterY, kmShift}};
         options("options.star", "Star options", "star");
         tool("tool.line", "Line", "line", "Line: drag from one end to the other (Shift on 45-degree steps, Ctrl no snapping)").bindings = {{"canvas", vkBackSlash, kmUndefined}};
+        tool("tool.text", "Text", "text", "Text: click to type, drag a box for text that wraps, click a text to edit it").bindings = {{"canvas", vkLetterT, kmUndefined}};
         tool("tool.traceRect", "Trace rectangle", "traceRect", "Trace rectangle: drag on the canvas (Shift square, Alt from the centre)").bindings = {{"trace", vkLetterR, kmUndefined}};
         tool("tool.traceEllipse", "Trace ellipse", "traceEllipse", "Trace ellipse: drag on the canvas (Shift circle, Alt from the centre)").bindings = {{"trace", vkLetterE, kmUndefined}};
         tool("tool.tracePolyline", "Trace polyline", "tracePolyline",

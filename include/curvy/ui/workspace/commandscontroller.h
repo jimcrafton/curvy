@@ -72,6 +72,10 @@ namespace curvy {
         // Whether the canvas takes this key (mask, key) from the key map, asked only while the canvas has the focus (with a trace tool too)
         // and no ring is open (the scrub chip's keys; Delete for a tool other than Select). Nobody answers: no.
         newui::Delegate<CommandsController, std::uint32_t, std::uint32_t, bool&> canvasClaimsKey;
+        // Whether text is being typed on the canvas: its keys are text input then. Nobody answers: no.
+        newui::Delegate<CommandsController, bool&> editingText;
+        // Fired before a command's handler runs, with its id.
+        newui::Delegate<CommandsController, const std::string&> onBeforeCommand;
         newui::Delegate<CommandsController> onCommandRun;
 
     protected:

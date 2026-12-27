@@ -245,6 +245,8 @@ namespace curvy {
             // Its Text node's parameters, each call one undo step.
             void setFloat(const std::string& name, float value) const;
             void setString(const std::string& name, const std::string& value) const;
+            // Area text wrapped in a box this wide and high, or point text for none.
+            void setBox(const std::optional<std::pair<float, float>>& box) const;
 
         private:
             NodeRef inner() const;

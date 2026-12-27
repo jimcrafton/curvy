@@ -115,6 +115,8 @@ namespace curvy {
         newui::Delegate<DocumentsController, bool&> graphShown;
         // Shows or hides the graph view as a saved view says.
         newui::Delegate<DocumentsController, bool> showGraph;
+        // The document may be closed or replaced: what is being edited goes into it now, so that it counts as an unsaved change.
+        newui::Delegate<DocumentsController> onBeforeDiscard;
         // The document is about to be shown.
         newui::Delegate<DocumentsController> onShowing;
         // The canvas and graph view show the document that is there now (a load, or a script that replaced it).

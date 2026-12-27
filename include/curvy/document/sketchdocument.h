@@ -611,6 +611,18 @@ namespace curvy {
         bool isText(const NodeRef& object) const { return textNodeOf(object).valid(); }
         // The Text node inside the text; kNoNode for another node.
         NodeRef textNodeOf(const NodeRef& object) const;
+        // Whether the text wraps in a box.
+        bool isAreaText(const NodeRef& object) const;
+        // Every text, bottom first.
+        std::vector<NodeRef> texts();
+        // From where the text's layout is (textLayoutOf, its (0, 0) at the text's x and y) to the document, at the current time.
+        jitnodes::Matrix2D textToDocument(const NodeRef& object);
+        // The topmost visible, unlocked text whose lines or box are within `reach` of a document point; kNoNode when there is none.
+        NodeRef textAt(const BLPoint& at, double reach);
+        // The box of an area text in the space textToDocument takes: (0, 0) to its width and height.
+        BLBox textBox(const NodeRef& object) const;
+        // One step of a drag of that box's sides (no undo step): `box` is in the same space, and the text's x, y, width and height become it.
+        void setTextBoxLive(const NodeRef& object, const BLBox& box);
         // The font the text asks for when it is not installed, so the text is drawn in a substitute; else empty.
         std::string missingFontOf(const NodeRef& object) const;
         // A sentence saying so, for the text `ref` is or is in; empty when its font is installed.
@@ -780,11 +792,12 @@ namespace curvy {
         // group, the type is not a shape type, or a parameter is not one of the generator's floats.
         NodeRef addShape(const NodeRef& object, const std::string& type, const std::map<std::string, float>& params, const PathLook& look,
                          const std::string& name = "");
-        // Adds a text on top of a layer or group, its first baseline starting at (x, y), as one undo step; returns its shape object. An empty
-        // font is the default one. A font that is not installed is kept by name (missingFonts). Throws std::runtime_error for another parent or a
-        // size that is not above 0.
+        // Adds a text on top of a layer or group, its first baseline starting at (x, y), as one undo step; returns its shape object. With a
+        // `box` (its width and height) it is area text, wrapped in the box whose top left corner is (x, y). An empty
+        // font is the default one. A font that is not installed is kept by name (missingFonts). Throws std::runtime_error for another parent, or a
+        // size or a side of the box that is not above 0.
         NodeRef addText(const NodeRef& object, const std::string& text, float x, float y, const std::string& font, float size, const PathLook& look,
-                        const std::string& name = std::string());
+                        const std::string& name = std::string(), const std::optional<BLSize>& box = std::nullopt);
         // Where a drawing tool puts a new shape: the isolated layer or group, else the active layer, else the topmost layer, else a new layer
         // (added as its own undo step). With `create` false nothing is added: kNoNode stands for that new layer.
         NodeRef drawingTarget(const SelectionModel& selection, bool create = true);

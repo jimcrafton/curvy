@@ -87,6 +87,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   (HarfBuzz, fallback faces) and kept per string, face, kerning and ligatures, for any size; outlines are kept per face and glyph. A kerning override is
   the `kern` of the glyph after the gap, and the Glyphs node moves the rest of the line by it, so a node between the two may change it as it may
   `shift`, `rotate`, `scale` and `opacity`. A font that is not installed is drawn in the UI font and marked in the Outline (`SketchDocument::missingFonts`).
+  Area text (TX-12) wraps the shaped paragraph in the node's box (`TextLayout::lines`, `overflows`); `TextCarets` (`textcaret.h`) gives the caret,
+  selection and hit places from the same layout, and `SketchDocument::textAt`, `textToDocument` and `setTextBoxLive` are what the tools use.
   **Motion blur** (EX-33): `motionblur::expose` (`motionblur.h`) moves the time of a copy of the graph through the camera's open shutter, draws
   each sample with `renderCamera` and averages them in linear light. `RenderJob` does it on its copy before each frame and hands the average to
   the render node (`RenderNode::setExposure`), so the image nodes run once. `MotionBlurController` does it for Camera view on a copy of its own as a
@@ -290,6 +292,7 @@ step name (`UndoStack::mergeSince`); an Alt-drag duplicates, moves the copies, m
 `boxhandles::paintReadout`, used by the Select tool and the shape tools. The pivot marks (ED-07) are `DimensionEditor::pivots()`,
 painted and hit by `boxhandles::paintPivots` / `pivotAt` (shared with `DimensionOverlay`); the Select tool keeps a `DimensionEditor` for a
 mark's drag (begin / preview / commit, "Move Pivot") and its double-click (`centrePivot`), and its knob turns about the shown pivot.
+With one upright area text selected, the box handles are that text's box and a drag resizes it (`Drag::TextBox`).
 Which transform a selected node means is `SketchDocument::transformItemOf`: a layer or group is its own transform, any node of a
 shape's chain is the shape; the Select tool shows the marks of those items only.
 
@@ -471,6 +474,13 @@ curvy itself has no Win32: what it needs from the system comes from newui (`newu
 newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
 key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).
 Input methods compose inside the focused text field, and are off while anything else has the focus, so the canvas keeps its letter shortcuts.
+
+**Typing on the canvas** (TX-12): `TextEditor` (`ui/tools/texteditor.h`), owned by `CanvasInputController` and driven by `TextTool`, is a
+`newui::TextInputClient` that the canvas names (`setTextInputClient`) only while a text is edited. `Tool::editingText` is then true, which makes three
+things different: `CommandsController::activeContexts` says text input (its `editingText` query), `WorkspaceController::filterKey` gives the tool every
+key first, and `canvas.onKeyPress` goes to `Tool::characterTyped`. Changes are written live, and `finish` records the session as one undo
+step. It is ended by `CommandsController::onBeforeCommand` (any command but `text.*` and `view.*`), by the canvas losing the keyboard to another view
+(`Tool::focusLost`; not when the whole window loses it), and by `DocumentsController::onBeforeDiscard`; `onShowing` drops one whose document is gone.
 
 File names are UTF-8 too: `3rdparty/newui/cmake/utf8CodePage.manifest`, given to every executable that links newui, makes UTF-8 the process
 code page, so `fopen`, the streams, `std::filesystem::path(std::string)`, `.string()` and `argv` take and give UTF-8.

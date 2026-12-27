@@ -64,6 +64,8 @@ namespace curvy {
         // A release with a drag big enough. A box drag's default passes its box to finishBox.
         virtual void finishDrag(const DragSpan& span) { finishBox(dragBox(span)); }
         virtual void finishBox(const BLBox& box) { (void)box; }
+        // A press let go where it was made; `at` is the (snapped) press, in document units. Nothing by default.
+        virtual void finishClick(const BLPoint& at) { (void)at; }
         // Draws the drag under way; `origin` is where the document's (0, 0) is on screen. A box drag's default draws it with paintBox.
         virtual void paintDrag(BLContext& ctx, const DragSpan& span, const BLPoint& origin, double zoom) const {
             paintBox(ctx, dragBox(span), origin, zoom);

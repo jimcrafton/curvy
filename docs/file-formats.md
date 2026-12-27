@@ -78,7 +78,8 @@ Formats are told apart by their first bytes, not the file name (`.skb`, gzip, `%
 
 - **`.curvy`** stores what a text says and how, never outlines: its Text node (`curvyText`) has the strings `text`, `font` (the family's name) and
   `kerning` (`"3:-40,7:20"`: before character 3 the gap is 40/1000 em narrower; characters are code points, line breaks included) and the numbers `x`, `y`
-  (the first baseline's start), `size`, `bold`, `italic`, `tracking`, `leading`, `align` (0 left, 1 centre, 2 right), `autoKern` and `kind` (0: point text).
+  (the first baseline's start), `size`, `bold`, `italic`, `tracking`, `leading`, `align` (0 left, 1 centre, 2 right, 3 justify), `autoKern`, `kind` (0 point
+  text, 1 area text) and for area text the box's `width` and `height`; (`x`, `y`) is then the box's top left corner. Where the lines wrap is not stored.
   The Glyphs node (`curvyGlyphs`) stores nothing of its own. Opened where the font is not installed, the text is drawn in a substitute and keeps the font's name.
 - **SVG and PDF export** write each glyph as a filled outline, as any shape; the raster export draws them. Nothing in the files is text.
 - **Import** makes no texts: SVG skips `<text>`, PDF makes outlines.

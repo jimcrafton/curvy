@@ -1272,9 +1272,9 @@ class curvy.Object(pybind11_builtins.pybind11_object)
   curvy.Object.add_text: instancemethod
     | add_text(*args, **kwargs) -> object
     | 
-    | add_text(self: curvy.Object, text: str, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, font: str = '', size: typing.SupportsFloat | typing.SupportsIndex = 48.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | add_text(self: curvy.Object, text: str, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, font: str = '', size: typing.SupportsFloat | typing.SupportsIndex = 48.0, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '', box: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None) -> object
     | 
-    | Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, font a family's name (empty: the system's font).
+    | Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y).
   curvy.Object.blend: property(get/set)
     | The blend mode's name, one of curvy.blend_modes() (case does not matter).
   curvy.Object.brightness: property(get/set)
@@ -1554,17 +1554,21 @@ class curvy.Text(curvy.Object)
     | __repr__(self: curvy.Text) -> str
   curvy.Text._pybind11_conduit_v1_: instancemethod
   curvy.Text.align: property(get/set)
-    | 'left', 'centre' or 'right' of its x.
+    | 'left', 'centre' or 'right' of its x, or in its box; 'justify' spreads the wrapped lines to the box's width (left without a box).
   curvy.Text.auto_kern: property(get/set)
     | Whether the font's own pair kerning is used (True).
   curvy.Text.bold: property(get/set)
     | The family's bold face, where it has one.
+  curvy.Text.box: property(get/set)
+    | (width, height) of the box it wraps in, its top left corner at the text's x and y; None for text that only breaks at \n.
   curvy.Text.font: property(get/set)
     | The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).
   curvy.Text.italic: property(get/set)
     | The family's italic face, where it has one.
   curvy.Text.leading: property(get/set)
     | From one baseline to the next, times the size (1.2).
+  curvy.Text.overflows: property(get)
+    | Whether some of its lines do not fit the box, and are not drawn.
   curvy.Text.size: property(get/set)
     | In points.
   curvy.Text.text: property(get/set)

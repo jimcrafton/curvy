@@ -157,8 +157,10 @@ namespace curvy {
         const double travel = std::hypot(double(event.view.x - pressView_.x), double(event.view.y - pressView_.y));
         const double minimum = kSidePixels / double(context_.canvas.zoom());
         const Matrix2D space = space_;
+        const BLPoint press = *start_;
         cancel();
         if (travel < kDragPixels) {
+            finishClick(press);
             return;
         }
         if (gesture_ == DragGesture::box) {

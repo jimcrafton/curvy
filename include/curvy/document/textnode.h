@@ -31,7 +31,13 @@ namespace curvy {
         inline const char* const glyphOpacity = "glyph.opacity";
     }
 
-    // Lays out a string: one point per glyph (docs/text-plan.md). It makes no primitives, so nothing is drawn without a Glyphs node after it.
+    // What a Text node's parameters say now, and the text laid out so. Its x and y are where the layout's (0, 0) goes: the first baseline's
+    // start, or the box's top left corner.
+    TextStyle textStyleOf(const jitnodes::Node& node);
+    TextLayout textLayoutOf(const jitnodes::Node& node);
+
+    // Lays out a string: one point per glyph (docs/text-plan.md), but for the lines that do not fit an area text's box. It makes no primitives,
+    // so nothing is drawn without a Glyphs node after it.
     // @reflect ignore=true
     class TextNode : public jitnodes::Node {
     public:

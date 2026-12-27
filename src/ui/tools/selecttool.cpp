@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/selecttool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/texttool.h"
 #include "curvy/document/dimensions.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
@@ -116,7 +117,12 @@ namespace curvy {
         const std::optional<ShapeHit> hit = hitAt(pt);
         if (hit.has_value() && !hit->key.empty()) {
             if (!selection.enterGroupAt(hit->key)) {
-                return false;
+                const NodeRef text = context_.document.itemOf(context_.document.nodeForShapeKey(hit->key));
+                if (!context_.document.isText(text) || !context_.editText) {
+                    return false;
+                }
+                context_.editText(text, event.document);
+                return true;
             }
             context_.say("Editing " + context_.document.itemLabel(selection.isolation()) + ", Esc leaves it");
             context_.showSelection();
@@ -236,6 +242,13 @@ namespace curvy {
         }
         SketchDocument& document = context_.document;
         SelectionModel& selection = context_.selection;
+        if (const NodeRef text = boxedText(); handle_.valid && !handle_.rotate && text.valid()) {
+            boxedText_ = text;
+            boxBefore_ = document.snapshotGraph();
+            drag_ = Drag::TextBox;
+            updateDrag(event);
+            return;
+        }
         const bool duplicate = handle_.valid == false && (pressKeys_ & kmAlt) != 0;
         std::vector<NodeRef> items = document.transformItemsOf(selection.items(), selection.transformMode());
         originals_.clear();
@@ -343,6 +356,11 @@ namespace curvy {
         const bool alt = (event.keys & kmAlt) != 0;
         const bool shift = (event.keys & kmShift) != 0;
         Matrix2D m;
+        if (drag_ == Drag::TextBox) {
+            resizeTextBox(event);
+            context_.canvas.style().markDirty();
+            return;
+        }
         if (drag_ == Drag::Moving) {
             delta_ = moveDelta(event);
             m = Matrix2D::translation(delta_.x, delta_.y);
@@ -385,6 +403,16 @@ namespace curvy {
             context_.canvas.style().markDirty();
             return;
         }
+        if (drag == Drag::TextBox) {
+            const std::size_t steps = document.undoStack().depth();
+            document.commitGraphEdit(*boxBefore_, "Resize Text Box");
+            boxBefore_.reset();
+            if (document.undoStack().depth() != steps) {
+                context_.say("Resize Text Box");
+            }
+            context_.canvas.style().markDirty();
+            return;
+        }
         const bool duplicate = !copies_.empty();
         const char* what = drag == Drag::Moving ? "Move" : drag == Drag::Scaling ? "Scale" : "Rotate";
         const bool committed = session_.commit(what);
@@ -406,7 +434,7 @@ namespace curvy {
 
     void SelectTool::cancelDrag() {
         const bool started = dragging();
-        const bool pivot = drag_ == Drag::Pivot;
+        const bool pivot = drag_ == Drag::Pivot, textBox = drag_ == Drag::TextBox;
         drag_ = Drag::None;
         lastSnap_ = SnapResult();
         pivotPress_.reset();
@@ -415,6 +443,12 @@ namespace curvy {
         }
         if (pivot) {
             pivotEditor_.cancel();
+            context_.canvas.style().markDirty();
+            return;
+        }
+        if (textBox) {
+            context_.document.restoreGraph(*boxBefore_);
+            boxBefore_.reset();
             context_.canvas.style().markDirty();
             return;
         }
@@ -428,10 +462,46 @@ namespace curvy {
         context_.canvas.style().markDirty();
     }
 
+    NodeRef SelectTool::boxedText() const {
+        SketchDocument& document = context_.document;
+        const std::vector<NodeRef>& items = context_.selection.items();
+        const NodeRef item = items.size() == 1 ? document.itemOf(items.front()) : kNoNode;
+        if (!item.valid() || !document.isAreaText(item) || document.itemLocked(item)) {
+            return kNoNode;
+        }
+        const jitnodes::Matrix2D m = document.textToDocument(item);
+        const double tolerance = 1e-6 * (std::abs(m.a) + std::abs(m.d));
+        const bool upright = std::abs(m.b) <= tolerance && std::abs(m.c) <= tolerance && m.a > 0.0 && m.d > 0.0;
+        return upright && m.invertible() ? item : kNoNode;
+    }
+
+    BLBox SelectTool::textBoxOf(const NodeRef& text) const {
+        const BLBox box = context_.document.textBox(text);
+        const jitnodes::Matrix2D m = context_.document.textToDocument(text);
+        const auto [x0, y0] = m.apply(box.x0, box.y0);
+        const auto [x1, y1] = m.apply(box.x1, box.y1);
+        return BLBox(x0, y0, x1, y1);
+    }
+
+    void SelectTool::resizeTextBox(const ToolEvent& event) {
+        const bool corner = handle_.hx != 0 && handle_.hy != 0;
+        const boxhandles::Scale scale = boxhandles::scaleDrag(gestureBox_, handle_, event.document, (event.keys & kmAlt) != 0,
+                                                              (event.keys & kmShift) != 0 && corner, false);
+        sx_ = scale.sx;
+        sy_ = scale.sy;
+        const jitnodes::Matrix2D back = context_.document.textToDocument(boxedText_).inverse();
+        const auto [x0, y0] = back.apply(scale.pivot.x + (gestureBox_.x0 - scale.pivot.x) * sx_, scale.pivot.y + (gestureBox_.y0 - scale.pivot.y) * sy_);
+        const auto [x1, y1] = back.apply(scale.pivot.x + (gestureBox_.x1 - scale.pivot.x) * sx_, scale.pivot.y + (gestureBox_.y1 - scale.pivot.y) * sy_);
+        context_.document.setTextBoxLive(boxedText_, BLBox(x0, y0, x1, y1));
+    }
+
     std::optional<BLBox> SelectTool::handleBox() const {
         if (drag_ != Drag::None || marquee_.active() || scrub_.scrubbing() || !context_.documentOpen() || context_.graphShown() ||
             context_.canvas.isParallax()) {
             return std::nullopt;
+        }
+        if (const NodeRef text = boxedText(); text.valid()) {
+            return textBoxOf(text);
         }
         std::vector<NodeRef> unlocked;
         for (const NodeRef& item : context_.selection.items()) {
@@ -537,7 +607,7 @@ namespace curvy {
         if (drag_ == Drag::Moving || drag_ == Drag::Pivot || (drag_ == Drag::Pressed && pivotPress_.has_value())) {
             return CursorKind::SizeAll;
         }
-        if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || (drag_ == Drag::Pressed && handle_.valid)) {
+        if (drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::TextBox || (drag_ == Drag::Pressed && handle_.valid)) {
             return boxhandles::cursor(handle_);
         }
         if (drag_ != Drag::None || event.buttons != 0) {
@@ -608,7 +678,7 @@ namespace curvy {
         if (drag_ == Drag::Moving) {
             return "dx " + sizetext::format(document, delta_.x) + "  dy " + sizetext::format(document, delta_.y);
         }
-        if (drag_ == Drag::Scaling) {
+        if (drag_ == Drag::Scaling || drag_ == Drag::TextBox) {
             const double w = std::abs((gestureBox_.x1 - gestureBox_.x0) * sx_), h = std::abs((gestureBox_.y1 - gestureBox_.y0) * sy_);
             return sizetext::format(document, w) + " \xC3\x97 " + sizetext::format(document, h);
         }
@@ -922,7 +992,16 @@ namespace curvy {
         scrub_.paint(ctx);
         const BLPoint documentOrigin = context_.canvas.toView(BLPoint(0.0, 0.0));
         const double zoom = double(context_.canvas.zoom());
+        if (drag_ == Drag::TextBox) {
+            const BLBox box = textBoxOf(boxedText_);
+            ctx.stroke_rect(BLRect(documentOrigin.x + box.x0 * zoom, documentOrigin.y + box.y0 * zoom, (box.x1 - box.x0) * zoom, (box.y1 - box.y0) * zoom),
+                            rgb(Theme::current().accent));
+            paintTextOverflow(ctx, context_, boxedText_);
+        }
         if (const std::optional<BLBox> box = handleBox()) {
+            if (const NodeRef text = boxedText(); text.valid()) {
+                paintTextOverflow(ctx, context_, text);
+            }
             const Theme& theme = Theme::current();
             boxhandles::paint(ctx, *box, documentOrigin, zoom, context_.selection.transformMode() == TransformMode::Object ? theme.objectMode : theme.accent);
         }

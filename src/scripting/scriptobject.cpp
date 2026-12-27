@@ -2,6 +2,7 @@
 
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/textnode.h"
 
 #include <algorithm>
 #include <array>
@@ -44,9 +45,20 @@ namespace curvy {
             document().setGraphString(inner(), name, value);
         }
 
+        void ScriptText::setBox(const std::optional<std::pair<float, float>>& box) const {
+            if (!box.has_value()) {
+                setFloat("kind", 0.0f);
+                return;
+            }
+            if (!std::isfinite(box->first) || !std::isfinite(box->second) || box->first <= 0.0f || box->second <= 0.0f) {
+                throw py::value_error("the sides of a text's box are above 0");
+            }
+            document().setGraphFloats(inner(), {{"kind", 1.0f}, {"width", box->first}, {"height", box->second}}, "Edit Text");
+        }
+
         namespace {
 
-            const std::array<const char*, 3> kAlignNames = {"left", "centre", "right"};
+            const std::array<const char*, 4> kAlignNames = {"left", "centre", "right", "justify"};
 
             void bindText(py::module_& module) {
                 const auto number = [](const char* name) { return [name](const ScriptText& text) { return text.textNode().getFloat(name); }; };
@@ -74,16 +86,26 @@ namespace curvy {
                     .def_property("leading", number("leading"), setNumber("leading"), "From one baseline to the next, times the size (1.2).")
                     .def_property("align",
                                   [](const ScriptText& text) {
-                                      return std::string(kAlignNames[std::size_t(std::clamp(std::lround(text.textNode().getFloat("align")), 0L, 2L))]);
+                                      return std::string(kAlignNames[std::size_t(std::clamp(std::lround(text.textNode().getFloat("align")), 0L, 3L))]);
                                   },
                                   [](const ScriptText& text, const std::string& align) {
                                       const auto found = std::find(kAlignNames.begin(), kAlignNames.end(), align);
                                       if (found == kAlignNames.end()) {
-                                          throw py::value_error("a text is aligned 'left', 'centre' or 'right'");
+                                          throw py::value_error("a text is aligned 'left', 'centre', 'right' or 'justify'");
                                       }
                                       text.setFloat("align", float(found - kAlignNames.begin()));
                                   },
-                                  "'left', 'centre' or 'right' of its x.")
+                                  "'left', 'centre' or 'right' of its x, or in its box; 'justify' spreads the wrapped lines to the box's width (left without a box).")
+                    .def_property("box",
+                                  [](const ScriptText& text) {
+                                      const jitnodes::Node& inner = text.textNode();
+                                      return inner.getFloat("kind") >= 0.5f ? std::optional<std::pair<float, float>>({inner.getFloat("width"), inner.getFloat("height")})
+                                                                            : std::nullopt;
+                                  },
+                                  [](const ScriptText& text, const std::optional<std::pair<float, float>>& box) { text.setBox(box); },
+                                  "(width, height) of the box it wraps in, its top left corner at the text's x and y; None for text that only breaks at \\n.")
+                    .def_property_readonly("overflows", [](const ScriptText& text) { return textLayoutOf(text.textNode()).overflows(); },
+                                           "Whether some of its lines do not fit the box, and are not drawn.")
                     .def_property("auto_kern", flag("autoKern"), setFlag("autoKern"), "Whether the font's own pair kerning is used (True).")
                     .def("__repr__", [](const ScriptText& text) {
                         SketchDocument& doc = text.guard()->get();
@@ -204,13 +226,14 @@ namespace curvy {
                      "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
                      "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
                 .def("add_text", [](const ScriptObject& o, const std::string& text, float x, float y, const std::string& font, float size, const OptionalRgba& fill,
-                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
-                         return wrapObject(o.guard(), o.document().addText(o.liveRef(), text, x, y, font, size, lookOf(fill, stroke, strokeWidth), name));
+                                    const OptionalRgba& stroke, float strokeWidth, const std::string& name, const std::optional<std::pair<float, float>>& box) {
+                         return wrapObject(o.guard(), o.document().addText(o.liveRef(), text, x, y, font, size, lookOf(fill, stroke, strokeWidth), name,
+                                                                          box ? std::optional<BLSize>(BLSize(box->first, box->second)) : std::nullopt));
                      }, py::arg("text"), py::arg("x"), py::arg("y"), py::arg("font") = "", py::arg("size") = 48.0f,
                      py::arg("fill") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke") = py::none(), py::arg("stroke_width") = 1.0f,
-                     py::arg("name") = "",
+                     py::arg("name") = "", py::arg("box") = py::none(),
                      "Adds a text on top of a layer or group and returns it (a Text). (x, y) is where its first baseline starts, size is in points, "
-                     "font a family's name (empty: the system's font).")
+                     "font a family's name (empty: the system's font). With box, a (width, height), it wraps in that box, whose top left corner is (x, y).")
                 .def("add_path", [](const ScriptObject& o, const PointList& points, bool closed, bool curve, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
                          return wrapNode(o.document(), o.document().addPath(o.ref(), pathPointsOf(points), closed, curve, lookOf(fill, stroke, strokeWidth), name));

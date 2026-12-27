@@ -11,21 +11,26 @@
 
 namespace curvy {
 
-    namespace {
+    TextStyle textStyleOf(const jitnodes::Node& node) {
+        TextStyle style;
+        style.font = node.getString("font");
+        style.bold = node.getFloat("bold") >= 0.5f;
+        style.italic = node.getFloat("italic") >= 0.5f;
+        style.size = std::max(0.0, double(node.getFloat("size")));
+        style.tracking = double(node.getFloat("tracking"));
+        style.leading = double(node.getFloat("leading"));
+        const double align = std::clamp(std::round(double(node.getFloat("align"))), 0.0, 3.0);
+        style.justify = align == 3.0;
+        style.align = style.justify ? 0.0 : align * 0.5;
+        style.autoKern = node.getFloat("autoKern") >= 0.5f;
+        style.area = node.getFloat("kind") >= 0.5f;
+        style.width = std::max(0.0, double(node.getFloat("width")));
+        style.height = std::max(0.0, double(node.getFloat("height")));
+        return style;
+    }
 
-        TextStyle styleFrom(const jitnodes::Node& node) {
-            TextStyle style;
-            style.font = node.getString("font");
-            style.bold = node.getFloat("bold") >= 0.5f;
-            style.italic = node.getFloat("italic") >= 0.5f;
-            style.size = std::max(0.0, double(node.getFloat("size")));
-            style.tracking = double(node.getFloat("tracking"));
-            style.leading = double(node.getFloat("leading"));
-            style.align = std::clamp(std::round(double(node.getFloat("align"))), 0.0, 2.0) * 0.5;
-            style.autoKern = node.getFloat("autoKern") >= 0.5f;
-            return style;
-        }
-
+    TextLayout textLayoutOf(const jitnodes::Node& node) {
+        return layoutText(node.getString("text"), textStyleOf(node), kerningFromText(node.getString("kerning")));
     }
 
     TextNode::TextNode() : Node(textNodeType, 0) {
@@ -49,18 +54,24 @@ namespace curvy {
         declareFloat("leading", float(defaults.leading));
         tagParam("leading", "unit:0.01");
         declareFloat("align", 0.0f);
-        tagParam("align", "choices:Left,Centre,Right");
+        tagParam("align", "choices:Left,Centre,Right,Justify");
         declareFloat("autoKern", 1.0f);
         tagParam("autoKern", "choices:Off,Metrics");
         declareFloat("kind", 0.0f);
-        tagParam("kind", "choices:Point");
+        tagParam("kind", "choices:Point,Area");
+        declareFloat("width", 200.0f);
+        declareFloat("height", 100.0f);
+        for (const char* side : {"width", "height"}) {
+            tagParam(side, "quantity:length");
+            tagParam(side, "min:0");
+        }
     }
 
     jitnodes::GeometryHandle TextNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>&) {
-        const TextStyle style = styleFrom(*this);
-        const TextLayout layout = layoutText(getString("text"), style, kerningFromText(getString("kerning")));
+        const TextLayout layout = textLayoutOf(*this);
         auto geometry = std::make_shared<jitnodes::Geometry>();
-        const std::size_t count = layout.glyphs.size();
+        const auto hidden = std::find_if(layout.glyphs.begin(), layout.glyphs.end(), [&layout](const LaidGlyph& g) { return g.line >= layout.shown; });
+        const std::size_t count = std::size_t(hidden - layout.glyphs.begin());
         geometry->resizePoints(count);
         const float left = getFloat("x"), top = getFloat("y");
         const auto column = [&](const char* name, auto value) {
@@ -91,7 +102,7 @@ namespace curvy {
         for (std::size_t i = 0; i < count; ++i) {
             names[i] = ids[layout.glyphs[i].face];
         }
-        geometry->setDetail(textattribs::align, float(style.align));
+        geometry->setDetail(textattribs::align, float(layout.align));
         return geometry;
     }
 

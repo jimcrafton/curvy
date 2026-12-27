@@ -3587,9 +3587,28 @@ TEST(ScriptModule, texts) {
                              "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)\n"
                              "t.remove()\ntry:\n    t.text\nexcept RuntimeError as e:\n    print(e)");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "a text's size is above 0\na text is aligned 'left', 'centre' or 'right'\na text's values are finite numbers\n"
+    EXPECT_EQ(result.output, "a text's size is above 0\na text is aligned 'left', 'centre', 'right' or 'justify'\na text's values are finite numbers\n"
                              "a text goes into a layer or a group\na text cannot become a path yet\nthe shape is a text, which has no points to edit\n"
                              "the object no longer exists\n");
+}
+
+TEST(ScriptModule, areaTexts) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer();
+    auto result = runOn(document, "layer = doc.layers[0]\nt = layer.add_text('one two three four five six', 10, 20, size=20, box=(80, 30))\n"
+                                  "print(t.box, t.overflows, layer.add_text('x', 1, 2).box)\n"
+                                  "t.box = (200, 150)\nt.align = 'justify'\nprint(t.box, t.overflows, t.align)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(80.0, 30.0) True None\n(200.0, 150.0) False justify\n");
+    const std::size_t steps = document.undoStack().depth();
+    result = runOn(document, "t = doc.layers[0].items[0]\nt.box = None\nprint(t.box, t.overflows)\n"
+                             "for bad in (lambda: setattr(t, 'box', (0, 5)), lambda: doc.layers[0].add_text('x', 0, 0, box=(5, -1))):\n"
+                             "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "None False\nthe sides of a text's box are above 0\nthe sides of a text's box are above 0\n");
+    EXPECT_EQ(document.undoStack().depth(), steps + 1);
 }
 
 TEST(ScriptModule, lights) {

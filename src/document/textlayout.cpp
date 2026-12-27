@@ -18,6 +18,7 @@ namespace curvy {
     namespace {
 
         constexpr float kShapeSize = 1000.0f;
+        constexpr double kFits = 1e-3;   // points: the box's sides are floats
         constexpr std::size_t kMaxLines = 4096;
         constexpr std::size_t kMaxOutlines = 65536;
 
@@ -131,6 +132,59 @@ namespace curvy {
             return total;
         }
 
+        // White space that a line may be wrapped at, and that then hangs over the edge of the box.
+        bool hangs(std::uint32_t c) {
+            return isSpace(c) && c != 0xA0;
+        }
+
+        // The characters that are drawn together (a ligature, a letter and its accents).
+        struct Cluster {
+            std::size_t end = 0;
+            double advance = 0.0;   // points, tracking included
+            double kern = 0.0;      // the overrides before it, 1/1000 of the size
+        };
+
+        // By the first character of each, counted in the paragraph; `character` is where that starts in the text.
+        std::map<std::size_t, Cluster> clustersOf(const newui::ShapedLine& line, std::size_t count, double scale, double tracking,
+                                                  const KerningOverrides& overrides, std::size_t character) {
+            std::map<std::size_t, Cluster> clusters;
+            for (const newui::TextGlyph& glyph : line.glyphs) {
+                clusters[glyph.character].advance += glyph.advance * scale;
+            }
+            std::size_t end = count;
+            for (auto it = clusters.rbegin(); it != clusters.rend(); ++it) {
+                it->second.end = end;
+                it->second.advance += tracking;
+                it->second.kern = overrides.empty() ? 0.0 : overrideIn(overrides, character + it->first, character + end);
+                end = it->first;
+            }
+            return clusters;
+        }
+
+        // Where the rows of a paragraph start: each takes what fits `width`, up to a break Unicode allows; a word wider than that is cut.
+        std::vector<std::size_t> wrapped(const std::map<std::size_t, Cluster>& clusters, const std::vector<std::uint32_t>& characters,
+                                         const std::vector<bool>& breaks, double tracking, double size, double width) {
+            std::vector<std::size_t> rows{0};
+            auto it = clusters.begin();
+            while (it != clusters.end()) {
+                const auto first = it;
+                auto fallback = clusters.end();
+                double x = 0.0;
+                for (; it != clusters.end(); ++it) {
+                    if (it != first && breaks[it->first]) {
+                        fallback = it;
+                    }
+                    x += it->second.advance + (it != first ? it->second.kern / 1000.0 * size : 0.0);
+                    if (it != first && !hangs(characters[it->first]) && x - tracking > width + kFits) {
+                        it = fallback != clusters.end() ? fallback : it;
+                        rows.push_back(it->first);
+                        break;
+                    }
+                }
+            }
+            return rows;
+        }
+
         std::shared_ptr<const GlyphOutline> readOutline(const BLFontFace& face, std::uint32_t glyph) {
             auto outline = std::make_shared<GlyphOutline>();
             BLFont font;
@@ -236,20 +290,39 @@ namespace curvy {
         return text;
     }
 
+    KerningOverrides kerningAfterEdit(const KerningOverrides& overrides, std::size_t at, std::size_t removed, std::size_t inserted) {
+        if (removed == 0 && inserted == 0) {
+            return overrides;
+        }
+        KerningOverrides kept;
+        for (const auto& [character, amount] : overrides) {
+            if (character < at) {
+                kept.emplace_back(character, amount);
+            } else if (character > at + removed) {
+                kept.emplace_back(character - removed + inserted, amount);
+            }
+        }
+        return kept;
+    }
+
     TextLayout layoutText(const std::string& text, const TextStyle& style, const KerningOverrides& overrides) {
         TextLayout layout;
+        layout.align = style.align;
         layout.missingFont = !textfonts::available(style.font);
         const Style face = styleOf(layout.missingFont ? textfonts::substitute() : style.font, style.bold, style.italic);
-        if (!face.font.is_valid() || text.empty()) {
+        if (!face.font.is_valid()) {
             return layout;
         }
         const double scale = style.size / double(kShapeSize);
         const double tracking = style.tracking / 1000.0 * style.size;
-        std::size_t character = 0;   // where the line starts
+        const BLFontMetrics metrics = face.font.metrics();
+        layout.ascent = double(metrics.ascent) * scale;
+        layout.descent = double(metrics.descent) * scale;
+        const double top = style.area ? layout.ascent : 0.0;
+        std::size_t character = 0;   // where the paragraph starts
         std::size_t word = 0;
         bool inSpace = false;
-        std::size_t lineIndex = 0;
-        for (std::size_t start = 0; start <= text.size(); ++lineIndex) {
+        for (std::size_t start = 0; start <= text.size();) {
             const std::size_t end = std::min(text.find('\n', start), text.size());
             std::string content = text.substr(start, end - start);
             const bool carriage = !content.empty() && content.back() == '\r';
@@ -273,39 +346,73 @@ namespace curvy {
                     layout.faces.push_back(name);
                 }
             }
-            std::vector<std::size_t> starts;   // of the clusters, in the order of the characters
-            for (const newui::TextGlyph& glyph : flat->line.glyphs) {
-                starts.push_back(glyph.character);
-            }
-            std::sort(starts.begin(), starts.end());
+            const std::map<std::size_t, Cluster> clusters = clustersOf(flat->line, characters.size(), scale, tracking, overrides, character);
+            const std::vector<bool> breaks = style.area ? newui::lineBreaks(characters) : std::vector<bool>();
+            const std::vector<std::size_t> rows =
+                style.area ? wrapped(clusters, characters, breaks, tracking, style.size, style.width) : std::vector<std::size_t>{0};
 
-            const std::size_t first = layout.glyphs.size();
-            double x = 0.0;
-            for (std::size_t i = 0; i < flat->line.glyphs.size(); ++i) {
-                const newui::TextGlyph& glyph = flat->line.glyphs[i];
-                const bool clusterStart = i == 0 || flat->line.glyphs[i - 1].character != glyph.character;
-                const bool clusterEnd = i + 1 == flat->line.glyphs.size() || flat->line.glyphs[i + 1].character != glyph.character;
-                LaidGlyph laid;
-                laid.id = glyph.id;
-                laid.face = faces[glyph.font];
-                laid.size = style.size * double(flat->line.fonts[glyph.font].size()) / double(kShapeSize);
-                laid.advance = glyph.advance * scale + (clusterEnd && i + 1 < flat->line.glyphs.size() ? tracking : 0.0);
-                laid.x = x + glyph.dx * scale;
-                laid.y = double(lineIndex) * style.leading * style.size + glyph.dy * scale;
-                laid.character = character + glyph.character;
-                laid.word = words[glyph.character];
-                laid.line = lineIndex;
-                if (clusterStart && i > 0 && !overrides.empty()) {
-                    const auto next = std::upper_bound(starts.begin(), starts.end(), glyph.character);
-                    laid.kern = overrideIn(overrides, laid.character, character + (next == starts.end() ? characters.size() : *next));
+            for (std::size_t row = 0; row < rows.size(); ++row) {
+                LaidLine line;
+                const std::size_t from = rows[row], to = row + 1 < rows.size() ? rows[row + 1] : characters.size();
+                line.first = character + from;
+                line.end = character + to;
+                line.wrapped = row + 1 < rows.size();
+                line.baseline = top + double(layout.lines.size()) * style.leading * style.size;
+                std::size_t filled = to;   // without the white space the line was wrapped at
+                while (style.area && filled > from && hangs(characters[filled - 1])) {
+                    --filled;
                 }
-                x += laid.advance;
-                layout.glyphs.push_back(laid);
+
+                double kerned = 0.0;
+                std::vector<std::size_t> spaces, gaps;   // clusters that justified text puts more space after
+                for (auto it = clusters.lower_bound(from); it != clusters.end() && it->first < filled; ++it) {
+                    line.width += it->second.advance;
+                    kerned += it->first > from ? it->second.kern / 1000.0 * style.size : 0.0;
+                    if (it->second.end < filled && style.justify && line.wrapped) {
+                        if (isSpace(characters[it->first])) {
+                            spaces.push_back(it->first);
+                        } else if (breaks[it->second.end]) {
+                            gaps.push_back(it->first);
+                        }
+                    }
+                }
+                line.width -= filled > from ? tracking : 0.0;
+                const std::vector<std::size_t>& spread = spaces.empty() ? gaps : spaces;
+                const double more = spread.empty() ? 0.0 : std::max(0.0, (style.width - line.width - kerned) / double(spread.size()));
+                line.width += more * double(spread.size());
+                line.left = style.align * ((style.area ? style.width : 0.0) - line.width);
+
+                double x = line.left;
+                bool first = true;
+                for (std::size_t i = 0; i < flat->line.glyphs.size(); ++i) {
+                    const newui::TextGlyph& glyph = flat->line.glyphs[i];
+                    if (glyph.character < from || glyph.character >= to) {
+                        continue;
+                    }
+                    const Cluster& cluster = clusters.at(glyph.character);
+                    const bool clusterStart = i == 0 || flat->line.glyphs[i - 1].character != glyph.character;
+                    const bool clusterEnd = i + 1 == flat->line.glyphs.size() || flat->line.glyphs[i + 1].character != glyph.character;
+                    LaidGlyph laid;
+                    laid.id = glyph.id;
+                    laid.face = faces[glyph.font];
+                    laid.size = style.size * double(flat->line.fonts[glyph.font].size()) / double(kShapeSize);
+                    laid.advance = glyph.advance * scale + (clusterEnd && cluster.end != filled ? tracking : 0.0) +
+                                   (clusterEnd && std::binary_search(spread.begin(), spread.end(), glyph.character) ? more : 0.0);
+                    laid.x = x + glyph.dx * scale;
+                    laid.y = line.baseline + glyph.dy * scale;
+                    laid.character = character + glyph.character;
+                    laid.word = words[glyph.character];
+                    laid.line = layout.lines.size();
+                    laid.kern = clusterStart && !first && glyph.character < filled ? cluster.kern : 0.0;
+                    first = false;
+                    x += laid.advance;
+                    layout.glyphs.push_back(laid);
+                }
+                if (!style.area || line.baseline + layout.descent <= style.height + kFits) {
+                    layout.shown = layout.lines.size() + 1;
+                }
+                layout.lines.push_back(line);
             }
-            for (std::size_t i = first; i < layout.glyphs.size(); ++i) {
-                layout.glyphs[i].x -= style.align * x;
-            }
-            layout.widths.push_back(x);
             character += characters.size() + (carriage ? 1 : 0) + 1;
             inSpace = true;
             start = end + 1;

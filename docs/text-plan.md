@@ -114,6 +114,33 @@ on 14 installed fonts at 1000 px, compared with DirectWrite; asking for `kern` a
   the canvas.
 - **Select tool (V)**: drag text to move it; area text has handles to resize its box (wrapping again); double-click edits.
 
+**As built (2026-12-26).**
+
+- **newui** (`newui/textinputclient.h`): `TextInputClient` is what the input methods of Windows, Wayland and the Mac talk to: length, text, selection,
+  replace, composition marks and a caret's place on the screen. `TextController` is reached through an adapter, and any view may name a client of
+  its own (`SubView::setTextInputClient`). `lineBreaks` (`newui/textshaping.h`) says where a line may wrap (UAX #14, libunibreak).
+- **Text node**: `kind` Point or Area, `width` and `height` (the box, keyable), `align` has Justify. A paragraph is shaped once and cut into rows; a word
+  wider than the box is broken; justify spreads the spaces of every row but a paragraph's last. The box's top left corner is (`x`, `y`) and the first
+  line hangs from its top. Rows that do not fit are not drawn.
+- **One measure**: `TextCarets` (`textcaret.h`) works on the layout the node draws with, kerning overrides included. What a node between Text and Glyphs
+  moves is not followed by the caret.
+- **`TextEditor`** (`ui/tools/texteditor.h`, owned by `CanvasInputController`) is the canvas's `TextInputClient`: caret, selection, keys, clipboard, its own undo and
+  the drawing. Every change goes into the node at once without an undo step; the end of the session records one, "Add Text" or "Edit Text". Hand-set
+  kerning moves along with the letters (`kerningAfterEdit`); an override whose pair is split goes.
+- **`TextTool`** derives from `BoxDragTool`, which now has `finishClick`. A new text is filled with the next fill, or the next stroke's colour when there is no fill, at 48 points.
+  A press elsewhere while typing ends the session and starts nothing. The badge beside the pointer says "click to type" or "edit text".
+- **Keys while typing**: the canvas counts as text input (`CommandsController::editingText`), so letters, Space, Tab and Delete are not shortcuts; Ctrl+Z and
+  Ctrl+Y step within the text. Any command but `text.*` and `view.*` ends the session first (`onBeforeCommand`), so an Undo from the menu undoes all of
+  it. A press in a panel ends it too; another window coming to the front does not. Closing or replacing the document ends it before the question about
+  unsaved changes (`DocumentsController::onBeforeDiscard`).
+- **Select**: a double-click on a text edits it, then Select is current again. The handles of one selected area text resize its box ("Resize Text Box"). **A box
+  that is turned, sheared or flipped is scaled instead**, letters and all, like any shape.
+- **Python**: `add_text(..., box=(w, h))`, `Text.box`, `Text.overflows`, `align = 'justify'`.
+- **Checks**: curvyTests 2606 pass, 2 skipped; jitnodesTests 420; newui_tests Windows Release and Debug pass (the load-sensitive idle-task test alone), Linux
+  (WSL) 1028 pass, 20 skipped; GUI suite 77 files, 455 tests, OK (new: `test_curvy_texttool.py`). Not built on the Mac.
+- **Not done**: on the Mac, Command and Option with the arrow keys do not move by line and word on the canvas (newui's key map for that is inside its text
+  controls). Composing with a real Chinese or Japanese input method was not tried, here as in TX-06: only the calls it makes are tested.
+
 ### TX-13 The text HUD: scrub parts, kerning and the text ring
 
 The hold-key HUD of `docs/mockups/scrub2.html` (its text example) with the text keys of `docs/mockups/text.html`, built on curvy's scrub

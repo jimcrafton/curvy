@@ -164,7 +164,7 @@ There are two kinds of shape, both a chain wired on top of the object's merge an
 | `add_ellipse(cx, cy, rx, ry, fill, stroke, stroke_width, rotation=0, name='')` | `ellipse` generator (four cubic arcs) |
 | `add_polygon(cx, cy, radius, sides, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `polygon` generator, 3..64 sides |
 | `add_star(cx, cy, outer, inner, points=5, rotation=-90, fill, stroke, stroke_width, corner_radius=0, name='')` | `star` generator, 3..64 points |
-| `add_text(text, x, y, font='', size=48, fill, stroke, stroke_width, name='')` | a text (below); returns its `Text` object, not a node |
+| `add_text(text, x, y, font='', size=48, fill, stroke, stroke_width, name='', box=None)` | a text (below); returns its `Text` object, not a node |
 | `add_shape(type, fill, stroke, stroke_width, name='', **params)` | any generator of `shape_types()` with its parameters by name |
 | `add_circle(cx, cy, radius, fill)` | `circle` generator (96 points), fill only |
 | `add_line(x1, y1, x2, y2, stroke, stroke_width, name='')` | `line` generator (TC-15): open, its ends `x1 y1 x2 y2`, `count` points (2), stroke only |
@@ -928,6 +928,9 @@ read and set the Text node's parameters, one undo step each. Everything else goe
 0, a value that is not finite or another alignment; RuntimeError for a parent that is no layer or group. `doc.to_path` refuses a text (TX-16);
 `doc.points(t)` gives the points of the glyphs' outlines. `curvy.shape_types()` has `curvyText`, so `add_shape('curvyText', size=30)` works too.
 C++: `SketchDocument::addText`, `ScriptText`. Test: `ScriptModule.texts`.
+**Text in a box (TX-12):** `add_text(..., box=(width, height))` makes a text that wraps in a box whose top left corner is (x, y). `Text.box` reads and sets it
+(one undo step; `None` makes it point text; ValueError for a side not above 0), `Text.overflows` says whether some lines do not fit and are
+not drawn, and `align` may also be 'justify'. Test: `ScriptModule.areaTexts`.
 
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`

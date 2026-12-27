@@ -71,7 +71,7 @@ TEST_F(RingsControllerTest, escapeAndSpaceCloseTheRingAndHandTheKeyboardBack) {
 }
 
 TEST_F(RingsControllerTest, aSlotThatCannotRunIsRefused) {
-    EXPECT_FALSE(controller().menu().commandEnabled("tool.text"));
+    EXPECT_FALSE(controller().menu().commandEnabled("file.exportEps"));
     EXPECT_TRUE(controller().menu().commandEnabled("ring.view"));
 }
 

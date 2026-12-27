@@ -46,6 +46,8 @@ namespace curvy {
     // ED-07: the pivot of what is selected shows with the box: a shape's local transform a ring; a layer's or group's own transform (the
     // object selected, or its transform node picked in the graph view, which the box then moves, scales and turns) a diamond. Dragging one moves that pivot without moving anything (DimensionEditor's pivot move, one undo step "Move Pivot"; it snaps to
     // the box's corners, edge midpoints and centre, then as Snapper says, Ctrl not at all); a double-click puts it back at its owner's centre.
+    // TX-12: a double-click on a text edits it (the Text tool, then this one again). The handles of a selected area text are its box's and
+    // resize that (one undo step "Resize Text Box"), so the text wraps again instead of being scaled; a red + says that not all of it fits.
     // EX-22: a press on an artboard's name selects the artboard and a drag from there moves it (ArtboardDrag); in Object mode a click on an
     // artboard where there is no artwork selects it too. The arrow keys nudge a selected artboard.
     // EX-25: a press on a camera's edge or name selects it. In Object mode a drag from there pans it, and the selected camera has handles that
@@ -108,12 +110,21 @@ namespace curvy {
         // The pivot marks shown with the box of one item (selectedPivots), and during a pivot drag; empty otherwise, and for a selection of
         // several items.
         std::vector<DimensionEditor::PivotMark> pivotMarks() const;
-        bool dragging() const { return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::Pivot; }
+        bool dragging() const {
+            return drag_ == Drag::Moving || drag_ == Drag::Scaling || drag_ == Drag::Rotating || drag_ == Drag::Pivot || drag_ == Drag::TextBox;
+        }
         // What the label beside the pointer says during a drag (dx and dy, W x H, or the angle, in document units); empty otherwise.
         std::string readout() const;
 
     private:
-        enum class Drag { None, Pressed, Moving, Scaling, Rotating, Pivot };
+        enum class Drag { None, Pressed, Moving, Scaling, Rotating, Pivot, TextBox };
+
+        // The one selected area text whose box the handles resize; kNoNode for another selection. One that is turned, sheared or flipped
+        // scales as any item does.
+        NodeRef boxedText() const;
+        // Its box in the document.
+        BLBox textBoxOf(const NodeRef& text) const;
+        void resizeTextBox(const ToolEvent& event);
 
         // The press moved past the threshold: the session begins (on copies, for an Alt-drag).
         void beginDrag(const ToolEvent& event);
@@ -147,6 +158,9 @@ namespace curvy {
         Marquee marquee_;
         std::vector<std::string> marqueeHits_;
         SelectScrub scrub_;
+
+        NodeRef boxedText_;                                   // the area text whose box is being resized
+        std::optional<jitnodes::GraphSnapshot> boxBefore_;
 
         ItemTransformSession session_;
         DimensionEditor pivotEditor_;
