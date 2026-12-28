@@ -18,6 +18,7 @@
       { type: "line", label: "Line", key: "L" },
       { type: "curvyText", label: "Text", key: "T" },
       { type: "curvyGlyphs", label: "Glyphs", key: "G" },
+      { type: "curvyTextAnimator", label: "Text animator", key: "A" },
     ] },
     { id: "paint", label: "Paint", key: "P", color: "#e05d8a", icon: "curvyStroke", nodes: [
       { type: "curvyFill", label: "Fill", key: "F" },

@@ -154,6 +154,12 @@ namespace curvy {
             });
             endWith(*axes_[i].slider);
         }
+        animators_ = need<Label>(*content_, "textAnimators");
+        animate_ = need<Button>(*content_, "textAnimate");
+        connect(animate_->onClick, [this](Control&) {
+            onAnimateRequested(*this, animate_->localToScreen(Point(0.0f, animate_->bounds().height())));
+            return SyncReturn(SyncReturn::Handled);
+        });
         connect(need<Button>(*content_, "textOutlines")->onClick, [this](Control&) {
             onOutlinesRequested(*this);
             return SyncReturn(SyncReturn::Handled);
@@ -217,6 +223,13 @@ namespace curvy {
         const std::string missing = document_.missingFontOf(text_);
         missingRow_->setVisible(!missing.empty());
         missing_->setText(missing + " is not installed");
+        const std::size_t animators = document_.textAnimatorsOf(text_).size();
+        const bool revealed = node.getFloat("revealBy") != kRevealAll;
+        std::string animation = animators == 0 ? std::string() : std::to_string(animators) + (animators == 1 ? " animator" : " animators");
+        if (revealed) {
+            animation += animation.empty() ? "reveal" : ", reveal";
+        }
+        animators_->setText(animation.empty() ? "none" : animation);
 
         const std::string words = node.getString("text");
         const KerningOverrides kerning = document_.textKerning(text_);

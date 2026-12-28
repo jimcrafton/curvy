@@ -735,6 +735,24 @@ namespace curvy {
         return found;
     }
 
+    std::vector<std::uint32_t> textfonts::glyphsFor(const std::string& face, const std::string& characters) {
+        std::vector<std::uint32_t> found;
+        const BLFontFace held = textfonts::face(face);
+        BLFont font;
+        if (!held.is_valid() || font.create_from_face(held, kShapeSize) != BL_SUCCESS) {
+            return found;
+        }
+        for (const std::uint32_t character : newui::textCharacters(characters)) {
+            BLGlyphBuffer buffer;
+            BLGlyphMappingState state{};
+            if (buffer.set_utf32_text(&character, 1) == BL_SUCCESS && font.map_text_to_glyphs(buffer, state) == BL_SUCCESS && state.undefined_count == 0 &&
+                buffer.size() == 1) {
+                found.push_back(buffer.content()[0]);
+            }
+        }
+        return found;
+    }
+
     std::shared_ptr<const GlyphOutline> textfonts::outline(const std::string& face, std::uint32_t glyph) {
         Cache& held = cache();
         const std::string key = face + "\n" + std::to_string(glyph);

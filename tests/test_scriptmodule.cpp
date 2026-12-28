@@ -3651,6 +3651,33 @@ TEST(ScriptModule, textFontsAndAxes) {
     }
 }
 
+TEST(ScriptModule, textRevealAndAnimators) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Texts", 300.0f, 200.0f);
+    document.addLayer();
+    const std::size_t steps = document.undoStack().depth();
+    auto result = runOn(document, "t = doc.layers[0].add_text('ab cd', 10, 100, size=40)\n"
+                                  "print(t.reveal, t.reveal_by, t.cursor, t.cursor_blink, t.reveal_count(), t.reveal_count('words'), t.reveal_count('lines'))\n"
+                                  "t.reveal = 2.5\nprint(t.reveal, t.reveal_by)\nt.reveal_by = 'words'\nt.reveal = 1\nprint(t.reveal, t.reveal_by)\n"
+                                  "t.cursor = True\nt.cursor_blink = 6\nprint(t.cursor, t.cursor_blink)\nt.reveal = None\nprint(t.reveal)\n"
+                                  "for bad in (lambda: setattr(t, 'reveal_by', 'pages'), lambda: setattr(t, 'reveal', -1), lambda: t.reveal_count('x')):\n"
+                                  "    try:\n        bad()\n    except ValueError as e:\n        print(e)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "None characters False 12.0 5 2 1\n2.5 characters\n1.0 words\nTrue 6.0\nNone\n"
+                             "a text is revealed by 'characters', 'words' or 'lines'\nhow much of a text shows is 0 or more, or None for all of it\n"
+                             "a text is revealed by 'characters', 'words' or 'lines'\n");
+    EXPECT_EQ(document.undoStack().depth(), steps + 1) << "a run is one step";
+
+    result = runOn(document, "t = doc.layers[0].items[0]\nmade = t.add_animator('bounce', start=6, duration=24)\n"
+                             "print(len(made), [n.type_name() for n in made] == ['curvyTextAnimator'] * 3, doc.keys(made[0], 'offset')[0][0], doc.keys(made[0], 'offset')[1][0])\n"
+                             "own = t.add_animator()[0]\nown['by'] = 2\nown['rotate'] = 15\nprint(len(t.animators), t.animators[3]['rotate'])\n"
+                             "typed = t.add_animator(preset='typewriter')\nprint(typed[0].type_name(), [k[1] for k in doc.keys(typed[0], 'reveal')], t.cursor, len(t.animators))\n"
+                             "try:\n    t.add_animator('explode')\nexcept RuntimeError as e:\n    print(e)\n");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "3 True 6.0 30.0\n4 15.0\ncurvyText [0.0, 5.0] True 4\nthere is no text animation called 'explode'\n");
+}
+
 TEST(ScriptModule, areaTexts) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

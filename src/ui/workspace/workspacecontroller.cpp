@@ -324,6 +324,13 @@ namespace curvy {
         listen(nodePanel_->textSection().onFontRequested, [this]() { commands_->run("text.font"); });
         listen(nodePanel_->textSection().onPathToggled, [this]() { commands_->run("text.toPath"); });
         listen(nodePanel_->textSection().onOutlinesRequested, [this]() { commands_->run("text.toOutlines"); });
+        listen(nodePanel_->textSection().onAnimateRequested, [this](const Point& screen) {
+            std::vector<PanelMenuEntry> entries;
+            for (const std::string& command : TextController::animationCommands()) {
+                entries.push_back(commands_->menuEntry(command));
+            }
+            panels_->presentMenu(entries, screen);
+        });
         listen(nodePanel_->textSection().onReplaceRequested, [this](const std::string& font) { fonts_->replace(font); });
         listen(documentPanel_->fonts().onReplace, [this](const std::string& font) { fonts_->replace(font); });
     }

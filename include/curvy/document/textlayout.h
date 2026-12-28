@@ -157,6 +157,8 @@ namespace curvy {
         // axis values the face is drawn with ("Bahnschrift@wght:700"), which outline() applies and a BLFontFace does not have.
         BLFontFace face(const std::string& name);
         std::shared_ptr<const GlyphOutline> outline(const std::string& face, std::uint32_t glyph);
+        // The glyphs a face has for characters (UTF-8), each on its own; those it lacks are left out.
+        std::vector<std::uint32_t> glyphsFor(const std::string& face, const std::string& characters);
 
         // How many lines have been shaped and outlines read, rather than found again.
         std::size_t shapedCount();

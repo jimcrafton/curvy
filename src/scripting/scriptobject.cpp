@@ -45,6 +45,18 @@ namespace curvy {
             document().setGraphString(inner(), name, value);
         }
 
+        void ScriptText::setReveal(const std::optional<float>& amount) const {
+            if (!amount.has_value()) {
+                setFloat("revealBy", kRevealAll);
+                return;
+            }
+            if (!std::isfinite(*amount) || *amount < 0.0f) {
+                throw py::value_error("how much of a text shows is 0 or more, or None for all of it");
+            }
+            const float by = textNode().getFloat("revealBy");
+            document().setGraphFloats(inner(), {{"revealBy", by != kRevealAll ? by : kRevealCharacters}, {"reveal", *amount}}, "Edit Text");
+        }
+
         void ScriptText::setBox(const std::optional<std::pair<float, float>>& box) const {
             if (!box.has_value()) {
                 if (document().isAreaText(ref())) {
@@ -78,6 +90,24 @@ namespace curvy {
             }
 
             const std::array<const char*, 4> kAlignNames = {"left", "centre", "right", "justify"};
+
+            const std::array<const char*, 3> kRevealNames = {"characters", "words", "lines"};   // the Text node's revealBy, from 1
+
+            float revealUnit(const std::string& name) {
+                const auto found = std::find(kRevealNames.begin(), kRevealNames.end(), name);
+                if (found == kRevealNames.end()) {
+                    throw py::value_error("a text is revealed by 'characters', 'words' or 'lines'");
+                }
+                return float(found - kRevealNames.begin() + 1);
+            }
+
+            py::list nodesOf(const ScriptText& text, const std::vector<NodeRef>& refs) {
+                py::list nodes;
+                for (const NodeRef& ref : refs) {
+                    nodes.append(wrapNode(text.document(), ref));
+                }
+                return nodes;
+            }
 
             void bindText(py::module_& module) {
                 const auto number = [](const char* name) { return [name](const ScriptText& text) { return text.textNode().getFloat(name); }; };
@@ -218,6 +248,44 @@ namespace curvy {
                     .def_property_readonly("overflows", [](const ScriptText& text) { return textLayoutOf(text.textNode()).overflows(); },
                                            "Whether some of its lines do not fit the box, and are not drawn.")
                     .def_property("auto_kern", flag("autoKern"), setFlag("autoKern"), "Whether the font's own pair kerning is used (True).")
+                    .def_property("reveal",
+                                  [](const ScriptText& text) {
+                                      const jitnodes::Node& inner = text.textNode();
+                                      return inner.getFloat("revealBy") != kRevealAll ? std::optional<float>(inner.getFloat("reveal")) : std::nullopt;
+                                  },
+                                  [](const ScriptText& text, const std::optional<float>& amount) { text.setReveal(amount); },
+                                  "How much of it shows, in reveal_by's units: 0 to reveal_count(), a fraction fading the next one in; None (the default) for all of "
+                                  "it. What is not shown keeps its place. Keyable as the Text node's 'reveal'.")
+                    .def_property("reveal_by",
+                                  [](const ScriptText& text) {
+                                      const long by = std::lround(text.textNode().getFloat("revealBy"));
+                                      return std::string(kRevealNames[std::size_t(std::clamp(by - 1, 0L, 2L))]);
+                                  },
+                                  [](const ScriptText& text, const std::string& unit) { text.setFloat("revealBy", revealUnit(unit)); },
+                                  "What reveal counts: 'characters', 'words' or 'lines'. Setting it on a text that shows all makes `reveal` count from now on.")
+                    .def("reveal_count",
+                         [](const ScriptText& text, const std::string& unit) { return revealCount(text.textNode(), revealUnit(unit)); },
+                         py::arg("by") = "characters", "How many 'characters' (line breaks do not count), 'words' or 'lines' it has to reveal.")
+                    .def_property("cursor", flag("cursor"), setFlag("cursor"), "Whether a bar stands after the last letter that shows (False).")
+                    .def_property("cursor_blink", number("cursorBlink"), setNumber("cursorBlink"),
+                                  "How many frames the cursor shows, and then does not (12); 0 for one that stays.")
+                    .def("add_animator",
+                         [](const ScriptText& text, const std::string& preset, const std::optional<double>& start, const std::optional<double>& duration) {
+                             const double rate = text.document().frameRate();
+                             const auto seconds = [rate](const std::optional<double>& frames) { return frames ? std::optional<double>(*frames / rate) : std::nullopt; };
+                             (void)text.textNode();
+                             return nodesOf(text, text.document().animateTexts({text.ref()}, preset, seconds(start), seconds(duration)));
+                         },
+                         py::arg("preset") = "", py::arg("start") = py::none(), py::arg("duration") = py::none(),
+                         "Animates it with a preset: 'fade', 'wave', 'typewriter', 'bounce' or 'scramble', keyed from the frame `start` (now) for `duration` "
+                         "frames (by the preset and the text's length); '' adds a text animator (curvyTextAnimator) that changes nothing yet. One undo step. "
+                         "Returns the nodes made, in the order they work; for 'typewriter', which keys `reveal`, the Text node. RuntimeError for another name.")
+                    .def_property_readonly("animators",
+                                           [](const ScriptText& text) {
+                                               (void)text.textNode();
+                                               return nodesOf(text, text.document().textAnimatorsOf(text.ref()));
+                                           },
+                                           "Its text animators (nodes), in the order they work.")
                     .def("__repr__", [](const ScriptText& text) {
                         SketchDocument& doc = text.guard()->get();
                         return !text.stale() && doc.hasNode(text.ref()) ? "Text('" + doc.node(text.ref()).name() + "')" : std::string("Text(<gone>)");

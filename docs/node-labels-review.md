@@ -27,6 +27,7 @@ Edit the "Proposed label" and "Proposed key" columns as you like; a blank "Propo
 | line | L | Line | L | |
 | curvyText | | Text | T | TX-11; added with its Glyphs and Fill |
 | curvyGlyphs | | Glyphs | G | TX-11 |
+| curvyTextAnimator | | Text animator | A | TX-17; goes between Text and Glyphs |
 
 ## Paint (P)
 

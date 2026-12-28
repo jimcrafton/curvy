@@ -25,6 +25,8 @@ namespace curvy {
                        SettingsController& settings);
 
         void registerCommands();
+        // The commands that animate a text, for a menu.
+        static const std::vector<std::string>& animationCommands();
 
         // text.font: the font card is wanted for these texts.
         newui::Delegate<TextController, const std::vector<NodeRef>&> onFontRequested;
@@ -39,6 +41,7 @@ namespace curvy {
         std::string nextFill(const std::vector<NodeRef>& texts);
         // Detaches the path texts; when there are none, puts each on the curve also selected, else on the nearest without a text.
         std::string toggleOnPath(const std::vector<NodeRef>& texts);
+        std::string animate(const std::vector<NodeRef>& texts, const std::string& preset, const std::string& label);
         void toggleView(const char* id, const char* title, const char* said, bool Settings::* setting);
 
         WorkspaceContext& context_;

@@ -1,5 +1,7 @@
 #include "curvy/document/textnode.h"
 
+#include "curvy/document/textanimator.h"
+#include "curvy/document/textcaret.h"
 #include "curvy/document/textpath.h"
 
 #include <jitnodes/geo/geometry.h>
@@ -45,6 +47,25 @@ namespace curvy {
 
     TextLayout textLayoutOf(const jitnodes::Node& node) {
         return layoutText(node.getString("text"), textStyleOf(node), kerningFromText(node.getString("kerning")));
+    }
+
+    namespace {
+
+        // The glyphs of the lines that show; those of an area text's lines that do not fit come after them.
+        std::size_t shownGlyphs(const TextLayout& layout) {
+            const auto hidden = std::find_if(layout.glyphs.begin(), layout.glyphs.end(), [&layout](const LaidGlyph& g) { return g.line >= layout.shown; });
+            return std::size_t(hidden - layout.glyphs.begin());
+        }
+
+        TextUnits unitsToReveal(const TextLayout& layout, float by) {
+            const std::size_t LaidGlyph::* const index = by == kRevealWords ? &LaidGlyph::word : by == kRevealLines ? &LaidGlyph::line : &LaidGlyph::character;
+            return textUnits(shownGlyphs(layout), TextUnit::Characters, [&](std::size_t i) { return layout.glyphs[i].*index; }, nullptr);
+        }
+
+    }
+
+    std::size_t revealCount(const jitnodes::Node& node, float revealBy) {
+        return unitsToReveal(textLayoutOf(node), revealBy).count;
     }
 
     TextNode::TextNode() : Node(textNodeType, 0) {
@@ -98,6 +119,64 @@ namespace curvy {
         tagParam("side", "choices:Above,Below");
         declareFloat("reverse", 0.0f);
         tagParam("reverse", "choices:Off,On");
+        declareFloat("revealBy", kRevealAll);
+        tagParam("revealBy", "choices:Everything,Characters,Words,Lines");
+        declareFloat("reveal", 0.0f);
+        tagParam("reveal", "unit:0.1");
+        tagParam("reveal", "min:0");
+        declareFloat("cursor", 0.0f);
+        tagParam("cursor", "choices:Off,On");
+        declareFloat("cursorBlink", 12.0f);
+        tagParam("cursorBlink", "unit:1");
+        tagParam("cursorBlink", "min:0");
+    }
+
+    bool TextNode::dependsOnPlayhead() const {
+        return getFloat("cursor") >= 0.5f && getFloat("cursorBlink") >= 1.0f;
+    }
+
+    void TextNode::reveal(jitnodes::Geometry& geometry, const TextLayout& layout, const jitnodes::CookContext& context) const {
+        const float by = std::clamp(std::round(getFloat("revealBy")), kRevealAll, kRevealLines);
+        const bool cursor = getFloat("cursor") >= 0.5f;
+        if ((by == kRevealAll && !cursor) || geometry.pointCount() == 0) {
+            return;
+        }
+        const TextUnits units = unitsToReveal(layout, by);
+        const double shown = by == kRevealAll ? double(units.count) : std::max(0.0, double(getFloat("reveal")));
+        if (shown < double(units.count)) {
+            float* opacity = geometry.pointAttrib(textattribs::opacity).data();
+            for (std::size_t i = 0; i < units.of.size(); ++i) {
+                opacity[i] = float(std::clamp(shown - double(units.of[i]), 0.0, 1.0));
+            }
+        }
+        const double blink = std::floor(double(getFloat("cursorBlink")));
+        if (!cursor || (blink >= 1.0 && std::fmod(std::floor(cookFrame(context) / blink), 2.0) != 0.0)) {
+            return;
+        }
+        // After the last character that shows at all, or before the first.
+        std::optional<std::size_t> last;
+        std::size_t first = 0;
+        for (std::size_t i = 0; i < units.of.size(); ++i) {
+            first = layout.glyphs[i].character < layout.glyphs[first].character ? i : first;
+            if (double(units.of[i]) < shown && (!last || layout.glyphs[i].character >= layout.glyphs[*last].character)) {
+                last = i;
+            }
+        }
+        const std::size_t point = last.value_or(first);
+        const LaidGlyph& glyph = layout.glyphs[point];
+        bool leftwards = false;
+        const TextCarets carets(layout);
+        for (const TextCarets::Letter& letter : carets.letters()) {
+            if (letter.first <= glyph.character && glyph.character < letter.end) {
+                const double before = carets.caretAt(letter.first).x0;
+                leftwards = std::fabs(before - letter.box.x1) < std::fabs(before - letter.box.x0);
+            }
+        }
+        geometry.setDetail(textattribs::cursorPoint, float(point));
+        geometry.setDetail(textattribs::cursorSide, last.has_value() != leftwards ? 1.0f : 0.0f);
+        geometry.setDetail(textattribs::cursorWidth, getFloat("size") * 0.06f);
+        geometry.setDetail(textattribs::cursorTop, float(-layout.ascent));
+        geometry.setDetail(textattribs::cursorBottom, float(layout.descent));
     }
 
     namespace {
@@ -108,6 +187,7 @@ namespace curvy {
             float* y = geometry.y();
             float* turn = geometry.pointAttrib(textattribs::turn).data();
             float* placed = geometry.pointAttrib(textattribs::kernPlaced).data();
+            float* run = geometry.pointAttrib(textattribs::curveAt).data();
             for (std::size_t start = 0, end = 0; start < count; start = end) {
                 const std::size_t line = layout.glyphs[start].line;
                 double total = 0.0;
@@ -128,6 +208,7 @@ namespace curvy {
                     y[i] = float(place.at.y + place.along.y * (left - middle) + place.along.x * across);
                     turn[i] = float(std::atan2(place.along.y, place.along.x) * 180.0 / 3.14159265358979323846);
                     placed[i] = float(glyph.kern);
+                    run[i] = float(bend.start + middle);
                 }
             }
         }
@@ -137,8 +218,7 @@ namespace curvy {
     jitnodes::GeometryHandle TextNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>&) {
         const TextLayout layout = textLayoutOf(*this);
         auto geometry = std::make_shared<jitnodes::Geometry>();
-        const auto hidden = std::find_if(layout.glyphs.begin(), layout.glyphs.end(), [&layout](const LaidGlyph& g) { return g.line >= layout.shown; });
-        const std::size_t count = std::size_t(hidden - layout.glyphs.begin());
+        const std::size_t count = shownGlyphs(layout);
         geometry->resizePoints(count);
         const float left = getFloat("x"), top = getFloat("y");
         const auto column = [&](const char* name, auto value) {
@@ -175,6 +255,7 @@ namespace curvy {
                 bend(*geometry, layout, count, *curve);
             }
         }
+        reveal(*geometry, layout, context);
         return geometry;
     }
 
@@ -261,10 +342,14 @@ namespace curvy {
             }
             return made;
         }
-        made->resizePoints(points);
+        const float cursorWidth = input->detail(textattribs::cursorWidth, 0.0f);
+        const std::size_t cursorAt = std::size_t(std::max(0.0f, input->detail(textattribs::cursorPoint, 0.0f)));
+        const bool cursor = cursorWidth > 0.0f && cursorAt < count;
+        made->resizePoints(points + (cursor ? 4 : 0));
         float* outX = made->x();
         float* outY = made->y();
         std::vector<float> opacities;
+        std::vector<std::size_t> glyphOf;   // of each primitive
         std::uint32_t at = 0;
         for (std::size_t i = 0; i < count; ++i) {
             const auto place = placeOf(i);
@@ -279,11 +364,40 @@ namespace curvy {
             for (const std::uint32_t contour : outlines[i]->contours) {
                 made->addShapePrimitive({start, contour, true, jitnodes::PrimKind::cubic}, key);
                 opacities.push_back(float(std::clamp(opacity(i), 0.0, 1.0)));
+                glyphOf.push_back(i);
                 start += contour;
             }
         }
+        if (cursor) {
+            // Goes with its letter's place, not with its own turn and size.
+            constexpr double radians = 3.14159265358979323846 / 180.0;
+            const double along = std::cos(turn(cursorAt) * radians), down = std::sin(turn(cursorAt) * radians);
+            const double left = moved[cursorAt] + (input->detail(textattribs::cursorSide, 0.0f) >= 0.5f ? advance(cursorAt) : -double(cursorWidth));
+            const double top = double(input->detail(textattribs::cursorTop, 0.0f)) - shift(cursorAt);
+            const double bottom = double(input->detail(textattribs::cursorBottom, 0.0f)) - shift(cursorAt);
+            const std::uint32_t start = at;
+            for (const BLPoint& p : {BLPoint(left, top), BLPoint(left + cursorWidth, top), BLPoint(left + cursorWidth, bottom), BLPoint(left, bottom)}) {
+                outX[at] = float(x(cursorAt) + p.x * along - p.y * down);
+                outY[at] = float(y(cursorAt) + p.x * down + p.y * along);
+                ++at;
+            }
+            made->addShapePrimitive({start, 4, true, jitnodes::PrimKind::polyline}, context.shapeKey("cursor"));
+            opacities.push_back(1.0f);
+            glyphOf.push_back(cursorAt);
+        }
         if (std::any_of(opacities.begin(), opacities.end(), [](float value) { return value != 1.0f; })) {
             std::copy(opacities.begin(), opacities.end(), made->attrib(jitnodes::AttribClass::primitive, textattribs::glyphOpacity).floats().data());
+        }
+        if (input->hasPointAttrib(textattribs::tint)) {
+            const std::pair<const char*, const char*> columns[] = {{textattribs::tint, textattribs::glyphTint}, {textattribs::tintR, textattribs::glyphTintR},
+                                                                   {textattribs::tintG, textattribs::glyphTintG}, {textattribs::tintB, textattribs::glyphTintB}};
+            for (const auto& [from, to] : columns) {
+                const auto value = reader(from, 0.0f);
+                float* out = made->attrib(jitnodes::AttribClass::primitive, to).floats().data();
+                for (std::size_t i = 0; i < glyphOf.size(); ++i) {
+                    out[i] = float(value(glyphOf[i]));
+                }
+            }
         }
         return made;
     }
@@ -303,6 +417,7 @@ namespace curvy {
             glyphs.author = "curvy";
             glyphs.tags = {"text", "font"};
             registry.registerType(glyphsNodeType, [] { return std::make_unique<GlyphsNode>(); }, std::move(glyphs));
+            registerTextAnimatorNode();
         });
     }
 

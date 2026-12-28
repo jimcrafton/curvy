@@ -97,6 +97,9 @@ namespace curvy::svg {
         if (!network.hasNode(live.text) || network.node(live.text).typeName() != textNodeType) {
             return std::nullopt;
         }
+        if (const jitnodes::GeometryHandle laid = network.cook(live.text); laid == nullptr || laid->detail(textattribs::cursorWidth, 0.0f) > 0.0f) {
+            return std::nullopt;   // a <text> has no cursor
+        }
         const std::string key = withoutPart(shapes[first].key);
         std::size_t end = first;
         std::vector<BLPoint> to;

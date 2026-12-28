@@ -110,6 +110,9 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   texts. The caret, hits and overlays go through `SketchDocument::textPlace` (`TextPlace::apply`, `back`), not `textToDocument`, which knows no
   curve. Deleting the curve detaches its texts in the same step (`mendBeforeRemoval`). `moveGroup` and `duplicateItems` relink paths as `moveItemsInto` and
   `pasteItems` do; `moveCopiesBy` leaves out a text copied with its curve, which moves with it; a text pasted where its curve is not becomes point text.
+  **Animated text** (TX-17): `TextAnimatorNode` (`textanimator.h`) between Text and Glyphs changes the glyph points' columns (`textattribs`): `rotate`,
+  `scale`, `opacity`, `shift`, `kern`, `tint`. Reveal is the Text node's and only writes `opacity`. The Glyphs node writes opacity and tint per letter for the
+  Fill, and only then are the letters more than one path. `SketchDocument::animateTexts` (`sketchtextanimation.cpp`) makes the presets.
   **Kerning overrides follow the text** (TX-18): `setGraphString` and `setGraphStringLive` write through `GraphDocument::writeString`, whose hook
   `mendAfterString` lets `SketchDocument` remap a Text node's `kerning` when its `text` changes, in the same undo step (`kerningAfterChange`: the common
   start and end of the two strings give the edit). `TextEditor` knows its edit exactly and hands it to `editTextLive`. A write straight to the jitnodes

@@ -289,7 +289,8 @@ A test bench on pointer events (hover badges, pressure and the eraser end work w
 - **Convert to outlines** is a bake like `fitCurve`: `Glyphs` becomes plain `bezierPath` nodes, the string and font leave the document, editing is blocked with a
   hint, undo restores the text.
 - **Space ring for text** (tap Space or the barrel button over text; in `text.html`): Edit, Font (opens the font card), Style (cycles Regular / Bold / Italic, or the
-  weight of a variable font), Align (cycles), To path / Detach, Convert to outlines, Fill (cycles swatches), Clear kerning; the hub "Text ..." opens the full character
+  weight of a variable font), Align (cycles), To path / Detach, Convert to outlines, Fill (cycles swatches), Clear kerning, Animate (M, TX-17: a ring of the presets
+  Fade in, Wave, Typewriter, Bounce in, Scramble, and a plain Animator; "Add..." beside "Animate" in the Node panel's text section lists the same); the hub "Text ..." opens the full character
   and paragraph panel. Over empty canvas or a curve with no text the creation ring's Text slot makes point text or text on that path. While a text field has focus Space
   types a space, so the barrel button is the only way to the ring during editing (the rule in "Space is the context key").
 - **Kerning** (three routes, one attribute): Illustrator-style Alt+Left/Right at the caret in the text (20/1000 em, Ctrl+Alt times five; over a selected range the step is

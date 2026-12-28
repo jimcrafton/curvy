@@ -247,6 +247,8 @@ namespace curvy {
             void setString(const std::string& name, const std::string& value) const;
             // Area text wrapped in a box this wide and high, or point text for none.
             void setBox(const std::optional<std::pair<float, float>>& box) const;
+            // This much of it shows, by characters unless it is by words or lines already, or all of it for none.
+            void setReveal(const std::optional<float>& amount) const;
 
         private:
             NodeRef inner() const;

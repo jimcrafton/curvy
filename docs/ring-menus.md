@@ -170,6 +170,7 @@ Opened from `ring.nodes`, slot 0 (Shapes). Hub: "Back" -> `ring.nodes`. Opens wh
 | 5 | Line | L | `node.add.line` |  |
 | 6 | Text | T | `node.add.curvyText` |  |
 | 7 | Glyphs | G | `node.add.curvyGlyphs` |  |
+| 8 | Text animator | A | `node.add.curvyTextAnimator` |  |
 
 ### Paint (`ring.nodes.paint`)
 
@@ -398,6 +399,20 @@ Opened by the context `overText`. Hub: "Object..." -> `ring.object`.
 | 5 | Outlines | O | `text.toOutlines` |  |
 | 6 | Fill | C | `text.fill` |  |
 | 7 | Clear kern | K | `text.clearKerning` |  |
+| 8 | Animate | M | `ring.textAnimate` |  |
+
+### Animate (`ring.textAnimate`)
+
+Opened from `ring.text`, slot 8 (Animate). Hub: "Back" -> `ring.text`. Opens where the ring that opened it opened.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Fade in | F | `text.animate.fade` |  |
+| 1 | Wave | W | `text.animate.wave` |  |
+| 2 | Typewriter | T | `text.animate.typewriter` |  |
+| 3 | Bounce in | B | `text.animate.bounce` |  |
+| 4 | Scramble | S | `text.animate.scramble` |  |
+| 5 | Animator | A | `text.animate.animator` |  |
 
 ### Object (`ring.object`)
 

@@ -679,6 +679,15 @@ namespace curvy {
         void setTextNodesFontLive(const std::vector<NodeRef>& nodes, const std::string& font);
         // Takes out all kerning overrides of these texts, as one undo step.
         void clearTextKerning(const std::vector<NodeRef>& objects);
+        // ---- Text animation (TX-17) ----
+        // Animates each of these texts with a preset (textAnimationPresets), or gives it a text animator that does nothing yet for an empty
+        // name, all as one undo step: animators after the ones it has, keyed from `start` (seconds; the current time without one) for
+        // `duration` (by the preset and the text's length without one, inside the played frames where there is room). The typewriter keys the
+        // Text node's reveal instead. Returns the nodes that carry the keys. std::runtime_error when a text is none, or a name is unknown.
+        std::vector<NodeRef> animateTexts(const std::vector<NodeRef>& objects, const std::string& preset, std::optional<double> start = std::nullopt,
+                                          std::optional<double> duration = std::nullopt);
+        // The text animators of a text, in the order they work.
+        std::vector<NodeRef> textAnimatorsOf(const NodeRef& object) const;
         // The font the text asks for when it is not installed, so the text is drawn in a substitute; else empty.
         std::string missingFontOf(const NodeRef& object) const;
         // A sentence saying so, for the text `ref` is or is in; empty when its font is installed.

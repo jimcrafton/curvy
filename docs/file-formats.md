@@ -88,11 +88,12 @@ Formats are told apart by their first bytes, not the file name (`.skb`, gzip, `%
   `kerning` (`"3:-40,7:20"`: before character 3 the gap is 40/1000 em narrower; characters are code points, line breaks included) and the numbers `x`, `y`
   (the first baseline's start), `size`, `bold`, `italic`, `tracking`, `leading`, `align` (0 left, 1 centre, 2 right, 3 justify), `autoKern`, `kind` (0 point
   text, 1 area text) and for area text the box's `width` and `height`; (`x`, `y`) is then the box's top left corner. Where the lines wrap is not stored.
-  The Glyphs node (`curvyGlyphs`) stores nothing of its own. Opened where the font is not installed, the text is drawn in a substitute and keeps the font's name.
+  TX-17 adds `revealBy` (0 everything, 1 characters, 2 words, 3 lines), `reveal`, `cursor` and `cursorBlink`, and text animators (`curvyTextAnimator`)
+  between it and the Glyphs node; scrambled letters are not stored, only their seed. The Glyphs node (`curvyGlyphs`) stores nothing of its own. Opened where the font is not installed, the text is drawn in a substitute and keeps the font's name.
 - **SVG and PDF export** write each glyph as a filled outline, as any shape; the raster export draws them.
 - **SVG export with `text=live`** (TX-16) writes `<text>`: a `<tspan>` per line with its start, `dx` for kerning, `font-family` with a generic one after it,
   and a `<textPath>` for text on a path. It looks the same only where the font is installed. A text whose letters are changed one by one (a node between
-  Text and Glyphs) is written as outlines, with a warning.
+  Text and Glyphs), that is partly revealed or that shows its cursor is written as outlines, with a warning.
 - **SVG import** (TX-16) makes live texts of `<text>`, `<tspan>`, `<a>` and `<textPath>`: `x`, `y`, `dx`, `dy`, `font` and its parts, `text-anchor`,
   `letter-spacing`, `word-spacing`, `textLength`, `xml:space`. A text has one style, so an element with several looks becomes a group of texts; evenly
   spaced lines of one look are one text. A font that is not installed keeps its name and is shown in a substitute, with a warning. Not read, with a

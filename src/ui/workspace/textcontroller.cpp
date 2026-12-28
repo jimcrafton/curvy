@@ -1,5 +1,6 @@
 #include "curvy/ui/workspace/textcontroller.h"
 
+#include "curvy/document/textanimator.h"
 #include "curvy/document/textnode.h"
 #include "curvy/ui/canvas/canvasinputcontroller.h"
 #include "curvy/ui/tools/texttool.h"
@@ -146,6 +147,35 @@ namespace curvy {
         return "On the curve of " + on;
     }
 
+    const std::vector<std::string>& TextController::animationCommands() {
+        static const std::vector<std::string> commands = [] {
+            std::vector<std::string> made;
+            for (const TextAnimationPreset& preset : textAnimationPresets()) {
+                made.push_back("text.animate." + preset.id);
+            }
+            made.push_back("text.animate.animator");
+            return made;
+        }();
+        return commands;
+    }
+
+    std::string TextController::animate(const std::vector<NodeRef>& texts, const std::string& preset, const std::string& label) {
+        SketchDocument& document = context_.document;
+        const std::vector<NodeRef> made = document.animateTexts(texts, preset);
+        if (preset.empty()) {
+            return "Text animator added: set its range and what it changes in the Node panel";
+        }
+        const jitnodes::Node& keyed = document.node(made.front());
+        for (const std::string& name : keyed.floatNames()) {
+            const std::vector<jitnodes::Keyframe>& keys = keyed.keyframes(name);
+            if (!keys.empty() && (preset != "typewriter" || name == "reveal")) {
+                const auto frame = [&document](double time) { return std::to_string(std::lround(time * document.frameRate())); };
+                return label + ": frames " + frame(keys.front().time) + " to " + frame(keys.back().time);
+            }
+        }
+        return label;
+    }
+
     void TextController::toggleView(const char* id, const char* title, const char* said, bool Settings::* setting) {
         commands_.add(*this, id, title, "View", [this, said, setting] {
             context_.settings.*setting = !(context_.settings.*setting);
@@ -196,6 +226,14 @@ namespace curvy {
                 context_.document.clearTextKerning(texts);
                 return std::string("Kerning cleared");
             });
+        });
+        for (const TextAnimationPreset& preset : textAnimationPresets()) {
+            text(("text.animate." + preset.id).c_str(), preset.label.c_str(), [this, preset] {
+                act([this, &preset](const std::vector<NodeRef>& texts) { return animate(texts, preset.id, preset.label); });
+            });
+        }
+        text("text.animate.animator", "Text animator", [this] {
+            act([this](const std::vector<NodeRef>& texts) { return animate(texts, std::string(), std::string()); });
         });
         toggleView("view.kerning", "Kerning ticks on the selected texts", "Kerning ticks", &Settings::showKerning);
         toggleView("view.typographyGuides", "Typography guides on the selected texts", "Typography guides", &Settings::showTypeGuides);

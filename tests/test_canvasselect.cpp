@@ -1338,7 +1338,7 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
     std::set<std::string> planned;
     for (const char* ring : {"ring.new", "ring.create", "ring.document", "ring.export", "ring.import", "ring.view", "ring.object", "ring.arrange",
                              "ring.rulers", "ring.trace", "ring.traceDraw", "ring.traceLayer", "ring.timeline", "ring.timelineEase",
-                             "ring.timelineScale", "ring.timelineRows", "ring.newArtboard", "ring.artboard"}) {
+                             "ring.timelineScale", "ring.timelineRows", "ring.newArtboard", "ring.artboard", "ring.text", "ring.textAnimate"}) {
         window().runCommand(ring);
         const curvy::RadialRing& open = window().menu().ring();
         std::vector<std::string> commands = {open.hubCommand};

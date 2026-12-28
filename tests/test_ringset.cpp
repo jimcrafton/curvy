@@ -36,13 +36,14 @@ namespace {
 TEST(RingSet, theShippedFileLoadsWithoutProblems) {
     const curvy::RingSet set = shipped();
     EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
-    EXPECT_EQ(set.rings().size(), 33u);
+    EXPECT_EQ(set.rings().size(), 34u);
     for (const curvy::RadialRing& ring : set.rings()) {
         EXPECT_EQ(ring.slots.empty(), !ring.dynamic.empty()) << ring.id << ": only a ring the editor fills ships empty";
         const bool timeline = ring.id.rfind("ring.timeline", 0) == 0;
         const bool category = ring.id.rfind("ring.nodes.", 0) == 0;
         const bool places = ring.id == "ring.newArtboard";   // the artboard goes where the document ring opened
-        EXPECT_EQ(ring.openAtParent, timeline || category || places) << ring.id;
+        const bool text = ring.id == "ring.textAnimate";
+        EXPECT_EQ(ring.openAtParent, timeline || category || places || text) << ring.id;
     }
     ASSERT_NE(set.find("ring.nodes.assets"), nullptr);
     EXPECT_EQ(set.find("ring.nodes.assets")->dynamic, "assets");

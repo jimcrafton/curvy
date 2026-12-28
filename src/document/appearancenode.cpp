@@ -73,6 +73,17 @@ namespace curvy {
                 alphas[i] *= own.at(i);
             }
         }
+        if (kind_ == Kind::Fill && geometry.hasAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint)) {
+            const std::pair<const char*, const char*> channels[] = {{"r", textattribs::glyphTintR}, {"g", textattribs::glyphTintG}, {"b", textattribs::glyphTintB}};
+            const jitnodes::AttribArray& amount = *geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint);
+            for (const auto& [name, own] : channels) {
+                float* column = geometry.attrib(jitnodes::AttribClass::primitive, prefix + name).floats().data();
+                const jitnodes::AttribArray* tint = geometry.findAttrib(jitnodes::AttribClass::primitive, own);
+                for (std::size_t i = 0; tint != nullptr && i < geometry.primitiveCount(); ++i) {
+                    column[i] += (tint->at(i) - column[i]) * amount.at(i);
+                }
+            }
+        }
         const char* extras[] = {"evenOdd", "width", "cap", "join", "miter"};
         for (const char* name : extras) {
             if (!hasFloat(name)) {

@@ -122,6 +122,8 @@ add_library(curvy_core STATIC
     src/document/textnode.cpp
     src/document/textpath.cpp
     src/document/sketchtext.cpp
+    src/document/sketchtextanimation.cpp
+    src/document/textanimator.cpp
     src/document/sketchunseen.cpp
     src/document/artboardsession.cpp
     src/ui/workspace/radialmenu.cpp

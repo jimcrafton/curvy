@@ -351,6 +351,27 @@ what was changed; a test keeps it so.
   settling).
 - Python: the animator through the graph API; `Text.reveal`.
 
+**As built (2026-12-27).**
+
+- **Reveal**: `revealBy` (Everything, Characters, Words, Lines) and `reveal` on the Text node. It sets the glyphs' opacity, so nothing moves; a fraction fades
+  the next unit in. A line break is not a character of the count. A word is counted on across lines.
+- **Cursor**: `cursor` and `cursorBlink` (frames shown, then as many hidden; 0 is steady). The bar stands after the last letter that shows, also one fading
+  in, and before the first when none does; in right-to-left text on the left. It takes the text's fill.
+- **Animator** (`textanimator.h`): each unit has its place in the range, 0 to 100 percent or 0 to the count. Square gives the share of the unit the range
+  covers, so a moving end passes over the letters smoothly; the other shapes are read at the unit's middle. Ends may be swapped. Position, rotation, baseline
+  shift and tracking add to what is there; scale and opacity multiply; the colour is mixed in over the fill (`glyph.tint`, read by the Fill node only).
+  Position is in points. An animator with nothing to do hands its input on as it is, so the text stays one path.
+- **On a path** x and tracking move the glyph along the curve (it turns with it), y across it.
+- **Random order** and the scrambled letters depend on the seed only, never on when they are cooked.
+- **Presets** (`SketchDocument::animateTexts`): ring Text › Animate (M), and "Add..." in the Node panel's text section. Keys start at the current frame and,
+  where at least half a second is left, end within the play range. Bounce in is three animators. "Animator" adds one that changes nothing yet.
+- **Scramble** takes letters of the text's own font, a new one every `scrambleFrames`; white space stays. The places stay those of the real letters.
+- Live SVG export writes a text with a cursor, a partial reveal or a working animator as outlines, with a warning. After a load such a text is
+  outlined at once instead of when it is first seen (TX-19).
+- **Speed** (TX-19's test on the OXI manual, two runs each, build before / after): first page 6.1, 5.7 / 5.9, 5.6 s; move 25, 33 / 24, 25 ms; redraw
+  about 78 / 77 ms; memory the same; the picture is the same byte for byte.
+- jitnodes: a parameter that changes whether a node follows the playhead (`cursor`, `cursorBlink`, `scramble`) now counts from the next `setTime`.
+
 ## 5. Order
 
 TX-11 → TX-12 → TX-13 → TX-14 → TX-15 → TX-16 → TX-17. TX-15 and TX-16 can swap; TX-17 needs only TX-11 and TX-12.

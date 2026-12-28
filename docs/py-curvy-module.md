@@ -949,6 +949,15 @@ length (keyable as `pathOffset` on the Text node), `Text.path_side` 'above' or '
 box as well as a path or an object of another document, TypeError for what is no object, RuntimeError for one without an outline (a layer, a text). Test:
 `ScriptModule.textsOnAPath`.
 
+**Animated (TX-17):** `Text.reveal` is how much shows, in the units of `Text.reveal_by` ('characters', 'words', 'lines'): 0 to
+`Text.reveal_count(by='characters')`, a fraction fading the next one in, None for all of it. Like `Text.size` it is the stored number; key `reveal` on the
+Text node. `Text.cursor` and `Text.cursor_blink` (frames) are the bar after the last letter. `Text.add_animator(preset='', start=None, duration=None)`
+adds a preset ('fade', 'wave', 'typewriter', 'bounce', 'scramble'), its keys from the frame `start` (now) for `duration` frames, or with '' a plain
+`curvyTextAnimator`; one undo step; it returns the nodes made ('typewriter': the Text node). `Text.animators` lists the animators in the order they work;
+their parameters (`by`, `units`, `start`, `end`, `offset`, `shape`, `easeHigh`, `easeLow`, `randomise`, `seed`, `x`, `y`, `rotate`, `scale`, `opacity`,
+`baseline`, `tracking`, `colour`, `r`, `g`, `b`, `scramble`, `scrambleFrames`) are set and keyed through the node. ValueError for another unit or a
+negative amount, RuntimeError for another preset. C++: `SketchDocument::animateTexts`, `textAnimatorsOf`. Test: `ScriptModule.textRevealAndAnimators`.
+
 **Lights (2026-12-25, EX-32).** `layer.add_light(x, y, colour=(1, 0.95, 0.85, 1), brightness=0, depth=0, name='')` (a group has it too) adds a
 light on top in one undo step and returns a `Light`, a subclass of `Object`: `x`, `y` (points, in the layer or group), `colour` (an `(r, g, b, a)`
 tuple, the alpha always 1), `brightness` (stops, kept within -10 to 10) and `depth`. `wrapObject` returns a `Light` wherever a light is met

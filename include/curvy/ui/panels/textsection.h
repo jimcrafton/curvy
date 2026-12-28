@@ -63,6 +63,9 @@ namespace curvy {
         newui::SegmentedControl& pathDirections() { return *reads_; }
         std::string pathName() const { return pathName_->text(); }
         newui::SegmentedControl& autoKern() { return *autoKern_; }
+        newui::Button& animateButton() { return *animate_; }
+        // "none", "reveal", "1 animator", "2 animators, reveal" ...
+        std::string animationText() const { return animators_->text(); }
 
         newui::Delegate<TextSection> onEdited;
         // The font button: another font is wanted for this text.
@@ -71,6 +74,8 @@ namespace curvy {
         newui::Delegate<TextSection, const std::string&> onReplaceRequested;
         // To path, or Detach for a path text.
         newui::Delegate<TextSection> onPathToggled;
+        // Add...: the menu of text animations is wanted at this place on the screen.
+        newui::Delegate<TextSection, const newui::Point&> onAnimateRequested;
         // Convert to outlines.
         newui::Delegate<TextSection> onOutlinesRequested;
         newui::Delegate<TextSection, const std::string&> onRefused;
@@ -120,6 +125,8 @@ namespace curvy {
         newui::SegmentedControl* reads_ = nullptr;
         newui::Label* pairsLabel_ = nullptr;
         newui::Button* clear_ = nullptr;
+        newui::Label* animators_ = nullptr;
+        newui::Button* animate_ = nullptr;
         std::array<Pair, kPairs> pairs_;
         std::size_t shownPairs_ = 0;
         std::array<Axis, kAxes> axes_;

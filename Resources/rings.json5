@@ -141,6 +141,18 @@
         { label: "Outlines", key: "O", command: "text.toOutlines" },
         { label: "Fill", key: "C", command: "text.fill" },
         { label: "Clear kern", key: "K", command: "text.clearKerning" },
+        { label: "Animate", key: "M", command: "ring.textAnimate" },
+      ],
+    },
+    {
+      id: "ring.textAnimate", title: "Animate", caption: "Back", hub: "ring.text", openAt: "parent",
+      slots: [
+        { label: "Fade in", key: "F", command: "text.animate.fade" },
+        { label: "Wave", key: "W", command: "text.animate.wave" },
+        { label: "Typewriter", key: "T", command: "text.animate.typewriter" },
+        { label: "Bounce in", key: "B", command: "text.animate.bounce" },
+        { label: "Scramble", key: "S", command: "text.animate.scramble" },
+        { label: "Animator", key: "A", command: "text.animate.animator" },
       ],
     },
     {
@@ -232,6 +244,7 @@
         { label: "Line", key: "L", command: "node.add.line" },
         { label: "Text", key: "T", command: "node.add.curvyText" },
         { label: "Glyphs", key: "G", command: "node.add.curvyGlyphs" },
+        { label: "Text animator", key: "A", command: "node.add.curvyTextAnimator" },
       ],
     },
     {

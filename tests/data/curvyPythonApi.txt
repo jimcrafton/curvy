@@ -1565,8 +1565,14 @@ class curvy.Text(curvy.Object)
   curvy.Text.__repr__: instancemethod
     | __repr__(self: curvy.Text) -> str
   curvy.Text._pybind11_conduit_v1_: instancemethod
+  curvy.Text.add_animator: instancemethod
+    | add_animator(self: curvy.Text, preset: str = '', start: typing.SupportsFloat | typing.SupportsIndex | None = None, duration: typing.SupportsFloat | typing.SupportsIndex | None = None) -> list
+    | 
+    | Animates it with a preset: 'fade', 'wave', 'typewriter', 'bounce' or 'scramble', keyed from the frame `start` (now) for `duration` frames (by the preset and the text's length); '' adds a text animator (curvyTextAnimator) that changes nothing yet. One undo step. Returns the nodes made, in the order they work; for 'typewriter', which keys `reveal`, the Text node. RuntimeError for another name.
   curvy.Text.align: property(get/set)
     | 'left', 'centre' or 'right' of its x, or in its box; 'justify' spreads the wrapped lines to the box's width (left without a box).
+  curvy.Text.animators: property(get)
+    | Its text animators (nodes), in the order they work.
   curvy.Text.auto_kern: property(get/set)
     | Whether the font's own pair kerning is used (True).
   curvy.Text.axes: property(get/set)
@@ -1577,6 +1583,10 @@ class curvy.Text(curvy.Object)
     | The family's bold face, where it has one.
   curvy.Text.box: property(get/set)
     | (width, height) of the box it wraps in, its top left corner at the text's x and y; None for text that only breaks at \n.
+  curvy.Text.cursor: property(get/set)
+    | Whether a bar stands after the last letter that shows (False).
+  curvy.Text.cursor_blink: property(get/set)
+    | How many frames the cursor shows, and then does not (12); 0 for one that stays.
   curvy.Text.font: property(get/set)
     | The font family's name. One that is not installed is kept, and drawn in a substitute (Document.missing_fonts).
   curvy.Text.font_axes: property(get)
@@ -1601,6 +1611,14 @@ class curvy.Text(curvy.Object)
     | Whether it reads from its path's end to its start (False).
   curvy.Text.path_side: property(get/set)
     | 'above' stands on its path, 'below' hangs under it.
+  curvy.Text.reveal: property(get/set)
+    | How much of it shows, in reveal_by's units: 0 to reveal_count(), a fraction fading the next one in; None (the default) for all of it. What is not shown keeps its place. Keyable as the Text node's 'reveal'.
+  curvy.Text.reveal_by: property(get/set)
+    | What reveal counts: 'characters', 'words' or 'lines'. Setting it on a text that shows all makes `reveal` count from now on.
+  curvy.Text.reveal_count: instancemethod
+    | reveal_count(self: curvy.Text, by: str = 'characters') -> int
+    | 
+    | How many 'characters' (line breaks do not count), 'words' or 'lines' it has to reveal.
   curvy.Text.size: property(get/set)
     | In points.
   curvy.Text.slant: property(get/set)

@@ -472,7 +472,7 @@ TEST_F(TextScrubTest, theTextRingOpensOverLettersAndTheGapsBetweenThem) {
     EXPECT_EQ(ringAt(letterAt(1)), "Text");
     EXPECT_EQ(document().textsAmong(window().graph().selectionModel().items()), std::vector<NodeRef>{text_});
     const auto& slots = window().menu().ring().slots;
-    ASSERT_EQ(slots.size(), 8u);
+    ASSERT_EQ(slots.size(), 9u);
     EXPECT_TRUE(window().menu().commandEnabled("text.style"));
     EXPECT_TRUE(window().menu().commandEnabled("text.toOutlines"));
     window().graph().selectionModel().clear();
