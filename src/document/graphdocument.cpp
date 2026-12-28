@@ -236,6 +236,57 @@ namespace curvy {
         return net->keyPrefix() + net->node(ref.id).uidText();
     }
 
+    GraphChanges GraphDocument::changesSince(std::uint64_t mark) const {
+        GraphChanges changes;
+        changes.mark = network_->touchRevision();
+        if (mark == 0) {
+            changes.everything = true;
+        } else if (mark != changes.mark) {
+            collectChanges(*network_, 0, mark, changes);
+        }
+        if (changes.everything) {
+            changes.nodes.clear();
+            changes.rewired.clear();
+        }
+        return changes;
+    }
+
+    void GraphDocument::collectChanges(const jitnodes::Network& net, std::uint32_t scope, std::uint64_t mark, GraphChanges& changes) const {
+        std::vector<jitnodes::NodeId> touched;
+        if (!net.touchedSince(mark, touched)) {
+            changes.everything = true;
+            return;
+        }
+        if (net.rewiredAt() > mark) {
+            changes.rewired.insert(scope);
+        }
+        std::sort(touched.begin(), touched.end());
+        touched.erase(std::unique(touched.begin(), touched.end()), touched.end());
+        for (const jitnodes::NodeId id : touched) {
+            const NodeRef ref(scope, id);
+            changes.nodes.insert(ref);
+            const jitnodes::Network* child = net.hasNode(id) ? net.node(id).childNetwork() : nullptr;
+            if (child != nullptr) {
+                collectChanges(*child, scopeOfSubnet(ref), mark, changes);
+            }
+            if (changes.everything) {
+                return;
+            }
+        }
+    }
+
+    void GraphDocument::clearGraph() {
+        network_->clear();
+        lastSnapshot_.reset();
+        uidIndex_.clear();
+    }
+
+    void GraphDocument::takeGraph(GraphDocument& from) {
+        network_->takeContents(*from.network_);
+        lastSnapshot_ = std::move(from.lastSnapshot_);
+        from.lastSnapshot_.reset();
+    }
+
     jitnodes::GraphSnapshot GraphDocument::snapshotGraph() const {
         jitnodes::GraphSnapshot snapshot = jitnodes::snapshotNetwork(*network_, lastSnapshot_.get());
         lastSnapshot_ = std::make_shared<const jitnodes::GraphSnapshot>(snapshot);

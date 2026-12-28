@@ -21,12 +21,16 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 - **Drawing:** each painted path is a shape with a fill and / or a stroke, its points in page coordinates. Opacity and blend mode go on the shape; a
   transparency group drawn with either becomes a group object.
 - **Colour:** gray, RGB, CMYK, Lab, ICC (by component count), Separation / DeviceN (function types 0, 2, 3) and Indexed become RGB.
-- **Text** (TX-16) is live where its font is installed and the file tells its characters: a Text object per line, made of the show operations that
+- **Text** (TX-16) is live where its font is installed and the file tells its characters: Text objects, each line made of the show operations that
   go on along one baseline in one look. Its letters stand where the file has them, by tracking and kerning; a gap of 0.2 em counts as a space; turned,
   scaled or skewed text has that on its object. Helvetica, Times and Courier are Arial, Times New Roman and Courier New. A font neither installed nor
   embedded is shown in a substitute, tracked to the file's width, with a warning. Text in an embedded font that is not installed, whose characters are
   not told, or that reads from right to left becomes the font's outlines, one path per run, labelled with its characters. The option `text=outlines`
   does that for all text; what no embedded font has is then left out. Type 3 fonts are left out.
+- **Paragraphs** (TX-19): lines that follow each other in one look, an even step apart (0.7 to 2 times the size) and level at the left, the centre or
+  the right, with nothing drawn between them, become one text with line breaks and that alignment; the step is its leading. Kerning stays on the letters it was found on.
+  When both edges line up and the last line is short, the paragraph becomes justified area text, but only if wrapping it in its box gives the same line
+  ends and letter places; otherwise it stays left aligned with its line breaks. The option `paragraphs=off` keeps a text per line.
 - **Files:** objects are found by scanning, so damaged and incrementally updated files open. Filters: Flate, LZW, ASCIIHex, ASCII85, with PNG
   predictors. RC4 and AES-128 encryption with an empty user password; a file that wants a password, or uses AES-256, is refused with the reason.
 - **Metadata:** title, authors, subject (description), keywords and creation date.

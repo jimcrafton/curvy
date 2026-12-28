@@ -10,16 +10,22 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <string_view>
 #include <thread>
+#include <unordered_set>
 #include <vector>
 
 namespace curvy {
 
     namespace {
 
-        void collectEffects(const jitnodes::Network& network, ArtworkPainter::EffectMap& out) {
+        // Of every object, or only of those with these uids and what is around them.
+        void collectEffects(const jitnodes::Network& network, const std::unordered_set<std::uint32_t>* only, ArtworkPainter::EffectMap& out) {
             for (const jitnodes::NodeId id : network.nodeIds()) {
                 const jitnodes::Node& node = network.node(id);
+                if (only != nullptr && only->count(node.uid()) == 0) {
+                    continue;
+                }
                 if (node.typeName() == objectNodeType) {
                     ArtworkPainter::Effect effect;
                     effect.uid = node.uid();
@@ -30,10 +36,29 @@ namespace curvy {
                     }
                 }
                 if (const jitnodes::Network* child = node.childNetwork()) {
-                    collectEffects(*child, out);
+                    collectEffects(*child, only, out);
                 }
             }
         }
+
+        // The uids of the objects around the shapes, which their keys start with.
+        std::unordered_set<std::uint32_t> uidsAround(const std::vector<jitnodes::ShapeRange>& shapes) {
+            std::unordered_set<std::uint32_t> uids;
+            std::string_view last;
+            for (const jitnodes::ShapeRange& shape : shapes) {
+                const std::size_t end = shape.key.rfind('/');
+                const std::string_view around = end == std::string_view::npos ? std::string_view() : shape.key.substr(0, end);
+                if (!around.empty() && around != last) {
+                    const std::vector<std::uint32_t> found = SketchDocument::uidsOfShapeKey(std::string(around));
+                    uids.insert(found.begin(), found.end());
+                    last = around;
+                }
+            }
+            return uids;
+        }
+
+        std::vector<jitnodes::ShapeRange> shownShapes(const BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& all,
+                                                      const BLRect& page, double originX, double originY, double scale, const BLBox* visible);
 
         void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
                         double originX, double originY, double scale, const ArtworkPainter::EffectMap& effectMap,
@@ -44,8 +69,20 @@ namespace curvy {
 
     ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
         EffectMap effects;
-        collectEffects(root, effects);
+        collectEffects(root, nullptr, effects);
         return effects;
+    }
+
+    void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
+                               const jitnodes::Network* root, const std::function<bool(const std::string&)>& dimmed) {
+        const std::vector<jitnodes::ShapeRange> shapes = shownShapes(ctx, geo, geo.shapes(), page, originX, originY, scale, nullptr);
+        EffectMap effects;
+        if (root != nullptr && !shapes.empty()) {
+            const std::unordered_set<std::uint32_t> uids = uidsAround(shapes);
+            collectEffects(*root, &uids, effects);
+        }
+        drawShapes(ctx, geo, shapes, page, originX, originY, scale, effects, dimmed, nullptr);
+        drawSplats(ctx, geo, page, originX, originY, scale);
     }
 
     void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
@@ -160,7 +197,63 @@ namespace curvy {
         ctx.restore();
     }
 
-    void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, const BLRect& page,
+    // The part of `sheet` that the target of `ctx` has, in the coordinates it is drawn in.
+    BLBox shownOf(const BLContext& ctx, const BLRect& sheet) {
+        BLBox box(sheet.x, sheet.y, sheet.x + sheet.w, sheet.y + sheet.h);
+        const BLMatrix2D m = ctx.final_transform();
+        if (m.m00 == 1.0 && m.m01 == 0.0 && m.m10 == 0.0 && m.m11 == 1.0) {
+            box.x0 = (std::max)(box.x0, -m.m20);
+            box.y0 = (std::max)(box.y0, -m.m21);
+            box.x1 = (std::min)(box.x1, ctx.target_width() - m.m20);
+            box.y1 = (std::min)(box.y1, ctx.target_height() - m.m21);
+        }
+        return box;
+    }
+
+    // Those of `all` that reach the page, the target of `ctx` and `visible`. Goes by the points alone, handles included, which the outline
+    // stays within; a miter reaches further than half the width.
+    std::vector<jitnodes::ShapeRange> shownShapes(const BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& all,
+                                                  const BLRect& page, double originX, double originY, double scale, const BLBox* visible) {
+        std::vector<jitnodes::ShapeRange> shapes;
+        if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
+            return shapes;
+        }
+        BLBox shown = shownOf(ctx, inPixels(page, originX, originY, scale));
+        if (visible != nullptr) {
+            shown = BLBox((std::max)(shown.x0, visible->x0), (std::max)(shown.y0, visible->y0), (std::min)(shown.x1, visible->x1), (std::min)(shown.y1, visible->y1));
+        }
+        const jitnodes::AttribArray* widths = geo.findAttrib(jitnodes::AttribClass::primitive, "stroke.width");
+        const float* strokeW = widths != nullptr ? widths->floats().data() : nullptr;
+        const float* px = geo.x();
+        const float* py = geo.y();
+        for (const jitnodes::ShapeRange& shape : all) {
+            float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
+            for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
+                const jitnodes::Primitive& prim = geo.primitives()[p];
+                for (std::uint32_t k = prim.start; k < prim.start + prim.count; ++k) {
+                    x0 = (std::min)(x0, px[k]);
+                    y0 = (std::min)(y0, py[k]);
+                    x1 = (std::max)(x1, px[k]);
+                    y1 = (std::max)(y1, py[k]);
+                }
+            }
+            const double grow = 1.0 + (strokeW != nullptr ? 2.5 * (std::max)(double(strokeW[shape.first]), 0.0) * scale : 0.0);
+            if (originX + double(x1) * scale + grow >= shown.x0 && originX + double(x0) * scale - grow <= shown.x1 &&
+                originY + double(y1) * scale + grow >= shown.y0 && originY + double(y0) * scale - grow <= shown.y1) {
+                shapes.push_back(shape);
+            }
+        }
+        return shapes;
+    }
+
+    // What the key of a letter of a text (GlyphsNode) has before the letter's number; empty for any other shape.
+    std::string_view textOfLetter(std::string_view key) {
+        const std::size_t mark = key.rfind("#g");
+        const bool letter = mark != std::string_view::npos && mark + 2 < key.size() && key.find_first_not_of("0123456789", mark + 2) == std::string_view::npos;
+        return letter ? key.substr(0, mark) : std::string_view();
+    }
+
+    void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& all, const BLRect& page,
                     double originX, double originY, double scale, const ArtworkPainter::EffectMap& effectMap,
                     const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
         using Effect = ArtworkPainter::Effect;
@@ -187,6 +280,11 @@ namespace curvy {
             const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
             return BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b));
         };
+
+        const std::vector<jitnodes::ShapeRange> shapes = shownShapes(ctx, geo, all, page, originX, originY, scale, visible);
+        if (shapes.empty()) {
+            return;
+        }
 
         // One path per shape, so the primitives of a compound shape (a ring and its counter) fill together and leave the hole open; the shape
         // takes the look of its first primitive.
@@ -215,15 +313,6 @@ namespace curvy {
             if (path.is_empty()) {
                 return;
             }
-            if (visible != nullptr) {
-                BLBox bounds;
-                if (path.get_bounding_box(&bounds) == BL_SUCCESS) {
-                    const double grow = strokeW != nullptr && strokeA != nullptr && strokeA[i] > 0.0f ? double(strokeW[i]) * scale : 0.0;
-                    if (bounds.x1 + grow < visible->x0 || bounds.x0 - grow > visible->x1 || bounds.y1 + grow < visible->y0 || bounds.y0 - grow > visible->y1) {
-                        return;
-                    }
-                }
-            }
             if (!faded.empty() && faded[s] != 0) {
                 target.set_global_alpha(fadedAlpha);
             }
@@ -238,6 +327,44 @@ namespace curvy {
             target.set_global_alpha(1.0);
         };
 
+        // How many shapes from `s` on are letters of one text with one opaque fill and nothing else, which can be filled together.
+        const auto lettersFrom = [&](std::size_t s, std::size_t last) {
+            const auto fillOf = [&](std::size_t k) {
+                const std::size_t i = shapes[k].first;
+                const bool plain = fillA != nullptr && (strokeA == nullptr || strokeA[i] <= 0.0f || strokeW[i] <= 0.0f) && (evenOdd == nullptr || evenOdd[i] == 0.0f);
+                return plain ? packed(fillR[i], fillG[i], fillB[i], fillA[i]) : BLRgba32(0);
+            };
+            const std::string_view text = textOfLetter(shapes[s].key);
+            const BLRgba32 fill = fillOf(s);
+            std::size_t end = s + 1;
+            if (!text.empty() && fill.a() == 255) {
+                while (end < last && textOfLetter(shapes[end].key) == text && fillOf(end).value == fill.value && (faded.empty() || faded[end] == faded[s])) {
+                    ++end;
+                }
+            }
+            return end - s;
+        };
+
+        const auto paintShapes = [&](BLContext& target, std::size_t first, std::size_t last) {
+            for (std::size_t s = first; s < last;) {
+                const std::size_t letters = lettersFrom(s, last);
+                if (letters == 1) {
+                    paintShape(target, s);
+                } else {
+                    BLPath joined;
+                    for (std::size_t k = s; k < s + letters; ++k) {
+                        joined.add_path(paths[k]);
+                    }
+                    const std::size_t i = shapes[s].first;
+                    target.set_global_alpha(!faded.empty() && faded[s] != 0 ? fadedAlpha : 1.0);
+                    target.set_fill_rule(BL_FILL_RULE_NON_ZERO);
+                    target.fill_path(joined, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
+                    target.set_global_alpha(1.0);
+                }
+                s += letters;
+            }
+        };
+
         // Paints shapes [first, last) at `depth` into `target`, whose pixel (0, 0) is (offsetX, offsetY) of the page-space the paths are in.
         // A run of consecutive shapes in one effect object is painted into a layer of its own (the run's bounds, inside `limit`) and
         // composited with the object's opacity and blend, so the object fades and blends as one.
@@ -246,8 +373,12 @@ namespace curvy {
                 std::size_t s = first;
                 while (s < last) {
                     if (effects[s].size() <= depth) {
-                        paintShape(target, s);
-                        ++s;
+                        std::size_t plain = s + 1;
+                        while (plain < last && effects[plain].size() <= depth) {
+                            ++plain;
+                        }
+                        paintShapes(target, s, plain);
+                        s = plain;
                         continue;
                     }
                     const Effect& effect = effects[s][depth];
@@ -290,9 +421,7 @@ namespace curvy {
         ctx.save();
         ctx.clip_to_rect(sheet);
         if (!anyEffect) {
-            for (std::size_t s = 0; s < shapes.size(); ++s) {
-                paintShape(ctx, s);
-            }
+            paintShapes(ctx, 0, shapes.size());
         } else {
             // Layers are kept inside the page, which is what the clip shows anyway, on whole pixels so each lands where it was drawn.
             paintRange(ctx, 0, shapes.size(), 0,

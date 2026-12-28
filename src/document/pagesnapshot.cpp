@@ -157,7 +157,7 @@ namespace curvy {
         auto* renderer = id != jitnodes::invalidNodeId && document.network().hasNode(id) ? dynamic_cast<RenderNode*>(&document.network().node(id)) : nullptr;
         if (renderer != nullptr) {
             try {
-                return renderer->renderAt(document.artwork(), view, &document.network(), 0, &first)->image();
+                return renderer->renderAt(document.artworkIn(sheet), view, &document.network(), 0, &first)->image();
             } catch (const std::exception&) {
             }
         }

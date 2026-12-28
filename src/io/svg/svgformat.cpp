@@ -512,7 +512,8 @@ namespace curvy {
                     document_.restoreGraph(before);
                     throw;
                 }
-                document_.commitGraphEdit(before, "Import SVG");
+                document_.graphReplaced();
+                document_.snapshotGraph();   // goes along with the graph (adoptImport), so the first edit does not have to make it
                 document_.setPageSize(float(width), float(height));
                 document_.installMetadata(meta);
                 document_.undoStack().clear();

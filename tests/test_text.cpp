@@ -1,3 +1,4 @@
+#include "curvy/document/artworkpainter.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/selectionmodel.h"
@@ -23,6 +24,8 @@
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
+#include <functional>
+#include <set>
 #include <string>
 #include <thread>
 #include <vector>
@@ -349,6 +352,148 @@ TEST_F(TextTest, aRegionTakesItInsideOnlyWithAllItsLetters) {
     EXPECT_EQ(region(between, curvy::RegionMode::Inside), 0u);
     EXPECT_EQ(region(between, curvy::RegionMode::Touches), 1u);
     EXPECT_EQ(region(500.0, curvy::RegionMode::Inside), 2u);
+}
+
+TEST_F(TextTest, lettersOfOneOpaqueFillAreFilledTogetherAndHitOneByOne) {
+    const NodeRef text = add("HH");
+    document_.setGraphString(document_.textNodeOf(text), "kerning", "1:-400");   // the second letter over the first
+    const auto strongest = [&](bool faded) {
+        BLImage picture(600, 400, BL_FORMAT_PRGB32);
+        BLContext ctx(picture);
+        ctx.clear_all();
+        const std::function<bool(const std::string&)> all = [](const std::string&) { return true; };
+        curvy::ArtworkPainter::paint(ctx, *document_.artwork(), BLRect(0.0, 0.0, 600.0, 400.0), 0.0, 0.0, 1.0, curvy::ArtworkPainter::EffectMap(),
+                                     faded ? all : std::function<bool(const std::string&)>());
+        ctx.end();
+        BLImageData data;
+        picture.get_data(&data);
+        std::uint32_t most = 0;
+        for (int y = 0; y < 400; ++y) {
+            const auto* row = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + y * data.stride);
+            most = std::max(most, *std::max_element(row, row + 600, [](std::uint32_t a, std::uint32_t b) { return a >> 24 < b >> 24; }) >> 24);
+        }
+        return most;
+    };
+    EXPECT_NEAR(double(strongest(true)), 0.3 * 255.0, 2.0) << "one fill: where the letters overlap is no stronger";
+    document_.setGraphParam(inside(text, "curvyFill"), "alpha", 0.5f);
+    EXPECT_NEAR(double(strongest(false)), 0.75 * 255.0, 2.0) << "a see-through fill is drawn letter by letter";
+
+    const jitnodes::GeometryHandle art = document_.artwork();
+    const std::vector<jitnodes::ShapeRange> shapes = art->shapes();
+    ASSERT_EQ(shapes.size(), 2u);
+    const std::vector<double> left = lefts(*art);
+    const curvy::ShapeGeometry geometry(*art);
+    const auto first = geometry.hitAt(float(left[0]) + 3.0f, 130.0f, 0.5f), second = geometry.hitAt(float(left[1]) + 3.0f, 130.0f, 0.5f);
+    ASSERT_TRUE(first.has_value() && second.has_value());
+    EXPECT_NE(first->shape, second->shape);
+}
+
+TEST_F(TextTest, whatIsOutsideThePictureIsLeftOutAndTheRestIsTheSame) {
+    add("Shown");
+    const NodeRef cut = add("Cut by the edge");
+    document_.transformItems({cut}, jitnodes::Matrix2D::translation(-200.0, 60.0), "Move");
+    const auto painted = [&](int width, double originX) {
+        BLImage picture(width, 400, BL_FORMAT_PRGB32);
+        BLContext ctx(picture);
+        ctx.clear_all();
+        curvy::ArtworkPainter::paint(ctx, *document_.artwork(), BLRect(-1000.0, 0.0, 3000.0, 400.0), originX, 0.0, 1.0, &document_.network(), {});
+        ctx.end();
+        return picture;
+    };
+    const BLImage whole = painted(1000, 300.0), part = painted(200, 0.0);
+    BLImageData a, b;
+    whole.get_data(&a);
+    part.get_data(&b);
+    std::size_t inked = 0;
+    for (int y = 0; y < 400; ++y) {
+        const auto* from = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(a.pixel_data) + y * a.stride) + 300;
+        const auto* to = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(b.pixel_data) + y * b.stride);
+        for (int x = 0; x < 200; ++x) {
+            const auto apart = [&](int shift) { return std::abs(int(from[x] >> shift & 255) - int(to[x] >> shift & 255)); };
+            ASSERT_LE(std::max(apart(24), apart(16)), 1) << x << "," << y;
+            inked += to[x] != 0 ? 1 : 0;
+        }
+    }
+    EXPECT_GT(inked, 1000u);
+}
+
+TEST_F(TextTest, onlyTheTextsThatAreSeenHaveOutlinesAfterALoad) {
+    const NodeRef near_ = add("Seen here");
+    const NodeRef far_ = add("Far away");
+    document_.transformItems({far_}, jitnodes::Matrix2D::translation(5000.0, 0.0), "Move");
+    document_.transformItems({far_}, jitnodes::Matrix2D::rotation(0.5), "Turn");
+    const jitnodes::GeometryHandle whole = document_.artwork();
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvyTextUnseen.curvy";
+    ASSERT_TRUE(document_.save(path.u8string()));
+
+    const auto pointsOf = [](const jitnodes::Geometry& geometry) { return geometry.pointCount(); };
+    const auto open = [&]() -> SketchDocument& {
+        SketchDocument& loaded = *owner_.make<SketchDocument>();
+        EXPECT_TRUE(loaded.load(path.u8string()));
+        EXPECT_EQ(loaded.unseenTexts(), 2u);
+        return loaded;
+    };
+    const BLRect page(0.0, 0.0, 600.0, 400.0);
+    SketchDocument& loaded = open();
+    const std::uint64_t mark = loaded.changesSince(0).mark;
+    const jitnodes::GeometryHandle first = loaded.artworkIn(page);
+    EXPECT_EQ(loaded.unseenTexts(), 1u);
+    EXPECT_LT(pointsOf(*first), pointsOf(*whole));
+    std::set<std::string> keys;
+    for (const jitnodes::ShapeRange& shape : whole->shapes()) {
+        keys.insert(std::string(shape.key));
+    }
+    for (const jitnodes::ShapeRange& shape : first->shapes()) {
+        EXPECT_EQ(keys.count(std::string(shape.key)), 1u) << shape.key;
+    }
+    EXPECT_EQ(loaded.artworkIn(page), first) << "nothing new to see: the same geometry";
+    EXPECT_TRUE(loaded.changesSince(mark).nodes.empty()) << "seeing a text is no edit";
+    EXPECT_FALSE(loaded.isModified());
+    double x = 0.0;
+    for (std::size_t i = 0; i < first->pointCount(); ++i) {
+        x = std::max(x, double(first->x()[i]));
+    }
+    const jitnodes::GeometryHandle there = loaded.artworkIn(BLRect(x - 10.0, -1e5, 20.0, 2e5));
+    EXPECT_EQ(loaded.unseenTexts(), 0u);
+    EXPECT_EQ(pointsOf(*there), pointsOf(*whole));
+
+    EXPECT_EQ(pointsOf(*open().artwork()), pointsOf(*whole)) << "all of it is outlines";
+    SketchDocument& cooked = open();
+    const NodeRef last = cooked.itemsOf(cooked.childrenOf().front()).back();
+    EXPECT_EQ(pointsOf(*cooked.cook(last)), pointsOf(*document_.cook(far_))) << "what is cooked by itself too";
+    EXPECT_EQ(cooked.unseenTexts(), 1u);
+    curvy::PageCopy copy(open());
+    EXPECT_EQ(pointsOf(*copy.cookAt(0).geometry), pointsOf(*whole)) << "an export reads outlines";
+
+    SketchDocument& worked = open();
+    worked.artworkIn(page);
+    ASSERT_EQ(worked.unseenTexts(), 1u);
+    const NodeRef inner = worked.textNodeOf(worked.itemsOf(worked.childrenOf().front()).back());
+    const jitnodes::Network& chain = worked.networkOf(inner.scope);
+    const NodeRef glyphs(inner.scope, chain.consumersOf(inner.id).front());
+    const NodeRef fill(inner.scope, chain.consumersOf(glyphs.id).front());
+    const NodeRef warp = worked.addGraphNode("noise", "warp", inner.scope);
+    worked.connectGraphNodes(glyphs, warp);
+    worked.connectGraphNodes(warp, fill);
+    worked.artworkIn(page);
+    EXPECT_EQ(worked.unseenTexts(), 0u) << "a node works on the outlines";
+    std::filesystem::remove(path);
+}
+
+TEST_F(TextTest, aFileHasOnlyTheParametersThatWereChanged) {
+    const NodeRef text = add("Few");
+    document_.setGraphParam(document_.textNodeOf(text), "tracking", 25.0f);
+    const std::filesystem::path path = std::filesystem::temp_directory_path() / "curvyTextFew.curvy";
+    const std::string written = document_.fileText(path.u8string());
+    const std::size_t at = written.find(curvy::textNodeType);
+    ASSERT_NE(at, std::string::npos);
+    const std::string node = written.substr(at, written.find("curvyGlyphs", at) - at);
+    for (const char* changed : {"tracking", "size", "Few"}) {
+        EXPECT_NE(node.find(changed), std::string::npos) << changed;
+    }
+    for (const char* untouched : {"leading", "opticalSize", "autoKern", "pathOffset", "slant", "baseline", "kerning", "align"}) {
+        EXPECT_EQ(node.find(untouched), std::string::npos) << untouched;
+    }
 }
 
 TEST_F(TextTest, savedAndLoadedItIsTheSame) {

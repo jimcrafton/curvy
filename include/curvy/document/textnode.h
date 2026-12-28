@@ -58,7 +58,15 @@ namespace curvy {
     public:
         GlyphsNode();
 
+        // A box around the letters of each line instead of their outlines, with the first one's shape key: what a text nobody has seen yet is
+        // cooked to. Not saved, and a copy of the node makes outlines. Whoever changes it marks the node dirty.
+        void setBoxes(bool boxes) { boxes_ = boxes; }
+        bool boxes() const { return boxes_; }
+
         jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
+
+    private:
+        bool boxes_ = false;
     };
 
     void registerTextNodes();

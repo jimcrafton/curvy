@@ -1477,7 +1477,8 @@ namespace curvy {
     void SketchDocument::install(const std::string& name, float width, float height, float ppi, ColorSpace colorMode, const newui::Color& pageColor,
                                  const DocumentUnits& units) {
         ++replaceCount_;
-        network().clear();
+        unseen_ = Unseen();
+        clearGraph();
         activeArtboard_ = artboards::add(network(), BLRect(0.0, 0.0, double(width), double(height)), pageColor);
         activeCamera_ = jitnodes::invalidNodeId;
         onGraphChanged(*this);
@@ -1517,22 +1518,26 @@ namespace curvy {
         }
     }
 
-    void SketchDocument::adoptImport(const SketchDocument& scratch, const std::string& name) {
+    void SketchDocument::adoptImport(SketchDocument& scratch, const std::string& name) {
         requireUnlocked();
+        scratch.requireUnlocked();
         if (&scratch == this) {
             throw std::runtime_error("a document cannot adopt itself");
         }
-        const jitnodes::GraphSnapshot graph = jitnodes::snapshotNetwork(scratch.network());
+        const jitnodes::NodeId artboard = scratch.activeArtboard().id, camera = scratch.activeCamera().id;
         install(name, scratch.pageWidth(), scratch.pageHeight(), scratch.ppi_, scratch.colorMode_, scratch.pageColor(), scratch.units_);
         palettes_ = scratch.palettes_;
         activePalette_ = scratch.activePalette_;
         metadata_ = scratch.metadata_;
-        jitnodes::restoreSnapshot(network(), graph);
+        network().setFps(scratch.network().fps());
+        takeGraph(scratch);
         network().setTime(0.0);
-        activeArtboard_ = scratch.activeArtboard().id;
-        activeCamera_ = scratch.activeCamera().id;
+        activeArtboard_ = artboard;
+        activeCamera_ = camera;
+        scratch.newBlank(std::string(), scratch.pageWidth(), scratch.pageHeight());
         std::vector<jitnodes::NodeId> path;
         findObjectProblems(network(), path);
+        leaveTextsUntilSeen();
         graphReplaced();
         markModified();
     }
@@ -2095,6 +2100,7 @@ namespace curvy {
             activeCamera_ = readActive(root, "activeCamera");
             std::vector<jitnodes::NodeId> path;
             findObjectProblems(network(), path);
+            leaveTextsUntilSeen();
             graphReplaced();
             if (taskProgress_ != nullptr) {
                 taskProgress_->set(1.0f);

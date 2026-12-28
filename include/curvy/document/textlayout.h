@@ -17,6 +17,7 @@ namespace curvy {
     struct GlyphOutline {
         std::vector<BLPoint> points;
         std::vector<std::uint32_t> contours;   // how many points each has
+        BLBox box = BLBox(0.0, 0.0, 0.0, 0.0);
     };
 
     // One glyph of a laid out text.
@@ -131,7 +132,8 @@ namespace curvy {
     // (0, 0), the first line hanging from its top. Without a character there is still one line.
     TextLayout layoutText(const std::string& text, const TextStyle& style, const KerningOverrides& overrides = {});
 
-    // The faces and shapes that text is made of, kept for the life of the program. Any thread may call these.
+    // The faces that text is made of, kept for the life of the program, and its shaped lines and outlines, kept up to a limit. Any thread may
+    // call these.
     namespace textfonts {
 
         // Whether a font family is there; one that is not is drawn in substitute().
@@ -159,6 +161,16 @@ namespace curvy {
         // How many lines have been shaped and outlines read, rather than found again.
         std::size_t shapedCount();
         std::size_t outlinedCount();
+
+        // The lines and outlines kept now, about how many bytes they take, and how many they may: past that the ones not used for the longest go.
+        // @reflect ignore=true
+        struct CacheUse {
+            std::size_t lines = 0;
+            std::size_t outlines = 0;
+            std::size_t bytes = 0;
+            std::size_t limit = 0;
+        };
+        CacheUse cacheUse();
 
     }
 

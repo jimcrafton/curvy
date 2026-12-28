@@ -27,6 +27,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace curvy {
@@ -392,9 +393,9 @@ namespace curvy {
                       const std::string& author = std::string());
         // Replaces everything with what an import put into `scratch` (docs/io-plan.md IO-2): its graph, page, units, palettes and metadata,
         // named `name`. Like newBlank and load it counts as a replace (replaceCount, graph replaced, no undo history, no file); it is
-        // modified, so closing it asks to save it. `scratch` is left as it was. Throws std::runtime_error, changing nothing, while this
-        // document is locked or when `scratch` is this document.
-        void adoptImport(const SketchDocument& scratch, const std::string& name);
+        // modified, so closing it asks to save it. The graph is handed over, not copied: `scratch` is left a blank document. Throws
+        // std::runtime_error, changing nothing, while either document is locked or when `scratch` is this document.
+        void adoptImport(SketchDocument& scratch, const std::string& name);
 
         // ---- Layers and groups ----
         // Both are Object subnets (see docs/v2-objects-plan.md). Layers hang off the root merge, groups off another object's merge; the order of
@@ -929,6 +930,18 @@ namespace curvy {
         // primitive carrying its fill.* / stroke.* attributes. Null when there is no render node (nothing is displayed, so there is nothing to pick
         // or edit), nothing is wired into it, or the graph fails to cook. Not const because cooking caches in the network.
         jitnodes::GeometryHandle artwork();
+        // After an import or a load each line of a text is a box of its size, with its first letter's shape key, until something needs the
+        // outlines. artwork() and cook() give outlines; these two give them only for the texts that reach into `area` (points) or belong to
+        // `nodes`, and leave the others as they are: for drawing and picking a part of a large document.
+        // @reflect ignore=true
+        jitnodes::GeometryHandle artworkIn(const BLRect& area);
+        jitnodes::GeometryHandle artworkOf(const std::vector<NodeRef>& nodes);
+        // Outlines for every text (`which`: only these Glyphs nodes); for a caller that cooks the network itself.
+        // @reflect ignore=true
+        void showTexts(const std::function<bool(const NodeRef& glyphs)>& which = {});
+        std::size_t unseenTexts() const { return unseen_.glyphs.size(); }
+        using GraphDocument::cook;
+        jitnodes::GeometryHandle cook(const NodeRef& ref) override;
         // The node whose picture is shown: the display node when it is a renderer, else the document's own render node; invalid when there is none.
         jitnodes::NodeId rendererNode() const;
         // Gives the document a renderer when it has none (the user deleted it): the full Render node, or with `proxy` the outline-only Proxy
@@ -1126,6 +1139,23 @@ namespace curvy {
         private:
             SketchDocument& document_;
         };
+
+        // The texts whose letters are still boxes.
+        struct Unseen {
+            struct Place {
+                std::uint32_t uid = 0;
+                BLBox box;
+            };
+            std::unordered_map<std::uint32_t, NodeRef> glyphs;   // the Glyphs nodes, by uid
+            std::vector<Place> places;                            // where they are in `placed`
+            jitnodes::GeometryHandle placed;
+            std::uint64_t mark = 0;                               // changesSince's, when they were last looked at
+        };
+        void leaveTextsUntilSeen();
+        void showText(std::uint32_t uid);
+        void showTextsOf(const std::vector<NodeRef>& nodes);
+        void placeTexts(const jitnodes::Geometry& geometry);
+        Unseen unseen_;
 
         void requireUnlocked() const;
         // Visits every Text node; `inAsset`: it is in an asset instance.

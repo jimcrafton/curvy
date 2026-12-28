@@ -151,7 +151,7 @@ namespace curvy {
     }
 
     bool DimensionEditor::bounds(BLBox& box) {
-        const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
+        const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artworkOf(selection_.items());
         if (artwork == nullptr) {
             return false;
         }
@@ -180,7 +180,7 @@ namespace curvy {
     }
 
     NodeRef DimensionEditor::singleShape() {
-        const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artwork();
+        const jitnodes::GeometryHandle artwork = selection_.empty() ? nullptr : document_.artworkOf(selection_.items());
         if (artwork == nullptr) {
             return NodeRef();
         }
@@ -214,7 +214,7 @@ namespace curvy {
             }
             return items;
         }
-        const jitnodes::GeometryHandle artwork = document_.artwork();
+        const jitnodes::GeometryHandle artwork = document_.artworkOf(selection_.items());
         double length = 0.0;
         const ShapeGeometry shapeGeometry(*artwork);
         for (const jitnodes::ShapeRange& shape : artwork->shapes()) {

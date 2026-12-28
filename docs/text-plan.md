@@ -263,10 +263,83 @@ system:
 - **SVG export** (`svgtextwriter.cpp`): the option `text`, `outlines` (default) or `live`. `liveTextAt` finds the matrix between the text's own outline and the page's
   points, so a text is written live only when that alone explains what the page shows.
 - **PDF import**: the option `text`, `live` (default) or `outlines`; there is no choice in the pages dialog yet. Show operations on one baseline become one
-  text; paragraphs stay a text per line. Even letter spacing becomes tracking. A font that is embedded but not installed keeps its outlines.
+  text, and lines of one paragraph one text since TX-19 (`paragraphs=off` keeps them apart). Even letter spacing becomes tracking. A font that is embedded but not installed keeps its outlines.
 - **Not read**: right-to-left runs in a PDF (outlines), letters turned one by one, vertical text, underlines.
 - **Checks**: `tests/test_textio.cpp`, `tests/gui/test_curvy_textoutlines.py`; a page printed to PDF by Edge, imported, exported as live SVG and opened again,
   looks as the browser shows it.
+
+#### Speed (TX-19)
+
+Measured with `tests/test_textspeed.cpp` (disabled; its header says how to run it), release build, 2026-12-27, before any fix. Each file is read with
+live text / as outlines. Times in ms unless they say s. Edits are medians of 7, and include everything that listens to the change.
+
+| | OXI ONE manual, 272 p | Canon 650D manual, 372 p | Trek paint guide, 154 p | Artemis II, 14 p | 3DCreative 125, 103 p | 3DCreative 120, 129 p |
+|---|---|---|---|---|---|---|
+| Objects | 60,728 / 61,154 | 62,608 / 65,928 | 3,256 / 349 | 9,487 / 9,487 | 3,703 | 4,656 |
+| Nodes | 216,328 / 201,321 | 202,482 / 197,538 | 12,816 / 1,049 | 29,311 / 29,287 | 11,084 | 13,947 |
+| Live texts | 16,520 | 14,904 | 3,046 | 24 | 0 | 0 |
+| Read | 6.8 s / 6.6 s | 6.7 s / 6.8 s | 468 / 113 | 793 / 812 | 315 / 346 | 420 / 430 |
+| Adopt and changed() | 10.3 s / 9.5 s | 10.1 s / 10.4 s | 508 / 43 | 1483 / 1037 | 241 / 247 | 321 / 311 |
+| First cook | 2779 / 1211 | 2430 / 1117 | 148 / 4 | 224 / 146 | 53 / 55 | 72 / 72 |
+| First draw | 1671 / 761 | 1494 / 730 | 86 / 12 | 65 / 45 | 55 / 54 | 75 / 77 |
+| **To the first page** | 21.5 s / 18.1 s | 20.7 s / 19.0 s | 1209 / 171 | 2565 / 2040 | 664 / 703 | 888 / 890 |
+| Move | 13.4 s / 13.0 s | 17.5 s / 17.6 s | 512 / 36 | 633 / 597 | 218 / 222 | 319 / 311 |
+| Colour | 6.7 s / 6.4 s | 8.6 s / 8.7 s | 277 / 19 | 292 / 380 | 109 / 109 | 157 / 158 |
+| Retype | 6.6 s | not reached | 277 | 295 | no texts | no texts |
+| Redraw after an edit | 1.5 to 1.8 s / 0.8 to 0.9 s | 1.5 to 1.8 s / 0.8 to 0.9 s | 74 to 85 / 11 to 12 | 50 to 54 / 54 to 71 | 63 / 63 to 65 | 83 to 85 / 83 to 84 |
+| Memory, MB | 2897 / 2274 | 2599 / 2143 | 239 / 46 | 284 / 282 | 212 / 203 | 267 / 267 |
+| Save, MB in the file | 3744, 86.6 / 26.0 s, 685 | not reached / 23.5 s, 625 | 107, 2.1 / 87, 2.4 | 518, 15.1 / 599, 15.2 | 1530, 82 / 1541, 82 | 2228, 118 / 2219, 118 |
+| Load | 9.5 s / 24.1 s | not reached / 23.0 s | 486 / 98 | 1378 / 1586 | 1310 / 1288 | 1774 / 1810 |
+
+"Not reached": the run was stopped after 280 s. The two magazines have no live text: their fonts are not installed, so every run stays an outline. The
+HK100 manual is a scan (images only), so there is nothing to measure. The screenplay of EX-11 was not at hand.
+
+Where the time goes in the OXI ONE manual with live text (VS CPU profiler, `x64-profile`):
+
+- **To the first page**: copying the whole graph from the imported document into the open one, about 5.4 s; an undo step made inside the reader, 2.5 s; the
+  Outline panel, 3.3 s, and the timeline, 1.0 s, on the one changed(); reading the pages and making the nodes, 3.9 s (of it the texts 1.3 s); the
+  cook 2.8 s; the draw 1.6 s. Across all of these, making the nodes' parameter tags (`Node::tagParam`) is about 4.8 s, and each node is made three times.
+- **One edit**: the Outline panel rebuilds all its rows, about 76 %; the timeline's rows about 15 %. A move tells the panels twice (preview and commit).
+- Shaping and outlines are a small part of both.
+
+**After the fixes** (the same test and build, live / outlines; edits are medians of 3). The machine ran about 2 times
+faster than for the "before" table: a build without the fixes, measured again then, took 10.6 s to the OXI manual's first page, not 21.5 s. So halve the "before"
+times when comparing the two tables.
+
+| | OXI ONE manual, 272 p | Canon 650D manual, 372 p | Trek paint guide, 154 p | Artemis II, 14 p | 3DCreative 125, 103 p | 3DCreative 120, 129 p |
+|---|---|---|---|---|---|---|
+| Objects | 57,278 / 61,154 | 58,710 / 65,928 | 3,239 / 349 | 9,487 / 9,487 | 3,703 | 4,656 |
+| Nodes | 202,487 / 201,321 | 186,890 / 197,538 | 12,748 / 1,049 | 29,311 / 29,287 | 11,084 | 13,947 |
+| Live texts (before) | 13,070 (16,520) | 11,006 (14,904) | 3,029 (3,046) | 24 (24) | 0 | 0 |
+| Glyphs | 440,243 | 391,414 | 23,634 | 24 | 0 | 0 |
+| Read | 2295 / 2455 | 2433 / 2676 | 183 / 54 | 283 / 279 | 257 | 359 |
+| Adopt and changed() | 1181 / 1043 | 1038 / 1075 | 63 / 7 | 134 / 139 | 43 | 60 |
+| First cook | 895 / 818 | 803 / 801 | 65 / 2 | 105 / 106 | 52 | 70 |
+| First draw | 26 / 29 | 33 / 25 | 9 / 7 | 14 / 14 | 13 | 18 |
+| **To the first page** | 4.4 s / 4.3 s | 4.3 s / 4.6 s | 319 / 71 | 535 / 539 | 366 | 507 |
+| Every page, first time | 1379 / 370 | 1428 / 399 | 81 / 7 | 35 / 34 | 91 | 108 |
+| Move | 17 / 19 | 22 / 25 | 3.5 / 3.2 | 1.9 / 2.1 | 3.0 | 5.3 |
+| Colour | 9 / 9 | 12 / 12 | 2.3 / 1.6 | 0.8 / 1.7 | 2.1 | 3.6 |
+| Retype | 9 | 13 | 2.2 | 0.8 | no texts | no texts |
+| The first edit after the import | 202 / 231 | 191 / 294 | 13 / 4 | 25 / 25 | 11 | 15 |
+| Redraw after an edit | 71 / 72 | 72 / 65 | 12 / 6 | 18 / 18 | 18 | 26 |
+| Memory with one page seen, MB | 1453 / 1844 | 1335 / 1735 | 141 / 41 | 217 / 214 | 183 | 238 |
+| Memory with all pages seen, MB | 1982 / 1883 | 1931 / 1753 | 170 / 42 | 228 / 225 | 187 | 240 |
+| Text caches: lines, outlines, MB | 9937, 260, 31 | 10,967, 185, 29 | 1809, 184, 2.4 | 9, 9, 0 | 0 | 0 |
+| Save, MB in the file | 1720, 84 / 13.1 s, 685 | 2092, 105 / not run | 58, 2.1 / 46, 2.4 | 270, 15 / 278, 15 | 1517, 82 | 2289, 118 |
+| Load | 4.2 s / 11.9 s | 4.3 s / not run | 235 / 50 | 605 / 628 | 1250 | 2428 |
+| Undo of placing all of it | 994 / 560 | 923 / not run | 62 / 1 | 78 / 105 | 32 | 45 |
+
+The targets: live within 1.5 times outlines, met for the manuals in time and memory (the Trek guide is 319 against 71 ms: with outlines its text, in
+fonts that are not embedded, is left out, so there is less to import). One edit under 100 ms with its redraw, met but for the first move after an import
+of a big manual (about 200 ms). The first page under 1 s: **met for the four smaller files, not for the two manuals** (4.3 and 4.4 s). What is left
+there is making 200,000 nodes and their snapshot on the worker (2.3 s), filling the Outline and timeline (1.1 s) and merging 57,000 shapes (0.9 s); live text
+is no longer what costs.
+
+What was done: the Outline and timeline follow an edit by what changed (`changesSince`); the imported graph is handed over, not copied, and nodes share
+their tag lists; lines become paragraphs; the import's shaped lines serve the first cook; letters of one fill are one path; a text is outlined when it
+is seen; the text caches have a limit (96 MB), and importing the OXI manual five times in a row leaves memory level. A Text node already saved only
+what was changed; a test keeps it so.
 
 ### TX-17 Animating text
 

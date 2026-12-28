@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <iterator>
 #include <optional>
+#include <tuple>
 
 namespace curvy {
 
@@ -116,6 +117,7 @@ namespace curvy {
     }
 
     void TimelineRowModel::rebuild() {
+        readChanges();
         rows_.clear();
         std::set<NodeRef> selected;
         if (scope_ == TimelineScope::Selected) {
@@ -139,7 +141,7 @@ namespace curvy {
         TimelineRow document;
         document.kind = TimelineRowKind::Document;
         document.label = "Document";
-        std::vector<NodeRef> layers = document_.childrenOf();
+        std::vector<NodeRef> layers = childrenOf(kNoNode);
         std::reverse(layers.begin(), layers.end());
         for (const NodeRef& layer : layers) {
             addFrames(document.keyFrames, keyFramesUnder(layer));
@@ -180,7 +182,7 @@ namespace curvy {
                     param.colour = colour;
                     model.rows_.push_back(std::move(param));
                 }
-                std::vector<NodeRef> groups = model.document_.childrenOf(object);
+                std::vector<NodeRef> groups = model.childrenOf(object);
                 std::reverse(groups.begin(), groups.end());
                 for (const NodeRef& group : groups) {
                     (*this)(group, depth + 1, inside || selected.count(object) != 0);
@@ -344,25 +346,93 @@ namespace curvy {
         if (isSheet(object)) {
             return rows;
         }
-        const std::uint32_t scope = document_.scopeOfSubnet(object);
-        const jitnodes::Network& network = document_.networkOf(scope);
-        for (jitnodes::NodeId id : network.nodeIds()) {
-            if (const ObjectNode* shape = objecttree::asShapeObject(network.node(id))) {
-                // A shape object's rows are its object's: its own parameters, then its chain's, as a chain's were.
-                const NodeRef shapeRef(scope, id);
-                addNode(shapeRef, false);
-                const std::uint32_t inner = document_.scopeOfSubnet(shapeRef);
-                for (const jitnodes::NodeId part : shape->network().nodeIds()) {
-                    addNode(NodeRef(inner, part), false);
-                }
-                continue;
+        const auto inside = animatedIn_.find(object);
+        if (inside != animatedIn_.end()) {
+            for (const NodeRef& ref : inside->second) {
+                addNode(ref, false);
             }
-            if (dynamic_cast<const ObjectNode*>(&network.node(id)) != nullptr) {
-                continue;
-            }
-            addNode(NodeRef(scope, id), false);
         }
         return rows;
+    }
+
+    void TimelineRowModel::readAnimated(const NodeRef& ref) {
+        const jitnodes::Node& node = document_.node(ref);
+        const std::vector<std::string> names = node.floatNames();
+        if (std::any_of(names.begin(), names.end(), [&node](const std::string& name) { return node.isAnimated(name); })) {
+            animated_.insert(ref);
+        } else {
+            animated_.erase(ref);
+        }
+    }
+
+    void TimelineRowModel::readAllAnimated(const jitnodes::Network& network, std::uint32_t scope) {
+        for (const jitnodes::NodeId id : network.nodeIds()) {
+            const NodeRef ref(scope, id);
+            readAnimated(ref);
+            if (const auto* object = dynamic_cast<const ObjectNode*>(&network.node(id))) {
+                readAllAnimated(object->network(), document_.scopeOfSubnet(ref));
+            }
+        }
+    }
+
+    void TimelineRowModel::readChanges() {
+        const GraphChanges changes = document_.changesSince(mark_);
+        mark_ = changes.mark;
+        if (changes.everything) {
+            animated_.clear();
+            children_.clear();
+            readAllAnimated(document_.network(), 0);
+            groupAnimated();
+            return;
+        }
+        if (changes.nodes.empty()) {
+            return;
+        }
+        if (!changes.rewired.empty()) {
+            children_.clear();
+            for (auto at = animated_.begin(); at != animated_.end();) {
+                at = document_.hasNode(*at) ? std::next(at) : animated_.erase(at);
+            }
+        }
+        for (const NodeRef& ref : changes.nodes) {
+            if (!document_.hasNode(ref)) {
+                continue;
+            }
+            readAnimated(ref);
+            // A node added with its contents made before the last mark: they are in no log.
+            const auto* object = dynamic_cast<const ObjectNode*>(&document_.node(ref));
+            if (object != nullptr && changes.rewired.count(ref.scope) != 0) {
+                readAllAnimated(object->network(), document_.scopeOfSubnet(ref));
+            }
+        }
+        groupAnimated();
+    }
+
+    const std::vector<NodeRef>& TimelineRowModel::childrenOf(const NodeRef& parent) {
+        const auto found = children_.find(parent);
+        return found != children_.end() ? found->second : children_.emplace(parent, document_.childrenOf(parent)).first->second;
+    }
+
+    void TimelineRowModel::groupAnimated() {
+        // By object, then by the node of the object's own network it is or is in, that node first.
+        std::map<NodeRef, std::map<std::tuple<jitnodes::NodeId, bool, NodeRef>, NodeRef>> found;
+        for (const NodeRef& ref : animated_) {
+            const NodeRef owner = document_.parentOfScope(ref.scope);
+            if (!owner.valid() || objecttree::asContainer(document_.node(ref)) != nullptr) {
+                continue;
+            }
+            if (objecttree::asContainer(document_.node(owner)) != nullptr) {
+                found[owner][{ref.id, false, ref}] = ref;
+            } else if (objecttree::asShapeObject(document_.node(owner)) != nullptr) {
+                found[document_.parentOfScope(owner.scope)][{owner.id, true, ref}] = ref;
+            }
+        }
+        animatedIn_.clear();
+        for (const auto& [object, refs] : found) {
+            for (const auto& entry : refs) {
+                animatedIn_[object].push_back(entry.second);
+            }
+        }
     }
 
     std::vector<TimelineRowValue> TimelineRowModel::values() {
@@ -397,6 +467,7 @@ namespace curvy {
     }
 
     std::vector<KeyRef> TimelineRowModel::keysOf(const TimelineRow& row, std::optional<double> frame) {
+        readChanges();
         std::vector<KeyRef> keys;
         const auto addRow = [&keys, &frame](const TimelineRow& param) {
             for (const TimelineKey& key : param.keys) {
@@ -414,7 +485,7 @@ namespace curvy {
         }
         std::vector<NodeRef> objects;
         if (row.kind == TimelineRowKind::Document) {
-            objects = document_.childrenOf();
+            objects = childrenOf(kNoNode);
             const std::vector<NodeRef> beside = sheets();
             objects.insert(objects.end(), beside.begin(), beside.end());
         } else {
@@ -432,7 +503,7 @@ namespace curvy {
             if (isSheet(object)) {
                 continue;
             }
-            for (const NodeRef& group : document_.childrenOf(object)) {
+            for (const NodeRef& group : childrenOf(object)) {
                 objects.push_back(group);
             }
         }
@@ -460,7 +531,7 @@ namespace curvy {
             addFrames(frames, row.keyFrames);
         }
         if (!isSheet(object)) {
-            for (const NodeRef& group : document_.childrenOf(object)) {
+            for (const NodeRef& group : childrenOf(object)) {
                 addFrames(frames, keyFramesUnder(group));
             }
         }

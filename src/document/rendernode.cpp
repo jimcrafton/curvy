@@ -792,8 +792,7 @@ namespace curvy {
 
     void RenderNode::paintArtwork(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY,
                                   double scale, const jitnodes::Network* root, std::uint32_t isolated) const {
-        const ArtworkPainter::EffectMap effects = root != nullptr ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
-        ArtworkPainter::paint(ctx, geometry, page, originX, originY, scale, effects, outsideOf(isolated));
+        ArtworkPainter::paint(ctx, geometry, page, originX, originY, scale, root, outsideOf(isolated));
     }
 
     ProxyRenderNode::ProxyRenderNode() : RenderNode(proxyRenderNodeType) {}

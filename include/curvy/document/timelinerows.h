@@ -8,6 +8,7 @@
 #include <newui/models.h>
 
 #include <cstdint>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -116,6 +117,13 @@ namespace curvy {
         static std::string captionOf(const std::string& param);
 
     private:
+        // Brings animated_ and children_ up to date with the graph, reading only what changed since the last time.
+        void readChanges();
+        void readAnimated(const NodeRef& ref);
+        void readAllAnimated(const jitnodes::Network& network, std::uint32_t scope);
+        // The layers and groups directly in `parent` (kNoNode: the document), as SketchDocument::childrenOf.
+        const std::vector<NodeRef>& childrenOf(const NodeRef& parent);
+        void groupAnimated();
         void addObject(const NodeRef& object, int depth, const std::set<NodeRef>& shown);
         std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth, bool sample = false);
         std::vector<std::pair<double, float>> sampleExpression(const NodeRef& node, const std::string& param);
@@ -132,6 +140,10 @@ namespace curvy {
         std::optional<std::set<NodeRef>> pinned_;
         std::set<NodeRef> closed_;
         std::vector<TimelineRow> rows_;
+        std::uint64_t mark_ = 0;                            // GraphDocument::changesSince
+        std::set<NodeRef> animated_;                        // every node with an animated float parameter
+        std::map<NodeRef, std::vector<NodeRef>> animatedIn_;   // those of each layer and group (not in the groups inside it), as they are listed
+        std::map<NodeRef, std::vector<NodeRef>> children_;  // childrenOf, as far as asked since the wiring last changed
     };
 
 }

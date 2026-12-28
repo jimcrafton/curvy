@@ -3314,7 +3314,7 @@ TEST_F(ScriptFormats, theFormatsAreListedWithTheirOptions) {
                                          "print([(o['key'], o['default']) for o in p['import_options']])");
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "SVG ['.svg'] True True []\n3 ['layers', 'flat'] True\noutlines ['outlines', 'live']\n"
-                             "[('pages', []), ('text', 'live')]\n");
+                             "[('pages', []), ('text', 'live'), ('paragraphs', 'on')]\n");
 }
 
 TEST_F(ScriptFormats, importFileReplacesTheDocumentAndReturnsTheWarnings) {

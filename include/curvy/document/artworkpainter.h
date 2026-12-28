@@ -40,6 +40,9 @@ namespace curvy {
         // (optional, in the target's pixels) skips the shapes that lie wholly outside it.
         static void paint(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale,
                           const EffectMap& effects, const std::function<bool(const std::string&)>& dimmed = {}, const BLBox* visible = nullptr);
+        // The same with the effects of the objects in `root` (may be null), read only for the shapes that are drawn.
+        static void paint(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale,
+                          const jitnodes::Network* root, const std::function<bool(const std::string&)>& dimmed);
         // The splats alone (what paint() draws over the shapes), as paint() places them; nothing when the geometry has none. A writer draws
         // them into a picture this way.
         static void paintSplats(BLContext& ctx, const jitnodes::Geometry& geometry, const BLRect& page, double originX, double originY, double scale);

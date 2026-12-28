@@ -77,7 +77,7 @@ namespace curvy {
 
     jitnodes::GeometryHandle PreviewView::seenArtwork() const {
         const NodeRef camera = document_.activeCamera();
-        return camera.valid() ? cameras::parallax(document_.artwork(), document_.camera(camera)) : document_.artwork();
+        return camera.valid() ? cameras::parallax(document_.artwork(), document_.camera(camera)) : document_.artworkIn(shown().rect);
     }
 
     BLRect PreviewView::box() const {
@@ -204,7 +204,7 @@ namespace curvy {
         ctx.fill_rect(BLRect(page.x + 2.0, page.y + 3.0, page.w, page.h));
         const jitnodes::NodeId id = document_.rendererNode();
         auto* renderer = id != jitnodes::invalidNodeId && document_.network().hasNode(id) ? dynamic_cast<RenderNode*>(&document_.network().node(id)) : nullptr;
-        const jitnodes::GeometryHandle artwork = document_.artwork();
+        const jitnodes::GeometryHandle artwork = camera.valid() ? document_.artwork() : document_.artworkIn(artboard.rect);
         if (renderer == nullptr) {
             ctx.set_fill_style(artboard.transparent() ? BLRgba32(0xFFFFFFFFu) : artboard.background.toBLRgba32());
             ctx.fill_rect(page);

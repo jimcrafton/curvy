@@ -80,7 +80,7 @@ namespace curvy {
                         ctx.set_fill_style(BLRgba32(0xFFFFFFFFu));   // the renderer leaves a transparent page transparent
                         ctx.fill_rect(BLRect(x, y, pageW * scale, pageH * scale));
                     }
-                    const jitnodes::GeometryHandle artwork = document->artwork();
+                    const jitnodes::GeometryHandle artwork = document->artworkIn(artboard.rect);
                     if (picture_.is_empty() || pictureGeometry_ != std::shared_ptr<const void>(artwork) || pictureScale_ != scale ||
                         pictureRevision_ != renderer->revision() || pictureArtboard_ != artboard) {
                         jitnodes::RenderView view;

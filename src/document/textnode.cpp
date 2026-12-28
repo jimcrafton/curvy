@@ -6,9 +6,11 @@
 #include <jitnodes/graph/network.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <utility>
 
 namespace curvy {
@@ -215,12 +217,8 @@ namespace curvy {
             outlines[i] = textfonts::outline(fonts->stringAt(i), std::uint32_t(std::max(0.0, std::round(glyph(i)))));
             points += outlines[i]->points.size();
         }
-        made->resizePoints(points);
-        float* outX = made->x();
-        float* outY = made->y();
-        std::vector<float> opacities;
-        std::uint32_t at = 0;
-        for (std::size_t i = 0; i < count; ++i) {
+        // From a glyph's own space (size 1, its origin at 0, 0) to where it is drawn.
+        const auto placeOf = [&](std::size_t i) {
             constexpr double radians = 3.14159265358979323846 / 180.0;
             const double along = std::cos(turn(i) * radians), down = std::sin(turn(i) * radians);   // the way the baseline runs
             const double angle = (turn(i) + rotate(i)) * radians;
@@ -228,18 +226,60 @@ namespace curvy {
             const double em = size(i), grow = scale(i), middle = advance(i) * 0.5;
             const double run = moved[i] + middle;
             const double left = x(i) + run * along + shift(i) * down, base = y(i) + run * down - shift(i) * along;
-            for (const BLPoint& p : outlines[i]->points) {
+            return [=](const BLPoint& p) {
                 const double px = (p.x * em - middle) * grow, py = p.y * em * grow;
-                outX[at] = float(left + px * cosine - py * sine);
-                outY[at] = float(base + px * sine + py * cosine);
+                return BLPoint(left + px * cosine - py * sine, base + px * sine + py * cosine);
+            };
+        };
+        if (boxes_) {
+            for (std::size_t start = 0, end = 0; start < count; start = end) {
+                std::optional<std::size_t> first;   // whose key the box has
+                BLBox around(1e300, 1e300, -1e300, -1e300);
+                for (end = start; end < count && line(end) == line(start); ++end) {
+                    if (outlines[end]->points.empty()) {
+                        continue;
+                    }
+                    first = first.value_or(end);
+                    const auto place = placeOf(end);
+                    const BLBox& box = outlines[end]->box;
+                    for (const BLPoint& corner : {BLPoint(box.x0, box.y0), BLPoint(box.x1, box.y0), BLPoint(box.x1, box.y1), BLPoint(box.x0, box.y1)}) {
+                        const BLPoint p = place(corner);
+                        around = BLBox(std::min(around.x0, p.x), std::min(around.y0, p.y), std::max(around.x1, p.x), std::max(around.y1, p.y));
+                    }
+                }
+                if (first) {
+                    const std::size_t at = made->pointCount();
+                    made->resizePoints(at + 4);
+                    const std::array<BLPoint, 4> corners = {BLPoint(around.x0, around.y0), BLPoint(around.x1, around.y0), BLPoint(around.x1, around.y1),
+                                                            BLPoint(around.x0, around.y1)};
+                    for (std::size_t k = 0; k < corners.size(); ++k) {
+                        made->x()[at + k] = float(corners[k].x);
+                        made->y()[at + k] = float(corners[k].y);
+                    }
+                    made->addShapePrimitive({std::uint32_t(at), 4, true, jitnodes::PrimKind::polyline}, context.shapeKey("g" + std::to_string(*first)));
+                }
+            }
+            return made;
+        }
+        made->resizePoints(points);
+        float* outX = made->x();
+        float* outY = made->y();
+        std::vector<float> opacities;
+        std::uint32_t at = 0;
+        for (std::size_t i = 0; i < count; ++i) {
+            const auto place = placeOf(i);
+            for (const BLPoint& p : outlines[i]->points) {
+                const BLPoint placedAt = place(p);
+                outX[at] = float(placedAt.x);
+                outY[at] = float(placedAt.y);
                 ++at;
             }
             std::uint32_t start = at - std::uint32_t(outlines[i]->points.size());
             const std::string key = context.shapeKey("g" + std::to_string(i));
-            for (const std::uint32_t length : outlines[i]->contours) {
-                made->addShapePrimitive({start, length, true, jitnodes::PrimKind::cubic}, key);
+            for (const std::uint32_t contour : outlines[i]->contours) {
+                made->addShapePrimitive({start, contour, true, jitnodes::PrimKind::cubic}, key);
                 opacities.push_back(float(std::clamp(opacity(i), 0.0, 1.0)));
-                start += length;
+                start += contour;
             }
         }
         if (std::any_of(opacities.begin(), opacities.end(), [](float value) { return value != 1.0f; })) {

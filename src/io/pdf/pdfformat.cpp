@@ -42,6 +42,12 @@ namespace curvy {
         constexpr double kWordSlack = 2.0;      // thousandths of the size a word, and a letter in one, may be off before it is kerned
         constexpr double kLetterSlack = 25.0;
         constexpr double kLeastTracking = 5.0;
+        constexpr double kSameTracking = 1.0;
+        constexpr double kLeastStep = 0.7;      // times the size: from one line of a paragraph to the next
+        constexpr double kMostStep = 2.0;
+        constexpr double kStepSlack = 0.02;     // times the size: how far lines of one paragraph may be off
+        constexpr double kEdgeSlack = 0.05;
+        constexpr double kJustifiedSlack = 0.1;
 
         // What was approximated or left out, counted per kind and reported as one warning line each (in this order).
         class Tally {
@@ -351,8 +357,8 @@ namespace curvy {
         // One PDF import: what it needs while reading, made per call.
         class PdfReader {
         public:
-            PdfReader(SketchDocument& document, TaskProgress& progress, bool liveText)
-                : document_(document), progress_(progress), colors_(file_), liveText_(liveText) {}
+            PdfReader(SketchDocument& document, TaskProgress& progress, bool liveText, bool paragraphs)
+                : document_(document), progress_(progress), colors_(file_), liveText_(liveText), paragraphs_(paragraphs) {}
 
             IoResult read(std::string_view data, std::vector<int> chosen) {
                 IoResult result;
@@ -400,7 +406,8 @@ namespace curvy {
                     document_.restoreGraph(before);
                     throw;
                 }
-                document_.commitGraphEdit(before, "Import PDF");
+                document_.graphReplaced();
+                document_.snapshotGraph();   // goes along with the graph (adoptImport), so the first edit does not have to make it
                 document_.installMetadata(metadataOf(file_));
                 document_.undoStack().clear();
                 progress_.set(1.0f);
@@ -487,7 +494,7 @@ namespace curvy {
                 pendingClip_ = false;
                 pageBox_ = BLBox(left, 0.0, left + page.width(), page.height());
                 run(content, page.resources != nullptr ? *page.resources : nothing_);
-                finishLine();
+                finishText();
             }
 
             Container& open(Container& container) {
@@ -532,7 +539,7 @@ namespace curvy {
 
             void addPath(const BLPath& path, const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke, bool evenOdd,
                          const std::string& label) {
-                finishLine();
+                finishText();
                 const SketchDocument::PathLook look = lookOf(fill, stroke);
                 if ((!look.hasFill && !look.hasStroke) || !visible(path, look.hasStroke ? look.strokeWidth / 2.0 : 0.0)) {
                     return;
@@ -882,8 +889,29 @@ namespace curvy {
 
             static bool sameColor(const newui::Color& a, const newui::Color& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
 
-            bool continues(const Line& next) const {
-                const Line& line = *line_;
+            // A line as its text has it.
+            struct ReadLine {
+                Line line;
+                std::string text;
+                double tracking = 0.0;
+                KerningOverrides kerning;   // by the letters of the line
+                double width = 0.0;         // kerned
+            };
+
+            // Lines of one look below each other, which become one text.
+            struct Paragraph {
+                std::vector<ReadLine> lines;
+                double step = 0.0;                              // from a line to the next
+                bool left = true, centre = true, right = true;   // what its lines have in line
+            };
+
+            // Where the glyph of each character of a line starts, unkerned.
+            struct Places {
+                std::map<std::size_t, double> at;
+                double width = 0.0;
+            };
+
+            static bool sameLook(const Line& line, const Line& next) {
                 const double size = line.size();
                 for (const auto part : {&Matrix2D::a, &Matrix2D::b, &Matrix2D::c, &Matrix2D::d}) {
                     if (std::fabs(line.em.*part - next.em.*part) > 1e-3 * size) {
@@ -891,9 +919,15 @@ namespace curvy {
                     }
                 }
                 const SketchDocument::PathLook &a = line.look, &b = next.look;
-                if (line.font != next.font || line.container != next.container || line.blend != next.blend || a.hasFill != b.hasFill ||
-                    a.hasStroke != b.hasStroke || (a.hasFill && !sameColor(a.fill, b.fill)) ||
-                    (a.hasStroke && (!sameColor(a.stroke, b.stroke) || a.strokeWidth != b.strokeWidth)) || std::fabs(line.tracking - next.tracking) > 1.0) {
+                return line.font == next.font && line.container == next.container && line.blend == next.blend && a.hasFill == b.hasFill &&
+                       a.hasStroke == b.hasStroke && (!a.hasFill || sameColor(a.fill, b.fill)) &&
+                       (!a.hasStroke || (sameColor(a.stroke, b.stroke) && a.strokeWidth == b.strokeWidth));
+            }
+
+            bool continues(const Line& next) const {
+                const Line& line = *line_;
+                const double size = line.size();
+                if (!sameLook(line, next) || std::fabs(line.tracking - next.tracking) > kSameTracking) {
                     return false;
                 }
                 const BLPoint start = line.along(BLPoint(next.em.e, next.em.f)), end = line.along(line.end);
@@ -942,31 +976,40 @@ namespace curvy {
                 line.em.f = line.letters.front().at->y;
                 const double size = line.size();
 
-                NewText text;
-                text.style = line.font->style();
-                text.style.size = size;
-                text.style.tracking = line.tracking;
+                ReadLine read;
+                read.tracking = line.tracking;
                 for (const Letter& letter : line.letters) {
-                    text.text += letter.bytes;
+                    read.text += letter.bytes;
                 }
-                std::map<std::size_t, double> natural = placesOf(text);
-                if (!line.font->installed()) {
-                    std::size_t last = line.letters.size() - 1;
-                    while (last > 0 && (!line.letters[last].at || natural.count(last) == 0)) {
+                read.line = std::move(line);
+                const Line& kept = read.line;
+                Places natural = placesOf(read, read.tracking);
+                if (!kept.font->installed()) {
+                    std::size_t last = kept.letters.size() - 1;
+                    while (last > 0 && (!kept.letters[last].at || natural.at.count(last) == 0)) {
                         --last;
                     }
                     if (last > 0) {
-                        text.style.tracking += (line.along(*line.letters[last].at).x - natural[last]) / double(last) / size * 1000.0;
-                        natural = placesOf(text);
+                        read.tracking += (kept.along(*kept.letters[last].at).x - natural.at[last]) / double(last) / size * 1000.0;
+                        natural = placesOf(read, read.tracking);
                     }
-                } else if (const double each = commonGap(line, natural); std::fabs(each) >= kLeastTracking) {
-                    text.style.tracking += each;
-                    natural = placesOf(text);
+                } else if (const double each = commonGap(kept, natural.at); std::fabs(each) >= kLeastTracking) {
+                    read.tracking += each;
+                    natural = placesOf(read, read.tracking);
                 }
+                kern(read, natural);
+                addToParagraph(std::move(read));
+            }
+
+            // Puts the letters of a line where the file has them, which are at `natural` by its tracking alone.
+            static void kern(ReadLine& read, const Places& natural) {
+                const Line& line = read.line;
+                const double size = line.size();
+                read.kerning.clear();
                 double moved = 0.0;
                 for (std::size_t i = 1; i < line.letters.size(); ++i) {
-                    const auto place = natural.find(i);
-                    if (!line.letters[i].at || place == natural.end()) {
+                    const auto place = natural.at.find(i);
+                    if (!line.letters[i].at || place == natural.at.end()) {
                         continue;
                     }
                     const double off = (line.along(*line.letters[i].at).x - place->second - moved) / size * 1000.0;
@@ -974,13 +1017,178 @@ namespace curvy {
                     if (std::fabs(off) < (wordStart ? kWordSlack : kLetterSlack) || (!wordStart && !line.font->installed())) {
                         continue;
                     }
-                    const double kern = std::round(std::clamp(off, -1000.0, 1000.0));
-                    text.kerning.emplace_back(i, kern);
-                    moved += kern / 1000.0 * size;
+                    const double amount = std::round(std::clamp(off, -1000.0, 1000.0));
+                    read.kerning.emplace_back(i, amount);
+                    moved += amount / 1000.0 * size;
                 }
+                read.width = natural.width + moved;
+            }
 
+            void addToParagraph(ReadLine&& next) {
+                if (paragraphs_ && joins(next)) {
+                    return;
+                }
+                // A first line that stands apart (a heading, an indent) and only looked like the start of a paragraph.
+                std::optional<ReadLine> second;
+                if (paragraphs_ && paragraph_.lines.size() == 2 && sameLook(paragraph_.lines[1].line, next.line)) {
+                    const Line& last = paragraph_.lines[1].line;
+                    const BLPoint start = last.along(BLPoint(next.line.em.e, next.line.em.f));
+                    const bool closer = start.y > 0.0 && start.y < paragraph_.step - kStepSlack * last.size();
+                    if (closer || (!paragraph_.left && std::fabs(start.x) < kEdgeSlack * last.size())) {
+                        second = std::move(paragraph_.lines[1]);
+                        paragraph_.lines.pop_back();
+                    }
+                }
+                finishParagraph();
+                if (second) {
+                    paragraph_.lines.push_back(std::move(*second));
+                    if (joins(next)) {
+                        return;
+                    }
+                    finishParagraph();
+                }
+                paragraph_.lines.push_back(std::move(next));
+                if (!paragraphs_) {
+                    finishParagraph();
+                }
+            }
+
+            // Takes the line into the paragraph when it goes on with it: the same look, the same step down, an edge or the middle in line.
+            bool joins(ReadLine& next) {
+                Paragraph& so = paragraph_;
+                if (so.lines.empty() || !sameLook(so.lines.back().line, next.line)) {
+                    return false;
+                }
+                const ReadLine& first = so.lines.front();
+                const double size = first.line.size();
+                const BLPoint start(next.line.em.e, next.line.em.f);
+                const double step = so.lines.back().line.along(start).y, x = first.line.along(start).x;
+                if (step < kLeastStep * size || step > kMostStep * size || (so.lines.size() > 1 && std::fabs(step - so.step) > kStepSlack * size)) {
+                    return false;
+                }
+                const double slack = kEdgeSlack * size;
+                const bool left = so.left && std::fabs(x) < slack;
+                const bool centre = so.centre && std::fabs(x + (next.width - first.width) / 2.0) < slack;
+                const bool right = so.right && std::fabs(x + next.width - first.width) < slack;
+                if (!left && !centre && !right) {
+                    return false;
+                }
+                so.step = so.lines.size() > 1 ? so.step : step;
+                so.left = left;
+                so.centre = centre;
+                so.right = right;
+                so.lines.push_back(std::move(next));
+                return true;
+            }
+
+            // The paragraph as one text: a line of it for each it was read from, its first baseline at (0, 0).
+            static NewText joined(std::vector<ReadLine>& lines, double align) {
+                const Line& first = lines.front().line;
+                NewText text;
+                text.style = first.font->style();
+                text.style.size = first.size();
+                text.style.tracking = lines.front().tracking;
+                text.style.align = align;
+                std::size_t before = 0;
+                for (ReadLine& read : lines) {
+                    if (std::fabs(read.tracking - text.style.tracking) > kSameTracking) {
+                        read.tracking = text.style.tracking;
+                        kern(read, placesOf(read, read.tracking));
+                    }
+                    text.text += (before == 0 ? "" : "\n") + read.text;
+                    for (const auto& [character, amount] : read.kerning) {
+                        text.kerning.emplace_back(before + character, amount);
+                    }
+                    before += read.line.letters.size() + 1;
+                }
+                if (lines.size() > 1) {
+                    text.style.leading = first.along(BLPoint(lines.back().line.em.e, lines.back().line.em.f)).y / double(lines.size() - 1) / first.size();
+                }
+                return text;
+            }
+
+            // The paragraph in a box that wraps and spreads its lines, when both its edges are straight, its last line is short, and the box
+            // puts every letter where the file has it. The top left corner of the box is at (0, -ascent).
+            static std::optional<NewText> justified(const std::vector<ReadLine>& lines, const NewText& plain) {
+                const ReadLine& first = lines.front();
+                const double size = first.line.size();
+                if (lines.size() < 3 || lines.back().width > first.width - size) {
+                    return std::nullopt;
+                }
+                NewText text = plain;
+                text.style.align = 0.0;
+                text.style.justify = true;
+                text.style.area = true;
+                text.style.width = first.width;
+                text.kerning.clear();
+                std::vector<BLPoint> wanted;   // by character: where the file has it; NaN where it does not say
+                std::vector<std::size_t> starts;
+                for (const ReadLine& read : lines) {
+                    const bool last = &read == &lines.back();
+                    if (!last && std::fabs(read.width - first.width) > kEdgeSlack * size) {
+                        return std::nullopt;
+                    }
+                    starts.push_back(wanted.size());
+                    for (const auto& [character, amount] : read.kerning) {
+                        if (last || !isBlank(read.line.letters[character - 1].bytes)) {
+                            text.kerning.emplace_back(wanted.size() + character, amount);
+                        }
+                    }
+                    for (const Letter& letter : read.line.letters) {
+                        wanted.push_back(letter.at ? first.line.along(*letter.at) : BLPoint(std::nan(""), 0.0));
+                    }
+                    wanted.push_back(BLPoint(std::nan(""), 0.0));
+                }
+                std::replace(text.text.begin(), text.text.end(), '\n', ' ');
+                text.style.height = 1e6;
+                const TextLayout layout = layoutText(text.text, text.style, text.kerning);
+                if (layout.lines.size() != lines.size()) {
+                    return std::nullopt;
+                }
+                double moved = 0.0;
+                std::size_t line = 0;
+                for (const LaidGlyph& glyph : layout.glyphs) {
+                    moved = (glyph.line == line ? moved : 0.0) + glyph.kern / 1000.0 * size;
+                    line = glyph.line;
+                    if (layout.lines[line].first != starts[line] || glyph.character >= wanted.size()) {
+                        return std::nullopt;
+                    }
+                    const BLPoint at = wanted[glyph.character];
+                    if (!std::isnan(at.x) && std::fabs(glyph.x + moved - at.x) > kJustifiedSlack * size) {
+                        return std::nullopt;
+                    }
+                }
+                text.y = -layout.ascent;
+                text.style.height = layout.lines.back().baseline + layout.descent + 0.01 * size;
+                return text;
+            }
+
+            void finishText() {
+                finishLine();
+                finishParagraph();
+            }
+
+            void finishParagraph() {
+                Paragraph done = std::move(paragraph_);
+                paragraph_ = Paragraph();
+                if (done.lines.empty()) {
+                    return;
+                }
+                const double align = done.left ? 0.0 : done.centre ? 0.5 : 1.0;
+                NewText text = joined(done.lines, align);
+                if (done.left && done.lines.size() > 2) {
+                    text = justified(done.lines, text).value_or(text);
+                }
+                const Line& line = done.lines.front().line;
+                const double size = line.size();
                 // Written upright and unscaled when it is; otherwise its object has the matrix.
-                const Matrix2D m{line.em.a / size, line.em.b / size, -line.em.c / size, -line.em.d / size, line.em.e, line.em.f};
+                Matrix2D m{line.em.a / size, line.em.b / size, -line.em.c / size, -line.em.d / size, line.em.e, line.em.f};
+                double anchor = 0.0;   // on average, as lines may be a little off
+                for (const ReadLine& read : done.lines) {
+                    anchor += (line.along(BLPoint(read.line.em.e, read.line.em.f)).x + align * read.width) / double(done.lines.size());
+                }
+                m.e += m.a * anchor;
+                m.f += m.b * anchor;
                 const bool upright = std::fabs(m.a - 1.0) < 1e-4 && std::fabs(m.b) < 1e-4 && std::fabs(m.c) < 1e-4 && std::fabs(m.d - 1.0) < 1e-4;
                 jitnodes::TransformValues values;
                 if (!upright && !jitnodes::decomposeTransform(m, 0.0, 0.0, 0.0, values)) {
@@ -993,8 +1201,8 @@ namespace curvy {
                     holder.setFloat("blend", float(line.blend));
                 }
                 if (upright) {
-                    text.x = m.e;
-                    text.y = m.f;
+                    text.x += m.e;
+                    text.y += m.f;
                 } else {
                     const std::pair<const char*, double> parts[] = {{"tx", values.tx}, {"ty", values.ty}, {"rot", values.rot},
                                                                     {"sx", values.sx}, {"sy", values.sy}, {"skew", values.skew}};
@@ -1004,7 +1212,7 @@ namespace curvy {
                 }
                 Network& net = holder.network();
                 net.setDisplayNode(SketchDocument::appendLook(net, addTextNodes(net, objecttree::geometryNameOf(holder), text), line.look));
-                tally_.add("substitute", line.font->installed() ? 0 : 1);
+                tally_.add("substitute", line.font->installed() ? 0 : done.lines.size());
             }
 
             // How much further apart than `natural` most letters of the line are, in thousandths of the size: letters a file spaces by placing
@@ -1031,12 +1239,16 @@ namespace curvy {
                 return gaps[gaps.size() / 2];
             }
 
-            // Where the glyph of each character starts, unkerned.
-            static std::map<std::size_t, double> placesOf(const NewText& text) {
-                std::map<std::size_t, double> places;
-                for (const LaidGlyph& glyph : layoutText(text.text, text.style).glyphs) {
-                    places.emplace(glyph.character, glyph.x);
+            static Places placesOf(const ReadLine& read, double tracking) {
+                TextStyle style = read.line.font->style();
+                style.size = read.line.size();
+                style.tracking = tracking;
+                const TextLayout layout = layoutText(read.text, style);
+                Places places;
+                for (const LaidGlyph& glyph : layout.glyphs) {
+                    places.at.emplace(glyph.character, glyph.x);
                 }
+                places.width = layout.lines.empty() ? 0.0 : layout.lines.front().width;
                 return places;
             }
 
@@ -1480,7 +1692,9 @@ namespace curvy {
             Matrix2D textMatrix_;
             Matrix2D lineMatrix_;
             std::optional<Line> line_;   // the text being put together
+            Paragraph paragraph_;
             bool liveText_ = true;
+            bool paragraphs_ = true;
             const Object* resources_ = &nothing_;
             int depth_ = 0;
             std::size_t operations_ = 0;
@@ -1497,7 +1711,9 @@ namespace curvy {
     std::vector<FormatOption> PdfFormat::importOptions() const {
         return {FormatOption{"pages", "Pages", "The pages to read, such as 1,3-5. Empty: every page.", std::vector<int>(), {}, {}},
                 FormatOption{"text", "Text", "live: text that can be edited, where its font is installed; outlines: the letters as paths.",
-                             std::string("live"), {"live", "outlines"}, {"Text that can be edited", "Outlines"}}};
+                             std::string("live"), {"live", "outlines"}, {"Text that can be edited", "Outlines"}},
+                FormatOption{"paragraphs", "Paragraphs", "on: lines of live text that belong together become one text; off: a text for each line.",
+                             std::string("on"), {"on", "off"}, {"One text for a paragraph", "One text for a line"}}};
     }
 
     std::size_t PdfFormat::pageCount(std::string_view data, TaskProgress& progress) const {
@@ -1511,7 +1727,8 @@ namespace curvy {
             result.problem = "not a PDF file (an Illustrator file must be saved with \"Create PDF Compatible File\")";
             return result;
         }
-        return PdfReader(document, progress, options.get<std::string>("text", "live") != "outlines").read(data, options.get<std::vector<int>>("pages", {}));
+        return PdfReader(document, progress, options.get<std::string>("text", "live") != "outlines",
+                         options.get<std::string>("paragraphs", "on") != "off").read(data, options.get<std::vector<int>>("pages", {}));
     }
 
 }

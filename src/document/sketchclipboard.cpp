@@ -221,7 +221,7 @@ namespace curvy {
                 itemOfUid.emplace(node(part).uid(), i);
             }
         }
-        const jitnodes::GeometryHandle drawn = itemOfUid.empty() ? nullptr : artwork();
+        const jitnodes::GeometryHandle drawn = itemOfUid.empty() ? nullptr : artworkOf(items);
         if (drawn == nullptr) {
             return boxes;
         }

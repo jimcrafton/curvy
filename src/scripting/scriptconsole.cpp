@@ -104,6 +104,7 @@ namespace curvy {
             if (document != nullptr) {
                 transaction.begin(*document);
                 scope["doc"] = makeScriptDocument(*document, transaction, selection, snap);
+                document->showTexts();   // a script may cook any node of the network itself
                 scope["network"] = jitnodes::python::wrapNetwork(document->network());
                 scope["selection"] = scope["doc"].attr("selection");
             } else {
@@ -452,6 +453,7 @@ def run_event(node, asset, event, values, document, curvy):
             }
             py::object handle = py::none();
             if (node != jitnodes::invalidNodeId) {
+                document.showTexts();
                 handle = jitnodes::python::wrapNetwork(document.networkOf(scope)).attr("node")(node);
             }
             py::dict extra;

@@ -62,6 +62,12 @@ namespace curvy {
         newui::Delegate<OutlinePanel, const std::string&> onMessage;
 
     private:
+        void graphEdited();
+        void selectionChanged();
+        // Makes the rows of the items edited since the rows were built again; false when all of them have to be read again.
+        bool followEdits();
+        // Builds the tree of these rows, with what was open still open.
+        void showRows(std::vector<OutlineRow> rows);
         void layoutAll();
         void showSelection();
         bool ownsSelection() const;
@@ -91,7 +97,9 @@ namespace curvy {
         std::string statusText_;
         std::set<std::string> openKeys_;
         std::set<std::string> seenKeys_;
-        std::vector<NodeRef> shownSelection_;   // what showSelection last opened the rows above
+        std::uint64_t mark_ = 0;                // GraphDocument::changesSince, when the rows were last brought up to date
+        std::set<NodeRef> following_;           // the items whose row follows what else changes (OutlineRow::follows)
+        std::vector<NodeRef> shownSelection_;  // what showSelection last opened the rows above
         bool updating_ = false;
         bool stale_ = false;
     };

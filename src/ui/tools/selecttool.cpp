@@ -920,7 +920,7 @@ namespace curvy {
 
     void SelectTool::updateMarqueeHits() {
         marqueeHits_.clear();
-        const jitnodes::GeometryHandle artwork = context_.document.artwork();
+        const jitnodes::GeometryHandle artwork = context_.canvas.artwork();
         const std::vector<Point> outline = marquee_.outline();
         if (artwork == nullptr || outline.size() < 3) {
             return;
@@ -940,7 +940,7 @@ namespace curvy {
         if (!marquee_.active()) {
             return;
         }
-        if (context_.document.artwork() == nullptr && !context_.document.childrenOf().empty()) {
+        if (context_.canvas.artwork() == nullptr && !context_.document.childrenOf().empty()) {
             // The artwork did not cook (artwork() answers null for an error): that is not "the marquee took nothing", so the selection stays.
             cancel();
             context_.say("The artwork could not be read, so the selection was not changed");
@@ -962,7 +962,7 @@ namespace curvy {
     }
 
     void SelectTool::selectAll() {
-        const jitnodes::GeometryHandle artwork = context_.documentOpen() ? context_.document.artwork() : nullptr;
+        const jitnodes::GeometryHandle artwork = context_.documentOpen() ? context_.canvas.artwork() : nullptr;
         std::vector<std::string> keys;
         if (artwork != nullptr) {
             for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
@@ -973,12 +973,13 @@ namespace curvy {
         }
         keys.erase(std::remove_if(keys.begin(), keys.end(), [this](const std::string& key) { return context_.selection.isShapeKeyDimmed(key); }), keys.end());
         context_.selection.selectNodes(picked(keys), SelectionModel::Combine::Replace);
-        context_.say(std::to_string(keys.size()) + (keys.size() == 1 ? " shape" : " shapes"));
+        const std::size_t count = context_.selection.items().size();
+        context_.say(std::to_string(count) + (count == 1 ? " shape" : " shapes"));
     }
 
     bool SelectTool::cycle(int step) {
         SelectionModel& selection = context_.selection;
-        const jitnodes::GeometryHandle artwork = context_.documentOpen() && !selection.empty() ? context_.document.artwork() : nullptr;
+        const jitnodes::GeometryHandle artwork = context_.documentOpen() && !selection.empty() ? context_.canvas.artwork() : nullptr;
         if (artwork == nullptr) {
             return false;
         }
@@ -1070,7 +1071,7 @@ namespace curvy {
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
             return;
         }
-        const jitnodes::GeometryHandle artwork = context_.document.artwork();
+        const jitnodes::GeometryHandle artwork = context_.canvas.artwork();
         if (artwork == nullptr) {
             return;
         }

@@ -68,6 +68,10 @@ namespace curvy {
         // The part of the document the view shows, in document points.
         // @reflect ignore=true
         BLRect visibleRect() const;
+        // The document's artwork, with outlines for the texts in the view and as far again around it (SketchDocument::artworkIn): what is drawn
+        // and picked from. Null when there is none.
+        // @reflect ignore=true
+        std::shared_ptr<const jitnodes::Geometry> artwork() const;
 
         // View pixels <-> document units (points), for the current zoom and pan.
         // @reflect ignore=true

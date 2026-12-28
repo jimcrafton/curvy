@@ -75,7 +75,7 @@ namespace curvy {
         if (document_ == nullptr || isParallax()) {
             return std::nullopt;
         }
-        const jitnodes::GeometryHandle artwork = document_->artwork();
+        const jitnodes::GeometryHandle artwork = this->artwork();
         if (artwork == nullptr) {
             return std::nullopt;
         }
@@ -138,7 +138,7 @@ namespace curvy {
     }
 
     ShapePart CanvasView::partAt(const ShapeHit& hit, const Point& viewPoint, float tolerancePx) const {
-        const jitnodes::GeometryHandle artwork = document_ != nullptr ? document_->artwork() : nullptr;
+        const jitnodes::GeometryHandle artwork = this->artwork();
         if (artwork == nullptr) {
             return ShapePart::None;
         }
@@ -205,6 +205,14 @@ namespace curvy {
         const Rect client = getClientBounds();
         const BLPoint corner = toDocument(Point(client.left(), client.top()));
         return BLRect(corner.x, corner.y, double(client.width()) / double(zoom_), double(client.height()) / double(zoom_));
+    }
+
+    jitnodes::GeometryHandle CanvasView::artwork() const {
+        if (document_ == nullptr) {
+            return nullptr;
+        }
+        const BLRect seen = visibleRect();
+        return document_->artworkIn(BLRect(seen.x - seen.w, seen.y - seen.h, 3.0 * seen.w, 3.0 * seen.h));
     }
 
     // What was fitted is centred (and pinned near the top when it is taller than the view) until the first pan or zoom by hand.
@@ -477,7 +485,8 @@ namespace curvy {
         if (document_ == nullptr) {
             return nullptr;
         }
-        const jitnodes::GeometryHandle artwork = document_->artwork();
+        // A parallax moves what is far from the view into it.
+        const jitnodes::GeometryHandle artwork = isParallax() || isCameraView() ? document_->artwork() : this->artwork();
         if (artwork == nullptr || !isParallax()) {
             return artwork;
         }
@@ -604,6 +613,7 @@ namespace curvy {
 
         jitnodes::ImageHandle picture;
         try {
+            shownArtwork();   // the texts that came into view get their outlines
             picture = document_->network().cookImage(id);
         } catch (const std::exception& problem) {
             paintRenderError(ctx, client, problem.what());

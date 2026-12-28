@@ -194,7 +194,7 @@ namespace curvy {
 
     bool SelectScrub::covers(const ShapeHit& hit, const NodeRef& text) {
         SketchDocument& document = context_.document;
-        const jitnodes::GeometryHandle artwork = document.artwork();
+        const jitnodes::GeometryHandle artwork = context_.canvas.artwork();
         if (artwork == nullptr) {
             return false;
         }
@@ -514,7 +514,7 @@ namespace curvy {
             }
             return;
         }
-        const jitnodes::GeometryHandle artwork = context_.document.artwork();
+        const jitnodes::GeometryHandle artwork = context_.canvas.artwork();
         if (artwork == nullptr || shape_ >= artwork->shapes().size() || std::string(artwork->shapes()[shape_].key) != shapeKey_) {
             return;
         }

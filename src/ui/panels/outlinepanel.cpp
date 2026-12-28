@@ -10,6 +10,7 @@
 
 #include <algorithm>
 #include <stdexcept>
+#include <unordered_set>
 
 namespace curvy {
 
@@ -159,11 +160,15 @@ namespace curvy {
         }
 
         connect(document_.onGraphChanged, [this](GraphDocument&) {
-            refresh();
+            graphEdited();
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(selection_.onChanged, [this](Model&) {
-            refresh();
+            selectionChanged();
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(model_->onRowsReplaced, [this](OutlineTreeModel&) {
+            tree_->style().markDirty();
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(onCollapsedChanged, [this](Panel&) {
@@ -261,8 +266,12 @@ namespace curvy {
             return;
         }
         stale_ = false;
+        mark_ = document_.changesSince(mark_).mark;
+        showRows(mode_ == Mode::Flow ? outlineFlowRows(document_, selection_) : outlineDocumentRows(document_, selection_));
+    }
+
+    void OutlinePanel::showRows(std::vector<OutlineRow> rows) {
         const std::vector<OutlineRow>& old = model_->rows();
-        std::vector<std::vector<std::size_t>> wasOpen;
         for (std::size_t i = 0; i < old.size(); ++i) {
             const std::vector<std::size_t> path = model_->pathOf(i);
             if (!model_->hasChildren(path)) {
@@ -270,16 +279,12 @@ namespace curvy {
             }
             if (controller_->isExpanded(path)) {
                 openKeys_.insert(old[i].key);
-                wasOpen.push_back(path);
             } else {
                 openKeys_.erase(old[i].key);
             }
         }
         updating_ = true;
-        for (const std::vector<std::size_t>& path : wasOpen) {
-            controller_->setExpanded(path, false);
-        }
-        std::vector<OutlineRow> rows = mode_ == Mode::Flow ? outlineFlowRows(document_, selection_) : outlineDocumentRows(document_, selection_);
+        controller_->setExpandedPaths({});
         std::size_t layers = 0;
         std::size_t shapes = 0;
         for (const OutlineRow& row : rows) {
@@ -287,8 +292,15 @@ namespace curvy {
             shapes += row.kind == OutlineRow::Kind::Shape ? 1 : 0;
         }
         const std::size_t total = rows.size();
-        model_->setRows(filterOutlineRows(rows, filter_));
+        following_.clear();
+        for (const OutlineRow& row : rows) {
+            if (row.follows) {
+                following_.insert(document_.itemOf(row.node));
+            }
+        }
+        model_->setRows(filter_.empty() ? std::move(rows) : filterOutlineRows(rows, filter_));
         const std::vector<OutlineRow>& now = model_->rows();
+        std::set<std::vector<std::size_t>> expanded;
         for (std::size_t i = 0; i < now.size(); ++i) {
             const std::vector<std::size_t> path = model_->pathOf(i);
             if (!model_->hasChildren(path)) {
@@ -297,9 +309,10 @@ namespace curvy {
             const bool firstSight = seenKeys_.insert(now[i].key).second;
             const bool open = openKeys_.count(now[i].key) != 0 || (firstSight && now[i].kind == OutlineRow::Kind::Layer);
             if (open || !filter_.empty()) {
-                controller_->setExpanded(path, true);
+                expanded.insert(path);
             }
         }
+        controller_->setExpandedPaths(std::move(expanded));
         updating_ = false;
         showSelection();
         std::string text;
@@ -314,6 +327,59 @@ namespace curvy {
         statusText_ = text;
         status_->setText(text);
         tree_->style().markDirty();
+    }
+
+    void OutlinePanel::graphEdited() {
+        if (collapsed() || document_.isLocked() || stale_ || mode_ != Mode::Document || !filter_.empty() || !followEdits()) {
+            refresh();
+        }
+    }
+
+    void OutlinePanel::selectionChanged() {
+        const GraphChanges changes = document_.changesSince(mark_);
+        if (collapsed() || document_.isLocked() || stale_ || changes.everything || !changes.nodes.empty()) {
+            graphEdited();
+        }
+        if (!stale_) {
+            model_->setActive(selection_.activeLayer());
+            showSelection();
+        }
+    }
+
+    bool OutlinePanel::followEdits() {
+        const GraphChanges changes = document_.changesSince(mark_);
+        if (changes.everything) {
+            return false;
+        }
+        mark_ = changes.mark;
+        std::set<NodeRef> items = following_;
+        for (const NodeRef& ref : changes.nodes) {
+            const NodeRef item = document_.itemOf(ref);
+            if (item.valid()) {
+                items.insert(item);
+            }
+        }
+        // The same rows, unless a layer or group was given something else or a shape has other rows than before.
+        bool same = std::none_of(changes.rewired.begin(), changes.rewired.end(), [this](std::uint32_t scope) {
+            const NodeRef owner = document_.parentOfScope(scope);
+            return !owner.valid() || !document_.hasNode(owner) || objecttree::asContainer(document_.node(owner)) != nullptr;
+        });
+        for (auto it = items.begin(); same && it != items.end(); ++it) {
+            same = document_.hasNode(*it);
+            if (same) {
+                const std::vector<OutlineRow> rows = outlineItemRows(document_, selection_, *it, 0, model_->rowOfItem(*it));
+                same = model_->replaceRows(*it, rows);
+                if (rows.front().follows) {
+                    following_.insert(*it);
+                } else {
+                    following_.erase(*it);
+                }
+            }
+        }
+        if (!same) {
+            showRows(model_->rowsAfter(document_, selection_, items));
+        }
+        return true;
     }
 
     std::optional<std::vector<std::size_t>> OutlinePanel::pathOfNode(const NodeRef& node) const {
@@ -338,14 +404,23 @@ namespace curvy {
         shownSelection_ = items;
         updating_ = true;
         tree_->clearSelection();
-        for (std::size_t i = 0; i < rows.size(); ++i) {
-            if (std::find(items.begin(), items.end(), rows[i].node) == items.end()) {
-                continue;
+        const std::unordered_set<NodeRef> selected(items.begin(), items.end());
+        std::vector<std::vector<std::size_t>> paths;
+        for (std::size_t i = 0; !selected.empty() && i < rows.size(); ++i) {
+            if (selected.count(rows[i].node) != 0) {
+                paths.push_back(model_->pathOf(i));
             }
-            const std::vector<std::size_t> path = model_->pathOf(i);
-            for (std::size_t depth = 1; reveal && depth < path.size(); ++depth) {
-                controller_->setExpanded(std::vector<std::size_t>(path.begin(), path.begin() + std::ptrdiff_t(depth)), true);
+        }
+        if (reveal && !paths.empty()) {
+            std::set<std::vector<std::size_t>> expanded = controller_->expandedPaths();
+            for (const std::vector<std::size_t>& path : paths) {
+                for (std::size_t depth = 1; depth < path.size(); ++depth) {
+                    expanded.insert(std::vector<std::size_t>(path.begin(), path.begin() + std::ptrdiff_t(depth)));
+                }
             }
+            controller_->setExpandedPaths(std::move(expanded));
+        }
+        for (const std::vector<std::size_t>& path : paths) {
             tree_->addToSelection(path);
         }
         updating_ = false;

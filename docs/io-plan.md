@@ -367,7 +367,7 @@ at a time), `doc.place(path, **options)`, `doc.export_file(path, format=None, **
     (`Importer::pageCount`) count the pages on the worker; `DocumentsController::choosePages` then asks through `askPages`
     (`ui/dialogs/pdfpagesdialog.h`), for Open, Import and Place alike. The file is parsed twice, once to count and once to read.
   - It follows the thread rules in section 3; the font and object caches live in the per-call reader.
-  - Since TX-16 (2026-12-27) text is live where its font is installed, with an option `text=outlines` (`docs/file-formats.md`). As built then:
+  - Since TX-16 (2026-12-27) text is live where its font is installed, with an option `text=outlines`, and since TX-19 a paragraph is one text, with an option `paragraphs=off` (`docs/file-formats.md`). As built then:
     no `textAsOutlines` option, as v2 had no text objects. Text in embedded fonts is always outlines, other text is
     left out with a warning.
   - LZW is new (v1 could not read it). The vendored zlib is built with `Z_SOLO`, so a `z_stream` must be given `zalloc` and `zfree`.

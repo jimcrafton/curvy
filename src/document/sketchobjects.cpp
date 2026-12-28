@@ -594,7 +594,7 @@ namespace curvy {
                 if (net.time() != document.network().time()) {
                     net.setTime(document.network().time());
                 }
-                geometry = net.cook(drawn.id);
+                geometry = document.cook(drawn);
             } catch (const std::exception&) {
                 return std::nullopt;
             }
@@ -1851,10 +1851,6 @@ namespace curvy {
         replacement->setTags(old.tags());
         network().replaceNode(render, std::move(replacement));
         commitGraphEdit(before, proxy ? "Use Proxy Renderer" : "Use Render Node");
-    }
-
-    jitnodes::GeometryHandle SketchDocument::artwork() {
-        return pageGeometryOf(network());
     }
 
 }

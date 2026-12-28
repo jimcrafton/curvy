@@ -662,6 +662,9 @@ TEST_F(SvgImport, TheShownDocumentAdoptsAnImportAsAReplace) {
     shown.addLayer("Old layer");
     ASSERT_GT(shown.undoStack().depth(), 0u);
     const std::uint64_t replaces = shown.replaceCount();
+    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
+    ASSERT_TRUE(artworkBox(x0, y0, x1, y1));
+    const std::size_t points = doc_.artwork()->pointCount();
     shown.adoptImport(doc_, "boxes");
 
     EXPECT_EQ(replaces + 1, shown.replaceCount());
@@ -675,12 +678,12 @@ TEST_F(SvgImport, TheShownDocumentAdoptsAnImportAsAReplace) {
     EXPECT_EQ(jitnodes::invalidNodeId, shown.network().findNode("Old_layer"));
     EXPECT_NE(jitnodes::invalidNodeId, shown.network().findNode("Ink"));
 
-    double x0 = 0.0, y0 = 0.0, x1 = 0.0, y1 = 0.0;
-    ASSERT_TRUE(artworkBox(x0, y0, x1, y1));
     const jitnodes::GeometryHandle adopted = shown.artwork();
     ASSERT_TRUE(adopted && adopted->pointCount() > 0);
-    EXPECT_EQ(doc_.artwork()->pointCount(), adopted->pointCount()) << "the shown document draws what the scratch one drew";
-    EXPECT_NE(jitnodes::invalidNodeId, doc_.network().findNode("Ink")) << "the scratch document is left as it was";
+    EXPECT_EQ(points, adopted->pointCount()) << "the shown document draws what the scratch one drew";
+    EXPECT_EQ(jitnodes::invalidNodeId, doc_.network().findNode("Ink")) << "the graph was handed over";
+    EXPECT_TRUE(doc_.itemsOf(curvy::kNoNode).empty()) << "the scratch document is blank and still works";
+    EXPECT_TRUE(doc_.addLayer("Again").valid());
 
     shown.addLayer("After");
     EXPECT_EQ(1u, shown.undoStack().depth()) << "the adopted document edits and undoes as any other";

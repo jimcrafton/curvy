@@ -416,6 +416,35 @@ namespace {
 
     class PdfText : public TextIo {
     protected:
+        // A line of Arial text at (x, y) from the bottom left, `width` wide by its spaces, or as wide as it comes.
+        static std::string lineAt(const std::string& text, double x, double y, double size, double width = 0.0) {
+            curvy::TextStyle style;
+            style.font = "Arial";
+            style.size = size;
+            const auto spaces = std::count(text.begin(), text.end(), ' ');
+            const double more = width > 0.0 ? (width - curvy::layoutText(text, style).lines.front().width) / double(spaces) : 0.0;
+            char head[160];
+            std::snprintf(head, sizeof(head), "/F1 %.6g Tf %.6g Tw 1 0 0 1 %.6g %.6g Tm (", size, more, x, y);
+            return head + text + ") Tj ";
+        }
+
+        static double widthOf(const std::string& text, double size) {
+            curvy::TextStyle style;
+            style.font = "Arial";
+            style.size = size;
+            return curvy::layoutText(text, style).lines.front().width;
+        }
+
+        std::vector<std::string> said() {
+            std::vector<std::string> all;
+            for (const jitnodes::Node* text : texts()) {
+                all.push_back(text->getString("text"));
+            }
+            return all;
+        }
+
+        const char* paragraphs_ = nullptr;
+
         IoResult pdf(const std::string& content, const std::string& font, const char* text = nullptr, TaskProgress* given = nullptr) {
             std::string data = "%PDF-1.4\n1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n2 0 obj << /Type /Pages /Kids [3 0 R] /Count 1 >> endobj\n"
                                "3 0 obj << /Type /Page /Parent 2 0 R /MediaBox [0 0 600 300] /Contents 4 0 R /Resources << /Font << /F1 5 0 R >> >> >> endobj\n"
@@ -425,7 +454,11 @@ namespace {
             if (text != nullptr) {
                 options.set("text", std::string(text));
             }
+            if (paragraphs_ != nullptr) {
+                options.set("paragraphs", std::string(paragraphs_));
+            }
             TaskProgress progress;
+            doc_.newBlank("Page", 600.0f, 300.0f);
             return pdf_.read(data, doc_, options, given != nullptr ? *given : progress);
         }
     };
@@ -438,7 +471,7 @@ TEST_F(PdfText, TextInAFontThatIsHereIsLive) {
     if (!textfonts::available("Arial")) {
         GTEST_SKIP() << "no Arial";
     }
-    const IoResult result = pdf("BT /F1 20 Tf 1 0 0 rg 50 200 Td (Hello) Tj [( wor) -100 (ld)] TJ 0 -30 Td (Next) Tj ET", helvetica);
+    const IoResult result = pdf("BT /F1 20 Tf 1 0 0 rg 50 200 Td (Hello) Tj [( wor) -100 (ld)] TJ 0 -50 Td (Next) Tj ET", helvetica);
     ASSERT_TRUE(result.ok) << result.problem;
     EXPECT_TRUE(result.warnings.empty()) << result.warnings.front();
     const std::vector<jitnodes::Node*> found = texts();
@@ -450,10 +483,124 @@ TEST_F(PdfText, TextInAFontThatIsHereIsLive) {
     EXPECT_FLOAT_EQ(100.0f, found[0]->getFloat("y"));
     EXPECT_EQ("9:100", found[0]->getString("kerning"));
     EXPECT_EQ("Next", found[1]->getString("text"));
-    EXPECT_FLOAT_EQ(130.0f, found[1]->getFloat("y"));
+    EXPECT_FLOAT_EQ(150.0f, found[1]->getFloat("y"));
     const auto red = doc_.shapeColor(doc_.textNodeOf(doc_.texts()[0]), SketchDocument::LookKind::Fill);
     ASSERT_TRUE(red.has_value());
     EXPECT_FLOAT_EQ(1.0f, red->r);
+}
+
+TEST_F(PdfText, LinesOfAParagraphAreOneText) {
+    if (!textfonts::available("Arial")) {
+        GTEST_SKIP() << "no Arial";
+    }
+    using All = std::vector<std::string>;
+    const std::string left = lineAt("One line", 50, 200, 20) + lineAt("another", 50, 176, 20) + lineAt("the end", 50, 152, 20);
+    ASSERT_TRUE(pdf("BT " + left + "ET", helvetica).ok);
+    EXPECT_EQ((All{"One line\nanother\nthe end"}), said());
+    const jitnodes::Node& text = *texts().front();
+    EXPECT_FLOAT_EQ(1.2f, text.getFloat("leading"));
+    EXPECT_FLOAT_EQ(0.0f, text.getFloat("align"));
+    EXPECT_FLOAT_EQ(50.0f, text.getFloat("x"));
+    EXPECT_FLOAT_EQ(100.0f, text.getFloat("y"));
+
+    paragraphs_ = "off";
+    ASSERT_TRUE(pdf("BT " + left + "ET", helvetica).ok);
+    EXPECT_EQ((All{"One line", "another", "the end"}), said());
+    paragraphs_ = nullptr;
+
+    // A heading in another size, an uneven step, an object between and another colour each start a text.
+    ASSERT_TRUE(pdf("BT " + lineAt("Heading", 50, 250, 30) + left + "ET", helvetica).ok);
+    EXPECT_EQ((All{"Heading", "One line\nanother\nthe end"}), said());
+    ASSERT_TRUE(pdf("BT " + left + lineAt("apart", 50, 120, 20) + lineAt("too", 50, 96, 20) + "ET", helvetica).ok);
+    EXPECT_EQ((All{"One line\nanother\nthe end", "apart\ntoo"}), said());
+    ASSERT_TRUE(pdf("BT " + lineAt("One", 50, 200, 20) + "ET 50 190 100 1 re f BT " + lineAt("two", 50, 176, 20) + "ET", helvetica).ok);
+    EXPECT_EQ((All{"One", "two"}), said());
+    ASSERT_TRUE(pdf("BT " + lineAt("One", 50, 200, 20) + "1 0 0 rg " + lineAt("two", 50, 176, 20) + "ET", helvetica).ok);
+    EXPECT_EQ((All{"One", "two"}), said());
+
+    // A heading in the same size further up is left alone; so is an indented first line.
+    ASSERT_TRUE(pdf("BT " + lineAt("Heading", 50, 236, 20) + left + "ET", helvetica).ok);
+    EXPECT_EQ((All{"Heading", "One line\nanother\nthe end"}), said());
+}
+
+TEST_F(PdfText, ColumnsAreApart) {
+    if (!textfonts::available("Arial")) {
+        GTEST_SKIP() << "no Arial";
+    }
+    using All = std::vector<std::string>;
+    const std::string a1 = lineAt("Left one", 50, 200, 20), a2 = lineAt("left two", 50, 176, 20);
+    const std::string b1 = lineAt("Right one", 300, 200, 20), b2 = lineAt("right two", 300, 176, 20);
+    ASSERT_TRUE(pdf("BT " + a1 + a2 + b1 + b2 + "ET", helvetica).ok);
+    EXPECT_EQ((All{"Left one\nleft two", "Right one\nright two"}), said());
+    ASSERT_TRUE(pdf("BT " + a1 + b1 + a2 + b2 + "ET", helvetica).ok);
+    EXPECT_EQ((All{"Left one", "Right one", "left two", "right two"}), said()) << "row by row, nothing is consecutive";
+}
+
+TEST_F(PdfText, CentredAndRightAlignedParagraphsStayInPlace) {
+    if (!textfonts::available("Arial")) {
+        GTEST_SKIP() << "no Arial";
+    }
+    const std::vector<std::string> lines{"Lines", "paragraph of", "three"};
+    for (const double align : {0.5, 1.0}) {
+        std::string content = "BT ";
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            content += lineAt(lines[i], 300.0 - align * widthOf(lines[i], 20), 200.0 - 24.0 * double(i), 20);
+        }
+        ASSERT_TRUE(pdf(content + "ET", helvetica).ok);
+        ASSERT_EQ((std::vector<std::string>{"Lines\nparagraph of\nthree"}), said());
+        const jitnodes::Node& text = *texts().front();
+        EXPECT_FLOAT_EQ(float(align * 2.0), text.getFloat("align"));
+        EXPECT_NEAR(300.0f, text.getFloat("x"), 0.01f);
+        const curvy::TextLayout layout = curvy::textLayoutOf(text);
+        for (std::size_t i = 0; i < lines.size(); ++i) {
+            EXPECT_NEAR(300.0 - align * widthOf(lines[i], 20), text.getFloat("x") + layout.lines[i].left, 0.05) << i;
+        }
+    }
+}
+
+TEST_F(PdfText, AJustifiedParagraphIsWrappedInABox) {
+    if (!textfonts::available("Arial")) {
+        GTEST_SKIP() << "no Arial";
+    }
+    const std::vector<std::string> lines{"The quick brown fox jumps", "over the lazy dog, and then", "it rests."};
+    const double width = widthOf(lines[1], 20) + 4.0;
+    ASSERT_LT(widthOf(lines[0], 20), width);
+    ASSERT_GT(widthOf(lines[0] + " over", 20), width);
+    const auto content = [&](const std::vector<std::string>& all) {
+        return "BT " + lineAt(all[0], 50, 200, 20, width) + lineAt(all[1], 50, 176, 20, width) + lineAt(all[2], 50, 152, 20) + "ET";
+    };
+    ASSERT_TRUE(pdf(content(lines), helvetica).ok);
+    ASSERT_EQ((std::vector<std::string>{"The quick brown fox jumps over the lazy dog, and then it rests."}), said());
+    const jitnodes::Node& text = *texts().front();
+    EXPECT_FLOAT_EQ(3.0f, text.getFloat("align"));
+    EXPECT_FLOAT_EQ(1.0f, text.getFloat("kind"));
+    EXPECT_EQ("", text.getString("kerning"));
+    const curvy::TextLayout layout = curvy::textLayoutOf(text);
+    ASSERT_EQ(3u, layout.lines.size());
+    EXPECT_FALSE(layout.overflows());
+    EXPECT_NEAR(100.0, text.getFloat("y") + layout.lines[0].baseline, 0.01);
+    EXPECT_NEAR(148.0, text.getFloat("y") + layout.lines[2].baseline, 0.01);
+    EXPECT_NEAR(width, layout.lines[0].width, 0.1);
+
+    // Lines a box would not end where the file does keep their ends, and their letters by kerning.
+    const std::vector<std::string> cut{"The quick brown fox", "over the lazy dog, and then", "it rests."};
+    ASSERT_TRUE(pdf(content(cut), helvetica).ok);
+    ASSERT_EQ((std::vector<std::string>{"The quick brown fox\nover the lazy dog, and then\nit rests."}), said());
+    EXPECT_FLOAT_EQ(0.0f, texts().front()->getFloat("kind"));
+    EXPECT_NE("", texts().front()->getString("kerning"));
+}
+
+TEST_F(PdfText, KerningIsOnTheRightLettersOfAParagraph) {
+    if (!textfonts::available("Arial")) {
+        GTEST_SKIP() << "no Arial";
+    }
+    ASSERT_TRUE(pdf("BT /F1 20 Tf 50 200 Td (First) Tj 0 -24 Td [(wor) -100 (ld)] TJ 0 -24 Td [(a) -200 (b)] TJ ET", helvetica).ok);
+    ASSERT_EQ((std::vector<std::string>{"First\nworld\nab"}), said());
+    const jitnodes::Node& text = *texts().front();
+    const curvy::KerningOverrides kerning = curvy::kerningFromText(text.getString("kerning"));
+    EXPECT_DOUBLE_EQ(100.0, curvy::kerningAt(kerning, 9)) << "before the l of world";
+    EXPECT_NE(0.0, curvy::kerningAt(kerning, 13)) << "before the b";
+    EXPECT_EQ(2u, kerning.size());
 }
 
 TEST_F(PdfText, StylesMatricesAndSpacingAreKept) {

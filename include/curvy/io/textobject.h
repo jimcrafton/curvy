@@ -10,7 +10,7 @@
 
 namespace curvy {
 
-    // What a point text says and how, in points.
+    // What a point or area text says and how, in points; (x, y) is the start of the first baseline, or the box's top left corner.
     // @reflect ignore=true
     struct NewText {
         std::string text;

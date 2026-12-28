@@ -16,6 +16,8 @@
 #include <any>
 #include <cctype>
 #include <cmath>
+#include <functional>
+#include <iterator>
 #include <set>
 
 namespace curvy {
@@ -30,6 +32,10 @@ namespace curvy {
 
         std::string keyOf(const NodeRef& ref) {
             return std::to_string(ref.scope) + ":" + std::to_string(ref.id);
+        }
+
+        std::string itemKey(const NodeRef& item) {
+            return "d/" + keyOf(item);
         }
 
         bool contains(const std::string& haystack, const char* needle) {
@@ -101,41 +107,11 @@ namespace curvy {
         void addDocumentItems(SketchDocument& document, const SelectionModel& selection, const NodeRef& parent, std::size_t depth, std::vector<OutlineRow>& rows) {
             const std::vector<NodeRef> items = document.itemsOf(parent);
             for (auto it = items.rbegin(); it != items.rend(); ++it) {
-                const NodeRef& item = *it;
-                OutlineRow row;
-                row.depth = depth;
-                row.key = "d/" + keyOf(item);
-                if (objectOf(document, item) != nullptr) {
-                    row.node = item;
-                    row.text = objectLabel(document.node(item));
-                    describeObject(document, selection, item, row);
-                    const std::size_t count = document.itemsOf(item).size();
-                    row.summary = count == 0 ? std::string() : std::to_string(count);
-                    rows.push_back(row);
-                    addDocumentItems(document, selection, item, depth + 1, rows);
-                    continue;
-                }
-                const std::vector<NodeRef> chain = shapeChainOf(document, item);
-                const NodeRef shape = findInShape(document, SelectionModel::Role::Shape, item);
-                row.kind = OutlineRow::Kind::Shape;
-                const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
-                row.node = shapeObject || !shape.valid() ? item : shape;
-                row.text = objectLabel(document.node(row.node));
-                row.icon = document.isLight(item) ? lightIcon : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
-                row.hidden = document.node(item).bypassed();
-                addChip(document, item, row);
-                row.missingFont = !document.missingFontOf(item).empty();
-                rows.push_back(row);
-                for (const NodeRef& link : chain) {
-                    OutlineRow step;
-                    step.depth = depth + 1;
-                    step.key = row.key + "/" + keyOf(link);
-                    step.node = link;
-                    step.text = document.node(link).name();
-                    step.summary = document.node(link).typeName();
-                    step.icon = iconForType(step.summary);
-                    step.hidden = document.node(link).bypassed();
-                    rows.push_back(step);
+                std::vector<OutlineRow> own = outlineItemRows(document, selection, *it, depth);
+                const bool container = own.front().toggles;
+                std::move(own.begin(), own.end(), std::back_inserter(rows));
+                if (container) {
+                    addDocumentItems(document, selection, *it, depth + 1, rows);
                 }
             }
         }
@@ -221,6 +197,54 @@ namespace curvy {
         }
     }
 
+    std::vector<OutlineRow> outlineItemRows(SketchDocument& document, const SelectionModel& selection, const NodeRef& item, std::size_t depth,
+                                            const OutlineRow* was) {
+        std::vector<OutlineRow> rows;
+        OutlineRow row;
+        row.depth = depth;
+        row.key = itemKey(item);
+        if (objectOf(document, item) != nullptr) {
+            row.node = item;
+            row.text = objectLabel(document.node(item));
+            describeObject(document, selection, item, row);
+            if (was != nullptr) {
+                row.summary = was->summary;
+            } else {
+                const std::size_t count = document.itemsOf(item).size();
+                row.summary = count == 0 ? std::string() : std::to_string(count);
+            }
+            rows.push_back(std::move(row));
+            return rows;
+        }
+        const std::vector<NodeRef> chain = shapeChainOf(document, item);
+        const NodeRef shape = findInShape(document, SelectionModel::Role::Shape, item);
+        row.kind = OutlineRow::Kind::Shape;
+        const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
+        row.node = shapeObject || !shape.valid() ? item : shape;
+        row.text = objectLabel(document.node(row.node));
+        row.icon = document.isLight(item) ? lightIcon : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
+        row.hidden = document.node(item).bypassed();
+        addChip(document, item, row);
+        row.missingFont = !document.missingFontOf(item).empty();
+        rows.push_back(std::move(row));
+        for (const NodeRef& link : chain) {
+            OutlineRow step;
+            step.depth = depth + 1;
+            step.key = rows.front().key + "/" + keyOf(link);
+            step.node = link;
+            step.text = document.node(link).name();
+            step.summary = document.node(link).typeName();
+            step.icon = iconForType(step.summary);
+            step.hidden = document.node(link).bypassed();
+            rows.push_back(std::move(step));
+            const jitnodes::Node& node = document.node(link);
+            for (const char* channel : {"r", "g", "b", "alpha"}) {
+                rows.front().follows = rows.front().follows || (node.hasFloat(channel) && node.isAnimated(channel));
+            }
+        }
+        return rows;
+    }
+
     std::vector<OutlineRow> outlineDocumentRows(SketchDocument& document, const SelectionModel& selection) {
         std::vector<OutlineRow> rows;
         addDocumentItems(document, selection, kNoNode, 0, rows);
@@ -299,7 +323,77 @@ namespace curvy {
             }
             open.push_back(i);
         }
+        byKey_.clear();
         onChanged(*this);
+    }
+
+    const OutlineRow* OutlineTreeModel::rowOfItem(const NodeRef& item) {
+        if (byKey_.empty()) {
+            for (std::size_t i = 0; i < rows_.size(); ++i) {
+                if (rows_[i].kind != OutlineRow::Kind::Node) {
+                    byKey_.emplace(rows_[i].key, i);
+                }
+            }
+        }
+        const auto found = byKey_.find(itemKey(item));
+        return found != byKey_.end() ? &rows_[found->second] : nullptr;
+    }
+
+    std::vector<OutlineRow> OutlineTreeModel::rowsAfter(SketchDocument& document, const SelectionModel& selection, const std::set<NodeRef>& changed) {
+        std::vector<OutlineRow> rows;
+        rows.reserve(rows_.size() + 16);
+        const std::function<void(const NodeRef&, std::size_t)> add = [&](const NodeRef& parent, std::size_t depth) {
+            const std::vector<NodeRef> items = document.itemsOf(parent);
+            for (auto it = items.rbegin(); it != items.rend(); ++it) {
+                const OutlineRow* was = changed.count(*it) == 0 ? rowOfItem(*it) : nullptr;
+                if (was != nullptr && was->depth == depth) {
+                    const auto from = rows_.begin() + (was - rows_.data());
+                    rows.insert(rows.end(), from, std::find_if(from + 1, rows_.end(), [depth](const OutlineRow& row) { return row.depth <= depth; }));
+                    continue;
+                }
+                std::vector<OutlineRow> own = outlineItemRows(document, selection, *it, depth);
+                const bool container = own.front().toggles;
+                std::move(own.begin(), own.end(), std::back_inserter(rows));
+                if (container) {
+                    add(*it, depth + 1);
+                }
+            }
+        };
+        add(kNoNode, 0);
+        return rows;
+    }
+
+    bool OutlineTreeModel::replaceRows(const NodeRef& item, const std::vector<OutlineRow>& rows) {
+        const OutlineRow* was = rowOfItem(item);
+        const std::size_t first = was != nullptr ? std::size_t(was - rows_.data()) : rows_.size();
+        if (rows.empty() || first + rows.size() > rows_.size()) {
+            return false;
+        }
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            if (rows_[first + i].key != rows[i].key) {
+                return false;
+            }
+        }
+        const std::size_t end = first + rows.size();
+        if (rows.front().kind != rows_[first].kind || (rows.front().kind == OutlineRow::Kind::Shape && end < rows_.size() && rows_[end].depth > rows_[first].depth)) {
+            return false;
+        }
+        for (std::size_t i = 0; i < rows.size(); ++i) {
+            const std::size_t depth = rows_[first + i].depth;
+            rows_[first + i] = rows[i];
+            rows_[first + i].depth = depth;
+        }
+        onRowsReplaced(*this);
+        return true;
+    }
+
+    void OutlineTreeModel::setActive(const NodeRef& layer) {
+        for (OutlineRow& row : rows_) {
+            if (row.kind == OutlineRow::Kind::Layer) {
+                row.active = row.node == layer;
+            }
+        }
+        onRowsReplaced(*this);
     }
 
     std::size_t OutlineTreeModel::indexOf(const std::vector<std::size_t>& path, bool& valid) const {

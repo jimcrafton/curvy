@@ -87,6 +87,15 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   (HarfBuzz, fallback faces) and kept per string, face, kerning and ligatures, for any size; outlines are kept per face and glyph. A kerning override is
   the `kern` of the glyph after the gap, and the Glyphs node moves the rest of the line by it, so a node between the two may change it as it may
   `shift`, `rotate`, `scale` and `opacity`. A font that is not installed is drawn in the UI font and marked in the Outline (`SketchDocument::missingFonts`).
+  Shaped lines and outlines are kept up to 64 and 32 MB, the least recently used going first (`base/lrucache.h`).
+  **Texts nobody has seen** (TX-19, `sketchunseen.cpp`): after an import or a load a Glyphs node makes one box per line (`GlyphsNode::setBoxes`),
+  with the first letter's shape key, and `SketchDocument` remembers which. `artworkIn(area)` gives outlines to those that reach into an area
+  and `artworkOf(nodes)` to those of some nodes; `artwork()` and `cook()` to all they cook. The canvas and its tools use `CanvasView::artwork()`
+  (the view and as far again around it), so a page is outlined when it is shown. It is no edit: nothing is logged as touched, saved or undone.
+  Copies of a node make outlines, so exports, renders and the clipboard need nothing. Code that cooks the document's network itself calls
+  `showTexts()` first. A text with a node after it that works on points (anything but looks, transforms and merges) is always outlined.
+  **Drawing letters**: `ArtworkPainter` fills the letters of one text as one path when they share an opaque fill and have no stroke, and skips shapes outside
+  the picture before it makes their paths.
   Area text (TX-12) wraps the shaped paragraph in the node's box (`TextLayout::lines`, `overflows`); `TextCarets` (`textcaret.h`) gives the caret,
   selection and hit places from the same layout, and `SketchDocument::textAt`, `textToDocument` and `setTextBoxLive` are what the tools use.
   Variable fonts (TX-14): the outlines of a face at other axis values come from HarfBuzz (`newui::addGlyphOutline`, `ShapingOptions::axes`), as
@@ -464,8 +473,11 @@ tests do). A linked swatch used while the panel shows the library graph applies 
 **The Outline** (shell plan S6): `OutlinePanel` (`ui/panels/outlinepanel.h`, a `Panel` in the right dock) shows the graph as a `TreeView`
 whose `OutlineTreeModel` holds flat `OutlineRow`s built by `outlineDocumentRows` (layers, groups, shapes and their chains) or
 `outlineFlowRows` (the wiring from the render node), filtered by `filterOutlineRows`. It subscribes to `onGraphChanged` and the
-`SelectionModel` and builds its rows again on each (skipped, and marked stale, while the document is locked or the panel collapsed; the
-workspace refreshes it when a document is shown, since a load fires no graph change). Selection goes both ways through the
+`SelectionModel` (skipped, and marked stale, while the document is locked or the panel collapsed; the
+workspace refreshes it when a document is shown, since a load fires no graph change). After an edit (TX-19) it asks
+`GraphDocument::changesSince` for what changed since it last looked and makes only those items' rows again: in place
+(`OutlineTreeModel::replaceRows`), or, when rows came or went, in a copy of the others (`rowsAfter`). The timeline's `TimelineRowModel` follows the
+same way. The flow view and a filtered list are read again whole. Selection goes both ways through the
 `SelectionModel`; the eye and lock take the press through `TreeView::onRowPressed` and edit the document (`setObjectVisible` is a bypass,
 `setObjectLocked` the object's `locked` parameter, which picking honours). The active layer is the `SelectionModel`'s and is saved in the
 view state. Rows show an object's display label (`objectLabel`: a `label:` tag on the subnet, else the node name; TC-16), as do the graph
@@ -530,7 +542,8 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   at any frame, and `pageGeometryOf` / `rendererOf` are the one rule for what the page draws, which `artwork()` and the canvas follow.
   An export reads the document inside `SketchDocument::runLocked`. In the editor (IO-2) `WorkspaceController` keeps the registry
   (`WorkspaceContext::formats`). `DocumentsController::importFile` reads into a scratch document on the worker, and the shown document
-  takes it on the UI thread with `SketchDocument::adoptImport`. `placeFile` (IO-9) uses `io/drawingimport.h`: `readDrawing` reads the same
+  takes it on the UI thread with `SketchDocument::adoptImport`, which moves the graph and its undo snapshot over (`Network::takeContents`) and
+  leaves the scratch document blank. `placeFile` (IO-9) uses `io/drawingimport.h`: `readDrawing` reads the same
   way and copies the scratch document's layers on the worker, `placeDrawing` pastes them into the open document as one undo step. Scripts
   (`doc.import_file`, `doc.place`, `doc.export_file`) and `curvyCli --export` use the same functions on the main thread (IO-3). `exportFile` writes inside `runLocked` on the worker, after the export
   options dialog (`ui/dialogs/exportoptionsdialog.h`) built from the format's `FormatOption`s. An export may make several files (EX-23, an SVG

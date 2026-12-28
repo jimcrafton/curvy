@@ -8,7 +8,9 @@
 
 #include <cstdint>
 #include <optional>
+#include <set>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 namespace curvy {
@@ -36,7 +38,13 @@ namespace curvy {
         bool locked = false;
         bool active = false;   // the active layer
         bool dim = false;      // kept by the filter only because something under it matched
+        bool follows = false;  // the chip's colour has keys or an expression, so it can change without an edit of the item
     };
+
+    // The rows of one item of the document view: a shape's row and its chain's, or a layer's or group's own row (not what is in it).
+    // `was` is the row a layer or group has when nothing was added to it or taken out since: its items are not counted again.
+    std::vector<OutlineRow> outlineItemRows(SketchDocument& document, const SelectionModel& selection, const NodeRef& item, std::size_t depth,
+                                            const OutlineRow* was = nullptr);
 
     // Document view: the layers, top first, each holding its groups and shapes (top first); a shape row opens to the chain that makes it.
     std::vector<OutlineRow> outlineDocumentRows(SketchDocument& document, const SelectionModel& selection);
@@ -57,6 +65,17 @@ namespace curvy {
         const std::vector<OutlineRow>& rows() const { return rows_; }
         const OutlineRow* rowAt(const std::vector<std::size_t>& path) const;
         std::vector<std::size_t> pathOf(std::size_t index) const;
+        // Puts an item's rows (outlineItemRows) in place of the ones it has; false, changing nothing, when it has none or they are other rows
+        // than these, so that the tree has to be built again. Fires onRowsReplaced, not onChanged: the tree keeps its shape.
+        bool replaceRows(const NodeRef& item, const std::vector<OutlineRow>& rows);
+        // The row of an item of the document view, or null.
+        const OutlineRow* rowOfItem(const NodeRef& item);
+        // What outlineDocumentRows gives when these are the rows from before an edit that `changed` these items (what is around them too):
+        // only their rows are made again.
+        std::vector<OutlineRow> rowsAfter(SketchDocument& document, const SelectionModel& selection, const std::set<NodeRef>& changed);
+        // Marks `layer`'s row as the active layer's; fires onRowsReplaced.
+        void setActive(const NodeRef& layer);
+        newui::Delegate<OutlineTreeModel> onRowsReplaced;
 
         void clear() override { setRows({}); }
         bool empty() const override { return rows_.empty(); }
@@ -72,6 +91,7 @@ namespace curvy {
         std::vector<std::vector<std::size_t>> children_;
         std::vector<std::size_t> parent_;
         std::vector<std::size_t> position_;
+        std::unordered_map<std::string, std::size_t> byKey_;   // the items' rows; made when first asked for after setRows
     };
 
     // A row: the tree's glyph, icon and name, then at the right the summary, the colour chip and (layers and groups) the eye and the lock. The

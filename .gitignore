@@ -6,3 +6,5 @@ CMakeUserPresets.json
 3rdparty/python/
 3rdparty/python-freethreaded/
 __pycache__/
+tests/data/pdf/*.[pP][dD][fF]
+tests/data/large-pdf/*.[pP][dD][fF]

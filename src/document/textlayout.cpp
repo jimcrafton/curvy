@@ -1,5 +1,6 @@
 #include "curvy/document/textlayout.h"
 
+#include "curvy/base/lrucache.h"
 #include "curvy/base/utf8.h"
 
 #include <newui/font.h>
@@ -24,8 +25,8 @@ namespace curvy {
 
         constexpr float kShapeSize = 1000.0f;
         constexpr double kFits = 1e-3;   // points: the box's sides are floats
-        constexpr std::size_t kMaxLines = 4096;
-        constexpr std::size_t kMaxOutlines = 65536;
+        constexpr std::size_t kLineBytes = 64 << 20;   // what may be kept of each
+        constexpr std::size_t kOutlineBytes = 32 << 20;
         constexpr char kAxesMark = '@';   // before the axis values in a face's name
 
         std::atomic<std::size_t> shaped{0};
@@ -48,8 +49,8 @@ namespace curvy {
             std::mutex mutex;
             std::unordered_map<std::string, BLFontFace> faces;
             std::unordered_map<std::string, Style> styles;
-            std::unordered_map<std::string, std::shared_ptr<const FlatLine>> lines;
-            std::map<std::pair<std::string, std::uint32_t>, std::shared_ptr<const GlyphOutline>> outlines;
+            LruCache<std::string, std::shared_ptr<const FlatLine>> lines{kLineBytes};
+            LruCache<std::string, std::shared_ptr<const GlyphOutline>> outlines{kOutlineBytes};   // by the face's name and the glyph
         };
 
         Cache& cache() {
@@ -172,9 +173,8 @@ namespace curvy {
             const std::string key = style.name + "\n" + (kerning ? "k" : "") + (ligatures ? "l" : "") + "\n" + text;
             {
                 const std::lock_guard<std::mutex> lock(held.mutex);
-                const auto known = held.lines.find(key);
-                if (known != held.lines.end()) {
-                    return known->second;
+                if (const std::shared_ptr<const FlatLine>* known = held.lines.find(key)) {
+                    return *known;
                 }
             }
             auto made = std::make_shared<FlatLine>();
@@ -189,10 +189,9 @@ namespace curvy {
                 const std::string name = remember(held, font.face());
                 made->faces.push_back(font.face().unique_id() == style.font.face().unique_id() ? style.name : name);
             }
-            if (held.lines.size() >= kMaxLines) {
-                held.lines.clear();
-            }
-            held.lines[key] = made;
+            std::size_t bytes = 2 * key.size() + sizeof(FlatLine) + 256;   // about what the cache itself needs for an entry
+            bytes += made->line.glyphs.capacity() * sizeof(newui::TextGlyph) + made->line.fonts.capacity() * sizeof(BLFont);
+            held.lines.put(key, made, bytes);
             return made;
         }
 
@@ -341,6 +340,10 @@ namespace curvy {
                 }
             }
             finish();
+            BLBox box;
+            if (path.get_bounding_box(&box) == BL_SUCCESS) {
+                outline->box = BLBox(box.x0 / kShapeSize, box.y0 / kShapeSize, box.x1 / kShapeSize, box.y1 / kShapeSize);
+            }
             return outline;
         }
 
@@ -734,22 +737,25 @@ namespace curvy {
 
     std::shared_ptr<const GlyphOutline> textfonts::outline(const std::string& face, std::uint32_t glyph) {
         Cache& held = cache();
-        const std::pair<std::string, std::uint32_t> key(face, glyph);
+        const std::string key = face + "\n" + std::to_string(glyph);
         {
             const std::lock_guard<std::mutex> lock(held.mutex);
-            const auto known = held.outlines.find(key);
-            if (known != held.outlines.end()) {
-                return known->second;
+            if (const std::shared_ptr<const GlyphOutline>* known = held.outlines.find(key)) {
+                return *known;
             }
         }
         std::shared_ptr<const GlyphOutline> made = readOutline(textfonts::face(face), partsOf(face).second, glyph);
         ++outlined;
         const std::lock_guard<std::mutex> lock(held.mutex);
-        if (held.outlines.size() >= kMaxOutlines) {
-            held.outlines.clear();
-        }
-        held.outlines[key] = made;
+        held.outlines.put(key, made, 2 * key.size() + sizeof(GlyphOutline) + 256 + made->points.capacity() * sizeof(BLPoint) +
+                                         made->contours.capacity() * sizeof(std::uint32_t));
         return made;
+    }
+
+    textfonts::CacheUse textfonts::cacheUse() {
+        Cache& held = cache();
+        const std::lock_guard<std::mutex> lock(held.mutex);
+        return CacheUse{held.lines.size(), held.outlines.size(), held.lines.bytes() + held.outlines.bytes(), held.lines.limit() + held.outlines.limit()};
     }
 
     std::size_t textfonts::shapedCount() {

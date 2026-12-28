@@ -11,6 +11,7 @@
 #include <memory>
 #include <map>
 #include <optional>
+#include <set>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -106,6 +107,15 @@ namespace curvy {
         bool isWire() const { return into != jitnodes::invalidNodeId; }
     };
 
+    // What changed in the graph since a mark (GraphDocument::changesSince).
+    // @reflect ignore=true
+    struct GraphChanges {
+        std::uint64_t mark = 0;        // to pass the next time
+        bool everything = false;       // the mark is too old, or another graph's: read the whole graph again
+        std::set<NodeRef> nodes;       // edited, added or removed (a removed one no longer exists), and the subnet nodes around them
+        std::set<std::uint32_t> rewired;   // scopes in which nodes or wires were added or removed
+    };
+
     struct ScrubTemplate;
     using ScrubTypes = std::map<std::string, std::vector<ScrubTemplate>>;   // as scrubtags.h declares it
 
@@ -121,6 +131,8 @@ namespace curvy {
         std::uint64_t editCount() const { return editCount_; }
         // Fired after every change of the graph (an edit, undo or redo, a load that replaced it, a clear); what holds NodeRefs prunes them here.
         newui::Delegate<GraphDocument> onGraphChanged;
+        // What changed since the mark an earlier call gave (0: everything), so that what shows the graph follows an edit without reading all of it.
+        GraphChanges changesSince(std::uint64_t mark) const;
         // Fired after the time moved and the views were told (not an undo step).
         newui::Delegate<GraphDocument> onTimeMoved;
         // removeGraphNode(s) fires these around a delete that was accepted: beforeRemove with the nodes still in place (before the edit is
@@ -403,7 +415,7 @@ namespace curvy {
         // Makes the graph match `target` with no undo step, for derived documents that fold graph changes into their own steps.
         void restoreGraph(const jitnodes::GraphSnapshot& target);
 
-        jitnodes::GeometryHandle cook(const NodeRef& ref) { return networkOf(ref.scope).cook(ref.id); }
+        virtual jitnodes::GeometryHandle cook(const NodeRef& ref) { return networkOf(ref.scope).cook(ref.id); }
 
         std::string graphToText() const { return jitnodes::saveNetwork(*network_, true, true); }
         // Leaves the current graph untouched and returns false when the text is not a valid graph.
@@ -413,6 +425,10 @@ namespace curvy {
         void graphReplaced() { graphChanged(); }
 
     protected:
+        // Empties the graph and lets go of what was kept of it, but for the undo steps. Fires nothing.
+        void clearGraph();
+        // Replaces the graph with that of `from`, which is left empty, and takes over its last snapshot. Fires nothing.
+        void takeGraph(GraphDocument& from);
         // Why the document will not delete `node` (`removing`) or change what feeds it (not `removing`); empty when it is allowed. A derived
         // document protects the nodes it relies on.
         virtual std::string refuseGraphEdit(const NodeRef& node, bool removing) const {
@@ -488,6 +504,7 @@ namespace curvy {
         void refuseLockedKeys(const std::vector<KeyRef>& keys);
         // One undo step around a change of the layer table.
         void editAnimLayers(const std::string& description, const std::function<void(jitnodes::Network&)>& edit);
+        void collectChanges(const jitnodes::Network& net, std::uint32_t scope, std::uint64_t mark, GraphChanges& changes) const;
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;
