@@ -261,7 +261,8 @@ namespace curvy {
             const std::vector<jitnodes::PathLink> links = jitnodes::allPathLinks(network());
             carryInto(items, parent, before);
             commitGraphEdit(before, "Move Into");
-            const std::string text = copyItems(items);
+            const std::map<std::string, PictureHandle> inUse = embeddedPictures();   // the nodes go before they are pasted
+            const std::string text = copyItems(items, false);
             {
                 struct Moving {
                     bool& flag;

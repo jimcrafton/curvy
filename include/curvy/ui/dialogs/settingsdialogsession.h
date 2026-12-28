@@ -238,6 +238,7 @@ namespace curvy::settingsdialog {
             toggle("snapGrid", [this] { return working_.snapGrid; }, [this](bool v) { working_.snapGrid = v; });
             toggle("snapGuides", [this] { return working_.snap.guides; }, [this](bool v) { working_.snap.guides = v; });
             toggle("scaleShapeSize", [this] { return working_.scaleShapeSize; }, [this](bool v) { working_.scaleShapeSize = v; });
+            toggle("pickThroughClear", [this] { return working_.pickThroughClear; }, [this](bool v) { working_.pickThroughClear = v; });
             toggle("autosave", [this] { return working_.autosave; }, [this](bool v) { working_.autosave = v; });
 
             slider("propertyTextSize", "propertyTextSizeValue", 10, 20, working_.propertyTextSize);

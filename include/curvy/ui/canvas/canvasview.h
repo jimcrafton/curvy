@@ -144,6 +144,8 @@ namespace curvy {
         // the artwork. Visible rulers cover a strip of rulers::kThickness pixels of the view.
         bool rulersVisible() const { return rulersVisible_; }
         void setRulersVisible(bool visible);
+        // Settings::pickThroughClear, for hitTest.
+        void setPickThroughClear(bool on) { pickThroughClear_ = on; }
         // The pointer's place on the canvas (its own pixels), shown as a marker on both rulers; only the rulers repaint. The cursor is
         // `toolCursor` when given (the current tool's), else a guide's resize cursor over a guide, else the arrow.
         // @reflect ignore=true
@@ -218,6 +220,7 @@ namespace curvy {
         // @reflect ignore=true
 
     private:
+        bool pickThroughClear_ = false;
         double lastPaintMillis_ = 0.0;
         // Below the artwork: an artboard's shadow, and the checkerboard of a transparent one.
         void paintSheet(BLContext& ctx, const Artboard& artboard) const;

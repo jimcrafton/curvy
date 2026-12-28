@@ -88,7 +88,7 @@ namespace curvy {
             }
         }
         const BLPoint at = toDocument(viewPoint);
-        return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_);
+        return ShapeGeometry(*artwork).hitAt(float(at.x), float(at.y), tolerancePx / zoom_, pickThroughClear_);
     }
 
     std::vector<ShownLight> CanvasView::shownLights() const {

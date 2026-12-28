@@ -30,6 +30,21 @@ namespace curvy {
                     return py::cast(ScriptSelection(d.guard(), *d.selection()));
                 }, "What is selected in the editor, or None when this run has no editor (tests).")
 
+                .def_property_readonly("images", [](const ScriptDocument& d) { return wrapObjects(d.guard(), d.get().images()); },
+                     "Every image in the document (Image objects), bottom first.")
+                .def("missing_pictures", [](const ScriptDocument& d) { return d.get().missingPictures(); },
+                     "The linked picture files that are gone, sorted. Their images are drawn as crossed boxes until then.")
+                .def("relink_picture", [](const ScriptDocument& d, const std::string& missing, const std::string& path) {
+                         return d.get().relinkImages(missing, pictureFrom(path, true));
+                     }, py::arg("missing"), py::arg("path"),
+                     "Every image linked to the file `missing` is linked to `path` from now on, as one undo step. Returns how many there were.")
+                .def_property("pictures_in_folder",
+                     [](const ScriptDocument& d) { return d.get().pictureStorage() == SketchDocument::PictureStorage::Folder; },
+                     [](const ScriptDocument& d, bool on) {
+                         d.get().setPictureStorage(on ? SketchDocument::PictureStorage::Folder : SketchDocument::PictureStorage::Package);
+                     },
+                     "Where save() puts embedded pictures: False in the .curvy file (a zip package then), True in a folder beside it "
+                     "(drawing.assets for drawing.curvy), the file staying plain text.")
                 .def("missing_fonts", [](const ScriptDocument& d) { return d.get().missingFonts(); },
                      "The names of the fonts its texts ask for that are not installed, sorted. Such a text is drawn in a substitute until then.")
                 .def("fonts", [](const ScriptDocument& d) {

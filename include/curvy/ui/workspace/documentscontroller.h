@@ -50,11 +50,19 @@ namespace curvy {
         void importFile(const std::string& path = std::string(), const std::string& formatId = std::string());
         // Places a file of another format into the open document (docs/io-plan.md IO-9): reads it into a scratch document on the worker
         // (progress, Esc cancels), then pastes its layers on top of the document's layers on this thread as one undo step, "Place
-        // drawing.svg", and selects them. The middle of what it draws goes to `at` (document units); without it to the pointer when that is
+        // drawing.svg", and selects them. A picture file goes to placePictures instead. The middle of what it draws goes to `at` (document units); without it to the pointer when that is
         // over the page as this is called, else to the middle of the view. The page and metadata stay the document's own. With an empty path
         // the file dialog lists the formats that can be read.
         // @reflect ignore=true
         void placeFile(const std::string& path = std::string(), std::optional<BLPoint> at = std::nullopt);
+        // DG-53: places picture files as images on top of the active layer or group, as one undo step ("Place photo.png"), and selects them:
+        // read and decoded on the worker, embedded, or `linked` to their files. The first one's middle goes to `at` as for placeFile, each one
+        // after it a little lower and further right. A file that is no picture is left out and said. No files: asks for one.
+        // @reflect ignore=true
+        void placePictures(const std::vector<std::string>& files = {}, bool linked = false, std::optional<BLPoint> at = std::nullopt);
+        // What files dropped on the canvas do: the pictures among them are placed where they were dropped, else the first drawing is.
+        // @reflect ignore=true
+        void placeDropped(const std::vector<std::string>& files, const BLPoint& at);
         // Asks where to export (the file dialog lists the formats that can be written, or only `formatId`; the file's extension picks the
         // format), then the format's options in the export options dialog, then exports as exportFile does.
         void exportDialog(const std::string& formatId = std::string());
@@ -63,6 +71,8 @@ namespace curvy {
         // message log; the outcome is said. Options that make a file per artboard ask first (askReplaceFiles) when some of them exist.
         void exportFile(const std::string& path, const FormatOptions& options);
         void saveFile(const std::string& path = std::string());
+        // Asks for a file and whether pictures go in a folder beside it, then saves there; the file is the document's from then on.
+        void saveFileAs();
         // Writes the open document to `path` on the worker without making it the document's file: its own file, path and unsaved state stay
         // as they are (the autosave). Nothing happens while busy. Fires onCopySaved with how it went.
         void saveCopy(const std::string& path);
@@ -143,11 +153,13 @@ namespace curvy {
         void useRecentDocument(const std::string& file);
         // The file to import, asked for in a file dialog titled `title` listing the readable formats, or only `formatId`'s when given; empty
         // when cancelled.
-        std::string askImportFile(const std::string& title, const std::string& formatId);
+        std::string askImportFile(const std::string& title, const std::string& formatId, bool withPictures = false);
         // Calls `next` with the options to read `file` with: at once, or, for a format with pages, after counting them on the worker and
         // asking which when there are several. Says `cancelled` instead when the user stops it. `doing` ("Opening ") heads the hint.
         void choosePages(const std::string& file, const std::string& doing, const std::string& cancelled,
                          std::function<void(const FormatOptions&)> next);
+        // The save dialog; empty when cancelled. Its two file types say where embedded pictures go, and the choice is kept.
+        std::string askSavePath();
         // The part of importFile and placeFile after every question is answered.
         void startImport(const std::string& file, const FormatOptions& options);
         void startPlace(const std::string& file, const FormatOptions& options, BLPoint target);

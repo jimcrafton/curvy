@@ -1,4 +1,6 @@
 // What undo steps hold in memory, and the budget (docs/images-symbols-undo-plan.md, DG-52).
+#include "curvy/document/pagesnapshot.h"
+#include "curvy/document/picture.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/scripting/scriptmodule.h"
@@ -286,4 +288,52 @@ TEST(UndoMemoryTable, DISABLED_whatAStepHolds) {
         const NodeRef path = drawing.addWave(30000);
         report("move of a stored path of 30,000 points", heapPerStep(drawing.document, [&](int) { drawing.move(path); }));
     }
+}
+
+namespace {
+
+    // Noise does not compress: the PNG is about as large as the pixels.
+    std::string noisePng(int side) {
+        BLImage image(side, side, BL_FORMAT_PRGB32);
+        BLImageData data;
+        image.make_mutable(&data);
+        std::uint32_t seed = 1;
+        for (int y = 0; y < side; ++y) {
+            auto* row = reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(data.pixel_data) + y * data.stride);
+            for (int x = 0; x < side; ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                row[x] = 0xFF000000u | (seed >> 8);
+            }
+        }
+        return curvy::encodePng(image);
+    }
+
+}
+
+// DG-53: a step on an image, or beside one, shares the picture.
+TEST(UndoMemory, aStepOnAnImageLeavesThePictureShared) {
+    Drawing drawing;
+    const std::string bytes = noisePng(512);
+    ASSERT_GT(bytes.size(), 400000u);
+    const NodeRef image = drawing.document.addImage(drawing.layer, curvy::pictures::add(bytes, "noise.png"), BLRect(0, 0, 512, 512));
+    const NodeRef circle = drawing.addCircles(1)[0];
+    const double on = heapPerStep(drawing.document, [&](int) { drawing.move(image); });
+    const double beside = heapPerStep(drawing.document, [&](int) { drawing.move(circle); });
+    report("move an image of 512 x 512", on);
+    EXPECT_LT(on, 60000.0);
+    EXPECT_LT(beside, 60000.0);
+    drawing.document.undoStack().clear();
+    for (int i = 0; i < 20; ++i) {
+        drawing.move(image);
+    }
+    EXPECT_LT(drawing.document.undoStack().memoryBytes(), bytes.size());
+}
+
+TEST(UndoMemory, theStepThatRemovedAnImageCountsItsPicture) {
+    Drawing drawing;
+    const std::string bytes = noisePng(512);
+    const NodeRef image = drawing.document.addImage(drawing.layer, curvy::pictures::add(bytes, "noise.png"), BLRect(0, 0, 512, 512));
+    drawing.document.undoStack().clear();
+    drawing.document.removeItems({image});
+    EXPECT_GT(drawing.document.undoStack().memoryBytes(), bytes.size() / 2);
 }

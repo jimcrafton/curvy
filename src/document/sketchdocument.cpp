@@ -1,6 +1,8 @@
 #include "curvy/document/sketchdocument.h"
 
 #include "curvy/base/base64.h"
+#include "curvy/base/zipfile.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/perspectivegizmo.h"
 #include "curvy/document/rendernode.h"
@@ -382,7 +384,7 @@ namespace curvy {
         }
 
         // Written beside the target and renamed over it, so a crash or a full disk leaves the previous version whole.
-        bool writeAtomically(const std::string& path, const std::string& text) {
+        bool writeAtomically(const std::string& path, const std::function<void(std::ostream&)>& write) {
             const std::filesystem::path target = std::filesystem::u8path(path);
             std::filesystem::path temporary = target;
             temporary += ".tmp";
@@ -392,7 +394,13 @@ namespace curvy {
                 if (!out) {
                     return false;
                 }
-                out << text;
+                try {
+                    write(out);
+                } catch (...) {
+                    out.close();
+                    std::filesystem::remove(temporary, error);
+                    throw;
+                }
                 out.flush();
                 if (!out) {
                     out.close();
@@ -406,6 +414,90 @@ namespace curvy {
                 return false;
             }
             return true;
+        }
+
+        const char* const kPackageDrawing = "drawing.json5";
+        const std::string kPackagePictures = "pictures/";
+
+        struct FilePictures {
+            bool folder = false;
+            std::vector<PictureHandle> held;            // until the graph's nodes hold them
+            std::map<std::string, std::string> moved;   // linked files found by their place beside the document
+        };
+
+        // Lenient: a picture that is not there or damaged is missing in the document, which opens all the same.
+        FilePictures readPictures(const json5::value& root, const std::string& path, ZipReader* package) {
+            FilePictures out;
+            json5::value part, list;
+            if (!find(root, "pictures", part)) {
+                return out;
+            }
+            const auto textIn = [](const json5::value& object, const char* key) {
+                json5::value text;
+                return find(object, key, text) && text.is_string() ? std::string(text.get_c_str()) : std::string();
+            };
+            const std::filesystem::path home = std::filesystem::u8path(path).parent_path();
+            const std::string folder = textIn(part, "folder");
+            out.folder = !folder.empty();
+            // Only the name of a folder beside the document is followed, never a path out of it.
+            std::vector<std::filesystem::path> folders = {std::filesystem::u8path(SketchDocument::pictureFolderOf(path))};
+            if (out.folder) {
+                folders.push_back(home / std::filesystem::u8path(folder).filename());
+            }
+            const auto bytesOf = [&](const std::string& file) -> std::optional<std::string> {
+                if (package != nullptr) {
+                    try {
+                        return package->read(kPackagePictures + file);
+                    } catch (const std::exception&) {
+                        return std::nullopt;
+                    }
+                }
+                for (const std::filesystem::path& place : folders) {
+                    std::ifstream in(place / std::filesystem::u8path(file), std::ios::binary);
+                    if (in) {
+                        return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+                    }
+                }
+                return std::nullopt;
+            };
+            if (find(part, "list", list) && list.is_array()) {
+                for (const json5::value& entry : json5::array_view(list)) {
+                    const std::string id = textIn(entry, "id"), type = textIn(entry, "type");
+                    if (id.empty() || !std::all_of(id.begin(), id.end(), [](unsigned char c) { return std::isalnum(c) != 0; })) {
+                        continue;
+                    }
+                    std::vector<std::string> types = {"png", "jpg", "webp", "tif", "bmp", "gif", "qoi"};
+                    if (std::find(types.begin(), types.end(), type) != types.end()) {
+                        types = {type};
+                    }
+                    for (const std::string& each : types) {
+                        if (std::optional<std::string> bytes = bytesOf(id + "." + each)) {
+                            const auto side = [&](const char* key) {
+                                json5::value number;
+                                const bool given = find(entry, key, number) && number.is_number();
+                                return given && number.get<double>() >= 1.0 && number.get<double>() < 1e6 ? int(number.get<double>()) : 0;
+                            };
+                            out.held.push_back(pictures::add(std::move(*bytes), textIn(entry, "name"), side("width"), side("height")));
+                            break;
+                        }
+                    }
+                }
+            }
+            if (find(part, "links", list) && list.is_array()) {
+                for (const json5::value& entry : json5::array_view(list)) {
+                    const std::string file = textIn(entry, "file"), relative = textIn(entry, "relative");
+                    if (file.empty() || relative.empty()) {
+                        continue;
+                    }
+                    std::filesystem::path beside = (home / std::filesystem::u8path(relative)).lexically_normal();
+                    beside.make_preferred();
+                    std::error_code problem;
+                    if (beside.u8string() != file && std::filesystem::exists(beside, problem)) {
+                        out.moved[file] = beside.u8string();
+                    }
+                }
+            }
+            return out;
         }
     }
 
@@ -1504,6 +1596,7 @@ namespace curvy {
         viewState_ = ViewState();
         snapshot_.clear();
         metadata_ = DocumentMetadata();
+        pictureStorage_ = PictureStorage::Package;
         savedFormatVersion_ = 0;
         savedAppVersion_.clear();
         updateAllViews();
@@ -1544,6 +1637,55 @@ namespace curvy {
 
     // ---- The .curvy file ----
 
+    void SketchDocument::writePictures(json5::builder& b, const std::string& path) const {
+        const std::map<std::string, PictureHandle> held = embeddedPictures();
+        std::set<std::string> links;
+        forEachImageNode([&](const NodeRef& image) {
+            const std::string& file = node(image).getString("file");
+            if (!file.empty()) {
+                links.insert(file);
+            }
+        });
+        if (held.empty() && links.empty() && pictureStorage_ == PictureStorage::Package) {
+            return;
+        }
+        const std::filesystem::path home = std::filesystem::u8path(path).parent_path();
+        b.push_object();
+        if (pictureStorage_ == PictureStorage::Folder) {
+            b["folder"] = b.new_string(std::filesystem::u8path(pictureFolderOf(path)).filename().u8string());
+        }
+        if (!held.empty()) {
+            b.push_array();
+            for (const auto& [key, picture] : held) {
+                b.push_object();
+                b["id"] = b.new_string(key);
+                if (picture != nullptr) {
+                    b["type"] = b.new_string(picture->extension());
+                    b["name"] = b.new_string(picture->name());
+                    b["width"] = json5::value(double(picture->width()));
+                    b["height"] = json5::value(double(picture->height()));
+                }
+                b += b.pop();
+            }
+            b["list"] = b.pop();
+        }
+        if (!links.empty()) {
+            b.push_array();
+            for (const std::string& file : links) {
+                std::error_code problem;
+                const std::filesystem::path relative = std::filesystem::relative(std::filesystem::u8path(file), home, problem);
+                b.push_object();
+                b["file"] = b.new_string(file);
+                if (!problem && !relative.empty()) {
+                    b["relative"] = b.new_string(relative.generic_u8string());
+                }
+                b += b.pop();
+            }
+            b["links"] = b.pop();
+        }
+        b["pictures"] = b.pop();
+    }
+
     bool SketchDocument::writeToFile(const std::string& path) {
         LockGuard lock(*this);
         lastError_.clear();
@@ -1562,9 +1704,32 @@ namespace curvy {
                 metadata_.modified = now;
             }
             const std::string text = fileText(path);
-            step(taskProgress_, 0.85f);
+            step(taskProgress_, 0.6f);
 
-            if (!writeAtomically(path, text)) {
+            // A copy that is not the document's own file (an autosave) is always whole in itself.
+            const bool folder = pictureStorage_ == PictureStorage::Folder && stampingSave_;
+            std::map<std::string, PictureHandle> held = folder ? std::map<std::string, PictureHandle>() : embeddedPictures();
+            for (auto it = held.begin(); it != held.end();) {
+                it = it->second == nullptr ? held.erase(it) : std::next(it);
+            }
+            if (folder) {
+                writePictureFolder(path);
+            }
+            const bool written = writeAtomically(path, [&](std::ostream& out) {
+                if (held.empty()) {
+                    out << text;
+                    return;
+                }
+                ZipWriter package(out);
+                package.add(kPackageDrawing, text, true);
+                std::size_t done = 0;
+                for (const auto& [key, picture] : held) {
+                    package.add(kPackagePictures + key + "." + picture->extension(), picture->bytes(), picture->extension() == "bmp");
+                    step(taskProgress_, 0.6f + 0.35f * float(++done) / float(held.size()));
+                }
+                package.finish();
+            });
+            if (!written) {
                 lastError_ = "the file could not be written";
                 unstamp();
                 return false;
@@ -1756,6 +1921,8 @@ namespace curvy {
             }
             step(taskProgress_, 0.05f);
 
+            writePictures(b, path);
+
             b["graph"] = jitnodes::saveNetworkValue(b, network(), true);
             b.pop();
             step(taskProgress_, 0.5f);
@@ -1770,14 +1937,29 @@ namespace curvy {
         try {
             step(taskProgress_, 0.02f);
             std::string text;
+            std::ifstream file(std::filesystem::u8path(path), std::ios::binary);
+            if (!file) {
+                fail("the file could not be opened");
+            }
+            std::optional<ZipReader> package;
             {
-                std::ifstream in(std::filesystem::u8path(path), std::ios::binary);
-                if (!in) {
-                    fail("the file could not be opened");
+                char head[4] = {};
+                file.read(head, sizeof(head));
+                const bool packed = ZipReader::recognises(std::string_view(head, std::size_t(file.gcount())));
+                file.clear();
+                file.seekg(0);
+                if (packed) {
+                    package.emplace(file);
+                    std::optional<std::string> drawing = package->read(kPackageDrawing);
+                    if (!drawing) {
+                        fail("not a curvy file (a package without a drawing)");
+                    }
+                    text = std::move(*drawing);
+                } else {
+                    std::ostringstream buffer;
+                    buffer << file.rdbuf();
+                    text = buffer.str();
                 }
-                std::ostringstream buffer;
-                buffer << in.rdbuf();
-                text = buffer.str();
             }
             step(taskProgress_, 0.2f);
 
@@ -2074,6 +2256,7 @@ namespace curvy {
             } catch (const std::exception& problem) {
                 fail(std::string("graph: ") + problem.what());
             }
+            const FilePictures filePictures = readPictures(root, path, package ? &*package : nullptr);
             step(taskProgress_, 0.9f);   // the last point a cancel is honoured: from here the document changes
 
             const Artboard blank;
@@ -2093,6 +2276,15 @@ namespace curvy {
             savedFormatVersion_ = version;
             savedAppVersion_ = std::move(appVersion);
             jitnodes::loadNetworkValue(network(), graph, false);   // the scratch load above has checked this value
+            pictureStorage_ = filePictures.folder ? PictureStorage::Folder : PictureStorage::Package;
+            forEachImageNode([&](const NodeRef& image) {
+                auto& each = static_cast<ImageNode&>(node(image));
+                const auto moved = filePictures.moved.find(each.file());
+                if (moved != filePictures.moved.end()) {
+                    each.setString("file", moved->second);
+                }
+                each.resolve();
+            });
             if (artboards::idsOf(network()).empty()) {
                 artboards::add(network(), blank.rect, blank.background);
             }

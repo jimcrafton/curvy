@@ -1,5 +1,6 @@
 #include "curvy/document/shapegeometry.h"
 
+#include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 
 #include <algorithm>
@@ -10,6 +11,8 @@
 namespace curvy {
 
     namespace {
+
+        constexpr double kSeenAlpha = 0.04;   // a picture more transparent than this shows nothing to click
 
         // Point in polygon by even-odd crossing. The edges are sorted into horizontal bands, so a point only looks at the edges of its own band:
         // a freehand loop has thousands of vertices and a brush stroke tens of thousands of outline points.
@@ -168,7 +171,7 @@ namespace curvy {
         return path;
     }
 
-    std::optional<ShapeHit> ShapeGeometry::hitAt(float x, float y, float tolerance) const {
+    std::optional<ShapeHit> ShapeGeometry::hitAt(float x, float y, float tolerance, bool throughClear) const {
         const jitnodes::Geometry& geo = geometry_;
         if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
             return std::nullopt;
@@ -181,6 +184,7 @@ namespace curvy {
         const float* strokeA = column("stroke.a");
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
+        const PictureColumns pictures(geo);
 
         // Blend2D miscounts a point exactly level with a joint between two segments, which a corner on a whole coordinate produces.
         const BLPoint at = BLPoint(double(x), double(y) + 1.0 / 8192.0);
@@ -190,7 +194,8 @@ namespace curvy {
             const std::uint32_t i = shape.first;   // a shape is painted with its first primitive's look
             const bool filled = fillA != nullptr && fillA[i] > 0.0f;
             const bool stroked = strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f;
-            if (!filled && !stroked) {
+            const bool pictured = pictures.on(i);
+            if (!filled && !stroked && !pictured) {
                 continue;
             }
             const BLPath outlinePath = path(shape, 0.0, 0.0, 1.0);
@@ -201,6 +206,9 @@ namespace curvy {
             if (filled) {
                 const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
                 hit = outlinePath.hit_test(at, rule) == BL_HIT_TEST_IN;
+            }
+            if (!hit && pictured) {
+                hit = outlinePath.hit_test(at, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN && (!throughClear || pictures.alphaAt(i, at) >= kSeenAlpha);
             }
             if (!hit && stroked) {
                 BLStrokeOptions options;
@@ -233,6 +241,7 @@ namespace curvy {
         const float* strokeA = column("stroke.a");
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
+        const PictureColumns pictures(geo);
         const jitnodes::ShapeRange& shape = shapes[shapeIndex];
         const std::uint32_t i = shape.first;
         const BLPath outlinePath = path(shape, 0.0, 0.0, 1.0);
@@ -253,7 +262,7 @@ namespace curvy {
         for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
             closed = closed || geo.primitives()[p].closed;
         }
-        if (closed && fillA != nullptr && fillA[i] > 0.0f) {
+        if (closed && ((fillA != nullptr && fillA[i] > 0.0f) || pictures.on(i))) {
             const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
             if (outlinePath.hit_test(at, rule) == BL_HIT_TEST_IN) {
                 return ShapePart::Fill;
@@ -277,6 +286,7 @@ namespace curvy {
         const float* strokeA = column("stroke.a");
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
+        const PictureColumns pictures(geo);
         const std::vector<BLPoint> edge = mode == RegionMode::Touches ? edgePoints(polygon, 600) : std::vector<BLPoint>();
         const PolygonIndex index(polygon);
         const auto insidePolygon = [&index](const BLPoint& p, const std::vector<BLPoint>&) { return index.contains(p); };
@@ -286,7 +296,7 @@ namespace curvy {
                 continue;
             }
             const std::uint32_t i = shape.first;
-            const bool filled = fillA != nullptr && fillA[i] > 0.0f;
+            const bool filled = (fillA != nullptr && fillA[i] > 0.0f) || pictures.on(i);
             const bool stroked = strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f;
             if (lights::isLight(geo, shape)) {
                 const std::uint32_t point = geo.primitives()[i].start;

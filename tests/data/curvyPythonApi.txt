@@ -415,6 +415,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | The horizon's y in points, or None while there is no vanishing point.
   curvy.Document.image_display: property(get/set)
     | The node whose picture Camera view, the Preview panel and new outputs take: the end of the chain of image nodes after the render node, or the render node itself. Set it to one of those, or None for the render node; one undo step.
+  curvy.Document.images: property(get)
+    | Every image in the document (Image objects), bottom first.
   curvy.Document.import_file: instancemethod
     | import_file(*args, **kwargs) -> object
     | 
@@ -497,6 +499,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | missing_fonts(self: curvy.Document) -> list[str]
     | 
     | The names of the fonts its texts ask for that are not installed, sorted. Such a text is drawn in a substitute until then.
+  curvy.Document.missing_pictures: instancemethod
+    | missing_pictures(*args, **kwargs) -> object
+    | 
+    | missing_pictures(self: curvy.Document) -> list[str]
+    | 
+    | The linked picture files that are gone, sorted. Their images are drawn as crossed boxes until then.
   curvy.Document.move_anim_layer: instancemethod
     | move_anim_layer(*args, **kwargs) -> object
     | 
@@ -583,6 +591,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Degrees between the fan lines drawn from each vanishing point: 0 for none, else 1 to 90 (default 15). One undo step; raises for a non-finite number.
   curvy.Document.perspective_style: property(get/set)
     | How the fan lines are shown: 'active' (the active point's fan only, the default), 'faint' (the others very faint), 'cone' (rays toward the setup box), 'fade' (fading away from the pointer) or 'rays' (one ray per point through the pointer; a script has no pointer, so none are drawn). One undo step; raises for another name.
+  curvy.Document.pictures_in_folder: property(get/set)
+    | Where save() puts embedded pictures: False in the .curvy file (a zip package then), True in a folder beside it (drawing.assets for drawing.curvy), the file staying plain text.
   curvy.Document.place: instancemethod
     | place(*args, **kwargs) -> object
     | 
@@ -615,6 +625,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | reference(self: curvy.Document, node: object, param: str, relative_to: object = None) -> str
     | 
     | The expression that reads the parameter (AN-22, Copy reference): ch("/A/G/circle1/circle1_xform/tx"), from the document's root; with relative_to, the shortest relative path from that node instead. Give it to set_expression.
+  curvy.Document.relink_picture: instancemethod
+    | relink_picture(*args, **kwargs) -> object
+    | 
+    | relink_picture(self: curvy.Document, missing: str, path: str) -> int
+    | 
+    | Every image linked to the file `missing` is linked to `path` from now on, as one undo step. Returns how many there were.
   curvy.Document.remove_anim_layer: instancemethod
     | remove_anim_layer(*args, **kwargs) -> object
     | 
@@ -1113,6 +1129,41 @@ class curvy.Guide(pybind11_builtins.pybind11_object)
     | (self: curvy.Guide) -> float
   curvy.Guide.vertical: property(get)
     | (self: curvy.Guide) -> bool
+class curvy.Image(curvy.Object)
+    | A picture in a layer or group: a shape object of one Image node. Setting a value is one undo step.
+  curvy.Image.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Image.__repr__: instancemethod
+    | __repr__(self: curvy.Image) -> str
+  curvy.Image._pybind11_conduit_v1_: instancemethod
+  curvy.Image.crop: property(get/set)
+    | (left, top, right, bottom): the share of the picture cut from each side, 0 to 1. What is left stays where it is.
+  curvy.Image.embed: instancemethod
+    | embed(self: curvy.Image) -> bool
+    | 
+    | Takes the linked file's bytes into the document. False when it was embedded already or is missing.
+  curvy.Image.file: property(get)
+    | The file it is linked to, or None when its picture is embedded in the document.
+  curvy.Image.height: property(get/set)
+    | The height of the whole picture, crop included, in points.
+  curvy.Image.missing: property(get)
+    | True when its linked file is gone or its embedded picture is lost; it is drawn as a crossed box until then.
+  curvy.Image.opacity: property(get/set)
+    | 0 to 1.
+  curvy.Image.pixel_size: property(get)
+    | (width, height) of the picture in pixels, or None while it is missing.
+  curvy.Image.set_file: instancemethod
+    | set_file(self: curvy.Image, path: str, linked: bool = False) -> None
+    | 
+    | Shows the picture of another file, embedded, or linked to it. One of other proportions is fitted in the middle of the old box.
+  curvy.Image.smoothing: property(get/set)
+    | True: scaled smoothly; False: its pixels stay squares.
+  curvy.Image.width: property(get/set)
+    | The width of the whole picture, crop included, in points.
+  curvy.Image.x: property(get/set)
+    | The left side of the whole picture, in points, in the layer or group it is in.
+  curvy.Image.y: property(get/set)
+    | The top of the whole picture, in points, in the layer or group it is in.
 class curvy.Light(curvy.Object)
     | A point of light in a layer or group, for lens flares; it draws nothing itself. depth is that of any object.
   curvy.Light.__init__: wrapper_descriptor
@@ -1233,6 +1284,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | add_group(*args, **kwargs) -> object
     | 
     | add_group(self: curvy.Object, name: str = '') -> object
+  curvy.Object.add_image: instancemethod
+    | add_image(*args, **kwargs) -> object
+    | 
+    | add_image(self: curvy.Object, path: str, x: typing.SupportsFloat | typing.SupportsIndex = 0.0, y: typing.SupportsFloat | typing.SupportsIndex = 0.0, width: typing.SupportsFloat | typing.SupportsIndex | None = None, height: typing.SupportsFloat | typing.SupportsIndex | None = None, linked: bool = False, name: str = '') -> object
+    | 
+    | Adds a picture file (PNG, JPEG, WebP, TIFF, BMP) on top with its top left corner at (x, y) and returns it (an Image). Without a width or height a pixel is a point; with one of them the other keeps the proportions. Its bytes are embedded in the document; linked=True keeps only the path. name is its label (the file's name without one).
   curvy.Object.add_light: instancemethod
     | add_light(*args, **kwargs) -> object
     | 

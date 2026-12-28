@@ -236,6 +236,24 @@ namespace curvy {
             }
         };
 
+        // The picture of a file, linked or embedded; std::runtime_error when it cannot be read.
+        PictureHandle pictureFrom(const std::string& path, bool linked);
+
+        // An object that is an image (SketchDocument::isImage).
+        class ScriptImage : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+
+            const jitnodes::Node& imageNode() const { return document().node(inner()); }
+            // Its Image node's parameters, as one undo step.
+            void set(const std::map<std::string, float>& values, const std::string& description) const;
+            // Shows the picture of this file, linked or embedded. std::runtime_error when it cannot be read.
+            void setFile(const std::string& path, bool linked) const;
+
+        private:
+            NodeRef inner() const;
+        };
+
         // An object that is a text (SketchDocument::isText).
         class ScriptText : public ScriptObject {
         public:

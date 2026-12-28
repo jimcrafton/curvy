@@ -6,6 +6,7 @@
 #include "curvy/document/effectnodes.h"
 #include "curvy/document/flarenode.h"
 #include "curvy/document/imagechain.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/rendernode.h"
@@ -33,6 +34,7 @@ namespace curvy {
         registerEffectNodes();
         registerLightNode();
         registerTextNodes();
+        registerImageNode();
     }
 
     void GraphDocument::graphChanged() {

@@ -1,0 +1,603 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-28",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 252 }
+  },
+  visible: true,
+  name: "nodePanelImage",
+  layout: { type: "FlexLayout", orientation: "Vertical" },
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageFileRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Picture",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Picture",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Label",
+          text: "photo.jpg",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 5 },
+            size: { type: "Size", width: 140, height: 17 }
+          },
+          name: "imageFile",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "photo.jpg",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Replace...",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 224, y: 1 },
+            size: { type: "Size", width: 74, height: 26 }
+          },
+          name: "imageReplace",
+          desiredSize: { type: "Size", width: 74, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 28 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageStoreRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "4000 x 3000, linked",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 216, height: 17 }
+          },
+          name: "imageStore",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "4000 x 3000, linked",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Embed",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 224, y: 1 },
+            size: { type: "Size", width: 74, height: 26 }
+          },
+          name: "imageEmbed",
+          desiredSize: { type: "Size", width: 74, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 56 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageMissingRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "The file is missing",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 216, height: 17 }
+          },
+          name: "imageMissing",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "The file is missing",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Relink...",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 224, y: 1 },
+            size: { type: "Size", width: 74, height: 26 }
+          },
+          name: "imageRelink",
+          desiredSize: { type: "Size", width: 74, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 84 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageOpacityRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Opacity",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Opacity",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "imageSlider0",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "100%",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "imageValue0",
+          style: {
+            type: "LabelStyle",
+            text: "100%",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 112 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageSmoothRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Smoothing",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Smoothing",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "SegmentedControl",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: -46 },
+            size: { type: "Size", width: 220, height: 120 }
+          },
+          name: "imageSmooth",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 140 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageLeftRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Crop left",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Crop left",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "imageSlider1",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0%",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "imageValue1",
+          style: {
+            type: "LabelStyle",
+            text: "0%",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 168 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageTopRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Crop top",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Crop top",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "imageSlider2",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0%",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "imageValue2",
+          style: {
+            type: "LabelStyle",
+            text: "0%",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 196 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageRightRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Crop right",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Crop right",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "imageSlider3",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0%",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "imageValue3",
+          style: {
+            type: "LabelStyle",
+            text: "0%",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 224 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "imageBottomRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Crop bottom",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: -3 },
+            size: { type: "Size", width: 70, height: 35 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Crop bottom",
+            wordWrap: true,
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 35 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Slider",
+          value: 0,
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 1 },
+            size: { type: "Size", width: 174, height: 26 }
+          },
+          name: "imageSlider4",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "Label",
+          text: "0%",
+          textAlignment: "Right",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 258, y: 5 },
+            size: { type: "Size", width: 40, height: 17 }
+          },
+          name: "imageValue4",
+          style: {
+            type: "LabelStyle",
+            text: "0%",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Right"
+          },
+          desiredSize: { type: "Size", width: 40, height: 17 },
+          desiredSizeOverride: true
+        }
+      ]
+    }
+  ]
+}

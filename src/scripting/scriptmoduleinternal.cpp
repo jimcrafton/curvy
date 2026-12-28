@@ -8,6 +8,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <filesystem>
 
 namespace curvy {
 
@@ -21,6 +22,9 @@ namespace curvy {
             if (guard->get().isLight(ref)) {
                 return py::cast(ScriptLight(guard, ref));
             }
+            if (guard->get().isImage(ref)) {
+                return py::cast(ScriptImage(guard, ref));
+            }
             if (guard->get().isText(ref)) {
                 return py::cast(ScriptText(guard, ref));
             }
@@ -33,6 +37,16 @@ namespace curvy {
                 list.append(wrapObject(guard, ref));
             }
             return list;
+        }
+
+        PictureHandle pictureFrom(const std::string& path, bool linked) {
+            std::string problem;
+            const std::string whole = std::filesystem::absolute(std::filesystem::u8path(path)).u8string();
+            const PictureHandle picture = linked ? pictures::link(whole, &problem) : pictures::embed(whole, &problem);
+            if (picture == nullptr) {
+                throw std::runtime_error("cannot read the picture " + path + ": " + problem);
+            }
+            return picture;
         }
 
         // A script names nodes either as a graph node handle or as a layer or group.

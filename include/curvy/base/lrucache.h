@@ -42,6 +42,18 @@ namespace curvy {
             }
         }
 
+        void erase(const Key& key) {
+            const auto known = index_.find(key);
+            if (known != index_.end()) {
+                bytes_ -= known->second->bytes;
+                entries_.erase(known->second);
+                index_.erase(known);
+            }
+        }
+
+        // Past a smaller limit the oldest go with the next put.
+        void setLimit(std::size_t limit) { limit_ = limit; }
+
         std::size_t size() const { return entries_.size(); }
         std::size_t bytes() const { return bytes_; }
         std::size_t limit() const { return limit_; }

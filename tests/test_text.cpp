@@ -597,7 +597,7 @@ TEST_F(TextWorkspaceTest, theOutlineMarksAMissingFontAndSelectingItSaysSo) {
     const NodeRef there = document.addText(layer, "ab", 20.0f, 120.0f, "", 40.0f, SketchDocument::PathLook());
     const std::vector<curvy::OutlineRow> rows = curvy::outlineDocumentRows(document, window().graph().selectionModel());
     const auto marked = [&rows](const NodeRef& node) {
-        return std::any_of(rows.begin(), rows.end(), [&node](const curvy::OutlineRow& row) { return row.node == node && row.missingFont; });
+        return std::any_of(rows.begin(), rows.end(), [&node](const curvy::OutlineRow& row) { return row.node == node && row.missing; });
     };
     EXPECT_TRUE(marked(missing));
     EXPECT_FALSE(marked(there));

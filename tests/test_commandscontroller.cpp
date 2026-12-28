@@ -1,9 +1,11 @@
 #include "testsupport.h"
 
+#include "curvy/services/keymap.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 
 #include <newui/keyboard_constants.h>
 
+#include <algorithm>
 #include <optional>
 #include <string>
 
@@ -127,4 +129,16 @@ TEST_F(CommandsControllerTest, theRingHintSkipsTheRingAndTextFieldKeys) {
     commands_->define(*commands_, "test.keys", "Keys", "Test", [] {},
                       {{"ring", newui::vkLetterJ, newui::kmUndefined}, {"textInput", newui::vkLetterK, newui::kmCtrl}});
     EXPECT_EQ(commands_->shortcutFor("test.keys"), "");
+}
+
+TEST_F(CommandsControllerTest, theWindowsDefaultKeysAreInRealContexts) {
+    const std::vector<std::string>& contexts = curvy::KeyMap::contexts();
+    std::size_t keys = 0;
+    for (const curvy::CommandRegistry::Entry& entry : window().commands().all()) {
+        for (const auto& binding : entry.bindings) {
+            ++keys;
+            EXPECT_NE(contexts.end(), std::find(contexts.begin(), contexts.end(), binding.context)) << entry.id << " is bound in " << binding.context;
+        }
+    }
+    EXPECT_GT(keys, 50u);
 }

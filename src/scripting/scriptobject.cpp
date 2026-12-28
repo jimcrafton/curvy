@@ -25,6 +25,29 @@ namespace curvy {
             document().setGraphFloats(inner, values, "Edit Light");
         }
 
+        NodeRef ScriptImage::inner() const {
+            (void)node();
+            const NodeRef found = document().imageNodeOf(ref());
+            if (!found.valid()) {
+                throw std::runtime_error("the object is no longer an image");
+            }
+            return found;
+        }
+
+        void ScriptImage::set(const std::map<std::string, float>& values, const std::string& description) const {
+            for (const auto& [name, value] : values) {
+                if (!std::isfinite(value)) {
+                    throw py::value_error("an image's values are finite numbers");
+                }
+            }
+            document().setGraphFloats(inner(), values, description);
+        }
+
+        void ScriptImage::setFile(const std::string& path, bool linked) const {
+            (void)inner();
+            document().setImagePicture({ref()}, pictureFrom(path, linked));
+        }
+
         NodeRef ScriptText::inner() const {
             (void)node();
             const NodeRef found = document().textNodeOf(ref());
@@ -107,6 +130,73 @@ namespace curvy {
                     nodes.append(wrapNode(text.document(), ref));
                 }
                 return nodes;
+            }
+
+            void bindImage(py::module_& module) {
+                const auto number = [](const char* name) { return [name](const ScriptImage& image) { return image.imageNode().getFloat(name); }; };
+                const auto setNumber = [](const char* name) { return [name](const ScriptImage& image, float value) { image.set({{name, value}}, "Edit Image"); }; };
+                const auto setSide = [](const char* name) {
+                    return [name](const ScriptImage& image, float value) {
+                        if (!(value > 0.0f)) {
+                            throw py::value_error("an image's width and height are above 0");
+                        }
+                        image.set({{name, value}}, "Edit Image");
+                    };
+                };
+                py::class_<ScriptImage, ScriptObject>(module, "Image",
+                                                      "A picture in a layer or group: a shape object of one Image node. Setting a value is one undo step.")
+                    .def_property("x", number("x"), setNumber("x"), "The left side of the whole picture, in points, in the layer or group it is in.")
+                    .def_property("y", number("y"), setNumber("y"), "The top of the whole picture, in points, in the layer or group it is in.")
+                    .def_property("width", number("width"), setSide("width"), "The width of the whole picture, crop included, in points.")
+                    .def_property("height", number("height"), setSide("height"), "The height of the whole picture, crop included, in points.")
+                    .def_property("opacity", number("opacity"),
+                                  [](const ScriptImage& image, float value) { image.set({{"opacity", std::isfinite(value) ? std::clamp(value, 0.0f, 1.0f) : value}}, "Set Opacity"); },
+                                  "0 to 1.")
+                    .def_property("smoothing", [](const ScriptImage& image) { return image.imageNode().getFloat("smoothing") >= 0.5f; },
+                                  [](const ScriptImage& image, bool on) { image.set({{"smoothing", on ? 1.0f : 0.0f}}, "Set Smoothing"); },
+                                  "True: scaled smoothly; False: its pixels stay squares.")
+                    .def_property("crop",
+                                  [](const ScriptImage& image) {
+                                      const jitnodes::Node& node = image.imageNode();
+                                      return py::make_tuple(node.getFloat("cropLeft"), node.getFloat("cropTop"), node.getFloat("cropRight"), node.getFloat("cropBottom"));
+                                  },
+                                  [](const ScriptImage& image, const std::tuple<float, float, float, float>& crop) {
+                                      const auto [left, top, right, bottom] = crop;
+                                      if (!(left >= 0.0f && top >= 0.0f && right >= 0.0f && bottom >= 0.0f && left + right < 1.0f && top + bottom < 1.0f)) {
+                                          throw py::value_error("crop is (left, top, right, bottom), shares of the picture that leave some of it");
+                                      }
+                                      image.set({{"cropLeft", left}, {"cropTop", top}, {"cropRight", right}, {"cropBottom", bottom}}, "Crop");
+                                  },
+                                  "(left, top, right, bottom): the share of the picture cut from each side, 0 to 1. What is left stays where it is.")
+                    .def_property_readonly("file",
+                                           [](const ScriptImage& image) -> py::object {
+                                               const std::string& file = image.imageNode().getString("file");
+                                               return file.empty() ? py::object(py::none()) : py::object(py::str(file));
+                                           },
+                                           "The file it is linked to, or None when its picture is embedded in the document.")
+                    .def_property_readonly("pixel_size",
+                                           [](const ScriptImage& image) -> py::object {
+                                               (void)image.imageNode();
+                                               const PictureHandle picture = image.document().pictureOf(image.ref());
+                                               return picture == nullptr ? py::object(py::none()) : py::object(py::make_tuple(picture->width(), picture->height()));
+                                           },
+                                           "(width, height) of the picture in pixels, or None while it is missing.")
+                    .def_property_readonly("missing",
+                                           [](const ScriptImage& image) {
+                                               (void)image.imageNode();
+                                               return !image.document().missingPictureOf(image.ref()).empty();
+                                           },
+                                           "True when its linked file is gone or its embedded picture is lost; it is drawn as a crossed box until then.")
+                    .def("set_file", &ScriptImage::setFile, py::arg("path"), py::arg("linked") = false,
+                         "Shows the picture of another file, embedded, or linked to it. One of other proportions is fitted in the middle of the old box.")
+                    .def("embed", [](const ScriptImage& image) {
+                             (void)image.imageNode();
+                             return image.document().embedImages({image.ref()}) > 0;
+                         }, "Takes the linked file's bytes into the document. False when it was embedded already or is missing.")
+                    .def("__repr__", [](const ScriptImage& image) {
+                        SketchDocument& doc = image.guard()->get();
+                        return !image.stale() && doc.hasNode(image.ref()) ? "Image('" + doc.node(image.ref()).name() + "')" : std::string("Image(<gone>)");
+                    });
             }
 
             void bindText(py::module_& module) {
@@ -406,6 +496,19 @@ namespace curvy {
                      py::arg("name") = "",
                      "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
                      "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
+                .def("add_image", [](const ScriptObject& o, const std::string& path, float x, float y, const std::optional<float>& width,
+                                     const std::optional<float>& height, bool linked, const std::string& name) {
+                         const NodeRef parent = o.liveRef();
+                         const PictureHandle picture = pictureFrom(path, linked);
+                         const double across = picture->width(), down = picture->height();
+                         const double w = width ? double(*width) : height ? double(*height) * across / down : across;
+                         const double h = height ? double(*height) : width ? double(*width) * down / across : down;
+                         return wrapObject(o.guard(), o.document().addImage(parent, picture, BLRect(x, y, w, h), name));
+                     }, py::arg("path"), py::arg("x") = 0.0f, py::arg("y") = 0.0f, py::arg("width") = py::none(), py::arg("height") = py::none(),
+                     py::arg("linked") = false, py::arg("name") = "",
+                     "Adds a picture file (PNG, JPEG, WebP, TIFF, BMP) on top with its top left corner at (x, y) and returns it (an Image). Without a "
+                     "width or height a pixel is a point; with one of them the other keeps the proportions. Its bytes are embedded in the document; "
+                     "linked=True keeps only the path. name is its label (the file's name without one).")
                 .def("add_text", [](const ScriptObject& o, const std::string& text, float x, float y, const std::string& font, float size, const OptionalRgba& fill,
                                     const OptionalRgba& stroke, float strokeWidth, const std::string& name, const std::optional<std::pair<float, float>>& box, const py::object& path, float pathOffset) {
                          std::optional<SketchDocument::TextOnPath> along;
@@ -591,6 +694,7 @@ namespace curvy {
                     return !light.stale() && doc.hasNode(light.ref()) ? "Light('" + doc.node(light.ref()).name() + "')" : std::string("Light(<gone>)");
                 });
             bindText(module);
+            bindImage(module);
         }
 
     }

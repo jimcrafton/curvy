@@ -61,6 +61,9 @@ add_library(curvy_core STATIC
     src/ui/graph/geometrytable.cpp
     src/ui/swatches/colorpickercard.cpp
     src/ui/swatches/rampmodel.cpp
+    src/document/imagenode.cpp
+    src/document/picture.cpp
+    src/document/sketchpictures.cpp
     src/document/teststrokes.cpp
     src/document/strokepreview.cpp
     src/ui/assets/generatorpreview.cpp
@@ -129,6 +132,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/radialmenu.cpp
     src/ui/workspace/workspacemodel.cpp
     src/ui/dialogs/newdocumentmodel.cpp
+    src/base/contenthash.cpp
     src/base/units.cpp
     src/base/rulers.cpp
     src/ui/canvas/rulerview.cpp
@@ -145,6 +149,7 @@ add_library(curvy_core STATIC
     src/ui/panels/effectspanel.cpp
     src/ui/panels/fontcard.cpp
     src/ui/panels/fontstab.cpp
+    src/ui/panels/imagesection.cpp
     src/ui/panels/textsection.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp
@@ -168,6 +173,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/effectscontroller.cpp
     src/ui/workspace/fontscontroller.cpp
     src/ui/workspace/textcontroller.cpp
+    src/ui/workspace/imagescontroller.cpp
     src/ui/workspace/motionblurcontroller.cpp
     src/ui/workspace/scrubscontroller.cpp
     src/ui/workspace/topbarmiddlecontroller.cpp
@@ -295,6 +301,7 @@ add_library(curvy_core STATIC
     src/ui/tools/tracepolylinetool.cpp
     src/base/curvefit.cpp
     src/base/geocoordinates.cpp
+    src/base/zipfile.cpp
     src/ui/tools/freehandtool.cpp
     src/document/scattershapes.cpp
     src/document/inputattributes.cpp

@@ -63,6 +63,7 @@ namespace curvy {
     class TextController;
     class FontsController;
     class FontCard;
+    class ImagesController;
     class MotionBlurController;
     class TopBarMiddleController;
     class RecentDocumentsController;
@@ -541,6 +542,7 @@ namespace curvy {
         TextController* texts_ = nullptr;
         FontsController* fonts_ = nullptr;
         MotionBlurController* motionBlur_ = nullptr;
+        ImagesController* images_ = nullptr;
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node panel image section (converter input)</title>
+<!-- DG-53: what the Node panel shows for an image. ImageSection (src/ui/panels/imagesection.cpp) fills it and hides imageMissingRow while the
+     picture is there. Replace... shows another picture in the image; Embed takes a linked file into the document; Relink... finds a linked file
+     that is gone. The crop sliders are shares of the picture cut from each side.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelImage.html -o Resources/nodePanelImage.newui --name nodePanelImage --fragment -->
+<style>
+  body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px; height: 28px; }
+  .cap { width: 70px; color: #a0a0a0; }
+  .grow { flex-grow: 1; }
+  .num { width: 40px; text-align: right; }
+  .wide { width: 74px; }
+</style>
+</head>
+<body>
+  <div class="row" id="imageFileRow"><span class="cap">Picture</span><span id="imageFile" class="grow">photo.jpg</span><button id="imageReplace" class="wide">Replace...</button></div>
+  <div class="row" id="imageStoreRow"><span id="imageStore" class="grow">4000 x 3000, linked</span><button id="imageEmbed" class="wide">Embed</button></div>
+  <div class="row" id="imageMissingRow"><span id="imageMissing" class="grow">The file is missing</span><button id="imageRelink" class="wide">Relink...</button></div>
+  <div class="row" id="imageOpacityRow"><span class="cap">Opacity</span><input type="range" id="imageSlider0" class="grow"><span id="imageValue0" class="num">100%</span></div>
+  <div class="row" id="imageSmoothRow"><span class="cap">Smoothing</span><canvas id="imageSmooth" data-newui-type="SegmentedControl" class="grow"></canvas></div>
+  <div class="row" id="imageLeftRow"><span class="cap">Crop left</span><input type="range" id="imageSlider1" class="grow"><span id="imageValue1" class="num">0%</span></div>
+  <div class="row" id="imageTopRow"><span class="cap">Crop top</span><input type="range" id="imageSlider2" class="grow"><span id="imageValue2" class="num">0%</span></div>
+  <div class="row" id="imageRightRow"><span class="cap">Crop right</span><input type="range" id="imageSlider3" class="grow"><span id="imageValue3" class="num">0%</span></div>
+  <div class="row" id="imageBottomRow"><span class="cap">Crop bottom</span><input type="range" id="imageSlider4" class="grow"><span id="imageValue4" class="num">0%</span></div>
+</body>
+</html>

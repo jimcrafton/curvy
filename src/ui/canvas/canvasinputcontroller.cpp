@@ -88,6 +88,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Handled);
         });
         canvas.setRulersVisible(context_.settings.rulersVisible);
+        canvas.setPickThroughClear(context_.settings.pickThroughClear);
         connect(canvas.traceSheetActive, [this](CanvasView&, bool& active) {
             active = traceToolCurrent();
             return SyncReturn::Handled;

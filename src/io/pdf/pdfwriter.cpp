@@ -4,6 +4,7 @@
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/documentmetadata.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -171,6 +173,10 @@ namespace curvy {
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
                 }
+                if (!picturesLeftOut_.empty()) {
+                    result.warnings.push_back(std::to_string(picturesLeftOut_.size()) + (picturesLeftOut_.size() == 1 ? " picture" : " pictures") +
+                                              " left out: this format does not write them yet");
+                }
                 out = std::move(file);
                 progress_.set(1.0f);
                 return result;
@@ -283,12 +289,16 @@ namespace curvy {
 
                 const ShapeGeometry shapeGeometry(geo);
                 const std::vector<jitnodes::ShapeRange> ranges = geo.shapes();
+                const PictureColumns pictures(geo);
                 for (std::size_t s = 0; s < ranges.size(); ++s) {
                     if (s % 256 == 0) {
                         progress_.check();
                         progress_.set(0.1f + 0.4f * float(s) / float(ranges.size()));
                     }
                     const std::size_t i = ranges[s].first;
+                    if (pictures.on(std::uint32_t(i))) {
+                        picturesLeftOut_.insert(std::string(ranges[s].key));
+                    }
                     Shape shape;
                     shape.filled = colorAt(fill, i, shape.fill);
                     shape.stroked = colorAt(stroke, i, shape.stroke) && width != nullptr && width[i] > 0.0f;
@@ -625,6 +635,7 @@ namespace curvy {
             int xobjectCount_ = 0;
             std::size_t written_ = 0;
             std::size_t outside_ = 0;
+            std::set<std::string> picturesLeftOut_;   // their shapes
             bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;
         };

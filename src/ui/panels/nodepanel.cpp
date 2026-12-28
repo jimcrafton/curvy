@@ -123,6 +123,7 @@ namespace curvy {
         }
         buildCodeSection();
         buildTextSection();
+        buildImageSection();
         makePicker();
         scroll_ =dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));
         viewport_ = dynamic_cast<SubView*>(root_.findView("graphParamViewport"));
@@ -177,18 +178,43 @@ namespace curvy {
         });
     }
 
+    void NodePanel::buildImageSection() {
+        imageSection_ = new ImageSection(document_);
+        root_.addChild(imageSection_);
+        const auto& children = root_.childViews();
+        for (std::size_t i = 0; i < children.size(); ++i) {
+            if (children[i]->name() == "graphDataRow") {
+                root_.reorderChild(imageSection_, i + 1);
+                break;
+            }
+        }
+        connect(imageSection_->onEdited, [this](ImageSection&) {
+            onEdited(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(imageSection_->onRefused, [this](ImageSection&, const std::string& why) {
+            onRefused(*this, why);
+            return SyncReturn(SyncReturn::Handled);
+        });
+    }
+
     void NodePanel::updateText(const NodeRef& node) {
         const std::vector<NodeRef> texts = node.valid() && graph_ == nullptr ? document_.textsAmong({node}) : std::vector<NodeRef>();
         const bool wasShown = textSection_->isVisible();
         const float height = textSection_->desiredSize().height;
         textSection_->show(texts.empty() ? kNoNode : texts.front());
-        if (wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height) {
+        const std::vector<NodeRef> images = node.valid() && graph_ == nullptr ? document_.imagesAmong({node}) : std::vector<NodeRef>();
+        const bool imageShown = imageSection_->isVisible();
+        const float imageHeight = imageSection_->desiredSize().height;
+        imageSection_->show(images.empty() ? kNoNode : images.front());
+        if (wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
+            imageHeight != imageSection_->desiredSize().height) {
             layoutContent();
         }
     }
 
     void NodePanel::followTextEdit() {
-        if (!textSection_->isVisible() || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+        if ((!textSection_->isVisible() && !imageSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
             return;
         }
         updateText(node_);

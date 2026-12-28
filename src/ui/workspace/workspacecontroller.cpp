@@ -7,6 +7,7 @@
 #include "curvy/ui/workspace/textcontroller.h"
 #include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/workspace/fontscontroller.h"
+#include "curvy/ui/workspace/imagescontroller.h"
 #include "curvy/ui/workspace/motionblurcontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
@@ -92,6 +93,7 @@ namespace curvy {
 
     void WorkspaceController::followSettings() {
         canvas_->setRulersVisible(settings_.rulersVisible);
+        canvas_->setPickThroughClear(settings_.pickThroughClear);
         trimUndoSoon();
         if (scripting_) {
             scripting_->applySettings();
@@ -207,6 +209,7 @@ namespace curvy {
         texts_ = nullptr;
         fonts_ = nullptr;
         motionBlur_ = nullptr;
+        images_ = nullptr;
         rings_ = nullptr;
         panels_ = nullptr;
         activity_ = nullptr;
@@ -334,6 +337,11 @@ namespace curvy {
         cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
         effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
         motionBlur_ = frame_.rootView().createOwned<MotionBlurController>(*context_, *commands_);
+        images_ = frame_.rootView().createOwned<ImagesController>(*context_, graphView_->selectionModel(), *commands_);
+        listen(images_->onEdited, [this]() { nodePanel_->show(graphView_->selectionModel().primary()); });
+        listen(nodePanel_->imageSection().onReplaceRequested, [this]() { commands_->run("image.replace"); });
+        listen(nodePanel_->imageSection().onRelinkRequested, [this]() { commands_->run("image.relink"); });
+        listen(nodePanel_->imageSection().onEmbedRequested, [this]() { commands_->run("image.embed"); });
         texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
         fontCard_ = new FontCard();
         canvas_->addChild(fontCard_);
@@ -743,7 +751,7 @@ namespace curvy {
     void WorkspaceController::sayMissingFont() {
         const SelectionModel& selection = graphView_->selectionModel();
         const bool here = selection.document() == &document_ && document_.hasNode(selection.primary());   // not the library's graph
-        const std::string hint = here ? document_.missingFontHint(selection.primary()) : std::string();
+        const std::string hint = here ? document_.missingHint(selection.primary()) : std::string();
         if (hint.empty() && !missingFontShown_.empty() && model_->hintKeys() == missingFontShown_) {
             model_->say(std::string());
         }
@@ -874,7 +882,7 @@ namespace curvy {
         if (!chosen.command.empty()) {
             runCommand(chosen.command);
         } else if (chosen.node.valid() && selection.reveal(chosen.node)) {
-            const std::string missing = document_.missingFontHint(chosen.node);
+            const std::string missing = document_.missingHint(chosen.node);
             model_->say(missing.empty() ? "Selected " + document_.itemLabel(chosen.node) : missing);
             focusSurface();
         }
@@ -1155,6 +1163,7 @@ namespace curvy {
         effects_->registerCommands();
         texts_->registerCommands();
         motionBlur_->registerCommands();
+        images_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };

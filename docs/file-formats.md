@@ -177,6 +177,13 @@ Source: `attic/v1-io/include/curvy/io/eps/epsexport.h`, `attic/v1-io/src/io/eps/
 - **Not supported:** transparency, group opacity, blend modes, multi-artboard output, preview image (TIFF/EPSI header), embedded fonts or live text, DSC color separation comments, EPS import.
 - **Estimate:** Partial. Correct for flat artwork on a plain page; visibly different where transparency overlaps other content.
 
+## Placed pictures in v2 (DG-53, 2026-12-28)
+
+PNG, JPEG, WebP, TIFF and BMP are placed as Image objects (Place, dropping files on the canvas, `layer.add_image`), embedded or linked. newui's
+`decodeImage` reads them with the system's decoder, converts an embedded colour profile to sRGB and turns the picture as its EXIF orientation
+says. SVG and PDF export leave placed pictures out and say so in a warning until DG-54; PNG and EXR renders have them. How the `.curvy` file
+keeps them: `native-format.md`, "Pictures".
+
 ## Raster export and pictures
 
 Source: `sketchexport.h`, `imagedata.h`.

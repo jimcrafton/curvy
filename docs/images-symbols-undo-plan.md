@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27.** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 built 2026-12-28.** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
@@ -115,6 +115,17 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
 - Python `Layer.add_image(path, x, y, width=, height=)`, `Image`.
 - Undo (from DG-52): the node holds its picture by handle only, never the bytes; `jitnodes::unsharedBytes` counts a handle a step does not
   share; a test in `tests/test_undomemory.cpp` that a step on an image object, and one beside it, leaves the picture shared.
+
+**As built** (2026-12-28). How it works: `architecture.md` section 3 ("Pictures"), `native-format.md` ("Pictures"), `py-curvy-module.md`.
+- Decision 1 as written: a package by default, a folder through Save As' second file type (`file.saveAs`, Ctrl+Shift+S, new).
+- Reading is newui's `decodeImage` (new): Windows' own decoder, ImageIO on the Mac (not built yet), Blend2D on Linux.
+- The setting is "Click through clear parts of images" (`pickThroughClear`, off).
+- Undo: moving an image of 512 x 512 costs about 2.6 KB a step, as a shape does (`UndoMemory` tests).
+- Left for DG-54: SVG and PDF export leave pictures out with a warning.
+- Limits: an asset published to a library does not take embedded pictures along; unused files stay in the assets folder.
+- Found on the way: Blend2D's PNG checksum (Adler-32) was compiled wrongly by MSVC 19.52, so PNGs written by curvy (page snapshots, pictures
+  inside exported SVGs) had a bad checksum that strict readers refuse. Fixed in `3rdparty/newui/3rdparty/blend2d`; test
+  `ImageDecode.ReadsEveryRowOfWhatBlend2dWrites`.
 
 ### DG-54 Images in import and export
 

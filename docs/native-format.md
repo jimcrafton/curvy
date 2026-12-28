@@ -126,7 +126,7 @@ Rules:
 
 - **The graph is stored as data, not as text in a string.** `jitnodes::saveNetwork` already produces JSON; the native writer needs it as a value (or splices its output in
   unescaped) and the reader needs `loadNetwork` to take a parsed value, or the raw slice of the file. This is the only jitnodes change in the plan.
-- **No pictures.** Outlines, placement and paint come from cooking the graph, exactly as after an SVG load today. Nothing is stored twice.
+- **No rendered pictures** (placed ones: "Pictures" below). Outlines, placement and paint come from cooking the graph, exactly as after an SVG load today. Nothing is stored twice.
 - **Numbers keep the precision the model holds:** six significant digits for outline coordinates (what `pathnode.cpp` and the SVG and `.skb` files already keep), floats as
   floats, ids as integers.
 - **Unknown keys are ignored and kept out of the way;** `version` rises only when a reader of an older version would misread the file. A reader refuses a file with a higher major
@@ -134,6 +134,23 @@ Rules:
 - **Compression is optional and sniffed by content,** as `.svgz` is: a gzip stream is inflated first. An extension for it (`.curvyz`) is not needed to read, only to name.
 - **Saving writes a temporary file beside the target and renames it.** `writeToFile` today truncates the destination first, so a crash or full disk mid-save destroys the
   previous version; a text format that people keep under version control deserves better.
+
+## Pictures (DG-53, 2026-12-28)
+
+A document without embedded pictures is the plain JSON5 text above. With some it is saved one of two ways (`SketchDocument::PictureStorage`,
+chosen by the file type in Save As, kept with the document):
+
+- **Package** (default): the `.curvy` file is a zip with `drawing.json5` (the text above) and `pictures/<hash>.<ext>`, each picture once,
+  its own bytes stored as they are. Readers tell the two apart by the first bytes. To see or edit the text, unzip it.
+- **Folder**: the file stays plain text and the pictures go in `drawing.assets/` beside `drawing.curvy`, named by hash. A picture already
+  there is not written again. Files the drawing no longer uses are left there.
+
+`<hash>` is the SHA-256 of the bytes. The root key `pictures` says which there are: `{ folder?, list: [{ id, type, name, width, height }],
+links: [{ file, relative }] }`. A `curvyImage` node names its picture by `picture` (the hash) or `file` (a linked file). A linked file is
+looked for beside the document first (`relative`), then at its full path. A picture that is not found keeps its reference and is drawn as a
+crossed box. Autosaves are always packages. Items on the clipboard carry their pictures as base64.
+
+A curvy from before DG-53 cannot read a package.
 
 ## Open: what lives outside the graph
 

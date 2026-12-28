@@ -5,6 +5,7 @@
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/artworkpainter.h"
 #include "curvy/document/documentmetadata.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
@@ -138,6 +139,10 @@ namespace curvy {
                 if (!outlinedTexts_.empty()) {
                     result.warnings.push_back(std::to_string(outlinedTexts_.size()) + (outlinedTexts_.size() == 1 ? " text" : " texts") +
                                               " with letters changed one by one written as outlines");
+                }
+                if (!picturesLeftOut_.empty()) {
+                    result.warnings.push_back(std::to_string(picturesLeftOut_.size()) + (picturesLeftOut_.size() == 1 ? " picture" : " pictures") +
+                                              " left out: this format does not write them yet");
                 }
                 out = std::move(texts);
                 progress_.set(1.0f);
@@ -282,6 +287,7 @@ namespace curvy {
 
                 const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
                 const ShapeGeometry shapeGeometry(geo);
+                const PictureColumns pictures(geo);
                 for (std::size_t s = 0; s < shapes.size(); ++s) {
                     if (s % 256 == 0) {
                         progress_.check();
@@ -308,6 +314,9 @@ namespace curvy {
                     }
                     if (lights::isLight(geo, shape)) {
                         continue;
+                    }
+                    if (pictures.on(i)) {
+                        picturesLeftOut_.insert(std::string(shape.key));
                     }
                     BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                     jitnodes::Network* textNetwork = nullptr;
@@ -587,6 +596,7 @@ namespace curvy {
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;
             int stretchedStrokes_ = 0;
+            std::set<std::string> picturesLeftOut_;   // their shapes
             bool flattenedEffects_ = false;
             bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;

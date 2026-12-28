@@ -966,6 +966,15 @@ Setting a value is one undo step; keys and expressions go on the light's node (`
 `curvyFlare` node to the image chain, and name a light in its `light` string to use only that one. ValueError for a value that is not finite,
 RuntimeError for a parent that is no layer or group. C++: `SketchDocument::addLight`, `ScriptLight`. Test: `ScriptModule.lights`.
 
+**Images (2026-12-28, DG-53).** `layer.add_image(path, x=0, y=0, width=None, height=None, linked=False, name='')` (a group has it too) adds a
+picture on top in one undo step and returns an `Image`, a subclass of `Object` (`wrapObject` returns one wherever an image is met). Without a
+size a pixel is a point; one side alone keeps the proportions. `x`, `y`, `width`, `height` are the whole picture's box, crop included; `opacity`;
+`smoothing` (bool); `crop` `(left, top, right, bottom)` as shares; `file` (the linked file or `None`), `pixel_size`, `missing` (read only);
+`set_file(path, linked=False)`, `embed()`. On the document: `images`, `missing_pictures()`, `relink_picture(missing, path)` (returns how many
+images it changed) and `pictures_in_folder` (where `save()` puts embedded pictures, `native-format.md`). RuntimeError for a file that cannot be
+read or a wrong parent, ValueError for a crop that leaves nothing or a side of 0. Keys go on the `curvyImage` node inside the object. C++:
+`sketchpictures.cpp`, `ScriptImage`. Test: `ScriptModule.images`.
+
 **Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
 frame rate). `doc.keys(node, param)` lists a float parameter's keys as `(frame, value, interpolation)` tuples, interpolation `'constant'`
 (holds), `'linear'` or `'smooth'`. `doc.retime_keys(keys, offset=0, factor=1, pivot=0)` moves and scales keys (new frame = pivot + (frame -

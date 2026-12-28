@@ -172,6 +172,16 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   subnet has its own scope number. Scopes are interned by their subnet-id path and never reused, so a ref survives an undo that recreates
   its subnet. Shapes also have a stable key from their node uid (`nodeOfUid`, `shapeKeyOf`).
 
+**Pictures** (DG-53). An image is a shape object whose chain starts with an `ImageNode` (`curvyImage`, `document/imagenode.h`). A `Picture`
+(`document/picture.h`) is the file's bytes with its SHA-256 as its key; the `pictures` functions keep each one once for the whole process,
+as long as something holds its `PictureHandle`. Decoded pixels are a cache apart, 512 MB by default, with halved levels for drawing small. The
+node makes the box as an outline with columns that name the picture (`PictureColumns` reads them), and `ArtworkPainter::drawPicture` draws it
+between the fill and the stroke, so transforms, planes, cameras and effects need nothing of their own. The node, and so an undo step, holds
+the handle only (`Node::ownStateBytes` counts bytes no other step shares). `sketchpictures.cpp` has the document's operations and what is
+saved; `native-format.md` has the file. `ImagesController` has the commands on selected images, `DocumentsController::placePictures` reads on
+the worker and adds on the UI thread, `ImageSection` is the Node panel's part. An asset published to a library does not take embedded
+pictures along yet.
+
 ## 4. Undo and change events
 
 - Every `GraphDocument` edit call is one undo step. A drag edits the network live (`setGraphFloatLive`) and records one step at the end
@@ -440,6 +450,7 @@ is owned by the root view:
 | 10 | `CanvasInputController`, `RingsController` | pen and mouse input, the tools, the options card; the ring and ruler menus |
 | 11 | `TimelineController` | the playhead, playback, the document's time |
 | 12 | `DocumentsController` | new, open, save, the load and save tasks, the window title |
+| | `ImagesController` | replace, relink and embed for the images selected |
 | 13 | `LibraryController` | the input asset library document |
 | 14 | `ScriptingController` | the console and editor panels, the Scripts menu, script commands |
 | 15 | `SwatchesController` | made by `createPanels()` after the commands, actions and menus are wired |

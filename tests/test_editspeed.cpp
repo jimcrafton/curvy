@@ -35,7 +35,7 @@ namespace {
     std::string textOf(const OutlineRow& row) {
         return std::string(row.depth * 2, ' ') + row.key + "|" + row.text + "|" + row.summary + "|" + row.icon + "|" + std::to_string(int(row.kind)) + "|" +
                (row.chip ? std::to_string(row.chipColor) + "/" + std::to_string(row.chipAlpha) : "") + "|" + (row.hidden ? "hidden " : "") +
-               (row.locked ? "locked " : "") + (row.active ? "active " : "") + (row.missingFont ? "font" : "");
+               (row.locked ? "locked " : "") + (row.active ? "active " : "") + (row.missing ? "font" : "");
     }
 
     std::string textOf(const TimelineRow& row) {

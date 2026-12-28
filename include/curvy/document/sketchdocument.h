@@ -9,6 +9,7 @@
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/guides.h"
 #include "curvy/document/lightnode.h"
+#include "curvy/document/picture.h"
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/textlayout.h"
 #include "curvy/document/textpath.h"
@@ -29,6 +30,10 @@
 #include <string>
 #include <unordered_map>
 #include <vector>
+
+namespace json5 {
+    class builder;
+}
 
 namespace curvy {
 
@@ -473,7 +478,8 @@ namespace curvy {
         // `bounds` [x0, y0, x1, y1] (the box of the items' cooked paths in document units; left out when nothing of them draws) and `items`,
         // bottom first in the document's order, each { kind: "shape" | "group" | "layer", nodes: the jitnodes clip text of the shape's chain
         // or of the layer's or group's node with everything it holds (keys, expressions, tags, local transform) }. Empty when no item is found.
-        std::string copyItems(const std::vector<NodeRef>& nodes);
+        // Embedded pictures go along as `pictures`, each once; `withPictures` false leaves them out, for text pasted while they are in use here.
+        std::string copyItems(const std::vector<NodeRef>& nodes, bool withPictures = true);
         struct CutResult {
             std::string text;          // copyItems of what was cut; empty when nothing was
             std::size_t cut = 0;       // items removed
@@ -608,6 +614,46 @@ namespace curvy {
         Light light(const NodeRef& object) const;
         // Adds one on top of a layer or group, as one undo step; returns its shape object. An empty label gives "Light <n>".
         NodeRef addLight(const NodeRef& object, const Light& light, const std::string& label = std::string());
+
+        // ---- Pictures (DG-53, docs/images-symbols-undo-plan.md) ----
+        // An image is a shape object whose chain starts with one Image node (imagenode.h). The document keeps no list of its pictures: they are
+        // what its image nodes hold, and a save writes each once.
+        bool isImage(const NodeRef& object) const { return imageNodeOf(object).valid(); }
+        // The Image node inside the image; kNoNode for another node.
+        NodeRef imageNodeOf(const NodeRef& object) const;
+        // Every image, bottom first.
+        std::vector<NodeRef> images();
+        // The images that these nodes are or are in, each once.
+        std::vector<NodeRef> imagesAmong(const std::vector<NodeRef>& nodes);
+        // The picture an image shows; null when it is missing, or for another node.
+        PictureHandle pictureOf(const NodeRef& object) const;
+        // Adds one on top of a layer or group, as one undo step; returns its shape object. `box` is where the whole picture goes. An empty label
+        // gives the picture's file name without its extension. std::runtime_error for no picture or a box without a size.
+        NodeRef addImage(const NodeRef& object, const PictureHandle& picture, const BLRect& box, const std::string& label = std::string(),
+                         const std::string& description = "Add Image");
+        // Where a picture goes that is placed with its middle at `centre`: a point for each pixel, made smaller to fit in 90% of the page.
+        BLRect placedPictureBox(const Picture& picture, const BLPoint& centre) const;
+        // Gives these images another picture, embedded or linked as it is, as one undo step; their crops and looks stay, and
+        // their boxes, in which one of other proportions than the last is centred.
+        void setImagePicture(const std::vector<NodeRef>& objects, const PictureHandle& picture, const std::string& description = "Replace Picture");
+        // Every image linked to the file `was` shows the picture from now on, as one undo step ("Relink"); returns how many there were.
+        std::size_t relinkImages(const std::string& was, const PictureHandle& picture);
+        // Takes the bytes of these images' linked files into the document, as one undo step; returns how many were linked and not missing.
+        std::size_t embedImages(const std::vector<NodeRef>& objects);
+        // What an image misses: the path of the linked file that is gone, or "an embedded picture"; else empty.
+        std::string missingPictureOf(const NodeRef& object) const;
+        // A sentence saying so, for the image `ref` is or is in; empty when it has its picture.
+        std::string missingPictureHint(const NodeRef& ref);
+        // missingFontHint or missingPictureHint, whichever has something to say.
+        std::string missingHint(const NodeRef& ref);
+        // The linked files that are gone, sorted, each once.
+        std::vector<std::string> missingPictures() const;
+        // Where a save puts embedded pictures: in the .curvy file, which is then a zip package, or in a folder beside it ("drawing.assets" for
+        // "drawing.curvy"), the file staying plain text. A document without them is plain text either way. Not an undo step.
+        enum class PictureStorage { Package, Folder };
+        PictureStorage pictureStorage() const { return pictureStorage_; }
+        void setPictureStorage(PictureStorage storage);
+        static std::string pictureFolderOf(const std::string& path);
 
         // ---- Text (TX-11, docs/text-plan.md) ----
         // A text is a shape object whose chain starts with a Text node and a Glyphs node (textnode.h).
@@ -1166,6 +1212,15 @@ namespace curvy {
         void placeTexts(const jitnodes::Geometry& geometry);
         Unseen unseen_;
 
+        // Visits every Image node, those in asset instances too.
+        void forEachImageNode(const std::function<void(const NodeRef& node)>& visit) const;
+        // The embedded pictures a save writes, by their key; null for a missing one.
+        std::map<std::string, PictureHandle> embeddedPictures(const std::function<bool(const NodeRef& node)>& among = nullptr) const;
+        // The file's `pictures` section, when there is anything to say.
+        void writePictures(json5::builder& b, const std::string& path) const;
+        // Writes the pictures that the folder beside `path` does not have yet.
+        void writePictureFolder(const std::string& path) const;
+
         void requireUnlocked() const;
         // Visits every Text node; `inAsset`: it is in an asset instance.
         void forEachTextNode(const std::function<void(const NodeRef& node, bool inAsset)>& visit) const;
@@ -1238,6 +1293,7 @@ namespace curvy {
         TraceLayer trace_;
         ViewState viewState_;
         std::string snapshot_;
+        PictureStorage pictureStorage_ = PictureStorage::Package;
         FrameRange frameRange_;
         std::optional<FrameRange> workRange_;   // as set; workRange() clips it
         DocumentMetadata metadata_;

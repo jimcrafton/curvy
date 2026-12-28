@@ -1,5 +1,7 @@
 #include "curvy/ui/panels/outlinetree.h"
 
+#include "curvy/document/imagenode.h"
+
 #include "curvy/base/utf8.h"
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
@@ -222,10 +224,10 @@ namespace curvy {
         const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
         row.node = shapeObject || !shape.valid() ? item : shape;
         row.text = objectLabel(document.node(row.node));
-        row.icon = document.isLight(item) ? lightIcon : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
+        row.icon = document.isLight(item) ? lightIcon : document.isImage(item) ? iconForType(imageNodeType) : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
         row.hidden = document.node(item).bypassed();
         addChip(document, item, row);
-        row.missingFont = !document.missingFontOf(item).empty();
+        row.missing = !document.missingFontOf(item).empty() || !document.missingPictureOf(item).empty();
         rows.push_back(std::move(row));
         for (const NodeRef& link : chain) {
             OutlineRow step;
@@ -486,7 +488,7 @@ namespace curvy {
             ctx.restore();
             right = x - 6.0;
         }
-        if (row->missingFont) {
+        if (row->missing) {
             const double x = right - kToggleSize;
             Item::paintItemIcon(ctx, x, centerY, std::string("icons/missing-font.svg"), kToggleSize, 0.0f);
             right = x - 6.0;

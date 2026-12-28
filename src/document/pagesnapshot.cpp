@@ -1,6 +1,7 @@
 #include "curvy/document/pagesnapshot.h"
 
 #include "curvy/base/base64.h"
+#include "curvy/base/zipfile.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/sketchdocument.h"
 
@@ -268,6 +269,20 @@ namespace curvy {
         std::string text;
         MetaScan scan;
         bool found = false;
+        char head[4] = {};
+        in.read(head, sizeof(head));
+        const bool package = ZipReader::recognises(std::string_view(head, std::size_t(in.gcount())));
+        in.clear();
+        in.seekg(0);
+        if (package) {
+            try {
+                text = ZipReader(in).read("drawing.json5").value_or(std::string());
+            } catch (const std::exception&) {
+                return std::nullopt;
+            }
+            found = scan.feed(text);
+            return infoOf(text, scan, found);
+        }
         char chunk[64 * 1024];
         while (!found && in) {
             in.read(chunk, sizeof(chunk));

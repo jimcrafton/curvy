@@ -1,5 +1,7 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/base/base64.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
@@ -36,6 +38,7 @@ namespace curvy {
             bool hasBounds = false;
             double bounds[4] = {0.0, 0.0, 0.0, 0.0};
             std::vector<CopiedItem> items;
+            std::vector<PictureHandle> pictures;   // held until the pasted nodes hold them
         };
 
         bool member(const json5::value& object, const char* key, json5::value& out) {
@@ -121,6 +124,21 @@ namespace curvy {
                     }
                 }
                 out.items.push_back(std::move(item));
+            }
+            if (withClips && member(root, "pictures", part) && part.is_array()) {
+                for (const json5::value& entry : json5::array_view(part)) {
+                    json5::value name, bytes, width, height;
+                    if (!member(entry, "bytes", bytes) || !bytes.is_string()) {
+                        continue;
+                    }
+                    std::optional<std::string> decoded = decodeBase64(bytes.get_c_str());
+                    if (!decoded) {
+                        throw std::runtime_error("a copied picture is damaged");
+                    }
+                    const auto sizeIn = [](const json5::value& side) { return side.is_number() && side.get<double>() >= 1.0 && side.get<double>() < 1e6 ? int(side.get<double>()) : 0; };
+                    const int across = member(entry, "width", width) ? sizeIn(width) : 0, down = member(entry, "height", height) ? sizeIn(height) : 0;
+                    out.pictures.push_back(pictures::add(std::move(*decoded), member(entry, "name", name) && name.is_string() ? name.get_c_str() : "", across, down));
+                }
             }
             return true;
         }
@@ -256,7 +274,7 @@ namespace curvy {
         return boxes;
     }
 
-    std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes) {
+    std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes, bool withPictures) {
         const std::set<NodeRef> wanted = topItems(nodes, false);
         if (wanted.empty()) {
             return std::string();
@@ -315,6 +333,25 @@ namespace curvy {
             b += b.pop();
         }
         b["items"] = b.pop();
+        std::map<std::string, PictureHandle> held;
+        if (withPictures) {
+            held = embeddedPictures([&](const NodeRef& image) { return isWithin(image, ordered); });
+        }
+        if (!held.empty()) {
+            b.push_array();
+            for (const auto& [key, picture] : held) {
+                if (picture == nullptr) {
+                    continue;
+                }
+                b.push_object();
+                b["name"] = b.new_string(picture->name());
+                b["width"] = json5::value(double(picture->width()));
+                b["height"] = json5::value(double(picture->height()));
+                b["bytes"] = b.new_string(encodeBase64(picture->bytes()));
+                b += b.pop();
+            }
+            b["pictures"] = b.pop();
+        }
         b.pop();
         return std::string(kItemsMarker) + "\n" + jitnodes::tidyJson5(out);
     }

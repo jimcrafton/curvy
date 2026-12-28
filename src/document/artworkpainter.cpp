@@ -1,6 +1,7 @@
 #include "curvy/document/artworkpainter.h"
 
 #include "curvy/document/blendmodes.h"
+#include "curvy/document/imagenode.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
@@ -253,6 +254,53 @@ namespace curvy {
         return letter ? key.substr(0, mark) : std::string_view();
     }
 
+    // A picture in its box: `path` is the box's outline in the target's pixels.
+    void drawPicture(BLContext& ctx, const PictureColumns& pictures, std::uint32_t primitive, const BLPath& path, double originX, double originY, double scale,
+                     double alpha) {
+        const PictureColumns::Fill fill = pictures.at(primitive);
+        const PictureHandle picture = pictures::find(fill.key);
+        const auto placedAt = [&](double width, double height) {
+            std::optional<BLMatrix2D> place = pictures.placeOf(primitive, width, height);
+            if (place) {
+                place->post_scale(scale);
+                place->post_translate(originX, originY);
+            }
+            return place;
+        };
+        if (picture != nullptr) {
+            const std::optional<BLMatrix2D> whole = placedAt(picture->width(), picture->height());
+            if (!whole) {
+                return;
+            }
+            // The level with at least as many pixels as the target has for it; without smoothing the pixels themselves.
+            const double shown = (std::max)(std::hypot(whole->m00, whole->m01), std::hypot(whole->m10, whole->m11));
+            const int level = fill.smooth && shown > 0.0 && shown < 1.0 ? int(std::floor(std::log2(1.0 / shown))) : 0;
+            const BLImage image = picture->pixels(level);
+            const std::optional<BLMatrix2D> place = image.is_empty() ? std::nullopt : placedAt(image.width(), image.height());
+            if (place) {
+                ctx.save();
+                ctx.set_global_alpha(alpha * fill.opacity);
+                ctx.set_hint(BL_CONTEXT_HINT_PATTERN_QUALITY, fill.smooth ? BL_PATTERN_QUALITY_BILINEAR : BL_PATTERN_QUALITY_NEAREST);
+                ctx.set_fill_rule(BL_FILL_RULE_NON_ZERO);
+                ctx.fill_path(path, BLPattern(image, BL_EXTEND_MODE_PAD, *place));
+                ctx.restore();
+                return;
+            }
+        }
+        // Missing: its box, crossed out.
+        ctx.save();
+        ctx.set_global_alpha(alpha);
+        ctx.fill_path(path, BLRgba32(0x40808080u));
+        ctx.set_stroke_width(1.0);
+        ctx.stroke_path(path, BLRgba32(0xFFC0392Bu));
+        if (path.size() >= 4) {
+            const BLPoint* corner = path.vertex_data();
+            ctx.stroke_line(corner[0], corner[2], BLRgba32(0xFFC0392Bu));
+            ctx.stroke_line(corner[1], corner[3], BLRgba32(0xFFC0392Bu));
+        }
+        ctx.restore();
+    }
+
     void drawShapes(BLContext& ctx, const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& all, const BLRect& page,
                     double originX, double originY, double scale, const ArtworkPainter::EffectMap& effectMap,
                     const std::function<bool(const std::string&)>& dimmed, const BLBox* visible) {
@@ -306,6 +354,7 @@ namespace curvy {
             }
         }
         constexpr double fadedAlpha = 0.3;
+        const PictureColumns pictureColumns(geo);
 
         const auto paintShape = [&](BLContext& target, std::size_t s) {
             const std::size_t i = shapes[s].first;
@@ -319,6 +368,9 @@ namespace curvy {
             if (fillA != nullptr && fillA[i] > 0.0f) {
                 target.set_fill_rule(evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO);
                 target.fill_path(path, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
+            }
+            if (pictureColumns.on(std::uint32_t(i))) {
+                drawPicture(target, pictureColumns, std::uint32_t(i), path, originX, originY, scale, !faded.empty() && faded[s] != 0 ? fadedAlpha : 1.0);
             }
             if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
                 target.set_stroke_width(double(strokeW[i]) * scale);

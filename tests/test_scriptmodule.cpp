@@ -3772,3 +3772,42 @@ TEST(ScriptModule, lights) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "a light's values are finite numbers\na light goes into a layer or a group\nthe object no longer exists\n");
 }
+
+// DG-53.
+TEST(ScriptModule, images) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Images", 100.0f, 80.0f);
+    document.addLayer();
+    const std::filesystem::path folder = curvytest::tempFile("curvyScriptImages");
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    BLImage image(40, 20, BL_FORMAT_PRGB32);
+    {
+        BLContext ctx(image);
+        ctx.fill_all(BLRgba32(0xFF3366CCu));
+    }
+    std::ofstream(folder / "photo.png", std::ios::binary) << curvy::encodePng(image);
+    const std::string head = "import os\nfolder = r'" + folder.u8string() + "'\nphoto = os.path.join(folder, 'photo.png')\nlayer = doc.layers[0]\n";
+    auto result = runOn(document, head + "a = layer.add_image(photo, 5, 6)\nb = layer.add_image(photo, 0, 0, width=80, linked=True, name='Sky')\n"
+                                         "print(a, a.label, a.x, a.y, a.width, a.height, a.file, a.pixel_size, a.missing)\n"
+                                         "print(b, b.width, b.height, b.file == photo, isinstance(b, curvy.Object), len(doc.images))\n"
+                                         "a.opacity = 0.5\na.crop = (0.25, 0, 0, 0.5)\na.smoothing = False\nprint(a.opacity, a.crop, a.smoothing)\n"
+                                         "print(b.embed(), b.file, b.embed(), doc.missing_pictures(), doc.pictures_in_folder)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Image('photo') photo 5.0 6.0 40.0 20.0 None (40, 20) False\n"
+                             "Image('Sky') 80.0 40.0 True True 2\n"
+                             "0.5 (0.25, 0.0, 0.0, 0.5) False\n"
+                             "True None False [] False\n");
+    result = runOn(document, head + "c = layer.add_image(photo, linked=True)\nos.rename(photo, photo + '.png')\ndoc.pictures_in_folder = True\n"
+                                    "doc.save(os.path.join(folder, 'drawing.curvy'))\ndoc.open(os.path.join(folder, 'drawing.curvy'))\n"
+                                    "print(doc.missing_pictures() == [photo], doc.images[2].missing, doc.images[2].pixel_size, os.path.isdir(os.path.join(folder, 'drawing.assets')))\n"
+                                    "print(doc.relink_picture(photo, photo + '.png'), doc.missing_pictures())\n"
+                                    "for bad in (lambda: doc.layers[0].add_image('nowhere.png'), lambda: setattr(doc.images[0], 'crop', (0.5, 0, 0.5, 0)), lambda: setattr(doc.images[0], 'width', 0)):\n"
+                                    "    try:\n        bad()\n    except (ValueError, RuntimeError) as e:\n        print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "True True None True\n1 []\ncannot read the picture nowhere.png: the file could not be opened\n"
+                             "crop is (left, top, right, bottom), shares of the picture that leave some of it\nan image's width and height are above 0\n");
+    std::error_code ignored;
+    std::filesystem::remove_all(folder, ignored);
+}

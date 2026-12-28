@@ -9,6 +9,7 @@
 #include "curvy/io/drawingimport.h"
 
 #include <newui/dialogs.h>
+#include <newui/dragndrop.h>
 #include <newui/rootview.h>
 #include <newui/uiinputmanager.h>
 
@@ -33,10 +34,12 @@ namespace curvy {
         const PageSize kPages[] = {
             {"new.letter", "Letter", 612, 792}, {"new.a4", "A4", 595, 842}, {"new.fullhd", "Full HD", 1920, 1080}, {"new.square", "Square 1080", 1080, 1080}};
 
-        FileDialogOptions saveAsOptions(const std::string& documentName) {
+        FileDialogOptions saveAsOptions(const std::string& documentName, bool folderChosen) {
             FileDialogOptions options;
             options.title = "Save As";
             options.filters.push_back({"curvy documents", "*.curvy"});
+            options.filters.push_back({"curvy documents, pictures in a folder beside", "*.curvy"});
+            options.filter = folderChosen ? 1 : 0;
             options.defaultExtension = "curvy";
             options.defaultFileName = documentName + ".curvy";
             return options;
@@ -66,9 +69,18 @@ namespace curvy {
             return result == DialogResult::No ? newui::UnsavedChangesChoice::Discard : newui::UnsavedChangesChoice::Cancel;
         });
         context_.documents.setSavePathProvider([this](newui::Document&) {
-            std::string file;
-            return Dialog::showSaveFile(context_.frame.frameHandle(), saveAsOptions(context_.document.name()), file) ? file : std::string();
+            return askSavePath();
         });
+        auto drops = std::make_unique<DropTarget>();
+        connect(drops->onFilesDropped, [this](DropTarget&, const std::vector<std::wstring>& dropped) {
+            std::vector<std::string> files;
+            for (const std::wstring& file : dropped) {
+                files.push_back(std::filesystem::path(file).u8string());
+            }
+            placeDropped(files, context_.canvas.toDocument(context_.canvas.screenToLocal(UIInputManager::instance().pointerScreenPosition())));
+            return SyncReturn(SyncReturn::Handled);
+        });
+        context_.canvas.setDropTarget(std::move(drops));
     }
 
     void DocumentsController::beforeDestruction() {
@@ -87,8 +99,15 @@ namespace curvy {
     void DocumentsController::registerFileCommands(CommandRegistry& commands) {
         commands.add(*this, "file.open", "Open", "File", [this] { openFile(); });
         commands.add(*this, "file.save", "Save", "File", [this] { saveFile(); });
+        CommandRegistry::Entry& saveAs = commands.add(*this, "file.saveAs", "Save as...", "File", [this] { saveFileAs(); });
+        saveAs.enabled = [this] { return context_.model.documentOpen(); };
+        saveAs.bindings = {{"global", vkLetterS, kmCtrl | kmShift}};
         commands.add(*this, "file.import", "Import a drawing (SVG, ...) as a new document", "File", [this] { importFile(); });
-        commands.add(*this, "file.place", "Place a drawing (SVG, ...) in this document", "File", [this] { placeFile(); }).enabled = [this] {
+        commands.add(*this, "file.place", "Place a drawing or a picture in this document", "File", [this] { placeFile(); }).enabled = [this] {
+            return context_.model.documentOpen();
+        };
+        commands.add(*this, "file.placeImage", "Place a picture", "File", [this] { placePictures(); }).enabled = [this] { return context_.model.documentOpen(); };
+        commands.add(*this, "file.placeLinkedImage", "Place a picture linked to its file", "File", [this] { placePictures({}, true); }).enabled = [this] {
             return context_.model.documentOpen();
         };
         commands.add(*this, "file.export", "Export to another format (SVG, ...)", "File", [this] { exportDialog(); });
@@ -478,7 +497,107 @@ namespace curvy {
         }
     }
 
-    std::string DocumentsController::askImportFile(const std::string& title, const std::string& formatId) {
+    void DocumentsController::placePictures(const std::vector<std::string>& files, bool linked, std::optional<BLPoint> at) {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        if (!context_.model.documentOpen()) {
+            context_.model.say("Nothing is open to place a picture in");
+            return;
+        }
+        const NodeRef planned = context_.document.drawingTarget(graph_.selectionModel(), false);
+        if (planned.valid() && context_.document.itemLocked(planned)) {
+            context_.model.say("'" + context_.document.itemLabel(planned) + "' is locked: unlock it to place a picture in it");
+            return;
+        }
+        const BLPoint target = at ? *at : placePoint();   // before the file dialog moves the pointer
+        std::vector<std::string> chosen = files;
+        if (chosen.empty()) {
+            FileDialogOptions options;
+            options.title = linked ? "Place a linked picture" : "Place a picture";
+            options.filters.push_back({"Pictures", pictures::filePatterns()});
+            options.filters.push_back({"All Files", "*.*"});
+            std::string file;
+            if (!Dialog::showOpenFile(context_.frame.frameHandle(), options, file) || file.empty()) {
+                return;
+            }
+            chosen.push_back(file);
+        }
+        struct Read {
+            std::vector<PictureHandle> pictures;
+            std::vector<std::string> problems;
+        };
+        auto read = std::make_shared<Read>();
+        const std::string what = chosen.size() == 1 ? fileNameOf(chosen.front()) : std::to_string(chosen.size()) + " pictures";
+        TaskProgress& progress = task_.progress();
+        runTask("Placing " + what,
+                [chosen, linked, read, &progress]() {
+                    for (std::size_t i = 0; i < chosen.size() && !progress.cancelled(); ++i) {
+                        std::string problem;
+                        PictureHandle picture = linked ? pictures::link(chosen[i], &problem) : pictures::embed(chosen[i], &problem);
+                        if (picture != nullptr) {
+                            read->pictures.push_back(std::move(picture));
+                        } else {
+                            read->problems.push_back(fileNameOf(chosen[i]) + " was not placed: " + problem);
+                        }
+                        progress.set(float(i + 1) / float(chosen.size()));
+                    }
+                    return !read->pictures.empty();
+                },
+                [this, what, read, target](bool) {
+                    if (task_.progress().cancelled()) {
+                        context_.model.say("Place cancelled");
+                        return;
+                    }
+                    if (read->pictures.empty()) {
+                        for (const std::string& problem : read->problems) {
+                            context_.log.error("file", problem);
+                        }
+                        context_.model.say(read->problems.empty() ? "Nothing to place" : read->problems.front());
+                        return;
+                    }
+                    SketchDocument& document = context_.document;
+                    std::vector<NodeRef> placed;
+                    try {
+                        const std::size_t mark = document.undoStack().depth();
+                        const NodeRef parent = document.drawingTarget(graph_.selectionModel());
+                        const jitnodes::Matrix2D inverse = document.contentToDocument(parent).inverse();
+                        for (std::size_t i = 0; i < read->pictures.size(); ++i) {
+                            constexpr double kStep = 20.0;
+                            const auto [x, y] = inverse.apply(target.x + kStep * double(i), target.y + kStep * double(i));
+                            placed.push_back(document.addImage(parent, read->pictures[i], document.placedPictureBox(*read->pictures[i], BLPoint(x, y))));
+                        }
+                        document.undoStack().mergeSince(mark, "Place " + what);
+                    } catch (const std::exception& problem) {
+                        context_.model.say("Could not place " + what + ": " + problem.what());
+                        return;
+                    }
+                    graph_.selectionModel().selectNodes(placed, SelectionModel::Combine::Replace);
+                    reportOutcome("Placed " + what, read->problems);
+                });
+    }
+
+    void DocumentsController::placeDropped(const std::vector<std::string>& files, const BLPoint& at) {
+        std::vector<std::string> images;
+        for (const std::string& file : files) {
+            if (pictures::isPictureFile(file)) {
+                images.push_back(file);
+            }
+        }
+        if (!images.empty()) {
+            placePictures(images, false, at);
+            return;
+        }
+        for (const std::string& file : files) {
+            if (context_.formats.reads(file)) {
+                placeFile(file, at);
+                return;
+            }
+        }
+        context_.model.say(files.empty() ? "Nothing to place" : "Cannot place " + fileNameOf(files.front()) + ": it is neither a picture nor a drawing curvy reads");
+    }
+
+    std::string DocumentsController::askImportFile(const std::string& title, const std::string& formatId, bool withPictures) {
         FileDialogOptions options;
         options.title = title;
         const FileFormat* only = formatId.empty() ? nullptr : context_.formats.format(formatId);
@@ -486,6 +605,12 @@ namespace curvy {
             if (only == nullptr || filter.name == only->info().name) {
                 options.filters.push_back({filter.name, filter.patterns});
             }
+        }
+        if (withPictures) {
+            if (!options.filters.empty()) {
+                options.filters.front().pattern += ";" + pictures::filePatterns();   // the first lists everything that can be read
+            }
+            options.filters.push_back({"Pictures", pictures::filePatterns()});
         }
         options.filters.push_back({"All Files", "*.*"});
         std::string file;
@@ -524,8 +649,12 @@ namespace curvy {
             return;
         }
         const BLPoint target = at ? *at : placePoint();   // before the file dialog moves the pointer
-        const std::string file = path.empty() ? askImportFile("Place", std::string()) : path;
+        const std::string file = path.empty() ? askImportFile("Place", std::string(), true) : path;
         if (file.empty()) {
+            return;
+        }
+        if (pictures::isPictureFile(file)) {
+            placePictures({file}, false, target);
             return;
         }
         choosePages(file, "Placing ", "Place cancelled", [this, file, target](const FormatOptions& options) { startPlace(file, options, target); });
@@ -739,6 +868,28 @@ namespace curvy {
                 });
     }
 
+    std::string DocumentsController::askSavePath() {
+        SketchDocument& document = context_.document;
+        std::size_t kind = 0;
+        std::string file;
+        if (!Dialog::showSaveFile(context_.frame.frameHandle(), saveAsOptions(document.name(), document.pictureStorage() == SketchDocument::PictureStorage::Folder),
+                                  file, &kind)) {
+            return std::string();
+        }
+        document.setPictureStorage(kind == 1 ? SketchDocument::PictureStorage::Folder : SketchDocument::PictureStorage::Package);
+        return file;
+    }
+
+    void DocumentsController::saveFileAs() {
+        if (refuseWhileBusy()) {
+            return;
+        }
+        const std::string file = askSavePath();
+        if (!file.empty()) {
+            saveFile(file);
+        }
+    }
+
     void DocumentsController::saveFile(const std::string& path) {
         if (refuseWhileBusy()) {
             return;
@@ -752,7 +903,8 @@ namespace curvy {
             file = context_.document.filePath();
         }
         if (file.empty()) {
-            if (!Dialog::showSaveFile(context_.frame.frameHandle(), saveAsOptions(context_.document.name()), file) || file.empty()) {
+            file = askSavePath();
+            if (file.empty()) {
                 return;
             }
         }
