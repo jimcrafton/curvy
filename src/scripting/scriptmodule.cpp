@@ -428,13 +428,16 @@ namespace curvy {
     }
 
     void ScriptTransaction::begin(SketchDocument& document) {
+        end();
         document_.reset(&document);
+        document.undoStack().hold();   // the run loop may turn while a script runs: its steps stay until they are one
         mark_ = document.undoStack().depth();
     }
 
     void ScriptTransaction::end() {
         if (SketchDocument* document = document_.get()) {
             document->undoStack().mergeSince(mark_, "Script");
+            document->undoStack().release();
         }
         document_.reset(nullptr);
     }

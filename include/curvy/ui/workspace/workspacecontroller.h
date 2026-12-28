@@ -433,6 +433,9 @@ namespace curvy {
         void createDocumentsController();
         // What the other features do when the settings change.
         void followSettings();
+        // Drops the oldest undo steps beyond Settings::undoMemoryMegabytes, on the next turn of the run loop.
+        void trimUndoSoon();
+        bool undoTrimPosted_ = false;
         // The rows of the panel table, then the dock with the panels in it, and what needs them docked.
         void createPanels();
         void addPanelSpecs();

@@ -27,6 +27,8 @@ namespace curvy {
         BuildVersions versions;
         std::size_t processBytes = 0;   // the app's working set; 0 where the system cannot say
         std::size_t artworkBytes = 0;
+        std::size_t undoSteps = 0;      // kept, to undo and to redo
+        std::size_t undoBytes = 0;      // what they keep in memory
         std::size_t shapes = 0;
         std::size_t primitives = 0;
         std::size_t points = 0;
@@ -44,7 +46,7 @@ namespace curvy {
     SystemStats systemStats(SketchDocument* document, const TaskCenter* tasks, double canvasPaintMs);
 
     // The figures as the card's rows, caption and value, in the card's order: version, newui / jitnodes, Python, app memory, artwork
-    // memory, shapes / points, last cook pass, canvas paint, threads / tasks.
+    // memory, undo steps (and their memory), shapes / points, last cook pass, canvas paint, threads / tasks.
     std::vector<std::pair<std::string, std::string>> systemStatsRows(const SystemStats& stats);
     // The rows as text, one "caption: value" a line, for the clipboard.
     std::string systemStatsText(const SystemStats& stats);

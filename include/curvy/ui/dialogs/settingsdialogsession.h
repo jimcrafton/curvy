@@ -250,6 +250,9 @@ namespace curvy::settingsdialog {
             number("nudgeDistance", 0.001, 1000, [this](double v) { working_.nudgeDistance = v; }, [this] { return working_.nudgeDistance; });
             number("autosaveMinutes", 1, 120, [this](double v) { working_.autosaveMinutes = int(v); }, [this] { return double(working_.autosaveMinutes); });
 
+            number("undoMemoryMegabytes", Settings::kMinUndoMemory, Settings::kMaxUndoMemory,
+                   [this](double v) { working_.undoMemoryMegabytes = int(v); }, [this] { return double(working_.undoMemoryMegabytes); });
+
             colorRow("traceLineHex", "traceLineWell", working_.traceLook.lineColor);
             colorRow("traceGuideHex", "traceGuideWell", working_.traceLook.guideColor);
             colorRow("snapMarkerHex", "snapMarkerWell", working_.traceLook.snapColor);

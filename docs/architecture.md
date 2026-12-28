@@ -178,6 +178,14 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   with `snapshotGraph()` and `commitGraphEdit(before, description)`.
 - `commitGraphEdit` (`graphdocument.cpp`) compares the before and after `jitnodes::GraphSnapshot`s, does nothing when they are equal, and
   otherwise pushes undo and redo steps that `restoreSnapshot` onto the undo stack.
+- **Undo memory** (DG-52): a step holds the parts of its two snapshots they do not share. `commitGraphEdit` counts them
+  (`jitnodes::unsharedBytes`) into the step's `undoBytes` and `redoBytes`; `UndoStack::memoryBytes()` is the sum (the About card's "Undo
+  steps" row). Steps outside the graph count 0. After a graph change `WorkspaceController::trimUndoSoon` posts `UndoStack::trim()`, which
+  drops the oldest steps beyond `Settings::undoMemoryMegabytes` (Settings, Files). It does nothing while the current tool is `busy()`, and
+  a script's `ScriptTransaction` holds the stack (`hold` / `release`) until its steps are one. The last step done and the steps to redo are
+  never dropped. `depth()` counts the dropped steps too, so a mark taken before a trim stays right; the steps there are is `undoCount()`.
+  Large data must be in a node by handle only, so that a step shares it: `tests/test_undomemory.cpp` checks this for a stored path, a subnet
+  and a text, and has the table of what steps cost.
 - Edits outside the graph (guides, trace items, palettes) push their own before/after steps on the same stack (`editGuides`, ...).
 - **Deleting items** (ED-01): `SketchDocument::removeItems` turns what is selected into items (a shape's whole chain, a layer or group
   with its contents; locked ones and those in a locked object are left and counted) and deletes them with `removeGraphNodes(refs,

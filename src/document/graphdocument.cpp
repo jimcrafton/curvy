@@ -367,7 +367,7 @@ namespace curvy {
         auto a = std::make_shared<const jitnodes::GraphSnapshot>(std::move(after));
         lastSnapshot_ = a;   // the next step's "before" is this graph, so it shares all of it
         auto applied = std::make_shared<bool>(true);   // push() runs doIt at once, and the edit is already in the network
-        undoStack_.push({description,
+        newui::UndoableAction step{description,
             [this, a, b, applied]() {
                 if (*applied) {
                     *applied = false;
@@ -376,7 +376,10 @@ namespace curvy {
                 }
                 graphChanged();
             },
-            [this, a, b]() { jitnodes::restoreSnapshot(*network_, *b, a.get()); graphChanged(); }});
+            [this, a, b]() { jitnodes::restoreSnapshot(*network_, *b, a.get()); graphChanged(); }};
+        step.undoBytes = jitnodes::unsharedBytes(*b, a.get());
+        step.redoBytes = jitnodes::unsharedBytes(*a, b.get());
+        undoStack_.push(std::move(step));
         afterEdit(*this, description);
         if (!untied.empty()) {
             onSwatchUntied(*this, untiedMessage(untied));

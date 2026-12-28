@@ -1,6 +1,7 @@
 #include "curvy/services/systemstats.h"
 
 #include "curvy/document/documentstats.h"
+#include "curvy/document/sketchdocument.h"
 #include "curvy/services/taskcenter.h"
 
 #include <newui/system.h>
@@ -50,6 +51,9 @@ namespace curvy {
             stats.points = counts.points;
             stats.artworkBytes = counts.artworkBytes;
             stats.lastCookMs = counts.lastCookMs;
+            const newui::UndoStack& undo = document->undoStack();
+            stats.undoSteps = undo.undoCount() + undo.redoCount();
+            stats.undoBytes = undo.memoryBytes();
         }
         if (tasks != nullptr) {
             stats.runningTasks = tasks->current() ? 1 : 0;
@@ -79,6 +83,7 @@ namespace curvy {
             {"Python", v.python},
             {"App memory", stats.processBytes > 0 ? DocumentStats::bytesText(stats.processBytes) : std::string("-")},
             {"Artwork memory", DocumentStats::bytesText(stats.artworkBytes)},
+            {"Undo steps", grouped(stats.undoSteps) + " / " + DocumentStats::bytesText(stats.undoBytes)},
             {"Shapes / points", grouped(stats.shapes) + " / " + grouped(stats.points)},
             {"Last cook pass", DocumentStats::millisText(stats.lastCookMs)},
             {"Canvas paint", paint},

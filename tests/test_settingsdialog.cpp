@@ -120,6 +120,18 @@ TEST_F(SettingsDialogTest, theFilesPageHasADefaultAuthorRow) {
     EXPECT_EQ(u"Bo", author->text());
 }
 
+TEST_F(SettingsDialogTest, theFilesPageSetsTheUndoMemory) {
+    auto* field = find<newui::TextField>("undoMemoryMegabytes");
+    ASSERT_NE(field, nullptr);
+    EXPECT_EQ("512", utf16ToUtf8(field->text()));
+    field->setText(u"64");
+    field->onReturnPressed(*field);
+    EXPECT_EQ(64, working_.undoMemoryMegabytes);
+    field->setText(u"5");
+    field->onReturnPressed(*field);
+    EXPECT_EQ(64, working_.undoMemoryMegabytes) << "below the least";
+}
+
 TEST_F(SettingsDialogTest, TypedNumbersAreTakenOrRefused) {
     auto* navPen = find<newui::Button>("navPen");
     navPen->onClick(*navPen);

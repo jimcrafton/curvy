@@ -113,6 +113,28 @@ namespace {
 
 }
 
+TEST_F(TextToolTest, theUndoBudgetWaitsForTheTypingToEnd) {
+    for (int i = 0; i < 20; ++i) {
+        document().addLayer();
+    }
+    settings_.undoMemoryMegabytes = 0;
+    curvytest::settleRunLoop();
+    EXPECT_GT(undo().undoCount(), 1u) << "0 is no limit";
+    click(100.0, 200.0);
+    ASSERT_TRUE(editor().active());
+    undo().setMemoryLimit(1);
+    const std::size_t steps = undo().undoCount();
+    type("Hello");
+    curvytest::settleRunLoop();
+    EXPECT_EQ(undo().undoCount(), steps);
+    settings_.undoMemoryMegabytes = 1;
+    key(vkEscape);
+    ASSERT_EQ(texts().size(), 1u);
+    EXPECT_EQ(says(texts()[0]), "Hello");
+    undo().undo();
+    EXPECT_TRUE(texts().empty()) << "the text is one step";
+}
+
 TEST_F(TextToolTest, aClickStartsPointTextAndEscapeMakesItOneStep) {
     const std::size_t steps = undo().depth();
     click(100.0, 200.0);

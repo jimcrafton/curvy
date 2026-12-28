@@ -1,0 +1,128 @@
+# Pen and Direct Select plan (PI-24 to PI-28, with DG-40)
+
+Status: **decided 2026-12-27 (section 6).** Written against curvy `v2` at `6204b17`. A working brief for
+Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session. Tracker rows PI-24 to PI-28 and DG-40
+(section 8); PI-02 ("Pen tool and direct select") is this plan.
+
+## 1. What there is
+
+- **Paths hold Bezier curves already.** jitnodes geometry has cubic primitives (`PrimKind::cubic`: anchor, out handle, in handle, anchor,
+  ...; `cubicSegments`), and transform, wrangle and noise move handles with their anchors. A drawn or imported path is a **`geometry`
+  node** (the geometry stored in the node): SVG paths, PDF shapes, text converted to outlines, baked freehand. Live shapes (rect, ellipse,
+  polygon, star, line, text) are generator nodes; a fresh freehand stroke is a fitCurve with its samples.
+- **Nothing edits points yet.** No Pen tool, no Direct Select. Local Select mode (DG-38/39) transforms whole shapes; ED-06 handles resize
+  live shapes.
+- **The design is mocked:** `docs/mockups/pen.html` (the owner's test bench: pen gestures, hover badges, Direct tool, the point ring,
+  freehand re-fit, pressure, the context HUD, one drag one undo step). Its "how it works" notes are part of this plan, except where
+  section 2 says otherwise (it imagines a `bezierPath` node with anchors as parameters; curvy already has the `geometry` node).
+- **DG-40** (object-transform-plan.md): a jitnodes `edit` node storing per-point offsets by point index over its input, keyable,
+  warning when the input's point count changes.
+- **Keys:** P and A are free on the canvas (taken only in the Trace context). Freehand is B, Select V, the ring Space.
+
+## 2. The model
+
+- **A path is a `geometry` node with cubic primitives.** Each anchor carries a point attribute `ptype` (corner, smooth, symmetric) so the
+  tools know how handles move; handles are the in-between points. No new path node.
+- **Where a point edit goes**, following the Object / Local and Draw / Animate rules of DG-38/39:
+  - **A path (geometry node), drawing:** the edit changes the stored geometry, one undo step per drag.
+  - **A live shape or a text, or any input that is not a stored path:** the edit goes to an **`edit` node** (DG-40) after it, so the
+    shape stays live (its parameters still work and the offsets ride on top). "Make path" bakes it into a geometry node when wanted.
+  - **Animating** (the Animate workspace, or auto-key on): point edits go to an `edit` node as **keyed poses** (all the edited points'
+    offsets at that time), interpolated between keys: point animation, as Moho's point keys or After Effects' path keys. A path's stored
+    geometry stays the rest pose.
+- **A fresh freehand stroke** (fitCurve with its samples): Direct Select bakes it to a path first (one undo step with the edit, a hint
+  says so), since its fit would move the points again (decision 4).
+- **Point selection** is the tool's state (which path, which anchors and handles), saved with the view like the object selection; it may
+  span several paths.
+
+## 3. Rules
+
+- One drag, one undo step: snapshot on touch-down, commit on release only if something changed (as everywhere).
+- The point count of a path changes only by the point operations (add, delete, cut, join); moving points never changes it.
+- An `edit` node whose input's point count changed since the edits were made shows a warning and applies offsets only where they still fit
+  (by index, up to the smaller count); the node panel offers Clear.
+- Hover badges say what a click will do (pen.html): close, continue, add point, delete point, convert.
+- UI classes are views; no Win32 in curvy (checkNoWin32). Tool keys are taps; hold-key scrubs work as elsewhere.
+
+## 4. Steps
+
+### PI-24 Direct Select on paths
+
+- **Direct Select tool (A):** click an anchor to select it (its handles and its neighbours' handles show); Shift adds or removes; drag on
+  empty canvas marquees points (across paths); drag an anchor or a handle (smooth keeps the opposite handle's direction, symmetric its length
+  too, corner moves one); drag a segment to bend it (the curve follows the pointer, both handles adapt); arrows nudge selected points (Shift
+  ten times); Delete removes selected points (the path stays joined; a path left with fewer than two anchors is removed).
+- Alt-drag a handle breaks it (makes the anchor a corner); Alt-drag a corner anchor pulls handles out of it.
+- Shapes that are not stored paths show a hint "a live shape: points go to an edit node (PI-27)" until PI-27; their points can be seen but
+  not moved before then.
+- **Context HUD** (as pen.html, the node box when points are selected): X / Y of the selection (typed or scrubbed), the point type, the
+  handle lengths, the path's size.
+- `ptype` written when tools make paths (SVG and PDF import: corner where the handles are not in line, smooth where they are); Python
+  `Path.points` (anchors with handles and type), `Path.set_point(i, ...)`.
+
+### PI-25 The Pen tool
+
+- **Pen (P):** click for a corner point, drag for a smooth point (the drag pulls the out handle, the in handle mirrors it). Shift keeps 45°,
+  Alt breaks the handle while placing (a cusp), hold Space to move the anchor being placed. Click the first point to close; Enter, Esc or
+  another tool ends an open path; Backspace while drawing removes the last point.
+- **Continue and edit with the pen:** hover the end of an open path to continue it; hover a segment of a selected path for "add point"
+  (a click adds an anchor that keeps the curve's shape); hover an anchor for "delete point" (keeps the path joined); Alt over an anchor
+  converts it (corner ⇄ smooth).
+- The new path is a shape object (Path › Fill / Stroke, with the current fill and stroke), in the current layer, as the other shape tools.
+- A rubber band shows the next segment while placing; the hint bar and badges as pen.html.
+
+### PI-26 Point operations and the point ring
+
+- **Point ring** (Space over a point, or with points selected): Smooth S, Corner C, Symmetric Y, Delete, Add (a midpoint after), Cut,
+  Close / Open, Reverse. Commands for each (`path.*`), in the Edit menu's Path submenu.
+- **Cut** at an anchor splits an open path into two, or opens a closed one there. **Join** (Ctrl+J): two selected end points of one path
+  close it, of two paths merge them into one path (one shape object; the second's fill and stroke go). **Average / align** selected points
+  (horizontally, vertically, both).
+- **Simplify** (removes anchors within a tolerance, keeps the shape) and **Smooth** (re-fits through the anchors) on a selection.
+- The eraser end of a pen deletes the point it touches.
+
+### PI-27 The edit node: live shapes and point animation (DG-40)
+
+- jitnodes `edit` node: per-point offsets by point index (anchors and handles), applied to its input; poses as keys (each key holds the
+  offsets of the points edited at that time; between keys interpolated with the key's ease); a weight; the count check of section 3.
+- Direct Select and the Pen's add / delete on a live shape or a text: the first edit puts an `edit` node after the generator (or reuses the
+  last one in the chain), as Local mode does for transforms. Add and delete points on a live shape ask to make it a path first (they change
+  the count).
+- Animating (section 2): edits go to the `edit` node at the current time as a key; the timeline shows the node's pose keys like other keys;
+  the rest pose stays the path's own.
+- **Make path** (command, ring, Node panel): bakes everything up to the selected node into a geometry node (as Convert to outlines does).
+- Fresh freehand (decision 4) and Python: `Shape.edit_points(...)`, `Shape.make_path()`.
+
+### PI-28 Snapping and point dimensions
+
+- Anchors and the pen snap to other paths' anchors, segment midpoints and segments, and to guides and the grid (the artwork snapping of
+  TC-19, which this step builds for points and shapes alike); smart guides line up with other anchors; Ctrl turns snapping off.
+- Point dimensions (from CQ-07): the Dimension tool shows a selected segment's length and an anchor's angle, and typing changes them.
+
+## 5. Order
+
+PI-24 → PI-25 → PI-26 → PI-27 → PI-28. PI-27 can come before PI-26 if point animation matters sooner.
+
+## 6. Decisions (for the owner)
+
+1. **Paths stay `geometry` nodes with a `ptype` point attribute**, rather than pen.html's `bezierPath` node with anchors as parameters.
+   Every imported and baked path is already one, and the geometry is shared between undo steps; anchors as parameters would mean
+   thousands of parameters on imported paths. Recommended: geometry nodes.
+2. **Point edits on a live shape go to an edit node** (the shape stays live), with Make path to bake, rather than turning the shape into
+   a path on its first point edit (Illustrator's way). Recommended: the edit node.
+3. **Animating keys poses in the edit node** (point animation), while drawing edits the path itself. Recommended: yes.
+4. **Direct Select on a fresh freehand stroke bakes it first** (with a hint), rather than refusing until it is baked (pen.html). Recommended:
+   bake.
+5. **Keys: Pen P, Direct Select A**, the point ring on Space over points, Join Ctrl+J. Recommended: yes.
+6. **Handles show for selected anchors and their neighbours only**, not all of them. Recommended: yes, with a view option for all.
+
+## 7. Not in this plan
+
+The curvature pen (drawing without handles), booleans (TC-04, which needs point-level paths and comes after), width profiles on strokes,
+shape builder, the knife and scissors tools, reshape by a lasso, perspective drawing on a grid.
+
+## 8. Tracker
+
+- New: PI-24 Direct Select on paths; PI-25 the Pen tool; PI-26 point operations and the point ring; PI-27 the edit node (DG-40, which it
+  closes); PI-28 snapping and point dimensions (with TC-19). Ids checked with `nextId` on 2026-12-27 (PI-24 is next).
+- PI-02: item "Pen tool and Direct Select (docs/pen-plan.md, PI-24 to PI-28)"; Done when PI-28 is.

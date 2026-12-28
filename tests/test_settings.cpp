@@ -54,6 +54,7 @@ namespace {
         changed.scatterInputAsset = "inputWobbleWidth";
         changed.autosave = false;
         changed.autosaveMinutes = 15;
+        changed.undoMemoryMegabytes = 64;
         changed.exportFolder = "D:/exports";
         changed.editorFont = "Hack-Regular";
         changed.editorFontSize = 16;
@@ -144,6 +145,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ("inputWobbleWidth", back.scatterInputAsset);
     EXPECT_FALSE(back.autosave);
     EXPECT_EQ(15, back.autosaveMinutes);
+    EXPECT_EQ(64, back.undoMemoryMegabytes);
     EXPECT_EQ("D:/exports", back.exportFolder);
     EXPECT_EQ("Hack-Regular", back.editorFont);
     EXPECT_EQ(16, back.editorFontSize);

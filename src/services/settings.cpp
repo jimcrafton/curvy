@@ -358,6 +358,7 @@ namespace curvy {
                 autosaveMinutes = defaults.autosaveMinutes;
                 exportFolder = defaults.exportFolder;
                 defaultAuthor = defaults.defaultAuthor;
+                undoMemoryMegabytes = defaults.undoMemoryMegabytes;
                 break;
             case SettingsPage::ScriptEditor:
                 editorFont = defaults.editorFont;
@@ -466,6 +467,7 @@ namespace curvy {
         b.push_object();
         flag("autosave", autosave);
         number("autosaveMinutes", autosaveMinutes);
+        number("undoMemoryMegabytes", undoMemoryMegabytes);
         text("exportFolder", exportFolder);
         text("defaultAuthor", defaultAuthor);
         b["files"] = b.pop();
@@ -674,6 +676,7 @@ namespace curvy {
         if (group(root, "files", g)) {
             readBool(g, "autosave", autosave);
             readInt(g, "autosaveMinutes", autosaveMinutes, 1, 120);
+            readInt(g, "undoMemoryMegabytes", undoMemoryMegabytes, kMinUndoMemory, kMaxUndoMemory);
             json5::value folder;
             if (find(g, "exportFolder", folder) && folder.is_string()) {
                 exportFolder = folder.get_c_str();

@@ -92,10 +92,27 @@ namespace curvy {
 
     void WorkspaceController::followSettings() {
         canvas_->setRulersVisible(settings_.rulersVisible);
+        trimUndoSoon();
         if (scripting_) {
             scripting_->applySettings();
         }
         panels_->refreshDocks();
+    }
+
+    void WorkspaceController::trimUndoSoon() {
+        if (undoTrimPosted_ || input_ == nullptr) {
+            return;
+        }
+        undoTrimPosted_ = true;
+        context_->loop.post(this, [this]() {
+            undoTrimPosted_ = false;
+            // A gesture or a typing session may still take its steps back; the graph changes again when it ends.
+            if (tools().current() != nullptr && tools().current()->busy()) {
+                return;
+            }
+            document_.undoStack().setMemoryLimit(std::size_t(settings_.undoMemoryMegabytes) * 1024 * 1024);
+            document_.undoStack().trim();
+        });
     }
 
     void WorkspaceController::makePanels() {
@@ -144,6 +161,9 @@ namespace curvy {
     }
 
     void WorkspaceController::forgetRootOwned() {
+        if (context_) {
+            context_->loop.cancelPosts(this);
+        }
         // The document and the workspace model outlive the views registered with them.
         if (canvas_ != nullptr) {
             model_->removeView(canvas_);
@@ -563,6 +583,7 @@ namespace curvy {
         createDocumentsController();
         createLibraryController();
         createScriptingController();
+        listen(document_.onGraphChanged, [this]() { trimUndoSoon(); });
         listen(document_.onTimeMoved, [this]() { followTime(); });
         listen(document_.onLayerRefused, [this](const std::string& message) { reportRefusal("animation", message); });
         listen(document_.onSwatchUntied, [this](const std::string& message) {

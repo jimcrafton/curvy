@@ -114,6 +114,7 @@ class TopBar(KeyboardCase):
         self.app.wait_until(lambda: self.app.find("aboutCard").visible, "the About card")
         self.assertTrue(self.app.prop("versionValue", "text"))
         self.assertIn("MB", self.app.prop("appMemoryValue", "text"))
+        self.assertIn(" / ", self.app.prop("undoValue", "text"))
         self.assertIn(" / ", self.app.prop("shapesValue", "text"))
         self.app.key_raw("escape")
         self.app.wait_until(lambda: not self.app.find("aboutCard").visible, "the card to close")

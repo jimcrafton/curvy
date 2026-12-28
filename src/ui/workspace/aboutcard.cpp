@@ -13,10 +13,10 @@ namespace curvy {
 
     namespace {
         constexpr float kWidth = 300.0f;
-        constexpr float kHeight = 330.0f;
+        constexpr float kHeight = 352.0f;
         constexpr const char* kValueNames[AboutCard::kRows] = {
             "versionValue", "librariesValue", "pythonValue", "appMemoryValue", "artworkMemoryValue",
-            "shapesValue", "cookValue", "paintValue", "threadsValue",
+            "undoValue", "shapesValue", "cookValue", "paintValue", "threadsValue",
         };
     }
 

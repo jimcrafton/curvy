@@ -19,7 +19,7 @@ namespace curvy {
     // @reflect ignore=true
     class AboutCard : public newui::SubView {
     public:
-        static constexpr std::size_t kRows = 9;   // as systemStatsRows gives them
+        static constexpr std::size_t kRows = 10;   // as systemStatsRows gives them
         static constexpr std::chrono::milliseconds kRefresh{1000};
 
         AboutCard();

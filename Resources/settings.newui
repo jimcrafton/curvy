@@ -2354,6 +2354,74 @@
                             name: "defaultAuthor",
                           }
                         ]
+                      },
+                      {
+                        type: "SubView",
+                        bounds: {
+                          type: "Rect",
+                          pos: { type: "Point", x: 14, y: 138 },
+                          size: { type: "Size", width: 542, height: 26 }
+                        },
+                        visible: true,
+                        layout: {
+                          type: "FlexLayout",
+                          orientation: "Horizontal",
+                          crossAxisAlignment: "Center",
+                          spacing: 8
+                        },
+                        desiredSize: { type: "Size", width: 542, height: 26 },
+                        desiredSizeOverride: true,
+                        childViews: [
+                          {
+                            type: "Label",
+                            text: "Undo memory",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 0, y: 4 },
+                              size: { type: "Size", width: 190, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              text: "Undo memory",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 190, height: 17 },
+                            desiredSizeOverride: true
+                          },
+                          {
+                            type: "TextField",
+                            text: "512",
+                            font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 198, y: 2 },
+                              size: { type: "Size", width: 70, height: 22 }
+                            },
+                            name: "undoMemoryMegabytes"
+                          },
+                          {
+                            type: "Label",
+                            textRole: "MutedText", text: "MB",
+                            textAlignment: "Left",
+                            bounds: {
+                              type: "Rect",
+                              pos: { type: "Point", x: 276, y: 4 },
+                              size: { type: "Size", width: 40, height: 17 }
+                            },
+                            style: {
+                              type: "LabelStyle",
+                              textRole: "MutedText", text: "MB",
+                              wordWrap: true,
+                              font: { type: "Font", name: "", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+                              textAlignment: "Left"
+                            },
+                            desiredSize: { type: "Size", width: 40, height: 17 },
+                            desiredSizeOverride: true
+                          }
+                        ]
                       }
                     ]
                   },

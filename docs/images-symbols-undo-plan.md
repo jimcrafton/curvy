@@ -1,0 +1,183 @@
+# Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
+
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27.** Written against curvy `v2` at `6204b17`. A design pass: it
+decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
+commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
+plan.
+
+## 1. What there is
+
+**Images.** No placed bitmaps in the artwork. Bitmaps exist only as trace references (`TraceImage`: a file path, read with Blend2D, not
+part of the artwork), in renders and thumbnails, and in the PDF writer (`pictureNames_`, JPEG passed through as DCTDecode). PDF import
+drops its images (FF-09; EX-09's parallel JPEG decoding and EX-16's soft masks wait for somewhere to put them). SVG `<image>` is skipped.
+The `.curvy` file is JSON5 text.
+
+**Symbols.** jitnodes has **assets**: a definition (`AssetDefinition`: a network with a name, label, category, exposed parameters,
+version) and instances (`AssetNode`, a `SubnetNode` that knows its definition's revision), in an `AssetLibrary`; curvy has an Asset panel,
+asset properties and events (`src/ui/assets`, `librarydocument.cpp`). Assets are library-wide node types today, not document-local
+artwork. SVG `<use>` / `<symbol>` import expands each use into copies.
+
+**Undo.** Each step is a `jitnodes::GraphSnapshot`, and snapshots already share structure: nodes in blocks of 64 ids shared between
+snapshots, each node's clone reused while its revision is unchanged, a subnet's contents snapshotted the same way, `NodeMeta` (type,
+name, spare, inputs) shared while unchanged. **DG-47** is the one known leak: `NodeMeta::inputs` is a whole vector, so a merge with
+thousands of inputs copies the whole list when one input changes (30.6 KB per Add Group at 4000 groups). There is no memory budget for the
+undo stack (`newui::UndoStack` has no limit by size). Stored geometry is held by handle (columns shared between geometries), so an
+unchanged path costs nothing per step, but a point edit makes a new geometry.
+
+## 2. The model
+
+### Images
+
+- **An image is an object**: a shape object whose network is **Image › (Effects) › output**, the `curvyImage` node holding a reference to
+  a picture, its placement (x, y, width, height, rotation through the object transform), opacity, smoothing, and an optional crop. It draws
+  through Blend2D (`fill_rect` with an image pattern and a transform) in the artwork painter, so it works with blend modes, planes, the
+  camera and effects like any object. A clip by a path is a clip group (with booleans, TC-04).
+- **Pictures are document resources**, kept once however many objects use them, by content hash: the decoded picture for drawing (cached,
+  dropped when off screen and rebuilt from the bytes), and the original file bytes for saving and for exports (a JPEG stays the same JPEG
+  in a PDF, as the writer does now).
+- **Where the bytes live** (decision 1): next to the `.curvy` file in a folder of the same name (`drawing.curvy` and `drawing.assets/`,
+  each picture by its hash), with the file naming them; or inside the file. A linked picture (a path to the original, not copied) is an
+  option per image, shown in the Outline when its file is missing.
+- **Undo** holds the reference, never the bytes: an image costs a few bytes per step.
+
+### Symbols
+
+- **A symbol is a document-local asset**: a definition stored in the document (its network: shapes, layers, groups, text, images, even
+  other symbols), and instances (`AssetNode`s) wherever it is used. Editing the definition (double-click an instance to edit it in place,
+  the rest of the drawing dimmed) changes every instance.
+- **Overrides**: a definition exposes parameters (its fill colours, a text, a size), and each instance can set its own values for them;
+  everything else follows the definition. Detach turns an instance back into plain objects.
+- **Symbols and time** (for animation): an instance has a time mode (decision 4): **loop**, **play once**, or **one frame**, a start offset
+  and a speed, so a walk cycle symbol plays inside the scene and many instances can be out of step (Flash's graphic symbols, Moho's and
+  Toon Boom's equivalents).
+- **Exports**: SVG `<symbol>` and `<use>` (an option; expanded copies by default, as for live text); PDF form XObjects drawn once and used
+  many times (smaller files). **Import**: SVG `<symbol>` / `<use>` become a symbol and instances instead of copies.
+- The **Symbols panel** (the Asset panel's view of document-local definitions): the symbols with previews, drag one onto the canvas for an
+  instance, count of instances, rename, delete (asks when used).
+
+### Undo memory
+
+- **Merge inputs in shared blocks** (DG-47): `NodeMeta::inputs` held like `SnapshotNodes` (blocks of 64 shared between snapshots), so
+  changing one input copies one block. Equal snapshots stay cheap to compare.
+- **A budget**: the undo stack keeps steps while their memory (counted from the snapshots' unshared parts) is under a limit (a setting;
+  default 512 MB, decision 5) and drops the oldest steps beyond it; the steps kept and their memory show in System stats.
+- **Large data by handle only**: geometry columns, pictures and symbol definitions are shared, never copied by a snapshot; a test watches
+  each.
+- **Point edits on big paths**: a point drag on a stored path makes a new geometry; its columns are shared except the moved points'
+  (copy on write by column block, or the edit node of the pen plan's PI-27 for very large paths); measured in DG-57.
+
+## 3. Rules
+
+- A resource (picture, symbol definition) is kept once per document; objects hold references; saving writes each once.
+- Nothing large is copied into an undo step; a step's cost is proportional to what changed.
+- Missing resources (a linked picture moved, a symbol definition lost in a paste) are marked, never silently dropped, and can be replaced.
+- Copy and paste between documents carries the resources the pasted objects use (pictures, symbol definitions), merged by content hash or
+  name (a symbol of the same name with different contents is renamed).
+- UI classes are views; no Win32 in curvy.
+
+## 4. Steps
+
+### DG-52 Undo memory: shared merge inputs and a budget (DG-47)
+
+- jitnodes: `NodeMeta::inputs` in shared blocks; `restoreSnapshot` and `sameGraph` skip shared blocks.
+- curvy / newui: an undo memory budget (setting, System stats); drop the oldest steps beyond it.
+- Tests: Add Group at 250, 1000, 4000 groups (DG-42's measure) costs a constant few hundred bytes; the budget drops the oldest steps and
+  keeps redo correct; a stored path, an unchanged subnet and (after DG-53) a picture cost nothing per step.
+
+**As built** (2026-12-27). `SnapshotInputs` (jitnodes `serialize.h`) keeps up to 64 inputs in one list and more in blocks of 64 shared between
+snapshots. `unsharedBytes` measures what a snapshot holds alone; `newui::UndoStack` has the memory of its steps, a limit and `trim()`; the
+setting is `undoMemoryMegabytes` (Settings, Files, "Undo memory", 16 MB to 64 GB); the About card has an "Undo steps" row. How it fits together:
+`docs/architecture.md`, section 4.
+
+Live heap per undo step, over 100 steps (`UndoMemoryTable`, release build):
+
+| Edit | Before | After |
+|---|---|---|
+| Add Group, 250 groups | 9,168 bytes | 7,972 bytes |
+| Add Group, 1000 groups | 13,521 | 8,951 |
+| Add Group, 4000 groups | 31,420 | 11,060 |
+| Colour change, 1000 shapes | 6,877 | 6,877 |
+| Move of one shape, 1000 shapes | 6,981 | 6,981 |
+| Colour change, 8 groups deep | 5,070 | 5,070 |
+| Move of a stored path of 30,000 points | 2,614 | 2,614 |
+
+Add Group stays within 2x over the sizes, but **the few hundred bytes are not reached**: what is left is not the merge. Any edit copies the
+block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and the changed nodes' states. At these sizes 512 MB holds about
+50,000 such steps. Smaller entries would cut it further; not done.
+
+### DG-53 Pictures as document resources and the Image node
+
+- The picture store (by content hash; decoded cache with a memory limit), saved as decision 1 says; `curvyImage` (placement, opacity,
+  smoothing, crop); drawing in the artwork painter (planes, camera and effects work); hit testing by the image's box (or alpha, a setting).
+- Place (File › Place..., drag and drop of PNG, JPEG, WebP, TIFF, BMP; the existing Place command for curvy and SVG files extends to
+  pictures); colour profiles converted to sRGB once on load, EXIF rotation applied.
+- Linked or embedded per image; a missing linked picture marked with Relink.
+- Python `Layer.add_image(path, x, y, width=, height=)`, `Image`.
+- Undo (from DG-52): the node holds its picture by handle only, never the bytes; `jitnodes::unsharedBytes` counts a handle a step does not
+  share; a test in `tests/test_undomemory.cpp` that a step on an image object, and one beside it, leaves the picture shared.
+
+### DG-54 Images in import and export
+
+- PDF import: image XObjects and inline images as Image objects (JPEG bytes kept as they are; EX-09's parallel decode; EX-16's soft masks
+  as alpha); SVG `<image>` (data URIs and linked files).
+- SVG export: `<image>` with a data URI or a linked file (option); PDF export: the picture's own bytes (as now for renders); PNG and EXR
+  through the renderer as any object.
+- Trace references stay separate (not artwork), with a command to turn a trace image into an Image object.
+
+### DG-55 Symbols: definitions, instances, editing in place
+
+- Document-local asset definitions saved in the document; Make symbol (from the selection: the objects become the definition and one
+  instance takes their place), instances, edit in place (double-click; Esc or a click outside leaves), Detach, the Symbols panel.
+- Overrides: exposing parameters of the definition (from the Node panel: "expose"), each instance's own values, Reset to the definition.
+- Python `Document.symbols`, `doc.make_symbol(items)`, `Layer.add_instance(symbol, x, y)`, `Instance.overrides`.
+- Undo (from DG-52): instances hold their definition by handle only; a test in `tests/test_undomemory.cpp` that a step on an instance leaves
+  the definition shared, and that an edit of the definition costs what changed in it, whatever the number of instances.
+
+### DG-56 Symbols in time and in files
+
+- Time modes on instances: loop, play once, one frame; start offset; speed. The timeline shows an instance's cycle.
+- SVG import of `<symbol>` / `<use>` as symbols and instances; SVG export option `symbols=use`; PDF export with form XObjects.
+- Copy and paste between documents carries definitions (section 3).
+
+### DG-57 Measure and close
+
+- A measuring test (as TX-19's): a document of 10,000 objects with 200 pictures and 50 symbols with 2,000 instances: memory, undo memory
+  over 200 edits, save and load time and size, the first page time. Big-path point edits measured with the pen plan's tools, if built.
+- Record the table in this plan; fix what misses: undo memory under the budget, an edit under 100 ms, save of an unchanged picture costs
+  nothing (not rewritten).
+
+## 5. Order
+
+DG-52 first (small, and every later step leans on cheap undo). Then DG-53 → DG-54 (images) and DG-55 → DG-56 (symbols), in either order;
+DG-57 last. The pen plan can run between any of these.
+
+## 6. Decisions (for the owner)
+
+1. **Where picture bytes live.**
+   (A) A folder beside the file (`drawing.assets/`, pictures by hash): the `.curvy` stays small, readable text; but it is two things to
+   copy or send.
+   (B) Inside the `.curvy`, base64 in the JSON5: one file; but the file grows by a third more than the pictures and loading reads it all.
+   (C) The `.curvy` becomes a zip package (the JSON5 and the pictures inside, as `.docx` or `.sketch` do): one file, compact; but no longer
+   plain text, and git diffs of drawings stop working.
+   Recommended: **(C) as the default when a document has pictures, plain JSON5 when it has none**, with Save As offering (A). Pictures
+   are the case where one file matters most to people sending drawings.
+2. **Linked pictures** (a path to the original, not copied in) as an option per image, with embedded the default. Recommended: yes.
+3. **Symbols on jitnodes assets** (document-local definitions, `AssetNode` instances, exposed parameters as overrides), rather than a new
+   symbol mechanism. Recommended: assets.
+4. **Symbols in time: loop, play once, one frame, offset and speed** per instance, from the first symbol step's design (built in DG-56).
+   Recommended: yes.
+5. **An undo memory budget**, 512 MB by default (a setting), oldest steps dropped beyond it. Recommended: yes.
+6. **Exports expand symbols by default** (SVG `<use>` an option; PDF form XObjects always, as they look the same). Recommended: yes.
+
+## 7. Not in this plan
+
+Image editing (paint, filters on a single image beyond the image effects chain), image tracing to vectors (a later tool), colour management
+beyond sRGB, video as an image source, symbol libraries shared between documents (assets already exist library-wide; linking documents'
+symbols is later), 9-slice scaling of symbols, nested symbol overrides beyond one level.
+
+## 8. Tracker
+
+- DG-47: becomes DG-52's subject (notes point here); Done with DG-52.
+- New: DG-52 undo memory; DG-53 pictures and the Image node; DG-54 images in import and export (with FF-09's images, EX-09, EX-16's soft
+  masks); DG-55 symbols; DG-56 symbols in time and files (PN-09); DG-57 measure. Ids checked with `nextId` on 2026-12-27 (DG-52 is next).
+- PN-01: notes that Image is DG-53 and Symbol DG-55.

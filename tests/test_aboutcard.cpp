@@ -31,8 +31,9 @@ namespace {
 
         void clickCanvas(const newui::Point& at) { clickRoot(window().canvas().mapTo(frame_.rootView(), at)); }
 
-        static constexpr std::size_t kShapesRow = 5;
-        static constexpr std::size_t kCookRow = 6;
+        static constexpr std::size_t kUndoRow = 5;
+        static constexpr std::size_t kShapesRow = 6;
+        static constexpr std::size_t kCookRow = 7;
     };
 
     std::string grouped(std::size_t n) {
@@ -72,6 +73,8 @@ TEST(SystemStatsTest, theRowsAreTheCardsInItsOrder) {
     stats.versions.newuiCommit = "d4e1a09";
     stats.versions.python = "3.13.1";
     stats.processBytes = std::size_t(412) * 1024 * 1024;
+    stats.undoSteps = 1042;
+    stats.undoBytes = std::size_t(3) * 1024 * 1024;
     stats.shapes = 341;
     stats.points = 52180;
     stats.lastCookMs = 4.2;
@@ -85,14 +88,16 @@ TEST(SystemStatsTest, theRowsAreTheCardsInItsOrder) {
     EXPECT_EQ("d4e1a09 / ?", rows[1].second) << "a commit git could not give shows as ?";
     EXPECT_EQ("3.13.1", rows[2].second);
     EXPECT_EQ("412.0 MB", rows[3].second);
-    EXPECT_EQ("341 / 52,180", rows[5].second);
-    EXPECT_EQ("4.2 ms", rows[6].second);
-    EXPECT_EQ("Canvas paint", rows[7].first);
-    EXPECT_EQ("8.0 ms", rows[7].second) << "a paint time, not a frame rate";
-    EXPECT_EQ("16 / 0 running, 2 queued", rows[8].second);
+    EXPECT_EQ("Undo steps", rows[5].first);
+    EXPECT_EQ("1,042 / 3.0 MB", rows[5].second);
+    EXPECT_EQ("341 / 52,180", rows[6].second);
+    EXPECT_EQ("4.2 ms", rows[7].second);
+    EXPECT_EQ("Canvas paint", rows[8].first);
+    EXPECT_EQ("8.0 ms", rows[8].second) << "a paint time, not a frame rate";
+    EXPECT_EQ("16 / 0 running, 2 queued", rows[9].second);
 
     stats.canvasPaintMs = 0.0;
-    EXPECT_EQ("-", curvy::systemStatsRows(stats)[7].second) << "nothing painted yet";
+    EXPECT_EQ("-", curvy::systemStatsRows(stats)[8].second) << "nothing painted yet";
 }
 
 TEST(SystemStatsTest, theClipboardTextHasEveryRow) {
@@ -116,6 +121,9 @@ TEST_F(AboutCardTest, theAboutCommandOpensAndClosesTheCard) {
     const curvy::DocumentStats counts = curvy::DocumentStats::of(window().document());
     EXPECT_EQ(grouped(counts.shapes) + " / " + grouped(counts.points), card().valueText(kShapesRow));
     EXPECT_EQ(curvy::DocumentStats::millisText(counts.lastCookMs), card().valueText(kCookRow));
+    const newui::UndoStack& undo = window().document().undoStack();
+    EXPECT_GT(undo.memoryBytes(), 0u);
+    EXPECT_EQ(grouped(undo.undoCount()) + " / " + curvy::DocumentStats::bytesText(undo.memoryBytes()), card().valueText(kUndoRow));
     EXPECT_FALSE(card().valueText(0).empty());
     EXPECT_GT(card().stats().processBytes, 0u);
     window().runCommand("app.about");
