@@ -1407,6 +1407,9 @@ namespace curvy {
 
     bool WorkspaceController::stepHistory(bool forward) {
         newui::UndoStack& stack = document_.undoStack();
+        if (tools().current() != nullptr && tools().current()->stepDrawing(forward)) {
+            return true;
+        }
         if (!(forward ? stack.canRedo() : stack.canUndo())) {
             model_->say(forward ? "Nothing to redo" : "Nothing to undo");
             return false;

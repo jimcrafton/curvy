@@ -10,6 +10,7 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <stdexcept>
 
 namespace curvy {
 
@@ -63,7 +64,7 @@ namespace curvy {
             const auto same = [](const BLPoint& p, const BLPoint& q) { return p.x == q.x && p.y == q.y; };
             return a.contours().size() == b.contours().size() &&
                    std::equal(a.contours().begin(), a.contours().end(), b.contours().begin(), [&](const PathContour& p, const PathContour& q) {
-                       return p.anchors.size() == q.anchors.size() &&
+                       return p.closed == q.closed && p.anchors.size() == q.anchors.size() &&
                               std::equal(p.anchors.begin(), p.anchors.end(), q.anchors.begin(), [&](const PathAnchor& m, const PathAnchor& n) {
                                   return m.type == n.type && same(m.at, n.at) && same(m.in, n.in) && same(m.out, n.out);
                               });
@@ -282,9 +283,8 @@ namespace curvy {
 
     PathHit PathPicker::hit(const BLPoint& at, double pointReach, double segmentReach, bool allHandles) {
         PathHit hit;
-        std::vector<std::shared_ptr<const PathShape>> shapes = active();
         double nearest = pointReach;
-        for (const std::shared_ptr<const PathShape>& candidate : shapes) {
+        for (const std::shared_ptr<const PathShape>& candidate : active()) {
             for (const auto& [place, out] : handles(*candidate, allHandles)) {
                 const PathAnchor& anchor = candidate->points.anchor(place);
                 const BLPoint shown = candidate->shown(out ? anchor.out : anchor.in);
@@ -295,9 +295,13 @@ namespace curvy {
                 }
             }
         }
-        if (hit.kind != PathHit::Kind::None) {
-            return hit;
-        }
+        return hit.kind != PathHit::Kind::None ? hit : hitPath(at, pointReach, segmentReach);
+    }
+
+    PathHit PathPicker::hitPath(const BLPoint& at, double pointReach, double segmentReach) {
+        PathHit hit;
+        std::vector<std::shared_ptr<const PathShape>> shapes = active();
+        double nearest = pointReach;
         const double reach = std::max(pointReach, segmentReach);
         for (auto entry = entries_.rbegin(); entry != entries_.rend(); ++entry) {
             const BLBox& box = entry->box;
@@ -498,6 +502,108 @@ namespace curvy {
         }
         document.undoStack().mergeSince(mark, step);
         return removed;
+    }
+
+    namespace {
+
+        PathShape openEnd(SketchDocument& document, const PathEnd& end) {
+            std::optional<PathShape> shape = pathShapeOf(document, end.node);
+            if (!shape || !shape->stored || end.contour >= shape->points.contours().size() || shape->points.contours()[end.contour].closed) {
+                throw std::runtime_error("the path it was drawn from has changed");
+            }
+            if (document.itemLocked(shape->item)) {
+                throw std::runtime_error("'" + document.itemLabel(shape->item) + "' is locked");
+            }
+            return std::move(*shape);
+        }
+
+        // The geometry of `other` moved into the space of `shape`, after the one of `shape`.
+        jitnodes::GeometryHandle withOther(const jitnodes::Geometry& geometry, const PathShape& shape, const jitnodes::Geometry& other, const PathShape& from) {
+            jitnodes::Geometry moved = other;
+            const std::string& key = geometry.shapeKey(0);
+            for (std::size_t p = 0; p < moved.primitiveCount(); ++p) {
+                moved.setShapeKey(p, key);
+            }
+            const jitnodes::Matrix2D matrix = from.toDocument.then(shape.toDocument.inverse());
+            float* x = moved.x();
+            float* y = moved.y();
+            for (std::size_t i = 0; i < moved.pointCount(); ++i) {
+                const auto [px, py] = matrix.apply(double(x[i]), double(y[i]));
+                x[i] = float(px);
+                y[i] = float(py);
+            }
+            if (!moved.hasAttrib(jitnodes::AttribClass::point, pointTypeAttrib)) {
+                PathPoints::writeTypes(moved);
+            }
+            auto both = std::make_shared<jitnodes::Geometry>(geometry);
+            // A path without pen widths is one wide everywhere.
+            if (both->hasPointAttrib("w") != moved.hasPointAttrib("w")) {
+                jitnodes::Geometry& plain = moved.hasPointAttrib("w") ? *both : moved;
+                auto& widths = plain.pointAttrib("w");
+                std::fill(widths.begin(), widths.end(), 1.0f);
+            }
+            both->append(moved);
+            return both;
+        }
+
+    }
+
+    bool extendPath(SketchDocument& document, const PathExtension& extension, const std::string& description) {
+        if (extension.anchors.size() < 2 && !extension.closes && !extension.to) {
+            return false;
+        }
+        const PathShape shape = openEnd(document, extension.from);
+        jitnodes::GeometryHandle source = geometryOf(document, shape.node);
+        std::optional<PathShape> other;
+        std::size_t target = extension.from.contour;
+        bool targetLast = !extension.from.last;
+        if (extension.to) {
+            const PathShape found = openEnd(document, *extension.to);
+            target = extension.to->contour;
+            targetLast = extension.to->last;
+            if (found.node != shape.node) {
+                target += shape.points.contours().size();
+                source = withOther(*source, shape, *geometryOf(document, found.node), found);
+                other = found;
+            }
+        }
+        PathPoints points(*source);
+        const std::size_t contour = extension.from.contour;
+        const auto endOf = [&points](std::size_t index, bool last) { return PathPoints::Place(index, last ? points.contours()[index].anchors.size() - 1 : 0); };
+        std::vector<PathAnchor> drawn;
+        for (const PathAnchor& anchor : extension.anchors) {
+            PathAnchor inside = anchor;
+            inside.at = shape.pointInside(anchor.at);
+            inside.in = anchor.hasIn() ? shape.pointInside(anchor.in) : inside.at;
+            inside.out = anchor.hasOut() ? shape.pointInside(anchor.out) : inside.at;
+            drawn.push_back(inside);
+        }
+        // The far end first: the anchors drawn change the numbers of a contour drawn on from its first anchor.
+        if (extension.toHandle) {
+            points.placeHandle(endOf(target, targetLast), targetLast, shape.pointInside(*extension.toHandle));
+        }
+        if (!drawn.empty()) {
+            if (drawn.front().hasOut()) {
+                points.placeHandle(endOf(contour, extension.from.last), extension.from.last, drawn.front().out);
+            }
+            drawn.erase(drawn.begin());
+            points.extend(contour, extension.from.last, drawn);
+        }
+        if (extension.closes) {
+            points.close(contour);
+        } else if (extension.to) {
+            points.join(contour, extension.from.last, target, targetLast);
+        }
+
+        const std::size_t mark = document.undoStack().depth();
+        const jitnodes::GraphSnapshot before = document.snapshotGraph();
+        document.node(shape.node).setGeometryParam(kGeometryParam, points.written(*source));
+        document.commitGraphEdit(before, description);
+        if (other) {
+            document.removeItems({other->item});
+            document.undoStack().mergeSince(mark, description);
+        }
+        return true;
     }
 
 }

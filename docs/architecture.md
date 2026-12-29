@@ -347,6 +347,9 @@ Direct Select (`ui/tools/directselecttool.h`, PI-24) edits the points of stored 
 other attribute; `PathPicker` (`document/pathediting.h`) answers what is under a document point, reading a shape only when the pointer is
 near it and forgetting everything when the artwork changes; `PathEditSession` previews an edit and makes one undo step. The selected
 points are `SelectionModel::points()` (anchor numbers per path, `onPointsChanged`), pruned with the graph and kept in the file's view section.
+The Pen (`ui/tools/pentool.h`, PI-25) keeps what is drawn itself, in document coordinates, and makes one edit when it ends (`addPath` with
+`PathPoints`, or `extendPath`). A tool with such a drawing gets undo first (`Tool::stepDrawing`) and is told before a command that changes the
+document (`Tool::finishDrawing`). Both tools draw points with `ui/tools/pathoverlay.h`.
 
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
 no snapping, Esc, the drag threshold and the smallest size) and the snap mark for one of three `DragGesture`s: `box` (Shift square, Alt

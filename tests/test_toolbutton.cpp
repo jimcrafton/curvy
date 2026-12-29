@@ -114,12 +114,12 @@ TEST_F(ToolButtonTest, theMostUsedToolsComeFirstAndANotBuiltOneNeverShows) {
         window().tools().setCurrent("paintbrush");
         window().tools().setCurrent("traceLine");
     }
-    window().settings().toolUsage["pen"] = 50.0;   // a tool that is not built (as from an older settings file)
+    window().settings().toolUsage["scissors"] = 50.0;   // a tool that is not built (as from an older settings file)
     const std::vector<std::string> shown = lines();
     ASSERT_GE(shown.size(), 4u);
     EXPECT_EQ("Trace line", shown[0]) << "used as often, but last: any tool counts, not only the toolbox's";
     EXPECT_EQ("Paintbrush", shown[1]);
-    EXPECT_EQ(shown.end(), std::find(shown.begin(), shown.end(), "Pen"));
+    EXPECT_EQ(shown.end(), std::find(shown.begin(), shown.end(), "Scissors"));
     EXPECT_TRUE(line("Trace line")->checked);
 }
 

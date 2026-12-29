@@ -57,6 +57,8 @@ namespace curvy {
 
         PathPoints() = default;
         explicit PathPoints(const jitnodes::Geometry& geometry);
+        // Anchors that come from no geometry (a path being made): written() takes an empty one as the source.
+        explicit PathPoints(std::vector<PathContour> contours) : contours_(std::move(contours)) {}
 
         const std::vector<PathContour>& contours() const { return contours_; }
         const PathAnchor& anchor(const Place& place) const { return contours_[place.first].anchors[place.second]; }
@@ -83,6 +85,20 @@ namespace curvy {
         void bend(std::size_t contour, std::size_t segment, double t, double dx, double dy);
         // Smooth and symmetric turn the handles into one line; an anchor without handles gets them along the line between its neighbours.
         void setType(const Place& place, PointType type);
+        // Sets one handle; the anchor becomes the type its handles then show.
+        void placeHandle(const Place& place, bool out, const BLPoint& to);
+        // Adds an anchor at `t` (0 to 1) of a segment and returns where it is. The curve stays as it is: the handles beside it get shorter, so
+        // a symmetric neighbour becomes smooth. The new anchor is smooth, or a corner on a straight segment.
+        Place insert(std::size_t contour, std::size_t segment, double t);
+        // Adds anchors after the last anchor of an open contour, or before its first. They are in the order they were drawn, away from that
+        // end: the first is next to it, and `in` is the handle towards it.
+        void extend(std::size_t contour, bool last, const std::vector<PathAnchor>& anchors);
+        // Joins the last anchor of an open contour to its first.
+        void close(std::size_t contour);
+        // Joins an end of one open contour to an end of another by a segment. The first keeps its place and direction; the other goes.
+        void join(std::size_t contour, bool last, std::size_t other, bool otherLast);
+        // Turned round: the first anchor becomes the last.
+        static void reverse(std::vector<PathAnchor>& anchors);
         // Joins what is left; a contour with fewer than two anchors goes.
         void remove(const std::set<std::size_t>& anchors);
 

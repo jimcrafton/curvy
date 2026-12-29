@@ -38,6 +38,7 @@ namespace json5 {
 namespace curvy {
 
     struct ScrubEntry;
+    class PathPoints;
     class SelectionModel;
 
     // The format version a .curvy file is written in (5: the page is an artboard, a node of the graph).
@@ -917,6 +918,9 @@ namespace curvy {
         // merge, as one undo step. Returns the last node of the chain. Throws when `object` is not a layer or group or the points do
         // not fit the primitive.
         NodeRef addPath(const NodeRef& object, const std::vector<PathPoint>& points, bool closed, bool cubic, const PathLook& look, const std::string& name = "");
+        // The same for anchors with handles, in the space of the object's contents: one primitive per contour, cubic where an anchor has a
+        // handle, with their types. Throws as well when a contour has fewer than two anchors.
+        NodeRef addPath(const NodeRef& object, const PathPoints& points, const PathLook& look, const std::string& name = "");
         // Adds a generator of the shape types (shapeTypes: rect, ellipse, polygon, star, circle, line) with `params` set, a fill and/or stroke after it
         // (appendLook), in a shape object on top of `object`'s merge, as one undo step "Add <title>" (shapeTitle). The generator is named `name`, else
         // after its type ("rect1"). Returns the last node of the chain. Throws std::runtime_error, changing nothing, when `object` is not a layer or
@@ -1099,6 +1103,9 @@ namespace curvy {
         // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.
         MergeResult foldAnimLayer(std::uint32_t id);
         NodeRef relabelObject(const NodeRef& node, const std::string& text, bool rename);
+        // A geometry node holding what `make` returns for its shape key, and the look, in a shape object on top of `object`: one step "Add Path".
+        NodeRef addPathGeometry(const NodeRef& object, const std::function<jitnodes::GeometryHandle(const std::string& key)>& make,
+                                const PathLook& look, const std::string& name);
         // A copy of what a generator draws now, null when that is nothing; and a points node holding it put in the generator's place.
         std::shared_ptr<jitnodes::Geometry> outlineToKeep(const NodeRef& generator);
         NodeRef replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline);

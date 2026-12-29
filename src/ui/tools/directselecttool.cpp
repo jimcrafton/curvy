@@ -5,6 +5,7 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/boxhandles.h"
+#include "curvy/ui/tools/pathoverlay.h"
 #include "curvy/ui/tools/selecttool.h"
 #include "curvy/ui/workspace/theme.h"
 
@@ -24,7 +25,7 @@ namespace curvy {
         constexpr double kDragPixels = 3.0;
         constexpr double kPointReach = 7.0;     // pixels, for anchors and handles
         constexpr double kSegmentReach = 5.0;
-        constexpr const char* kLiveShape = "a live shape: point edits come with the edit node (PI-27)";
+        constexpr const char* kLiveShape = liveShapeHint;
         constexpr const char* kNudge = "Nudge Points";
 
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
@@ -677,12 +678,7 @@ namespace curvy {
         }
         look();
         const Theme& theme = Theme::current();
-        const BLRgba32 accent = rgb(theme.accent), paper = rgb(theme.onAccent);
-        const Rect client = context_.canvas.getClientBounds();
-        const auto seen = [&client](const BLPoint& p) {
-            return p.x > client.left() - 8.0 && p.x < client.right() + 8.0 && p.y > client.top() - 8.0 && p.y < client.bottom() + 8.0;
-        };
-        const auto view = [this](const PathShape& shape, const BLPoint& at) { return context_.canvas.toView(shape.shown(at)); };
+        const BLRgba32 accent = rgb(theme.accent);
         std::vector<std::shared_ptr<const PathShape>> shapes = picker_.active();
         if (hover_.kind != PathHit::Kind::None && drag_ == Drag::None) {
             const std::shared_ptr<const PathShape> hovered = picker_.shape(hover_.shape->node);
@@ -691,58 +687,8 @@ namespace curvy {
             }
         }
         for (const std::shared_ptr<const PathShape>& shape : shapes) {
-            BLPath outline;
-            for (const PathContour& contour : shape->points.contours()) {
-                for (std::size_t s = 0; s < contour.segmentCount(); ++s) {
-                    BLPoint curve[4];
-                    contour.curve(s, curve);
-                    if (s == 0) {
-                        outline.move_to(view(*shape, curve[0]));
-                    }
-                    outline.cubic_to(view(*shape, curve[1]), view(*shape, curve[2]), view(*shape, curve[3]));
-                }
-                if (contour.closed) {
-                    outline.close();
-                }
-            }
-            ctx.set_stroke_width(1.0);
-            ctx.stroke_path(outline, accent);
-            for (const auto& [place, out] : picker_.handles(*shape, context_.settings.showAllHandles)) {
-                const PathAnchor& anchor = shape->points.anchor(place);
-                const BLPoint from = view(*shape, anchor.at), to = view(*shape, out ? anchor.out : anchor.in);
-                if (!seen(from) && !seen(to)) {
-                    continue;
-                }
-                ctx.stroke_line(from, to, accent);
-                ctx.fill_circle(BLCircle(to.x, to.y, 3.5), shape->stored ? accent : paper);
-                ctx.stroke_circle(BLCircle(to.x, to.y, 3.5), accent);
-            }
-            const std::set<std::size_t>* chosen = selectedOn(context_.selection.points(), shape->node);
-            std::size_t number = 0;
-            for (const PathContour& contour : shape->points.contours()) {
-                for (const PathAnchor& anchor : contour.anchors) {
-                    const bool selected = chosen != nullptr && chosen->count(number++) != 0;
-                    const BLPoint at = view(*shape, anchor.at);
-                    if (!seen(at)) {
-                        continue;
-                    }
-                    const double half = selected ? 4.0 : 3.0;
-                    const BLRect box(at.x - half, at.y - half, half * 2.0, half * 2.0);
-                    // Corners are squares, smooth and symmetric anchors circles; a live shape's are hollow.
-                    BLPath mark;
-                    if (anchor.type == PointType::Corner) {
-                        mark.add_rect(box);
-                    } else {
-                        mark.add_circle(BLCircle(at.x, at.y, half + 0.5));
-                    }
-                    if (shape->stored) {
-                        ctx.fill_path(mark, selected ? accent : paper);
-                    }
-                    ctx.set_stroke_width(selected && !shape->stored ? 2.0 : 1.0);
-                    ctx.stroke_path(mark, accent);
-                    ctx.set_stroke_width(1.0);
-                }
-            }
+            pathoverlay::paint(ctx, context_.canvas, *shape, picker_.handles(*shape, context_.settings.showAllHandles),
+                               selectedOn(context_.selection.points(), shape->node));
         }
         if (drag_ == Drag::None && hover_.kind == PathHit::Kind::Segment) {
             const BLPoint at = context_.canvas.toView(hover_.at);

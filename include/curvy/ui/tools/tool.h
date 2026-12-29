@@ -125,6 +125,12 @@ namespace curvy {
         // True when Escape is the tool's before it closes the tool's own options card.
         virtual bool claimsEscape() const { return false; }
 
+        // Undo, or redo with `forward`, while the tool has a drawing that is not in the document yet: true when that was the tool's, which
+        // for an undo takes back the last part of the drawing.
+        virtual bool stepDrawing(bool) { return false; }
+        // A command that changes the document is about to run: what is being drawn is put into the document first.
+        virtual void finishDrawing() {}
+
         // True while text is being typed on the canvas: keys are text input then, not shortcuts, and reach keyDown before anything else.
         virtual bool editingText() const { return false; }
         // A character typed, or chosen in an input method, while the canvas has the keyboard.

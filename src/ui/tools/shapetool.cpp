@@ -224,6 +224,14 @@ namespace curvy {
         return kind;
     }
 
+    void labelNewShape(SketchDocument& document, const NodeRef& shape, const std::string& title) {
+        const std::string name = document.node(document.itemOf(shape)).name();
+        const std::string number = name.substr((std::min)(name.size(), title.size()));
+        if (name.compare(0, title.size(), title) == 0 && !number.empty() && number.find_first_not_of("0123456789") == std::string::npos) {
+            document.setObjectLabel(shape, title + " " + number);
+        }
+    }
+
     std::vector<ToolOption> ShapeTool::options() {
         if (!kind_.options) {
             return {};
@@ -277,12 +285,7 @@ namespace curvy {
             }
             const NodeRef target = document.drawingTarget(context_.selection);
             lastShape_ = document.addShape(target, kind_.type, kind_.params(span, context_.settings), look(), kind_.title + "1");
-            const std::string name = document.node(document.itemOf(lastShape_)).name();
-            const std::string number = name.substr((std::min)(name.size(), kind_.title.size()));
-            if (name.compare(0, kind_.title.size(), kind_.title) == 0 && !number.empty() &&
-                number.find_first_not_of("0123456789") == std::string::npos) {
-                document.setObjectLabel(lastShape_, kind_.title + " " + number);   // the name Rectangle1 shows as "Rectangle 1"
-            }
+            labelNewShape(document, lastShape_, kind_.title);
             undo.mergeSince(mark, step);
             context_.selection.selectNodes({lastShape_}, SelectionModel::Combine::Replace);
             context_.say(step);

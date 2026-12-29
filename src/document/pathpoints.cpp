@@ -277,6 +277,72 @@ namespace curvy {
         setHandle(place, false, BLPoint(anchor.at.x - along.x / size * in, anchor.at.y - along.y / size * in));
     }
 
+    void PathPoints::placeHandle(const Place& place, bool out, const BLPoint& to) {
+        setHandle(place, out, to);
+        at(place).type = typeOf(at(place));
+    }
+
+    PathPoints::Place PathPoints::insert(std::size_t index, std::size_t segment, double t) {
+        PathContour& contour = contours_[index];
+        PathAnchor& a = contour.anchors[segment];
+        PathAnchor& b = contour.anchors[(segment + 1) % contour.anchors.size()];
+        PathAnchor made;
+        made.point = made.inPoint = made.outPoint = (t < 0.5 ? a : b).point;
+        if (!a.hasOut() && !b.hasIn()) {
+            made.at = made.in = made.out = between(a.at, b.at, t);
+        } else {
+            const BLPoint first = between(a.at, a.out, t), middle = between(a.out, b.in, t), last = between(b.in, b.at, t);
+            made.in = between(first, middle, t);
+            made.out = between(middle, last, t);
+            made.at = between(made.in, made.out, t);
+            made.type = PointType::Smooth;
+            a.out = first;
+            b.in = last;
+            for (PathAnchor* side : {&a, &b}) {
+                if (side->type == PointType::Symmetric) {
+                    side->type = PointType::Smooth;
+                }
+            }
+        }
+        contour.anchors.insert(contour.anchors.begin() + std::ptrdiff_t(segment) + 1, made);
+        return Place(index, segment + 1);
+    }
+
+    void PathPoints::reverse(std::vector<PathAnchor>& anchors) {
+        std::reverse(anchors.begin(), anchors.end());
+        for (PathAnchor& anchor : anchors) {
+            std::swap(anchor.in, anchor.out);
+            std::swap(anchor.inPoint, anchor.outPoint);
+        }
+    }
+
+    void PathPoints::extend(std::size_t index, bool last, const std::vector<PathAnchor>& anchors) {
+        PathContour& contour = contours_[index];
+        std::vector<PathAnchor> added = anchors;
+        const std::uint32_t source = (last ? contour.anchors.back() : contour.anchors.front()).point;
+        for (PathAnchor& anchor : added) {
+            anchor.point = anchor.inPoint = anchor.outPoint = source;
+            contour.cubic = contour.cubic || anchor.hasIn() || anchor.hasOut();
+        }
+        if (!last) {
+            reverse(added);
+        }
+        contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
+    }
+
+    void PathPoints::close(std::size_t index) { contours_[index].closed = true; }
+
+    void PathPoints::join(std::size_t index, bool last, std::size_t other, bool otherLast) {
+        PathContour& contour = contours_[index];
+        std::vector<PathAnchor> added = contours_[other].anchors;
+        contour.cubic = contour.cubic || contours_[other].cubic;
+        if (last == otherLast) {
+            reverse(added);
+        }
+        contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
+        contours_.erase(contours_.begin() + std::ptrdiff_t(other));
+    }
+
     void PathPoints::remove(const std::set<std::size_t>& anchors) {
         std::size_t number = 0;
         for (PathContour& contour : contours_) {
@@ -337,11 +403,13 @@ namespace curvy {
             for (const jitnodes::Primitive& prim : primitives) {
                 made->addPrimitive(prim);
             }
-            for (const auto& [name, values] : source.attribs(AttribClass::point)) {
-                gather(values, from, made->attribLike(AttribClass::point, name, values));
-            }
-            for (const auto& [name, values] : source.attribs(AttribClass::primitive)) {
-                gather(values, fromPrimitive, made->attribLike(AttribClass::primitive, name, values));
+            if (source.pointCount() > 0) {
+                for (const auto& [name, values] : source.attribs(AttribClass::point)) {
+                    gather(values, from, made->attribLike(AttribClass::point, name, values));
+                }
+                for (const auto& [name, values] : source.attribs(AttribClass::primitive)) {
+                    gather(values, fromPrimitive, made->attribLike(AttribClass::primitive, name, values));
+                }
             }
             for (const auto& [name, value] : source.details()) {
                 made->setDetail(name, value);

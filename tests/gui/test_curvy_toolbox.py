@@ -49,16 +49,16 @@ class Toolbox(CurvyCase):
         self.assertFalse(self.checked("pencilTool"))
 
     def test_a_tool_that_is_not_built_says_so_and_takes_no_click(self):
-        pen = self.app.find("penTool")
-        self.assertFalse(self.app.prop("penTool", "enabled"))
+        pen = self.app.find("scissorsTool")
+        self.assertFalse(self.app.prop("scissorsTool", "enabled"))
         self.app._move_to(pen.center)
-        self.app.wait_until(lambda: self.hint_keys() == "Pen: not built yet", "the hint")
-        self.app.click("penTool")
+        self.app.wait_until(lambda: self.hint_keys() == "Scissors: not built yet", "the hint")
+        self.app.click("scissorsTool")
         self.app.wait_idle()
         self.assertEqual("Select", self.hint_tool())
         canvas = self.app.find("canvas")
         self.app._move_to((canvas.x + canvas.w // 2, canvas.y + canvas.h // 2))
-        self.app.wait_until(lambda: self.hint_keys() != "Pen: not built yet", "the hint to go with the pointer")
+        self.app.wait_until(lambda: self.hint_keys() != "Scissors: not built yet", "the hint to go with the pointer")
 
     def test_the_shape_buttons_are_built_now_and_choose_their_tools(self):
         for name, title in (("rectangleTool", "Rectangle"), ("polygonTool", "Polygon"), ("starTool", "Star"), ("lineTool", "Line")):

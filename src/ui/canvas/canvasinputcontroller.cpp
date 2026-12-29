@@ -12,6 +12,7 @@
 #include "curvy/ui/tools/focustool.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
+#include "curvy/ui/tools/pentool.h"
 #include "curvy/ui/tools/shapetool.h"
 #include "curvy/ui/tools/snaptool.h"
 #include "curvy/ui/tools/tracearctool.h"
@@ -60,6 +61,11 @@ namespace curvy {
         connect(commands_.onBeforeCommand, [this](CommandsController&, const std::string& command) {
             if (editingText() && command.compare(0, 5, "text.") != 0 && command.compare(0, 5, "view.") != 0) {
                 textTool_->finishEditing();
+            }
+            // The same for a path being drawn; another tool ends it by itself, and undo takes back its last point.
+            const auto startsWith = [&command](const char* prefix) { return command.rfind(prefix, 0) == 0; };
+            if (tools_.current() != nullptr && !startsWith("tool.") && !startsWith("view.") && !startsWith("ring.") && command != "edit.undo" && command != "edit.redo") {
+                tools_.current()->finishDrawing();
             }
             return SyncReturn(SyncReturn::Ignored);
         });
@@ -234,6 +240,7 @@ namespace curvy {
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
         directSelectTool_ = static_cast<DirectSelectTool*>(&tools_.add(std::make_unique<DirectSelectTool>(context)));
+        tools_.add(std::make_unique<PenTool>(context));
         textTool_ = static_cast<TextTool*>(&tools_.add(std::make_unique<TextTool>(context, *createOwned<TextEditor>(context))));
         tools_.add(std::make_unique<FreehandTool>(context));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
@@ -749,6 +756,7 @@ namespace curvy {
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
         tool("tool.directSelect", "Direct Select", "directSelect",
              "Direct Select: drag a point, a handle or a segment (Shift adds, Alt breaks a handle, arrows nudge, Delete removes)", true).bindings = {{"canvas", vkLetterA, kmUndefined}};
+        tool("tool.pen", "Pen", "pen", "Pen: click a corner, drag a smooth point; on a selected path it adds and deletes points (Alt converts)").bindings = {{"canvas", vkLetterP, kmUndefined}};
         CommandRegistry::Entry& allHandles = commands_.add(*this, "view.allHandles", "Direct Select: show every handle of the chosen paths", "View", [this] {
             context_.settings.showAllHandles = !context_.settings.showAllHandles;
             settingsController_.save();
@@ -945,6 +953,9 @@ namespace curvy {
                     context_.model.say("(erase is not wired yet)");
                     break;
                 case Settings::EraserAction::Undo:
+                    if (tools_.current()->stepDrawing(false)) {
+                        break;
+                    }
                     if (context_.document.undoStack().canUndo()) {
                         context_.document.undoStack().undo();
                         context_.model.say("Undo");

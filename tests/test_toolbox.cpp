@@ -77,7 +77,7 @@ TEST_F(ToolboxTest, everyButtonIsARegisteredToolCommandAndOnlyTheBuiltOnesTakeAC
                               "tool.paintbrush", "tool.scatter"}) {
         EXPECT_TRUE(window().toolbox().button(built)->isEnabled()) << built;
     }
-    for (const char* planned : {"tool.pen", "tool.hand", "tool.zoom", "tool.shapeBuilder"}) {
+    for (const char* planned : {"tool.scissors", "tool.hand", "tool.zoom", "tool.shapeBuilder"}) {
         EXPECT_FALSE(window().toolbox().button(planned)->isEnabled()) << planned;
     }
 }
@@ -102,9 +102,9 @@ TEST_F(ToolboxTest, aClickChoosesTheToolAndOnlyTheCurrentToolIsMarked) {
 
 TEST_F(ToolboxTest, aPlannedToolTakesNoClickAndItsHintSaysItIsNotBuilt) {
     open();
-    click(*window().toolbox().button("tool.pen"));
+    click(*window().toolbox().button("tool.scissors"));
     EXPECT_EQ(window().tools().current()->id(), "select");
-    EXPECT_EQ(window().toolboxHint("tool.pen"), "Pen: not built yet");
+    EXPECT_EQ(window().toolboxHint("tool.scissors"), "Scissors: not built yet");
     EXPECT_EQ(window().toolboxHint("tool.rect"), "Rectangle (R)");
     EXPECT_EQ(window().toolboxHint("tool.polygon"), "Polygon (Y)");
     EXPECT_EQ(window().toolboxHint("tool.star"), "Star (Shift+Y)");
@@ -115,32 +115,32 @@ TEST_F(ToolboxTest, aPlannedToolTakesNoClickAndItsHintSaysItIsNotBuilt) {
 
 TEST_F(ToolboxTest, aRealPointerOnAPlannedToolSaysItIsNotBuilt) {
     open();
-    newui::ToolbarButton& pen = *window().toolbox().button("tool.pen");
+    newui::ToolbarButton& pen = *window().toolbox().button("tool.scissors");
     ASSERT_FALSE(pen.isEnabled());
     const newui::Rect box = pen.getClientBounds();
     const newui::Point at = pen.mapTo(frame_.rootView(), newui::Point(box.left() + box.width() * 0.5f, box.top() + box.height() * 0.5f));
     ::SendMessageW(newui::win32::toHWND(frame_.rootView().windowHandle()), WM_MOUSEMOVE, 0, MAKELPARAM(int(at.x), int(at.y)));
-    EXPECT_EQ(window().workspace().hintKeys(), "Pen: not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "Scissors: not built yet");
 }
 
 TEST_F(ToolboxTest, aToolRegisteredLaterLightsUpAndGoesDarkWhenItGoes) {
     open();
-    newui::ToolbarButton& pen = *window().toolbox().button("tool.pen");
+    newui::ToolbarButton& pen = *window().toolbox().button("tool.scissors");
     ASSERT_FALSE(pen.isEnabled());
     {
         TestOwner owner;
-        window().commandsController().registry().replace(owner.component(), "tool.pen", "Pen", "Tools", [] {});
+        window().commandsController().registry().replace(owner.component(), "tool.scissors", "Scissors", "Tools", [] {});
         EXPECT_TRUE(pen.isEnabled()) << "built where the planned one stood";
-        EXPECT_EQ(window().toolboxHint("tool.pen"), "Pen");
+        EXPECT_EQ(window().toolboxHint("tool.scissors"), "Scissors");
     }
     EXPECT_FALSE(pen.isEnabled()) << "its owner went, and the command with it";
 }
 
 TEST_F(ToolboxTest, theHoverLineGoesWhenThePointerLeavesUnlessSomethingElseWasSaidSince) {
     curvy::Toolbox& toolbox = window().toolbox();
-    newui::ToolbarButton& rect = *toolbox.button("tool.pen");
+    newui::ToolbarButton& rect = *toolbox.button("tool.scissors");
     rect.onMouseEntered(rect, newui::Point(), 0, 0);
-    EXPECT_EQ(window().workspace().hintKeys(), "Pen: not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "Scissors: not built yet");
     rect.onMouseLeft(rect, newui::Point(), 0, 0);
     EXPECT_EQ(window().workspace().hintKeys(), "");
 

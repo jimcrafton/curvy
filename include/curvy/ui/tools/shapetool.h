@@ -42,6 +42,9 @@ namespace curvy {
     ShapeKind starShape();
     ShapeKind lineShape();
 
+    // Labels a new shape named "<title>3" as "<title> 3".
+    void labelNewShape(SketchDocument& document, const NodeRef& shape, const std::string& title);
+
     // Draws a live shape (a generator, SketchDocument::addShape) with BoxDragTool's drag, as its ShapeKind says: Ctrl turns snapping off,
     // Escape drops it, and while dragging Up / Down change the kind's count (kept in the settings for the next shape). It goes where
     // SketchDocument::drawingTarget says, with Settings::nextShapeLook (a stroke-only kind: the next stroke, else the next fill's colour,

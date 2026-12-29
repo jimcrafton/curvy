@@ -200,6 +200,12 @@ looked up again on every call, so a path that stopped being one raises RuntimeEr
 `delete_points([...])` joins what is left. They count anchors, unlike `doc.points` and `doc.set_point`, which count every handle. Both go through
 `PathEditSession` / `deletePathPoints`, as Direct Select does.
 
+`append_point(x, y, in_=, out=, type=, subpath=-1)` adds an anchor at the end of an open piece, `insert_point(segment, t=0.5)` one on a segment
+without changing the curve; both return its index. `close()` closes every open piece. `curvy.PathPoint(x, y, in_=, out=, type=, subpath=0,
+closed=False)` makes an anchor (without a type, the one its handles show), and `Object.add_path(points, closed=)` has a second form that takes
+them, `Path.points` included, and returns the new `Path`; the (x, y) form still returns the chain's last node. The second form is bound in
+`bindPath`, on the `Object` class, since it needs `PathPoint`. Test: `PenPython.addsPathsFromAnchorsAndEditsThem`.
+
 `doc.point_selection` is what Direct Select has selected: `[(object, [indices]), ...]`; setting it selects those shapes as well, and is not an
 undo step. RuntimeError in a run without an editor. Tests: `PathPointsTest.pythonReadsAndEditsThePoints`, `ScriptModule.pointSelection`.
 

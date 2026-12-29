@@ -1313,7 +1313,7 @@ TEST_F(RingChoiceTest, onlyWhatIsRegisteredIsWired) {
                                 "file.exportPdf", "tool.text"}) {
         EXPECT_TRUE(window().commandWired(command)) << command;
     }
-    for (const char* command : {"ring.select", "ring.traceSnap", "tool.pen", "file.exportEps", "file.exportArtboards", "dialog.shape",
+    for (const char* command : {"ring.select", "ring.traceSnap", "tool.scissors", "file.exportEps", "file.exportArtboards", "dialog.shape",
                                 "dialog.object", ""}) {
         EXPECT_FALSE(window().commandWired(command)) << command;
     }
@@ -1380,9 +1380,9 @@ TEST_F(RingChoiceTest, everyRingSlotHubAndOptionBoxCommandIsRegisteredAndTheUnbu
 }
 
 TEST_F(RingChoiceTest, runningAPlannedCommandOnlySaysItIsNotBuilt) {
-    window().runCommand("tool.pen");
+    window().runCommand("tool.scissors");
     EXPECT_EQ(window().tools().current()->id(), "select");
-    EXPECT_EQ(window().workspace().hintKeys(), "The pen tool is not built yet");
+    EXPECT_EQ(window().workspace().hintKeys(), "The scissors tool is not built yet");
     window().runCommand("file.exportEps");
     EXPECT_EQ(window().workspace().hintKeys(), "Export EPS is not built yet");
 }
@@ -1392,7 +1392,7 @@ TEST_F(RingChoiceTest, runCommandRunsARegisteredHandlerAndAnUnknownOneIsHarmless
     EXPECT_TRUE(window().document().trace().locked());
     window().runCommand("trace.lock");
     EXPECT_FALSE(window().document().trace().locked());
-    EXPECT_NO_THROW(window().runCommand("tool.pen"));
+    EXPECT_NO_THROW(window().runCommand("tool.scissors"));
     EXPECT_NO_THROW(window().runCommand("no.suchCommand"));
 }
 
@@ -1436,12 +1436,12 @@ TEST_F(RingChoiceTest, aSlotThatIsNotBuiltDoesNothingAndTheRingStaysOpen) {
     }
 }
 
-TEST_F(RingChoiceTest, theElevenSlotCreateRingIsDenseAndReachesItsOuterPills) {
+TEST_F(RingChoiceTest, theTwelveSlotCreateRingIsDenseAndReachesItsOuterPills) {
     ASSERT_EQ(ringAt(400.0, 500.0), "Create");
     curvy::RadialMenu& menu = window().menu();
-    ASSERT_EQ(menu.ring().slots.size(), 11u);
+    ASSERT_EQ(menu.ring().slots.size(), 12u);
     EXPECT_GT(menu.reachLimit(), curvy::radiallayout::reach);
-    const newui::Point pill = curvy::radiallayout::pillCenter(2, 11);
+    const newui::Point pill = curvy::radiallayout::pillCenter(2, 12);
     const newui::Point outer(menu.center().x + pill.x + float(curvy::radiallayout::slotWidth) * 0.5f - 4.0f, menu.center().y + pill.y);
     EXPECT_GT(std::hypot(double(outer.x - menu.center().x), double(outer.y - menu.center().y)), curvy::radiallayout::reach);
     EXPECT_EQ(menu.slotAtPoint(outer), 2) << "the far end of a pushed-out pill still picks its slot";

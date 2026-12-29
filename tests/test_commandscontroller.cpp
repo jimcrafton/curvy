@@ -58,8 +58,8 @@ TEST_F(CommandsControllerTest, saysWhatCannotRunAndStillSaysItRan) {
     commands_->registerPlannedCommands();
     commands_->run("test.missing");
     EXPECT_EQ(said(), "(test.missing is not wired yet)");
-    commands_->run("tool.pen");
-    EXPECT_EQ(said(), "The pen tool is not built yet");
+    commands_->run("tool.scissors");
+    EXPECT_EQ(said(), "The scissors tool is not built yet");
     commands_->run("edit.delete");
     EXPECT_EQ(said(), "Delete is not built yet");
     EXPECT_EQ(after, 3);
@@ -86,7 +86,7 @@ TEST_F(CommandsControllerTest, plannedCommandsLeaveTheOnesAlreadyAdded) {
     commands_->registerPlannedCommands();
     ASSERT_NE(nullptr, commands_->registry().find("tool.lasso"));
     EXPECT_FALSE(commands_->registry().find("tool.lasso")->planned);
-    EXPECT_TRUE(commands_->registry().find("tool.pen")->planned);
+    EXPECT_TRUE(commands_->registry().find("tool.scissors")->planned);
     EXPECT_EQ(nullptr, commands_->registry().find("tool.text")) << "built in TX-12";
     EXPECT_EQ(nullptr, commands_->registry().find("tool.rect")) << "the rectangle tool is real now, so not in the planned list";
     EXPECT_EQ(nullptr, commands_->registry().find("tool.star")) << "nor the star (TC-15)";

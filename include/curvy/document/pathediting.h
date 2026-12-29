@@ -81,6 +81,8 @@ namespace curvy {
         // pair the second is true for the out handle.
         std::vector<std::pair<PathPoints::Place, bool>> handles(const PathShape& shape, bool all) const;
         PathHit hit(const BLPoint& at, double pointReach, double segmentReach, bool allHandles);
+        // The same without the handles.
+        PathHit hitPath(const BLPoint& at, double pointReach, double segmentReach);
         // The anchors of the stored paths inside a box.
         std::vector<PointSelection> inside(const BLBox& box);
 
@@ -134,6 +136,34 @@ namespace curvy {
     // Deletes these anchors as one undo step "Delete Points". What is left is joined; a path left with fewer than two anchors goes, with its
     // shape object. Live and locked shapes are left. Returns how many anchors were deleted.
     std::size_t deletePathPoints(SketchDocument& document, const std::vector<PointSelection>& points);
+
+    // An end of an open contour of a stored path.
+    // @reflect ignore=true
+    struct PathEnd {
+        NodeRef node;
+        std::size_t contour = 0;
+        bool last = true;   // its last anchor, or the first
+    };
+
+    // What the Pen draws on from the end of a stored path (PI-25). Positions are in the document.
+    // @reflect ignore=true
+    struct PathExtension {
+        PathEnd from;
+        // In the order drawn. The first is the end of the path itself: only its out handle is taken, when it has one.
+        std::vector<PathAnchor> anchors;
+        // Where it ends: at the last anchor, at the other end of the same contour (`closes`), or at the end of another open one, which becomes
+        // part of this path; its shape object goes, with its look, once nothing of it is left.
+        bool closes = false;
+        std::optional<PathEnd> to;
+        std::optional<BLPoint> toHandle;   // the handle towards the drawing of the anchor it ends at
+    };
+
+    // Makes an extension one undo step. False, and nothing changed, when it adds nothing. Throws std::runtime_error when a path is gone or
+    // locked, or its end is not one.
+    bool extendPath(SketchDocument& document, const PathExtension& extension, const std::string& description);
+
+    // Beside a live shape's points, and when an edit of them is tried.
+    inline constexpr const char* liveShapeHint = "a live shape: point edits come with the edit node (PI-27)";
 
     // The anchors of `points` that are there now, on the shapes that are.
     const std::set<std::size_t>* selectedOn(const std::vector<PointSelection>& points, const NodeRef& node);

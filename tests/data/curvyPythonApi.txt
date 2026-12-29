@@ -1313,9 +1313,16 @@ class curvy.Object(pybind11_builtins.pybind11_object)
   curvy.Object.add_path: instancemethod
     | add_path(*args, **kwargs) -> object
     | 
-    | add_path(self: curvy.Object, points: collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex]], closed: bool = False, curve: bool = False, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | add_path(*args, **kwargs)
+    | Overloaded function.
+    | 
+    | 1. add_path(self: curvy.Object, points: collections.abc.Sequence[tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex]], closed: bool = False, curve: bool = False, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
     | 
     | Adds a path through (x, y) points on top and returns the last node of its chain (stroke, else fill, else the points node). With curve=True the points are Bezier control points in SVG order: anchor, out handle, in handle, anchor ... (3n+1 points open, 3n closed). fill and stroke are (r, g, b, a) or None.
+    | 
+    | 2. add_path(self: curvy.Object, points: collections.abc.Sequence[curvy.PathPoint], closed: bool = False, fill: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, stroke: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = (0.0, 0.0, 0.0, 1.0), stroke_width: typing.SupportsFloat | typing.SupportsIndex = 1.0, name: str = '') -> object
+    | 
+    | The same from PathPoint anchors with handles and types, such as Path.points; returns the new Path. Anchors with another subpath number make another piece; a piece is closed when `closed` or one of its anchors says so.
   curvy.Object.add_polygon: instancemethod
     | add_polygon(*args, **kwargs) -> object
     | 
@@ -1456,10 +1463,22 @@ class curvy.Path(curvy.Object)
   curvy.Path.__repr__: instancemethod
     | __repr__(self: curvy.Path) -> str
   curvy.Path._pybind11_conduit_v1_: instancemethod
+  curvy.Path.append_point: instancemethod
+    | append_point(self: curvy.Path, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None, subpath: typing.SupportsInt | typing.SupportsIndex = -1) -> int
+    | 
+    | Adds an anchor after the last one of an open piece (the last piece) and returns its index. The segment to it leaves the anchor before straight; set_point gives that one its out handle.
+  curvy.Path.close: instancemethod
+    | close(self: curvy.Path) -> None
+    | 
+    | Closes every open piece of the path, by a segment from its last anchor to its first.
   curvy.Path.delete_points: instancemethod
     | delete_points(self: curvy.Path, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> int
     | 
     | Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.
+  curvy.Path.insert_point: instancemethod
+    | insert_point(self: curvy.Path, segment: typing.SupportsInt | typing.SupportsIndex, t: typing.SupportsFloat | typing.SupportsIndex = 0.5) -> int
+    | 
+    | Adds an anchor at t (between 0 and 1) of a segment, the curve staying as it is, and returns its index. Segments count from 0 through the pieces; the closing one is a segment too.
   curvy.Path.points: property(get)
     | Its anchors as PathPoint objects, one piece after the other. set_point and delete_points count in this order.
   curvy.Path.set_point: instancemethod
@@ -1467,9 +1486,11 @@ class curvy.Path(curvy.Object)
     | 
     | Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles up, and makes them for an anchor without any.
 class curvy.PathPoint(pybind11_builtins.pybind11_object)
-    | An anchor of a path with its handles, as it was when read: Path.set_point changes it.
-  curvy.PathPoint.__init__: wrapper_descriptor
-    | Initialize self.  See help(type(self)) for accurate signature.
+    | An anchor of a path with its handles, as it was when read: Path.set_point changes it. Made by hand it goes into Object.add_path.
+  curvy.PathPoint.__init__: instancemethod
+    | __init__(self: curvy.PathPoint, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None, subpath: typing.SupportsInt | typing.SupportsIndex = 0, closed: bool = False) -> None
+    | 
+    | in_ and out are (x, y) positions or None. Without a type it is the one the handles show.
   curvy.PathPoint.__repr__: instancemethod
     | __repr__(self: curvy.PathPoint) -> str
   curvy.PathPoint._pybind11_conduit_v1_: instancemethod

@@ -3,6 +3,8 @@
 #include "curvy/document/pathediting.h"
 
 #include <cmath>
+#include <functional>
+#include <map>
 
 namespace curvy {
 
@@ -60,14 +62,96 @@ namespace curvy {
                 return BLPoint(at.first, at.second);
             }
 
+            PointType typeArg(const std::string& type) {
+                const std::optional<PointType> kind = pointTypeNamed(type);
+                if (!kind) {
+                    throw py::value_error("a point's type is 'corner', 'smooth' or 'symmetric'");
+                }
+                return *kind;
+            }
+
+            // The handles as given; without a type, the one they show.
+            PathAnchor anchorOf(double x, double y, const std::optional<Pair>& in, const std::optional<Pair>& out, const std::optional<std::string>& type) {
+                PathAnchor anchor;
+                anchor.at = handleArg(Pair(x, y));
+                anchor.in = in ? handleArg(*in) : anchor.at;
+                anchor.out = out ? handleArg(*out) : anchor.at;
+                anchor.type = type ? typeArg(*type) : PathPoints::typeOf(anchor);
+                return anchor;
+            }
+
+            py::object addPathTo(const ScriptObject& o, const std::vector<ScriptPathPoint>& points, bool closed, const OptionalRgba& fill,
+                                 const OptionalRgba& stroke, float strokeWidth, const std::string& name) {
+                std::map<std::size_t, PathContour> contours;
+                for (const ScriptPathPoint& point : points) {
+                    PathContour& contour = contours[point.subpath];
+                    contour.closed = contour.closed || closed || point.closed;
+                    contour.anchors.push_back(anchorOf(point.x, point.y, point.in, point.out, point.type));
+                    contour.cubic = contour.cubic || contour.anchors.back().hasIn() || contour.anchors.back().hasOut();
+                }
+                std::vector<PathContour> made;
+                for (auto& [subpath, contour] : contours) {
+                    made.push_back(std::move(contour));
+                }
+                SketchDocument& document = o.document();
+                const NodeRef last = document.addPath(o.ref(), PathPoints(std::move(made)), lookOf(fill, stroke, strokeWidth), name);
+                return wrapObject(o.guard(), document.itemOf(last));
+            }
+
+            // One undo step; RuntimeError for a locked path.
+            void edit(const ScriptPath& path, const std::string& step, const std::function<void(PathPoints& points)>& change) {
+                PathEditSession session(path.document());
+                if (!session.begin(std::vector<NodeRef>{path.pathNode()})) {
+                    throw std::runtime_error("the path is locked");
+                }
+                session.preview([&change](const PathShape&, PathPoints& points) { change(points); });
+                session.commit(step);
+            }
+
+            std::size_t appendPoint(const ScriptPath& path, double x, double y, const std::optional<Pair>& in, const std::optional<Pair>& out,
+                                    const std::optional<std::string>& type, long subpath) {
+                const PathShape shape = shapeFrom(path);
+                const std::vector<PathContour>& contours = shape.points.contours();
+                const std::size_t contour = pointIndex(contours.size(), subpath);
+                if (contours[contour].closed) {
+                    throw py::value_error("the path is closed there: insert_point adds a point to it");
+                }
+                const PathAnchor anchor = anchorOf(x, y, in, out, type);
+                edit(path, "Add Point", [&](PathPoints& points) { points.extend(contour, true, {anchor}); });
+                return shape.points.numberOf(PathPoints::Place(contour, contours[contour].anchors.size()));
+            }
+
+            std::size_t insertPoint(const ScriptPath& path, long segment, double t) {
+                if (!(t > 0.0 && t < 1.0)) {
+                    throw py::value_error("t is between 0 and 1");
+                }
+                const PathShape shape = shapeFrom(path);
+                std::size_t count = 0;
+                for (const PathContour& contour : shape.points.contours()) {
+                    count += contour.segmentCount();
+                }
+                std::size_t left = pointIndex(count, segment), contour = 0;
+                while (left >= shape.points.contours()[contour].segmentCount()) {
+                    left -= shape.points.contours()[contour++].segmentCount();
+                }
+                std::size_t added = 0;
+                edit(path, "Add Point", [&](PathPoints& points) { added = points.numberOf(points.insert(contour, left, t)); });
+                return added;
+            }
+
+            void closePath(const ScriptPath& path) {
+                edit(path, "Close Path", [](PathPoints& points) {
+                    for (std::size_t c = 0; c < points.contours().size(); ++c) {
+                        points.close(c);
+                    }
+                });
+            }
+
             void setPoint(const ScriptPath& path, long index, const std::optional<double>& x, const std::optional<double>& y,
                           const std::optional<Pair>& in, const std::optional<Pair>& out, const std::optional<std::string>& type) {
                 std::optional<PointType> kind;
                 if (type) {
-                    kind = pointTypeNamed(*type);
-                    if (!kind) {
-                        throw py::value_error("a point's type is 'corner', 'smooth' or 'symmetric'");
-                    }
+                    kind = typeArg(*type);
                 }
                 const std::size_t number = pointIndex(shapeFrom(path).points.anchorCount(), index);
                 const Pair to(x.value_or(0.0), y.value_or(0.0));
@@ -118,7 +202,22 @@ namespace curvy {
         }
 
         void bindPath(py::module_& module) {
-            py::class_<ScriptPathPoint>(module, "PathPoint", "An anchor of a path with its handles, as it was when read: Path.set_point changes it.")
+            py::class_<ScriptPathPoint>(module, "PathPoint", "An anchor of a path with its handles, as it was when read: Path.set_point changes it. Made by hand it goes into "
+                                                           "Object.add_path.")
+                .def(py::init([](double x, double y, const std::optional<Pair>& in, const std::optional<Pair>& out, const std::optional<std::string>& type,
+                                 std::size_t subpath, bool closed) {
+                         ScriptPathPoint point;
+                         point.x = x;
+                         point.y = y;
+                         point.in = in;
+                         point.out = out;
+                         point.type = pointTypeName(anchorOf(x, y, in, out, type).type);
+                         point.subpath = subpath;
+                         point.closed = closed;
+                         return point;
+                     }), py::arg("x"), py::arg("y"), py::arg("in_") = py::none(), py::arg("out") = py::none(), py::arg("type") = py::none(),
+                     py::arg("subpath") = 0, py::arg("closed") = false,
+                     "in_ and out are (x, y) positions or None. Without a type it is the one the handles show.")
                 .def_readonly("x", &ScriptPathPoint::x)
                 .def_readonly("y", &ScriptPathPoint::y)
                 .def_readonly("in_", &ScriptPathPoint::in, "Where the handle of the segment before it is, as (x, y), or None.")
@@ -140,12 +239,25 @@ namespace curvy {
                      "Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are "
                      "taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles "
                      "up, and makes them for an anchor without any.")
+                .def("append_point", &appendPoint, py::arg("x"), py::arg("y"), py::arg("in_") = py::none(), py::arg("out") = py::none(),
+                     py::arg("type") = py::none(), py::arg("subpath") = -1,
+                     "Adds an anchor after the last one of an open piece (the last piece) and returns its index. The segment to it leaves the anchor before "
+                     "straight; set_point gives that one its out handle.")
+                .def("insert_point", &insertPoint, py::arg("segment"), py::arg("t") = 0.5,
+                     "Adds an anchor at t (between 0 and 1) of a segment, the curve staying as it is, and returns its index. Segments count from 0 through "
+                     "the pieces; the closing one is a segment too.")
+                .def("close", &closePath, "Closes every open piece of the path, by a segment from its last anchor to its first.")
                 .def("delete_points", &deletePoints, py::arg("indices"),
                      "Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.")
                 .def("__repr__", [](const ScriptPath& path) {
                     SketchDocument& doc = path.guard()->get();
                     return !path.stale() && doc.hasNode(path.ref()) ? "Path('" + doc.node(path.ref()).name() + "')" : std::string("Path(<gone>)");
                 });
+            py::reinterpret_borrow<py::class_<ScriptObject>>(module.attr("Object"))
+                .def("add_path", &addPathTo, py::arg("points"), py::arg("closed") = false, py::arg("fill") = py::none(),
+                     py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke_width") = 1.0f, py::arg("name") = "",
+                     "The same from PathPoint anchors with handles and types, such as Path.points; returns the new Path. Anchors with another subpath "
+                     "number make another piece; a piece is closed when `closed` or one of its anchors says so.");
         }
 
         py::list pointSelectionOf(const ScriptDocument& d) {

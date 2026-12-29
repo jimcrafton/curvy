@@ -242,6 +242,12 @@ handles out of an anchor without any; Shift keeps 45 degrees; arrows nudge (Shif
 clears. Badges at the pointer: "move point", "pull handles" (Alt), "handle", "break handle" (Alt), "bend", and for a live shape or a text "a live
 shape: point edits come with the edit node (PI-27)", whose anchors are hollow. Handles show for the selected anchors and their neighbours, or all
 with `view.allHandles`. The context HUD is the tool's options card.
+
+**Built (PI-25, 2026-12-28): the Pen.** Key P, the toolbox, Create ring N (P is the Polygon there). Click a corner, drag a smooth point: Shift 45
+degrees (the next segment too), Alt breaks the handle, Space held moves the point, Ctrl does not snap. The first point closes; Enter, Esc, a
+double-click or another tool ends an open path; Backspace or Ctrl+Z takes back a point. A dashed band shows the next segment and a dot where a press
+lands. Badges: "close", "join", "continue" (with a ring round the anchor), and between drawings "add point" and "delete point" on selected
+paths, "convert" with Alt (a click corner or smooth, a drag pulls handles), or the live-shape text above.
 A test bench on pointer events (hover badges, pressure and the eraser end work with a pen; right button stands in for the barrel button).
 - **Pen (P):** click = corner, drag = smooth (the drag pulls the outgoing handle, the incoming one mirrors it). Hover the first point to close, the last
   point of an open path to continue. With paths present the same tool adds a point on a segment and deletes a point, so the tool rarely changes. A badge at

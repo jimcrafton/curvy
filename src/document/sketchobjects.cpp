@@ -1402,16 +1402,39 @@ namespace curvy {
             throw std::runtime_error("a path goes into a layer or a group");
         }
         checkPathPrimitive(points.size(), closed, cubic);
+        jitnodes::Primitive prim;
+        prim.count = std::uint32_t(points.size());
+        prim.closed = closed;
+        prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+        return addPathGeometry(object, [&](const std::string& key) { return makePathGeometry(points, {prim}, key); }, look, name);
+    }
+
+    NodeRef SketchDocument::addPath(const NodeRef& object, const PathPoints& points, const PathLook& look, const std::string& name) {
+        if (!hasNode(object) || objecttree::asContainer(node(object)) == nullptr) {
+            throw std::runtime_error("a path goes into a layer or a group");
+        }
+        const std::vector<PathContour>& contours = points.contours();
+        if (contours.empty() || std::any_of(contours.begin(), contours.end(), [](const PathContour& contour) { return contour.anchors.size() < 2; })) {
+            throw std::runtime_error("a path needs at least two points");
+        }
+        return addPathGeometry(object, [&points](const std::string& key) {
+            auto geometry = std::make_shared<jitnodes::Geometry>(*points.written(jitnodes::Geometry()));
+            for (std::size_t p = 0; p < geometry->primitiveCount(); ++p) {
+                geometry->setShapeKey(p, key);
+            }
+            return jitnodes::GeometryHandle(geometry);
+        }, look, name);
+    }
+
+    NodeRef SketchDocument::addPathGeometry(const NodeRef& object, const std::function<jitnodes::GeometryHandle(const std::string& key)>& make,
+                                            const PathLook& look, const std::string& name) {
+        ObjectNode* owner = objecttree::asContainer(node(object));
         const jitnodes::GraphSnapshot before = snapshotGraph();
         const std::string chainName = name.empty() ? "path" : name;
         ObjectNode& shape = objecttree::addShapeObject(owner->network(), owner->mergeId(), chainName);
         Network& net = shape.network();
         const NodeId pathId = net.addNode(pathGeometryType, objecttree::geometryNameOf(shape));
-        jitnodes::Primitive prim;
-        prim.count = std::uint32_t(points.size());
-        prim.closed = closed;
-        prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
-        net.node(pathId).setGeometryParam(pathGeometryParam, makePathGeometry(points, {prim}, net.keyPrefix() + net.node(pathId).uidText()));
+        net.node(pathId).setGeometryParam(pathGeometryParam, make(net.keyPrefix() + net.node(pathId).uidText()));
 
         const NodeId last = appendLook(net, pathId, look);
         net.setDisplayNode(last);

@@ -97,6 +97,26 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - The new path is a shape object (Path › Fill / Stroke, with the current fill and stroke), in the current layer, as the other shape tools.
 - A rubber band shows the next segment while placing; the hint bar and badges as pen.html.
 
+**As built** (2026-12-28).
+
+- **What is drawn stays in the tool** (`PenTool`, `ui/tools/pentool.h`; anchors in document coordinates) until the path ends, then goes into the
+  document once: a new shape object "Path 1" (`SketchDocument::addPath` with `PathPoints`; `drawingTarget`, `nextShapeLook`, as the shape
+  tools), or more of a stored path (`extendPath`). So there is one undo step ("Add Path", "Continue Path", "Close Path", "Join Paths"). Undo
+  while drawing goes to the tool first (`Tool::stepDrawing`); redo does nothing then.
+- **What ends it:** Enter, Esc, a double-click, another tool, closing or joining, a switch to Camera view or parallax, and any command that is not a
+  `tool.`, `view.` or `ring.` one or undo / redo (`Tool::finishDrawing`), so a save has the path in it. A second Esc clears the selection.
+- **Point work** on `PathPoints`: `insert` (splits the cubic: smooth; on a straight segment a corner, which stays straight; a symmetric neighbour becomes
+  smooth, as its handles are no longer equal), `extend`, `close`, `join`, `reverse`. A new anchor takes other point attributes (`w`) from the
+  anchor beside it.
+- **Joining** keeps the path drawn from, with its look; the other's shape object goes. The two ends are joined by a segment, not merged. A new path
+  that ends at a stored one becomes part of that one.
+- **Which paths:** continue, join and convert work on any open end or anchor; add and delete only on selected paths, so drawing over other artwork
+  is not caught by it. A selected live shape or text says PI-27; one that is not selected is drawn over.
+- A drag on the anchor that closes or joins gives its in handle, mirrored from the pointer, as a drag on any new anchor does; its out handle stays.
+- Once Alt has broken a handle it stays broken until the button is let go. Placed anchors snap as the shape tools do (Ctrl: not); handles do not.
+- Not here: pressure on the anchors (pen.html stores it), and the pen's eraser end on a point (PI-26).
+- Tests: `PenToolTest`, `PenJoin`, `PenPython`, `tests/gui/test_curvy_pen.py`.
+
 ### PI-26 Point operations and the point ring
 
 - **Point ring** (Space over a point, or with points selected): Smooth S, Corner C, Symmetric Y, Delete, Add (a midpoint after), Cut,

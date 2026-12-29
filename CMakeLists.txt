@@ -281,6 +281,8 @@ add_library(curvy_core STATIC
     src/ui/tools/tool.cpp
     src/ui/tools/selecttool.cpp
     src/ui/tools/directselecttool.cpp
+    src/ui/tools/pathoverlay.cpp
+    src/ui/tools/pentool.cpp
     src/ui/tools/boxhandles.cpp
     src/ui/tools/boxdragtool.cpp
     src/ui/tools/shapetool.cpp
