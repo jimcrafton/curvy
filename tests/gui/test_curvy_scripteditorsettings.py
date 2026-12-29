@@ -5,11 +5,11 @@ Settings > Script editor, and the open file coming back after a restart.
 """
 import os
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -104,10 +104,7 @@ class ScriptEditorSettings(CurvyCase):
         with open(path, "w") as f:
             f.write("print('first')\n")
         self.app.click("pyEditorOpen", settle=False)
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                            # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
         self.app.wait_until(lambda: "first" in self.app.text_of("pyEditorText"), "the file to open")
         self.app.wait_idle()
         self.app.close()

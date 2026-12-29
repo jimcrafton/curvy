@@ -17,6 +17,7 @@ from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 import test_curvy_graphview as graphview
 from test_curvy_keyboard import KeyboardCase
@@ -158,10 +159,7 @@ class PaletteMenus(SwatchesTabCase):
 
 class PaletteFiles(SwatchesTabCase):
     def choose_file(self, path):
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                                # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
 
     def test_a_colour_table_file_is_imported_as_a_palette(self):
         path = os.path.join(self._settings_dir.name, "three.aco")

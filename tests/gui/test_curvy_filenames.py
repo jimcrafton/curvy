@@ -10,12 +10,12 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 import unittest
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 import test_curvy_autosave
@@ -50,10 +50,7 @@ class FileNames(CurvyCase):
         self.app.click_at((canvas.x + canvas.w - 40, canvas.y + canvas.h - 40))
         self.tap_space()
         self.app.key_raw(key)
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                          # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
         self.app.wait_idle()
 
 

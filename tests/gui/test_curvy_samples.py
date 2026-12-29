@@ -10,11 +10,11 @@ import os
 import shutil
 import sys
 import tempfile
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -50,10 +50,7 @@ class Samples(CurvyCase):
     def open_sample(self):
         """Starts the open and leaves it there: the repair question is modal, so nothing may wait for idle."""
         self.key_on_canvas("o", raw=True)
-        self.app.wait_for_dialog()
-        time.sleep(1.0)    # typing at once loses the first characters of the path
-        self.app.type_raw(self.path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, self.path)
 
     def question_is_up(self):
         cls, ours = self.app.foreground_class()

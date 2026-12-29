@@ -9,11 +9,11 @@ change goes, and so does the user's ring file), then imports the exported file a
 """
 import os
 import sys
-import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -71,10 +71,7 @@ class RingsPageGui(CurvyCase):
         return self.app.prop("ringsFileNote", "text")
 
     def choose_file(self, path):
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                                # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
 
     def test_the_page_exports_resets_and_imports_the_users_ring_changes(self):
         self.assertEqual("Ring: View", self.ring_title(), "the user's ring file makes the no-document context open the View ring")

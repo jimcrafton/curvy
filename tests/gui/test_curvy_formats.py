@@ -14,6 +14,7 @@ import tempfile
 import time
 
 from curvyCase import CurvyCase
+import fileDialog
 import newui_guitest
 
 SVG_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "svg")
@@ -53,10 +54,7 @@ class FormatsCase(CurvyCase):
         self.app.key_raw(keys[-1])
 
     def type_path(self, path):
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                          # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
 
     def doc_name(self):
         return self.app.prop("documentName", "text")

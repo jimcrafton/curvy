@@ -16,6 +16,7 @@ import zlib
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
+import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -125,14 +126,7 @@ class TraceImageGui(CurvyCase):
             self.app._send([self.app._mouse(0x0002)])              # left button down: the command runs on the press
         else:
             self.app.key_raw("p")                                  # the app blocks inside the modal dialog, so no wait_idle here
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                            # typing at once loses the first characters of the path
-        self.app._wait_quiet()
-        for c in DIALOG_PICTURE:                                   # one character at a time, with a pause, so none is lost
-            self.app._send([self.app._key(0, unicode_char=c), self.app._key(0, up=True, unicode_char=c)])
-            time.sleep(0.05)
-        time.sleep(0.5)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, DIALOG_PICTURE)
         if by_mouse:
             time.sleep(1.0)
             self.app._send([self.app._mouse(0x0004)])              # the user's button comes up after the dialog is gone

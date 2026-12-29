@@ -138,10 +138,15 @@ class GraphEditing(GraphViewCase):
         self.app.click_at((root.x + self.FILL[0], root.y + self.FILL[1]))
         self.app.wait_idle()
         self.app.click("graphTagsField")
+        self.app.wait_until(lambda: self.app.focused_name() == "graphTagsField", "the tags field to take the keyboard")
         self.app.key("ctrl+a")
         self.app.type(text)
+        self.wait_tags(text)
         self.app.key("enter")
         self.app.wait_idle()
+
+    def wait_tags(self, text):
+        self.app.wait_until(lambda: self.app.text_of("graphTagsField") == text, "the tags field to say %r" % text)
 
     def test_typing_tags_in_the_panel_sets_them_and_undo_takes_them_back(self):
         root = self.enter_shape()
@@ -190,7 +195,7 @@ class GraphEditing(GraphViewCase):
         self.type_tags(root, "hot")
         self.assertEqual("graphTagsField", self.app.focused_name(), "the test is about a key pressed while the field has focus")
         self.app.key("ctrl+z")
-        self.app.wait_idle()
+        self.wait_tags("")
         self.save()
         self.assertEqual([], self.first_fill_tags())
 
@@ -199,7 +204,7 @@ class GraphEditing(GraphViewCase):
         self.type_tags(root, "hot")
         self.type_tags(root, "hot warm")
         self.app.key("ctrl+z")
-        self.app.wait_idle()
+        self.wait_tags("hot")
         self.save()
         self.assertEqual(["hot"], self.first_fill_tags(), "only the second edit is undone")
 

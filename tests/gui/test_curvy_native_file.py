@@ -9,9 +9,9 @@ import re
 import shutil
 import sys
 import tempfile
-import time
 
 from curvyCase import CurvyCase
+import fileDialog
 import newui_guitest
 
 SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Resources", "samples")
@@ -38,10 +38,7 @@ class NativeFile(CurvyCase):
 
     def dialog_path(self, keys, path):
         self.key_on_canvas(keys, raw=True)
-        self.app.wait_for_dialog()
-        time.sleep(1.0)                                          # typing at once loses the first characters of the path
-        self.app.type_raw(path)
-        self.app.key_raw("enter")
+        fileDialog.choose_file(self.app, path)
         self.app.wait_idle()
 
     def doc_name(self):

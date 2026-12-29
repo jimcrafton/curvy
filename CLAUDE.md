@@ -66,6 +66,16 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
   (`python tests/gui/test_curvy_<feature>.py --exe out/build/x64-release/curvy.exe`), and read each file's `OK` / `FAILED` line:
   a script exits with code 0 even when its tests fail.
 
+## Finishing a step
+- Run `python tools/stepCheck.py <row id>` (such as `PI-26`) at the end of every step, after the tracker row is set, and show its output.
+  It runs the other checks and lists what is left: missing headers, `.newui` files and CMake sources, untracked files, submodules not
+  committed or pushed, a row that is not Done with "built" and today's test counts, a plan without its "As built". The user commits, so
+  untracked files and submodules are reported until then: say so, and do not work around it.
+- `--verified` says the date, `curvyTests N pass` and `whole GUI suite OK (N files, N tests)`.
+- A test that passes only when it is run again goes into T-15's notes in the same step (the test, what it said, what was going on), never
+  only into the row's verified.
+- What only a person can check goes into `docs/hand-tests.md`.
+
 ## Layout
 - Headers go under `include/curvy/<layer>/` (every header, none under `src/`), sources under `src/<layer>/`, in the same folder;
   includes are `#include "curvy/<layer>/<stem>.h"`. `tests/` is flat.

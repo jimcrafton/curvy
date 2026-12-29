@@ -316,20 +316,29 @@ TEST_F(AssetPanelTest, onFrameChangedRunsOnceForEachFramePlaybackShowsAndIsToldI
     curvytest::settleRunLoop();
     newui::RunLoop& loop = newui::RunLoop::current();
     int reached = 0;
-    loop.post([this, &loop, &reached]() {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+    loop.post([this, &loop, &reached, end]() {
         window().runCommand("timeline.play");
-        loop.postDelayed(std::chrono::milliseconds(300), [this, &loop, &reached]() {
-            window().runCommand("timeline.play");
+        loop.postDelayed(std::chrono::milliseconds(5), [this, &loop, &reached, end]() {
             reached = window().timeline().frame();
+            if (reached < 5 && std::chrono::steady_clock::now() < end) {
+                return false;
+            }
+            window().runCommand("timeline.play");
             loop.quit();
             return true;
         });
     });
     loop.run();
-    ASSERT_GT(reached, 1);
-    EXPECT_TRUE(hasNamed("frame_1_True"));
-    EXPECT_FALSE(hasNamed("frame_1_False"));
-    EXPECT_LE(countOf("null") - before, std::size_t(reached)) << "no frame was announced twice";
+    ASSERT_GE(reached, 5);
+    // Playback keeps to the clock, so on a busy machine it skips frames: only those shown are announced.
+    std::size_t shown = 0;
+    for (int frame = 0; frame <= reached; ++frame) {
+        shown += hasNamed("frame_" + std::to_string(frame) + "_True") ? 1 : 0;
+        EXPECT_FALSE(hasNamed("frame_" + std::to_string(frame) + "_False"));
+    }
+    EXPECT_TRUE(hasNamed("frame_" + std::to_string(reached) + "_True"));
+    EXPECT_EQ(countOf("null") - before, shown) << "no frame was announced twice";
 }
 
 TEST_F(AssetPanelTest, registeringAnAssetRunsItsOnInstalledOnceWithoutAnInstance) {

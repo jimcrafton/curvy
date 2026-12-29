@@ -1,0 +1,87 @@
+# Hand tests
+
+What only a person can check. About 20 minutes in all, without the input methods and Acrobat if they are not installed. Write
+"passed" or "problem: ..." with the date after **Result**; the row id says which tracker row a problem belongs to.
+
+## Typing (5 minutes)
+
+**1. A real input method** (TX-06). Needs a language pack: Windows Settings, Time & language, Language & region, Add a language (Chinese
+Simplified with Pinyin, Japanese, Korean). Do it for each one that is installed.
+1. Choose the input method with Win+Space. Pick the Text tool, click on the canvas and type `nihao` (Pinyin), `nihon` (Japanese), or
+   `gksrmf` (Korean, gives 한글).
+2. Look for: what is composed shows underlined in the text itself; the list of candidates is beside the line, not over it.
+3. Choose a candidate. The text is there once. Ctrl+Z takes the whole word back in one step.
+4. Do the same in the name field of the Node panel. Start to compose and click elsewhere: what was composed stays.
+5. Click the canvas, with the input method still on, and press V, then P: the tools change, nothing is composed.
+
+Result:
+
+**2. Colour emoji and CJK in labels** (TX-08).
+1. Name a layer `日本語 한국어 😀👍🏽` (Win+. gives the emoji).
+2. Look for: every character is drawn, no empty boxes; the emoji are in colour in the Outline, the Node panel and the graph.
+
+Result:
+
+## Pictures and fonts (5 minutes)
+
+**3. Dragging pictures in** (DG-53).
+1. Drag a PNG and a JPEG together from Explorer onto the canvas. Then drag a picture out of a web page in a browser.
+2. Look for: each lands where it is dropped, the right way up; Ctrl+Z takes the drop back in one step; a photo taken in portrait stands
+   upright.
+
+Result:
+
+**4. A linked picture whose file is moved** (DG-53).
+1. Place a picture as linked, save, close. Rename the picture's file in Explorer. Open the document.
+2. Look for: the picture is marked as missing. Select it, press Relink in the Node panel and choose the renamed file: it comes back in the
+   same place and size. Two images linked to the same file come back together.
+
+Result:
+
+**5. A font that is not installed** (TX-11, TX-14).
+1. Open a document whose text uses a font this computer does not have (made on another computer, or uninstall the font first).
+2. Look for: the text shows in another font and is marked; the Document panel's Fonts tab lists the font as missing.
+3. Press Replace there and choose a font: every text with the missing font changes; one Ctrl+Z puts them back.
+
+Result:
+
+## Pen tablet (3 minutes)
+
+**6. Pressure** (PI-08).
+1. Draw a stroke with the Paintbrush, light to heavy, then one with the mouse.
+2. Look for: the pen's stroke swells smoothly, without a blob at its start or end; the mouse's does not change with pressure.
+
+Result:
+
+**7. The eraser end** (PI-26, when it is built).
+1. Choose Direct Select, click a path and touch one of its points with the pen's eraser end.
+2. Look for: only that point goes, and Ctrl+Z brings it back.
+
+Result:
+
+## Files (6 minutes)
+
+**8. Recovery after a crash** (DG-19).
+1. In Settings set Autosave to 1 minute. Open a saved document, draw something, do not save, and wait two minutes. End curvy.exe in Task Manager (Details, End task).
+2. Start curvy again. Look for: it asks whether to recover; Yes brings the drawing back, titled "(recovered)" and unsaved.
+3. Do it once more and answer No: the old document is as it was saved and the question does not come again.
+
+Result:
+
+**9. Exported PDF and SVG in other programs** (FF-10, FF-06, DG-54, TX-16).
+1. Export one document with a text, a picture, a thick dashed line and a half-transparent shape as PDF and as SVG.
+2. Open the PDF in Acrobat and in a browser, the SVG in a browser and in Inkscape. Print the PDF once (Microsoft Print to PDF will do).
+3. Look for: the same picture as in curvy in each; no warning on opening; the PDF's text is outlines and cannot be
+   selected (that is so on purpose); nothing is cut off at the edges of the
+   printed page.
+
+Result:
+
+## Now and then (1 minute)
+
+**10. Crash dumps** (T-16).
+1. Open `%LOCALAPPDATA%\CrashDumps` in Explorer (the folder is made by the first crash; without one there is no folder).
+2. Look for files named `curvy.exe.*.dmp`. If there is one, note its date and what you were doing, and do not build curvy again before it
+   has been looked at: the dump needs the build that made it.
+
+Result:
