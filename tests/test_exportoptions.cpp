@@ -91,7 +91,7 @@ TEST(FormatOptionText, ValuesReadAndWriteAsTheyAreTyped) {
 
 TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     open();
-    EXPECT_EQ(9u, session_->rowCount());
+    EXPECT_EQ(10u, session_->rowCount());
     ASSERT_NE(nullptr, session_->field("fileName"));
     EXPECT_EQ(u"{doc}-{artboard}", session_->field("fileName")->text());
     EXPECT_EQ(nullptr, find<newui::View>("sampleFrame")) << "the mockup's sample rows are replaced";
@@ -157,7 +157,7 @@ TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
     EXPECT_TRUE(values.get<bool>("metadata", false));
     EXPECT_TRUE(values.get<bool>("includeLocation", false));
     EXPECT_EQ(5, values.get<int>("precision", 0));
-    EXPECT_EQ(9u, values.values().size()) << "every option is given, so the export does what the dialog showed";
+    EXPECT_EQ(10u, values.values().size()) << "every option is given, so the export does what the dialog showed";
 }
 
 TEST_F(ExportOptionsDialogTest, ANumberThatDoesNotReadKeepsTheDialogOpenAndSaysWhy) {

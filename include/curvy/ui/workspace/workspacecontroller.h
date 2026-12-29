@@ -461,6 +461,7 @@ namespace curvy {
         std::string lastRefusal_;
         bool hintRefusedShown_ = false;   // the hint line is in the refusal colour
         void placeTraceImage();
+        void traceImageToImage();
 
         void bindViews();
         // The logo and the View and Panels buttons (the Scripts button is the ScriptingController's).

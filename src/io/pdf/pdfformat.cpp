@@ -6,9 +6,11 @@
 #include "curvy/document/documentmetadata.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/io/imageobject.h"
 #include "curvy/io/pathgeometry.h"
 #include "curvy/io/pdf/pdfcolor.h"
 #include "curvy/io/pdf/pdffont.h"
+#include "curvy/io/pdf/pdfimage.h"
 #include "curvy/io/pdf/pdfobjects.h"
 #include "curvy/io/textobject.h"
 
@@ -18,12 +20,14 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <memory>
 #include <optional>
 #include <set>
 #include <stdexcept>
+#include <tuple>
 
 namespace curvy {
 
@@ -48,6 +52,7 @@ namespace curvy {
         constexpr double kStepSlack = 0.02;     // times the size: how far lines of one paragraph may be off
         constexpr double kEdgeSlack = 0.05;
         constexpr double kJustifiedSlack = 0.1;
+        constexpr double kCoarsePixel = 2.0;    // points: pixels larger than this stay squares when the file wants no interpolation
 
         // What was approximated or left out, counted per kind and reported as one warning line each (in this order).
         class Tally {
@@ -293,10 +298,12 @@ namespace curvy {
             return path.get_bounding_box(&box) == BL_SUCCESS && std::isfinite(box.x0) && std::isfinite(box.y0) && std::isfinite(box.x1) && std::isfinite(box.y1);
         }
 
-        // True when every point of `path` is on its bounding box: an upright rectangle.
+        // True when `path` is one upright rectangle: every point on its bounding box, every side along it.
         bool isRectangle(const BLPath& path, const BLBox& box) {
             const BLPathView view = path.view();
             std::size_t moves = 0;
+            BLPoint first, last;
+            const auto along = [](const BLPoint& a, const BLPoint& b) { return std::fabs(a.x - b.x) < 0.01 || std::fabs(a.y - b.y) < 0.01; };
             for (std::size_t i = 0; i < view.size; ++i) {
                 const std::uint8_t command = view.command_data[i];
                 if (command == BL_PATH_CMD_CLOSE) {
@@ -306,11 +313,13 @@ namespace curvy {
                 const bool onX = std::fabs(v.x - box.x0) < 0.01 || std::fabs(v.x - box.x1) < 0.01;
                 const bool onY = std::fabs(v.y - box.y0) < 0.01 || std::fabs(v.y - box.y1) < 0.01;
                 moves += command == BL_PATH_CMD_MOVE ? 1 : 0;
-                if (command > BL_PATH_CMD_ON || !onX || !onY || moves > 1) {
+                if (command > BL_PATH_CMD_ON || !onX || !onY || moves > 1 || (command == BL_PATH_CMD_ON && !along(last, v))) {
                     return false;
                 }
+                first = command == BL_PATH_CMD_MOVE ? v : first;
+                last = v;
             }
-            return true;
+            return along(last, first);
         }
 
         // A layer or group objects go into. A group is made when the first object does.
@@ -358,7 +367,7 @@ namespace curvy {
         class PdfReader {
         public:
             PdfReader(SketchDocument& document, TaskProgress& progress, bool liveText, bool paragraphs)
-                : document_(document), progress_(progress), colors_(file_), liveText_(liveText), paragraphs_(paragraphs) {}
+                : document_(document), progress_(progress), colors_(file_), images_(file_), liveText_(liveText), paragraphs_(paragraphs) {}
 
             IoResult read(std::string_view data, std::vector<int> chosen) {
                 IoResult result;
@@ -393,10 +402,15 @@ namespace curvy {
                 const jitnodes::GraphSnapshot before = document_.snapshotGraph();
                 try {
                     const NodeId rootMerge = objecttree::ensureRootMerge(document_.network());
+                    double start = 0.1;
+                    if (const std::map<int, pdf::ImageSource> used = imagesOf(pages); !used.empty()) {
+                        pictures_ = pdf::readImages(file_, used, progress_, 0.1f, 0.4f);
+                        start = 0.4;
+                    }
                     double left = 0.0;
                     for (std::size_t i = 0; i < pages.size(); ++i) {
-                        progressStart_ = 0.1 + 0.85 * double(i) / double(pages.size());
-                        progressShare_ = 0.85 / double(pages.size());
+                        progressShare_ = (0.95 - start) / double(pages.size());
+                        progressStart_ = start + progressShare_ * double(i);
                         readPage(pages[i], left, rootMerge);
                         left += pages[i].width() + kPageGap;
                     }
@@ -765,11 +779,182 @@ namespace curvy {
 
             // ---- forms and images
 
+            // The images the pages can show, but for stencils, whose colour is that of the moment they are drawn.
+            std::map<int, pdf::ImageSource> imagesOf(const std::vector<Page>& pages) const {
+                std::map<int, pdf::ImageSource> found;
+                std::set<const Object*> seen;
+                const std::function<void(const Object&, int)> walk = [&](const Object& resources, int depth) {
+                    if (depth > kMaxFormDepth || !seen.insert(&resources).second) {
+                        return;
+                    }
+                    for (const auto& [name, reference] : file_.get(resources, "XObject").d) {
+                        const Object& object = file_.resolve(reference);
+                        const Object& subtype = file_.get(object, "Subtype");
+                        if (reference.type == Object::Ref && subtype.isName("Image") && file_.get(object, "ImageMask").n == 0.0) {
+                            found.emplace(int(reference.n), pdf::ImageSource{&object, &resources});
+                        } else if (subtype.isName("Form") && file_.get(object, "Resources").type == Object::Dict) {
+                            walk(file_.get(object, "Resources"), depth + 1);
+                        }
+                    }
+                };
+                for (const Page& page : pages) {
+                    if (page.resources != nullptr) {
+                        walk(*page.resources, 0);
+                    }
+                }
+                return found;
+            }
+
+            // A picture fills the unit square of the current matrix, its top at y = 1.
+            void drawImage(const Object& image, const PictureHandle& picture) {
+                finishText();
+                if (picture == nullptr) {
+                    tally_.add("image");
+                    return;
+                }
+                const Matrix2D& m = state_.ctm;
+                const Matrix2D place{m.a, m.b, -m.c, -m.d, m.c + m.e, m.d + m.f};
+                const double width = std::hypot(place.a, place.b), height = std::hypot(place.c, place.d);
+                if (!(width > 1e-6) || !(height > 1e-6) || !std::isfinite(width + height + place.e + place.f)) {
+                    return;
+                }
+                NewImage made;
+                made.picture = picture;
+                made.opacity = state_.fillAlpha;
+                const Object* interpolate = image.find("Interpolate");
+                made.smooth = interpolate == nullptr || file_.resolve(*interpolate).n != 0.0 || width < kCoarsePixel * picture->width();
+
+                // A clip that is a box along the picture's sides is its crop.
+                const double slack = 1e-4 * (std::max)(width, height);
+                const bool along = (std::fabs(place.b) < slack && std::fabs(place.c) < slack) || (std::fabs(place.a) < slack && std::fabs(place.d) < slack);
+                if (along && state_.clipped && state_.clipIsBox && place.invertible()) {
+                    const Matrix2D back = place.inverse();
+                    const auto [u0, v0] = back.apply(state_.clipBox.x0, state_.clipBox.y0);
+                    const auto [u1, v1] = back.apply(state_.clipBox.x1, state_.clipBox.y1);
+                    const auto within = [](double value) { return value < 1e-4 ? 0.0 : (value > 1.0 - 1e-4 ? 1.0 : value); };
+                    made.part = BLBox(within((std::min)(u0, u1)), within((std::min)(v0, v1)), within((std::max)(u0, u1)), within((std::max)(v0, v1)));
+                    if (!(made.part.x1 > made.part.x0) || !(made.part.y1 > made.part.y0)) {
+                        return;
+                    }
+                }
+                BLPath outline;
+                const BLPoint corners[] = {{made.part.x0, made.part.y0}, {made.part.x1, made.part.y0}, {made.part.x1, made.part.y1}, {made.part.x0, made.part.y1}};
+                for (const BLPoint& corner : corners) {
+                    const auto [x, y] = place.apply(corner.x, corner.y);
+                    if (outline.is_empty()) {
+                        outline.move_to(x, y);
+                    } else {
+                        outline.line_to(x, y);
+                    }
+                }
+                outline.close();
+                if (!visible(outline, 0.0)) {
+                    return;
+                }
+
+                const bool upright = std::fabs(place.b) < slack && std::fabs(place.c) < slack && place.a > 0.0 && place.d > 0.0;
+                jitnodes::TransformValues values;
+                const Matrix2D turned{place.a / width, place.b / width, place.c / height, place.d / height, place.e, place.f};
+                if (!upright && !jitnodes::decomposeTransform(turned, 0.0, 0.0, 0.0, values)) {
+                    return;
+                }
+                made.box = upright ? BLRect(place.e, place.f, width, height) : BLRect(0.0, 0.0, width, height);
+                Container& into = open(*state_.container);
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, "image");
+                queueWire(*into.net, into.merge, holder.id());
+                if (state_.blend != 0) {
+                    holder.setFloat("blend", float(state_.blend));
+                }
+                if (!upright) {
+                    setTransform(holder, values);
+                }
+                addImageNode(holder.network(), objecttree::geometryNameOf(holder), made);
+            }
+
+            static void setTransform(ObjectNode& holder, const jitnodes::TransformValues& values) {
+                const std::pair<const char*, double> parts[] = {{"tx", values.tx}, {"ty", values.ty}, {"rot", values.rot},
+                                                                {"sx", values.sx}, {"sy", values.sy}, {"skew", values.skew}};
+                for (const auto& [name, value] : parts) {
+                    holder.setFloat(name, float(value));
+                }
+            }
+
+            // What a stencil is painted in; nothing for a pattern curvy cannot draw.
+            std::optional<newui::Color> inkFor(const Object& image) {
+                return file_.get(image, "ImageMask").n != 0.0 ? colorFor(state_.fill, 1.0) : newui::Color();
+            }
+
+            void drawImageObject(const Object& reference, const Object& image) {
+                const auto prepared = pictures_.find(int(reference.n));
+                if (reference.type == Object::Ref && prepared != pictures_.end()) {
+                    drawImage(image, prepared->second);
+                    return;
+                }
+                const std::optional<newui::Color> ink = inkFor(image);
+                if (!ink) {
+                    return;
+                }
+                const auto [stencil, fresh] = stencils_.try_emplace({int(reference.n), ink->r, ink->g, ink->b});
+                std::string data, rest;
+                if (fresh && file_.streamOf(reference, data, rest)) {
+                    stencil->second = images_.read(image, std::move(data), rest, *resources_, *ink, "image" + std::to_string(int(reference.n)));
+                }
+                drawImage(image, stencil->second);
+            }
+
+            // From after a BI to past the EI that ends the image; false when there is none.
+            bool drawInlineImage(const std::string& content, pdf::Lexer& lexer) {
+                Object brief;
+                brief.type = Object::Dict;
+                for (;;) {
+                    const Object key = lexer.parse(false);
+                    if (key.type == Object::Op) {
+                        if (key.s != "ID") {
+                            tally_.add("image");
+                            return false;
+                        }
+                        break;
+                    }
+                    if (lexer.atEnd()) {
+                        return false;
+                    }
+                    brief.d.emplace_back(key.s, lexer.parse(false));
+                }
+                const Object image = pdf::fullNames(brief);
+                const std::size_t from = (std::min)(lexer.pos() + 1, content.size());
+                std::size_t least = 0;   // how long the data is at least: raw samples can have an "EI" among them
+                if (image.find("Filter") == nullptr) {
+                    const bool stencil = file_.get(image, "ImageMask").n != 0.0;
+                    const Object* space = image.find("ColorSpace");
+                    const double components = stencil || space == nullptr ? 1.0 : colors_.spaceOf(*space, *resources_).components;
+                    const double bits = stencil ? 1.0 : pdf::numberOf(image.find("BitsPerComponent"), 8.0);
+                    const double size = std::ceil(pdf::numberOf(image.find("Width"), 0.0) * components * bits / 8.0) * pdf::numberOf(image.find("Height"), 0.0);
+                    least = size > 0.0 && size < double(content.size() - from) ? std::size_t(size) : 0;
+                }
+                std::size_t end = content.find("EI", from + least);
+                while (end != std::string::npos && !((end == from || end == from + least || pdf::isSpace(content[end - 1])) &&
+                                                     (end + 2 >= content.size() || pdf::isSpace(content[end + 2])))) {
+                    end = content.find("EI", end + 2);
+                }
+                if (end == std::string::npos) {
+                    tally_.add("image");
+                    return false;
+                }
+                lexer.seek(end + 2);
+                const std::optional<newui::Color> ink = inkFor(image);
+                if (ink) {
+                    std::string data, rest;
+                    const bool whole = file_.decode(image, content.substr(from, end - from), data, rest);
+                    drawImage(image, whole ? images_.read(image, std::move(data), rest, *resources_, *ink, "image") : nullptr);
+                }
+                return true;
+            }
+
             void drawXObject(const Object& reference) {
                 const Object& object = file_.resolve(reference);
                 const Object& subtype = file_.get(object, "Subtype");
                 if (subtype.isName("Image")) {
-                    tally_.add("image");
+                    drawImageObject(reference, object);
                 } else if (subtype.isName("Form") && reference.type == Object::Ref && depth_ < kMaxFormDepth) {
                     drawForm(int(reference.n), reference, object);
                 }
@@ -1204,11 +1389,7 @@ namespace curvy {
                     text.x += m.e;
                     text.y += m.f;
                 } else {
-                    const std::pair<const char*, double> parts[] = {{"tx", values.tx}, {"ty", values.ty}, {"rot", values.rot},
-                                                                    {"sx", values.sx}, {"sy", values.sy}, {"skew", values.skew}};
-                    for (const auto& [name, value] : parts) {
-                        holder.setFloat(name, float(value));
-                    }
+                    setTransform(holder, values);
                 }
                 Network& net = holder.network();
                 net.setDisplayNode(SketchDocument::appendLook(net, addTextNodes(net, objecttree::geometryNameOf(holder), text), line.look));
@@ -1418,8 +1599,7 @@ namespace curvy {
                         }
                     }
                     if (object.s == "BI") {
-                        tally_.add("image");
-                        if (!skipInlineImage(content, lexer)) {
+                        if (!drawInlineImage(content, lexer)) {
                             return;
                         }
                     } else {
@@ -1427,19 +1607,6 @@ namespace curvy {
                     }
                     operands.clear();
                 }
-            }
-
-            // Past the "EI" that ends the image's data; false when there is none.
-            static bool skipInlineImage(const std::string& content, pdf::Lexer& lexer) {
-                std::size_t at = content.find("ID", lexer.pos());
-                while (at != std::string::npos) {
-                    at = content.find("EI", at + 2);
-                    if (at != std::string::npos && pdf::isSpace(content[at - 1]) && (at + 2 >= content.size() || pdf::isSpace(content[at + 2]))) {
-                        lexer.seek(at + 2);
-                        return true;
-                    }
-                }
-                return false;
             }
 
             void execute(const std::string& name, const std::vector<Object>& operands) {
@@ -1678,6 +1845,9 @@ namespace curvy {
             TaskProgress& progress_;
             pdf::File file_;
             pdf::ColorReader colors_;
+            pdf::ImageReader images_;
+            std::map<int, PictureHandle> pictures_;   // by object number
+            std::map<std::tuple<int, float, float, float>, PictureHandle> stencils_;   // and by the colour they are painted in
             Tally tally_;
             const Object nothing_{};
             std::map<const Object*, std::unique_ptr<pdf::Font>> fonts_;   // for the whole file, so a font is read once

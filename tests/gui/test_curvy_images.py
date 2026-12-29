@@ -1,8 +1,10 @@
-r"""GUI tests for pictures in the artwork (docs/images-symbols-undo-plan.md, DG-53) through the real file dialogs: Place a picture from the
-Import ring, the Node panel's image section, Save As, and a linked picture that is gone.
+r"""GUI tests for pictures in the artwork (docs/images-symbols-undo-plan.md, DG-53 and DG-54) through the real file dialogs: Place a picture
+from the Import ring, the Node panel's image section, Save As, a linked picture that is gone, and an SVG with a picture opened and
+exported.
 
     python tests\gui\test_curvy_images.py --exe out\build\x64-release\curvy.exe
 """
+import base64
 import os
 import struct
 import sys
@@ -86,6 +88,29 @@ class Images(FormatsCase):
         self.app.click("canvas")                                  # the picture is in the middle of the view
         self.app.wait_until(lambda: self.app.prop("imageMissingRow", "visible"), "the missing row")
         self.assertEqual("The file is missing", self.app.prop("imageMissing", "text"))
+
+    def test_a_picture_comes_in_with_an_svg_and_goes_out_in_one(self):
+        self.new_document()
+        with open(self.picture(), "rb") as f:
+            href = "data:image/png;base64," + base64.b64encode(f.read()).decode()
+        source = os.path.join(self._dir.name, "with picture.svg")
+        with open(source, "w", newline="\n") as f:
+            f.write('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><image x="50" y="50" width="200" height="100" href="%s"/></svg>' % href)
+        self.document_ring("o")
+        self.type_path(source)
+        self.app.wait_until(lambda: self.hint_keys().startswith("Opened with picture.svg"), "the SVG to open", timeout=30)
+        self.app.wait_idle()
+        self.assertEqual("Opened with picture.svg", self.hint_keys(), "nothing to warn about")
+        self.app.click("canvas")
+        self.app.wait_until(lambda: self.section_shows(), "the image section")
+        self.assertEqual("200 \u00d7 100, embedded", self.app.prop("imageStore", "text"))
+        out = os.path.join(self._dir.name, "out.svg")
+        self.open_options(out)
+        self.assertTrue(self.present("option_images"))
+        self.app.click("ok", settle=False)
+        self.app.wait_until(lambda: os.path.exists(out) and self.hint_keys().startswith("Exported"), "the export", timeout=30)
+        with open(out, encoding="utf-8") as f:
+            self.assertIn(href, f.read())
 
 
 if __name__ == "__main__":

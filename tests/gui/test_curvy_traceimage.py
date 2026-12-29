@@ -121,7 +121,7 @@ class TraceImageGui(CurvyCase):
         if by_mouse:
             canvas = self.app.find("canvas")
             hub = (canvas.x + canvas.w // 2, canvas.y + canvas.h // 2)
-            self.app._move_to((hub[0], hub[1] + 118))              # the Place image slot is straight below the hub
+            self.app._move_to((hub[0] + 51, hub[1] + 106))         # Place image is slot 3 of 7, clockwise from the top
             self.app._send([self.app._mouse(0x0002)])              # left button down: the command runs on the press
         else:
             self.app.key_raw("p")                                  # the app blocks inside the modal dialog, so no wait_idle here
@@ -304,6 +304,20 @@ class TraceImageGui(CurvyCase):
         _, _, w2, h2 = self.image_box()
         self.assertGreater(w2, w + 20, "wider")
         self.assertAlmostEqual(w2 / h2, w / h, delta=0.01, msg="same proportions")
+
+    def test_to_image_makes_it_an_image_in_the_drawing(self):
+        self.place_picture()
+        x, y, width, height = self.image_box()
+        self.open_layer_ring()
+        self.app.key("o")
+        self.app.wait_until(lambda: self.hint_keys() == "ref.png is an image in the drawing now", "the image")
+        self.app.wait_idle()
+        self.assertEqual(self.read("len(doc.trace_images)"), "0")
+        self.assertTrue(self.app.find("nodePanelImageSection").visible, "it is selected")
+        self.assertIn("embedded", self.app.prop("imageStore", "text"))
+        self.app.click_at(self.screen(x + width / 2, y + height / 2))
+        self.app.key("ctrl+z")
+        self.assertEqual(self.read("len(doc.trace_images)"), "1")
 
 
 if __name__ == "__main__":

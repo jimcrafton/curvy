@@ -8,11 +8,14 @@
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/io/pdf/pdfimage.h"
 #include "curvy/io/pdf/pdfobjects.h"
 #include "curvy/io/svg/svgsyntax.h"
 
 #include <jitnodes/geo/geometry.h>
 #include <jitnodes/graph/network.h>
+
+#include <newui/imagedecode.h>
 
 #include <algorithm>
 #include <charconv>
@@ -173,9 +176,9 @@ namespace curvy {
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
                 }
-                if (!picturesLeftOut_.empty()) {
-                    result.warnings.push_back(std::to_string(picturesLeftOut_.size()) + (picturesLeftOut_.size() == 1 ? " picture" : " pictures") +
-                                              " left out: this format does not write them yet");
+                if (missingPictures_ > 0) {
+                    result.warnings.push_back(std::to_string(missingPictures_) +
+                                              (missingPictures_ == 1 ? " image whose picture is missing left out" : " images whose pictures are missing left out"));
                 }
                 out = std::move(file);
                 progress_.set(1.0f);
@@ -192,6 +195,11 @@ namespace curvy {
                 float fill[4] = {0.0f, 0.0f, 0.0f, 0.0f};
                 float stroke[4] = {0.0f, 0.0f, 0.0f, 0.0f};
                 double width = 0.0;
+                PictureHandle picture;         // what fills it, between its fill and its stroke
+                BLMatrix2D place;              // the unit square, y down, the whole picture fills
+                double opacity = 1.0;          // the picture's own
+                bool cropped = false;
+                bool smooth = true;
                 std::vector<Effect> effects;   // of the objects it lies in, outermost first
             };
 
@@ -296,16 +304,27 @@ namespace curvy {
                         progress_.set(0.1f + 0.4f * float(s) / float(ranges.size()));
                     }
                     const std::size_t i = ranges[s].first;
-                    if (pictures.on(std::uint32_t(i))) {
-                        picturesLeftOut_.insert(std::string(ranges[s].key));
-                    }
                     Shape shape;
+                    if (pictures.on(std::uint32_t(i))) {
+                        const PictureColumns::Fill fillWith = pictures.at(std::uint32_t(i));
+                        const std::optional<BLMatrix2D> place = pictures.placeOf(std::uint32_t(i), 1.0, 1.0);
+                        shape.picture = place ? pictures::find(fillWith.key) : nullptr;
+                        if (shape.picture != nullptr) {
+                            const BLBox& part = fillWith.part;
+                            shape.place = *place;
+                            shape.opacity = fillWith.opacity;
+                            shape.smooth = fillWith.smooth;
+                            shape.cropped = part.x0 > 0.0 || part.y0 > 0.0 || part.x1 < 1.0 || part.y1 < 1.0;
+                        } else {
+                            ++missingPictures_;
+                        }
+                    }
                     shape.filled = colorAt(fill, i, shape.fill);
                     shape.stroked = colorAt(stroke, i, shape.stroke) && width != nullptr && width[i] > 0.0f;
                     shape.width = shape.stroked ? double(width[i]) : 0.0;
                     shape.evenOdd = evenOdd != nullptr && evenOdd[i] != 0.0f;
                     shape.path = shapeGeometry.path(ranges[s], 0.0, 0.0, 1.0);
-                    if ((!shape.filled && !shape.stroked) || shape.path.is_empty() || shape.path.get_bounding_box(&shape.box) != BL_SUCCESS) {
+                    if ((!shape.filled && !shape.stroked && shape.picture == nullptr) || shape.path.is_empty() || shape.path.get_bounding_box(&shape.box) != BL_SUCCESS) {
                         continue;
                     }
                     shape.box = grown(shape.box, shape.width * 2.0);   // as far as a miter reaches
@@ -364,6 +383,21 @@ namespace curvy {
             }
 
             void writeShape(const Shape& shape, std::string& text) {
+                if (shape.picture != nullptr) {
+                    Shape part = shape;
+                    part.picture = nullptr;
+                    part.stroked = false;
+                    if (part.filled) {
+                        writeShape(part, text);
+                    }
+                    writePicture(shape, text);
+                    part.stroked = shape.stroked;
+                    part.filled = false;
+                    if (part.stroked) {
+                        writeShape(part, text);
+                    }
+                    return;
+                }
                 const double fillAlpha = shape.filled ? shape.fill[3] : 1.0;
                 const double strokeAlpha = shape.stroked ? shape.stroke[3] : 1.0;
                 const bool faded = fillAlpha < 1.0 || strokeAlpha < 1.0;
@@ -389,6 +423,80 @@ namespace curvy {
                 if (faded) {
                     text += "Q\n";
                 }
+            }
+
+            void writePicture(const Shape& shape, std::string& text) {
+                const DrawnPicture& drawn = pictureObject(*shape.picture, shape.smooth);
+                if (drawn.name.empty()) {
+                    ++missingPictures_;
+                    return;
+                }
+                text += "q\n";
+                if (shape.opacity < 1.0) {
+                    text += "/" + stateOf(shape.opacity, shape.opacity, 0) + " gs\n";
+                }
+                if (shape.cropped) {
+                    writePath(shape.path, text);
+                    text += "W n\n";
+                }
+                // The square a PDF fills has its y going up and the picture as it is stored.
+                const BLPoint origin = placed(shape.place, drawn.orientation, 0.0, 1.0);
+                const BLPoint right = placed(shape.place, drawn.orientation, 1.0, 1.0), top = placed(shape.place, drawn.orientation, 0.0, 0.0);
+                text += num(right.x - origin.x) + " " + num(right.y - origin.y) + " " + num(top.x - origin.x) + " " + num(top.y - origin.y) + " " +
+                        num(origin.x) + " " + num(origin.y) + " cm\n/" + drawn.name + " Do\nQ\n";
+            }
+
+            // Where a point of a picture as stored (shares of its width and height) is, once turned by its EXIF orientation and put in place.
+            static BLPoint placed(const BLMatrix2D& place, int orientation, double x, double y) {
+                switch (orientation) {
+                    case 2: x = 1.0 - x; break;
+                    case 3: x = 1.0 - x; y = 1.0 - y; break;
+                    case 4: y = 1.0 - y; break;
+                    case 5: std::swap(x, y); break;
+                    case 6: std::swap(x, y); x = 1.0 - x; break;
+                    case 7: std::swap(x, y); x = 1.0 - x; y = 1.0 - y; break;
+                    case 8: std::swap(x, y); y = 1.0 - y; break;
+                    default: break;
+                }
+                return place.map_point(x, y);
+            }
+
+            // A picture in the file, written once however often it is drawn.
+            struct DrawnPicture {
+                std::string name;      // empty when the picture cannot be read
+                int orientation = 1;
+            };
+
+            const DrawnPicture& pictureObject(const Picture& picture, bool smooth) {
+                const auto [entry, fresh] = drawnPictures_.try_emplace({picture.key(), smooth});
+                DrawnPicture& drawn = entry->second;
+                if (!fresh) {
+                    return drawn;
+                }
+                progress_.check();
+                const std::string interpolate = smooth ? " /Interpolate true" : " /Interpolate false";
+                const std::optional<pdf::JpegHeader> jpeg = pdf::jpegHeader(picture.bytes());
+                if (jpeg && (jpeg->components == 1 || jpeg->components == 3 || jpeg->components == 4)) {
+                    const char* spaces[] = {"", "/DeviceGray", "", "/DeviceRGB", "/DeviceCMYK"};
+                    const char* profiles[] = {"", "GRAY", "", "RGB ", "CMYK"};
+                    std::string space = spaces[jpeg->components];
+                    if (jpeg->profile.size() > 128 && jpeg->profile.compare(16, 4, profiles[jpeg->components]) == 0) {
+                        space = "[/ICCBased " + reference(addStream("/N " + std::to_string(jpeg->components) + " /Alternate " + space, jpeg->profile)) + "]";
+                    }
+                    drawn.orientation = newui::jpegOrientation(picture.bytes().data(), picture.bytes().size());
+                    // Inks in a JPEG file are stored the wrong way round.
+                    drawn.name = addXObject(addStream("/Type /XObject /Subtype /Image /Width " + std::to_string(jpeg->width) + " /Height " +
+                                                          std::to_string(jpeg->height) + " /BitsPerComponent 8 /ColorSpace " + space +
+                                                          (jpeg->components == 4 ? " /Decode [1 0 1 0 1 0 1 0]" : "") + interpolate + " /Filter /DCTDecode",
+                                                      picture.bytes(), false));
+                    return drawn;
+                }
+                bool clear = false;
+                const int image = addPixels(picture.pixels(), interpolate, clear);
+                if (image != 0) {
+                    drawn.name = addXObject(image);
+                }
+                return drawn;
             }
 
             static void writePath(const BLPath& path, std::string& text) {
@@ -476,10 +584,27 @@ namespace curvy {
                     ArtworkPainter::paintSplats(ctx, geo, box, -box.x * scale, -box.y * scale, scale);
                     ctx.end();
                 }
-                BLImageData data;
-                if (image.get_data(&data) != BL_SUCCESS) {
+                bool clear = false;
+                const int picture = addPixels(image, std::string(), clear);
+                if (clear) {
+                    return;   // none on this page
+                }
+                if (picture == 0) {
                     splatsLeftOut_ = true;
                     return;
+                }
+                // A picture fills the unit square with its top at y = 1.
+                text += "q\n" + num(box.w) + " 0 0 " + num(-box.h) + " " + num(box.x) + " " + num(box.y + box.h) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
+                splatsWritten_ = true;
+            }
+
+            // An image object of these pixels, with a soft mask when they are not all opaque. 0 when there are none, and with `clear` when all
+            // are see-through.
+            int addPixels(const BLImage& image, const std::string& entries, bool& clear) {
+                const int w = image.width(), h = image.height();
+                BLImageData data;
+                if (image.is_empty() || image.get_data(&data) != BL_SUCCESS) {
+                    return 0;
                 }
                 std::string colors;
                 std::string alphas;
@@ -497,14 +622,13 @@ namespace curvy {
                     }
                 }
                 if (alphas.find_first_not_of('\0') == std::string::npos) {
-                    return;   // none on this page
+                    clear = true;
+                    return 0;
                 }
                 const std::string size = "/Type /XObject /Subtype /Image /Width " + std::to_string(w) + " /Height " + std::to_string(h) + " /BitsPerComponent 8";
-                const int mask = addStream(size + " /ColorSpace /DeviceGray", alphas);
-                const int picture = addStream(size + " /ColorSpace /DeviceRGB /SMask " + reference(mask), colors);
-                // A picture fills the unit square with its top at y = 1.
-                text += "q\n" + num(box.w) + " 0 0 " + num(-box.h) + " " + num(box.x) + " " + num(box.y + box.h) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
-                splatsWritten_ = true;
+                const bool opaque = alphas.find_first_not_of('\xFF') == std::string::npos;
+                const std::string mask = opaque ? std::string() : " /SMask " + reference(addStream(size + " /ColorSpace /DeviceGray" + entries, alphas));
+                return addStream(size + " /ColorSpace /DeviceRGB" + entries + mask, colors);
             }
 
             // ---- metadata: the document information, and all of it as XMP
@@ -635,7 +759,8 @@ namespace curvy {
             int xobjectCount_ = 0;
             std::size_t written_ = 0;
             std::size_t outside_ = 0;
-            std::set<std::string> picturesLeftOut_;   // their shapes
+            std::map<std::pair<std::string, bool>, DrawnPicture> drawnPictures_;   // by key and smoothing
+            std::size_t missingPictures_ = 0;
             bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;
         };

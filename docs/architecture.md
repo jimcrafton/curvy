@@ -172,7 +172,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   subnet has its own scope number. Scopes are interned by their subnet-id path and never reused, so a ref survives an undo that recreates
   its subnet. Shapes also have a stable key from their node uid (`nodeOfUid`, `shapeKeyOf`).
 
-**Pictures** (DG-53). An image is a shape object whose chain starts with an `ImageNode` (`curvyImage`, `document/imagenode.h`). A `Picture`
+**Pictures** (DG-53; in PDF and SVG files: `file-formats.md`, "Pictures in PDF and SVG"). An image is a shape object whose chain starts with an `ImageNode` (`curvyImage`, `document/imagenode.h`). A `Picture`
 (`document/picture.h`) is the file's bytes with its SHA-256 as its key; the `pictures` functions keep each one once for the whole process,
 as long as something holds its `PictureHandle`. Decoded pixels are a cache apart, 512 MB by default, with halved levels for drawing small. The
 node makes the box as an outline with columns that name the picture (`PictureColumns` reads them), and `ArtworkPainter::drawPicture` draws it

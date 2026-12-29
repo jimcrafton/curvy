@@ -75,6 +75,8 @@ namespace curvy::pdf {
         // The decoded data of the stream `ref` refers to; false when it is not one or cannot be decoded. `rest` receives the name of a
         // filter curvy does not run (DCTDecode ...), whose data is then in `out`.
         bool streamOf(const Object& ref, std::string& out, std::string& rest) const;
+        // The same for data that is not a stream of its own (an inline image), whose filters `dict` has.
+        bool decode(const Object& dict, std::string raw, std::string& out, std::string& rest) const;
 
     private:
         enum Method { Plain = 0, Rc4 = 1, Aes = 2 };
@@ -91,7 +93,6 @@ namespace curvy::pdf {
         std::string decrypt(const std::string& bytes, int number, int method) const;
         void decryptStrings(Object& object, int number);
         void unpackObjectStreams(TaskProgress& progress);
-        bool decode(const Object& dict, std::string raw, std::string& out, std::string& rest) const;
 
         std::string data_;
         std::map<int, Object> objects_;

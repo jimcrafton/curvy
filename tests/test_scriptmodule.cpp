@@ -414,11 +414,13 @@ TEST(ScriptModule, traceImagesAreLinkedAndEdited) {
                        "im.height = 150\n"
                        "doc.set_trace_image(0, im)\n"
                        "print(doc.trace_images[0].width)\n"
+                       "made = doc.trace_image_to_image(doc.add_trace_image(im.path), doc.add_layer('Art'))\n"
+                       "print(type(made).__name__, len(doc.trace_images))\n"
                        "doc.remove_trace_image(0)\n"
                        "print(len(doc.trace_images))";
     auto result = runOn(document, code);
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "0 100.0 50.0 True 100 250.0\n0.25 5.0\n300.0\n0\n");
+    EXPECT_EQ(result.output, "0 100.0 50.0 True 100 250.0\n0.25 5.0\n300.0\nImage 1\n0\n");
     EXPECT_FALSE(runOn(document, "doc.add_trace_image('no such file.png')").ok);
     EXPECT_FALSE(runOn(document, "doc.remove_trace_image(0)").ok) << "no such picture";
     std::filesystem::remove(path);

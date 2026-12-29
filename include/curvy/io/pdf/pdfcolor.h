@@ -21,6 +21,13 @@ namespace curvy::pdf {
         int components = 1;
         const Object* tint = nullptr;            // Tint (Separation, DeviceN): the function from inks to `base`
         std::shared_ptr<const ColorSpace> base;
+        std::string table;                       // Indexed: the colours in `base`, a byte for each component
+        double low[2] = {-100.0, -100.0};        // Lab: from and to where a and b go
+        double high[2] = {100.0, 100.0};
+
+        // What the least and the most a sample of a picture can say stand for, in component `index`.
+        double lowest(std::size_t index) const { return kind == Lab && index > 0 && index < 3 ? low[index - 1] : 0.0; }
+        double highest(std::size_t index) const { return kind != Lab || index > 2 ? 1.0 : (index == 0 ? 100.0 : high[index - 1]); }
     };
 
     // Reads colour spaces and evaluates functions of one file; it keeps the sample tables it has decoded.

@@ -371,6 +371,7 @@ Opened from `ring.trace`, the hub. Hub: "Back" -> `ring.trace`.
 | 3 | Place image | P | `trace.placeImage` |  |
 | 4 | Image tool | I | `tool.traceImage` | `options.traceImage` |
 | 5 | Guides | G | `trace.toggleGuides` |  |
+| 6 | To image | O | `trace.toImage` |  |
 
 ### Draw (`ring.traceDraw`)
 
@@ -647,9 +648,9 @@ PolyLine: closed; Curve: smooth through points or bezier handles, closed). A Cur
 ### Built (2026-11-20): the Trace ring
 
 `openRing` opens TRACE whenever the current tool's id starts with `trace` (before the shape test). Slots: Draw >, Select, Dimension, Snap >, Perspective, Done
-(-> `tool.select`); the hub "Layer..." opens the Layer ring (Show / hide, Guides `trace.toggleGuides` key G, Lock `trace.lock`, Delete all `trace.clear`, Place image `trace.placeImage` key P,
+(-> `tool.select`); the hub "Layer..." opens the Layer ring (Show / hide, Guides `trace.toggleGuides` key G, Lock `trace.lock`, Delete all `trace.clear`, Place image `trace.placeImage` key P, To image `trace.toImage` key O,
 Image tool `tool.traceImage` key I with option box `options.traceImage`; there is no Calibrate: a picture's size is typed on its card), so Layer is the hub,
-not a slot, and the Layer ring has five slots.
+not a slot, and the Layer ring has seven slots.
 Sub-rings: Draw (Line, Rect, Ellipse, Curve, Arc, PolyLine) and Layer, each with hub Back -> TRACE. **Snap is not a sub-ring** (changed 2026-11-21, mockup
 `docs/mockups/selectShortcutsAndSnap.html`): the Snap slot is `snap.toggle` (master on/off, ring closes) with an option box `options.snap` that opens the
 Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Artboards, Line-up, Perspective rays; the rows grey out while the master is off).

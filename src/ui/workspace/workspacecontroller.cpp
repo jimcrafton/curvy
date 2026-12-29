@@ -695,6 +695,40 @@ namespace curvy {
         }
     }
 
+    // The picture chosen with the Trace image tool, or the only one there is.
+    void WorkspaceController::traceImageToImage() {
+        const std::size_t count = document_.trace().images().size();
+        if (!model_->documentOpen() || count == 0) {
+            model_->say("There is no trace image");
+            return;
+        }
+        std::optional<std::size_t> index;
+        if (tools().current() != nullptr && tools().current()->id() == "traceImage") {
+            index = static_cast<TraceImageTool*>(tools().current())->chosen();
+        }
+        if (!index && count == 1) {
+            index = 0;
+        }
+        if (!index) {
+            model_->say("Choose a trace image with the Trace image tool first");
+            return;
+        }
+        const std::string name = DocumentsController::fileNameOf(document_.trace().images()[*index].path);
+        const std::size_t mark = document_.undoStack().depth();
+        try {
+            SelectionModel& selection = graphView_->selectionModel();
+            const NodeRef made = document_.imageFromTrace(*index, document_.drawingTarget(selection));
+            document_.undoStack().mergeSince(mark, "Trace Image to Image");
+            tools().setCurrent("select");
+            selection.selectNodes({made}, SelectionModel::Combine::Replace);
+            model_->say(name + " is an image in the drawing now");
+        } catch (const std::runtime_error& problem) {
+            document_.undoStack().rollbackTo(mark);
+            model_->say("Could not make an image of " + name + ": " + problem.what());
+        }
+        canvas_->style().markDirty();
+    }
+
     // The root view has freed the panels and feature controllers, and the views, before this: the frame frees it first.
     WorkspaceController::~WorkspaceController() = default;
 
@@ -1282,6 +1316,8 @@ namespace curvy {
             }
         });
         commands_->add(*this, "trace.placeImage", "Place a reference image", "Trace", [this] { placeTraceImage(); });
+        commands_->add(*this, "trace.toImage", "Make the trace image an image in the drawing", "Trace", [this] { traceImageToImage(); }).enabled =
+            [this] { return model_->documentOpen() && !document_.trace().images().empty(); };
         input_->registerSnapCommands();
 
         graph_->registerNodeCommands(*commands_);

@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 built 2026-12-28.** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28.** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
@@ -134,6 +134,15 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
 - SVG export: `<image>` with a data URI or a linked file (option); PDF export: the picture's own bytes (as now for renders); PNG and EXR
   through the renderer as any object.
 - Trace references stay separate (not artwork), with a command to turn a trace image into an Image object.
+
+**As built** (2026-12-28). How it works: `file-formats.md`, "Pictures in PDF and SVG".
+- PDF: more kinds than asked (fax pages, indexed and CMYK pictures, stencils, colour keys, box clips as crops). JPEG 2000, JBIG2 and
+  mixed fax rows are still left out, with a warning.
+- The command is `trace.toImage` (Layer ring, "To image", O; Python `doc.trace_image_to_image`): the image is embedded and opaque, in the
+  same place, and leaves the trace layer, in one undo step.
+- SVG `images=link` links only pictures that are linked in the document. SVG import never fetches from the web or from other computers.
+- newui: `decodeInks`, the CMYK samples of a JPEG.
+- Limit: an SVG holds an embedded picture once for each place it is in; symbols (DG-56) could share it.
 
 ### DG-55 Symbols: definitions, instances, editing in place
 

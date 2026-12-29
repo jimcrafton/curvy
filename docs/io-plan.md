@@ -178,7 +178,7 @@ syntax, the v1 mapping and v1's readers of its own data-* attributes) and `docum
   - fill and stroke colour, `fill-rule`, `stroke-width`, `opacity` / `fill-opacity` / `stroke-opacity` (on the object or the look),
     `mix-blend-mode` where v2 has the blend, `display:none` / `visibility` as hidden.
   - Warnings, not failures, for what v2 cannot show yet: gradients and patterns (average colour), dashes, caps and joins, markers, text
-    (skipped, counted), clip paths and masks (dropped), filters, images (later: placed pictures), unknown elements. One warning line per
+    (skipped, counted), clip paths and masks (dropped), filters, images (read since DG-54), unknown elements. One warning line per
     kind with a count.
   - `<title>`, `<desc>`, `<metadata>` (RDF / Dublin Core: title, creator, description, subject, rights, date) fill the document's
     metadata (MD-1).

@@ -68,6 +68,11 @@ namespace curvy::pdf {
             ColorSpace space;
             space.kind = ColorSpace::Lab;
             space.components = 3;
+            const std::vector<double> range = object.a.size() > 1 ? numbersOf(file_, file_.get(file_.resolve(object.a[1]), "Range")) : std::vector<double>();
+            for (std::size_t i = 0; i < 2 && range.size() >= 4; ++i) {
+                space.low[i] = range[2 * i];
+                space.high[i] = range[2 * i + 1];
+            }
             return space;
         }
         if ((family == "Separation" || family == "DeviceN") && object.a.size() > 3) {
@@ -81,6 +86,13 @@ namespace curvy::pdf {
         if (family == "Indexed" || family == "I") {
             ColorSpace space;
             space.kind = ColorSpace::Indexed;
+            if (object.a.size() > 3) {
+                std::string rest;
+                space.base = std::make_shared<ColorSpace>(spaceOf(object.a[1], resources, depth + 1));
+                if (!file_.streamOf(object.a[3], space.table, rest) || !rest.empty()) {
+                    space.table = file_.resolve(object.a[3]).s;
+                }
+            }
             return space;
         }
         return spaceOf(object.a[0], resources, depth + 1);
@@ -106,6 +118,19 @@ namespace curvy::pdf {
                     ink = (std::max)(ink, value);
                 }
                 return newui::Color(unit(1.0 - ink), unit(1.0 - ink), unit(1.0 - ink), 1.0f);
+            }
+            case ColorSpace::Indexed: {
+                if (space.base == nullptr || space.base->kind == ColorSpace::Indexed || space.base->components < 1) {
+                    return newui::Color(0.0f, 0.0f, 0.0f, 1.0f);
+                }
+                const std::size_t count = std::size_t(space.base->components);
+                const std::size_t first = std::size_t(std::clamp(at(v, 0, 0.0), 0.0, 65535.0)) * count;
+                std::vector<double> components;
+                for (std::size_t i = 0; i < count; ++i) {
+                    const double share = first + i < space.table.size() ? double(std::uint8_t(space.table[first + i])) / 255.0 : 0.0;
+                    components.push_back(space.base->lowest(i) + share * (space.base->highest(i) - space.base->lowest(i)));
+                }
+                return colorOf(*space.base, components);
             }
             default:
                 return newui::Color(unit(at(v, 0, 0.0)), unit(at(v, 0, 0.0)), unit(at(v, 0, 0.0)), 1.0f);

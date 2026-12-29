@@ -1053,6 +1053,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | Turns a live generator shape (rect, ellipse, polygon, star, circle) or a text into a path holding the outline it makes now, so its points can be edited; its generator's expressions and keys go. One undo step. `node` is any node of the shape's chain, which stays valid; returns the new points node. RuntimeError for another node.
   curvy.Document.trace_guides_visible: property(get/set)
     | Whether the perspective guides (vanishing points, horizon, fan) are shown and snapped to. Not undoable.
+  curvy.Document.trace_image_to_image: instancemethod
+    | trace_image_to_image(*args, **kwargs) -> object
+    | 
+    | trace_image_to_image(self: curvy.Document, index: typing.SupportsInt | typing.SupportsIndex, parent: curvy.Object) -> object
+    | 
+    | Makes a reference picture an Image on top of a layer or group, in the same place and opaque, takes it off the trace layer and returns it. The file's bytes are embedded. One undo step. Raises on a bad index, a missing file or a locked layer.
   curvy.Document.trace_images: property(get)
     | Copies of the reference pictures on the trace layer, bottom first.
   curvy.Document.trace_items: property(get)

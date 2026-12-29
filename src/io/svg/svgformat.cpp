@@ -6,7 +6,9 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textpath.h"
+#include "curvy/io/imageobject.h"
 #include "curvy/io/pathgeometry.h"
+#include "curvy/io/svg/svgimage.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgtext.h"
 #include "curvy/io/svg/svgxml.h"
@@ -57,7 +59,8 @@ namespace curvy {
                     {"vertical", "vertical text", "vertical texts", "written across"},
                     {"decoration", "underlined or struck text", "underlined or struck texts", "drawn without the line"},
                     {"flowed", "flowed text (<flowRoot>)", "flowed texts (<flowRoot>)", "skipped"},
-                    {"image", "image", "images", "skipped"},
+                    {"image", "image on the web or of a kind curvy cannot read", "images on the web or of a kind curvy cannot read", "skipped"},
+                    {"missing", "linked image whose file is missing", "linked images whose files are missing", "shown as a crossed box"},
                     {"gradient", "gradient", "gradients", "drawn as a flat average colour"},
                     {"pattern", "pattern", "patterns", "drawn as the fallback colour, or left out without one"},
                     {"dash", "dashed stroke", "dashed strokes", "drawn solid"},
@@ -161,7 +164,7 @@ namespace curvy {
                                                "color", "marker", "marker-start", "marker-mid", "marker-end", "clip-path", "mask", "filter",
                                                "font-family", "font-size", "font-weight", "font-style", "font-stretch", "font-kerning",
                                                "font-variation-settings", "letter-spacing", "word-spacing", "text-anchor", "text-decoration",
-                                               "dominant-baseline", "alignment-baseline", "baseline-shift", "direction", "writing-mode"};
+                                               "dominant-baseline", "alignment-baseline", "baseline-shift", "direction", "writing-mode", "image-rendering"};
             Style style = inherited;
             for (const char* key : notInherited) {
                 style.props.erase(key);
@@ -247,15 +250,9 @@ namespace curvy {
             return href != nullptr ? href : node.attr("xlink:href");
         }
 
-        // A viewport `width` x `height` showing its viewBox, placed by preserveAspectRatio (xMidYMid meet by default). Identity without a
-        // usable viewBox.
-        Matrix2D viewportMatrix(const XmlNode& node, double width, double height) {
-            const std::string* box = node.attr("viewBox");
-            if (box == nullptr) {
-                return Matrix2D();
-            }
-            const std::vector<double> v = svg::numberList(*box);
-            if (v.size() != 4 || !(v[2] > 0.0) || !(v[3] > 0.0) || !(width > 0.0) || !(height > 0.0)) {
+        // Puts a box of this size at (0, 0) into a viewport of `width` by `height` as the element's preserveAspectRatio says.
+        Matrix2D fittedInto(const XmlNode& node, double boxWidth, double boxHeight, double width, double height) {
+            if (!(boxWidth > 0.0) || !(boxHeight > 0.0) || !(width > 0.0) || !(height > 0.0)) {
                 return Matrix2D();
             }
             std::string align = "xMidYMid";
@@ -273,19 +270,31 @@ namespace curvy {
                     }
                 }
             }
-            double sx = width / v[2], sy = height / v[3];
+            double sx = width / boxWidth, sy = height / boxHeight;
             if (align != "none") {
                 const double s = slice ? (std::max)(sx, sy) : (std::min)(sx, sy);
                 sx = s;
                 sy = s;
             }
-            const double slackX = width - v[2] * sx, slackY = height - v[3] * sy;
+            const double slackX = width - boxWidth * sx, slackY = height - boxHeight * sy;
             double fx = 0.0, fy = 0.0;
             if (align != "none") {
                 fx = align.find("xMin") == 0 ? 0.0 : (align.find("xMax") == 0 ? 1.0 : 0.5);
                 fy = align.find("YMin") != std::string::npos ? 0.0 : (align.find("YMax") != std::string::npos ? 1.0 : 0.5);
             }
-            return Matrix2D{sx, 0.0, 0.0, sy, slackX * fx - v[0] * sx, slackY * fy - v[1] * sy};
+            return Matrix2D{sx, 0.0, 0.0, sy, slackX * fx, slackY * fy};
+        }
+
+        // A viewport `width` x `height` showing its viewBox, placed by preserveAspectRatio (xMidYMid meet by default). Identity without a
+        // usable viewBox.
+        Matrix2D viewportMatrix(const XmlNode& node, double width, double height) {
+            const std::string* box = node.attr("viewBox");
+            if (box == nullptr) {
+                return Matrix2D();
+            }
+            const std::vector<double> v = svg::numberList(*box);
+            const bool usable = v.size() == 4 && v[2] > 0.0 && v[3] > 0.0 && width > 0.0 && height > 0.0;
+            return usable ? Matrix2D::translation(-v[0], -v[1]).then(fittedInto(node, v[2], v[3], width, height)) : Matrix2D();
         }
 
         const XmlNode* findDeep(const XmlNode& node, const std::string& name) {
@@ -480,7 +489,7 @@ namespace curvy {
         // One SVG import: what it needs while reading, made per call.
         class SvgReader {
         public:
-            SvgReader(SketchDocument& document, TaskProgress& progress) : document_(document), progress_(progress) {}
+            SvgReader(SketchDocument& document, const std::string& folder, TaskProgress& progress) : document_(document), folder_(folder), progress_(progress) {}
 
             IoResult read(std::string_view data) {
                 IoResult result;
@@ -761,10 +770,6 @@ namespace curvy {
                     tally_.add("flowed");
                     return;
                 }
-                if (name == "image") {
-                    tally_.add("image");
-                    return;
-                }
                 bool complete = true;
                 Matrix2D own = node.attr("transform") ? svg::parseTransform(*node.attr("transform"), &complete) : Matrix2D();
                 if (!complete) {
@@ -774,6 +779,10 @@ namespace curvy {
                 const Style style = styleFor(node, inherited);
                 if (name == "use") {
                     readUse(node, target, style, own);
+                    return;
+                }
+                if (name == "image") {
+                    readImage(node, target, style, own);
                     return;
                 }
                 noteOwnEffects(style);
@@ -1015,6 +1024,93 @@ namespace curvy {
                     place("x2", "y2");
                 }
                 return params;
+            }
+
+            // What a clip path that is one upright rectangle, in the user space of the element it clips, leaves of it; nothing for any other.
+            std::optional<BLBox> clipBoxOf(const Style& style) const {
+                const std::string* clip = style.get("clip-path");
+                const std::size_t from = clip != nullptr ? clip->find('#') : std::string::npos;
+                const std::size_t to = from != std::string::npos ? clip->find_first_of("\"')", from) : std::string::npos;
+                const auto found = to != std::string::npos ? byId_.find(clip->substr(from + 1, to - from - 1)) : byId_.end();
+                if (found == byId_.end() || found->second->name != "clipPath" || found->second->children.size() != 1 || found->second->attr("transform") ||
+                    found->second->attr("clip-path") || ownProperty(*found->second, "clipPathUnits") == "objectBoundingBox") {
+                    return std::nullopt;
+                }
+                const XmlNode& rect = *found->second->children.front();
+                const double x = length(rect, "x", viewportWidth_), y = length(rect, "y", viewportHeight_);
+                const double w = length(rect, "width", viewportWidth_), h = length(rect, "height", viewportHeight_);
+                if (rect.name != "rect" || rect.attr("transform") || rect.attr("rx") || rect.attr("ry") || rect.attr("clip-path") || !(w > 0.0) || !(h > 0.0)) {
+                    return std::nullopt;
+                }
+                return BLBox(x, y, x + w, y + h);
+            }
+
+            void readImage(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
+                const std::optional<BLBox> clip = clipBoxOf(style);
+                if (!clip) {
+                    noteOwnEffects(style);
+                }
+                const std::string* href = hrefOf(node);
+                NewImage image;
+                if (href != nullptr) {
+                    const std::string link = svg::trim(*href);
+                    if (std::optional<std::string> bytes = svg::dataOf(link)) {
+                        image.picture = pictures::add(std::move(*bytes), nameOf(node, "image"));
+                    } else if (const std::optional<std::string> file = svg::linkedFile(link, folder_); file && pictures::isPictureFile(*file)) {
+                        image.file = *file;
+                        image.picture = pictures::link(*file);
+                        tally_.add("missing", image.picture == nullptr ? 1 : 0);
+                    }
+                }
+                if (image.picture == nullptr && image.file.empty()) {
+                    tally_.add("image");
+                    return;
+                }
+
+                const double x = length(node, "x", viewportWidth_), y = length(node, "y", viewportHeight_);
+                double w = length(node, "width", viewportWidth_, -1.0), h = length(node, "height", viewportHeight_, -1.0);
+                const double across = image.picture != nullptr ? image.picture->width() : (w > 0.0 ? w : 100.0);
+                const double down = image.picture != nullptr ? image.picture->height() : (h > 0.0 ? h : 100.0);
+                if (w < 0.0) {
+                    w = h < 0.0 ? across : h * across / down;
+                }
+                if (h < 0.0) {
+                    h = w * down / across;
+                }
+                jitnodes::TransformValues values;
+                if (!(w > 0.0) || !(h > 0.0)) {
+                    return;
+                }
+                if (!jitnodes::decomposeTransform(objectMatrix(own), 0.0, 0.0, 0.0, values)) {
+                    tally_.add("flat");
+                    return;
+                }
+                const Matrix2D fitted = fittedInto(node, across, down, w, h).then(Matrix2D::translation(x, y));
+                const BLBox box(fitted.e, fitted.f, fitted.e + across * fitted.a, fitted.f + down * fitted.d);
+                BLBox left((std::max)(x, box.x0), (std::max)(y, box.y0), (std::min)(x + w, box.x1), (std::min)(y + h, box.y1));
+                if (clip) {
+                    left = BLBox((std::max)(left.x0, clip->x0), (std::max)(left.y0, clip->y0), (std::min)(left.x1, clip->x1), (std::min)(left.y1, clip->y1));
+                }
+                if (!(left.x1 > left.x0) || !(left.y1 > left.y0)) {
+                    return;
+                }
+                const auto share = [](double value, double from, double to) {
+                    const double part = (value - from) / (to - from);
+                    return part < 1e-6 ? 0.0 : (part > 1.0 - 1e-6 ? 1.0 : part);
+                };
+                image.part = BLBox(share(left.x0, box.x0, box.x1), share(left.y0, box.y0, box.y1), share(left.x1, box.x0, box.x1), share(left.y1, box.y0, box.y1));
+                const BLPoint first = toPoints(box.x0, box.y0), last = toPoints(box.x1, box.y1);
+                image.box = BLRect(first.x, first.y, last.x - first.x, last.y - first.y);
+                if (const std::string* rendering = style.get("image-rendering")) {
+                    image.smooth = *rendering != "pixelated" && *rendering != "crisp-edges" && *rendering != "optimizeSpeed";
+                }
+
+                Target& into = open(target);
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, nameOf(node, "image"));
+                queueWire(*into.net, into.merge, holder.id());
+                writeTransform(holder, values);
+                addImageNode(holder.network(), objecttree::geometryNameOf(holder), image);
+                applyObjectSettings(holder, node, style);
             }
 
             // A shape object made for an element, and the matrix from that element's own user space to the page.
@@ -1420,6 +1516,7 @@ namespace curvy {
             }
 
             SketchDocument& document_;
+            std::string folder_;
             TaskProgress& progress_;
             Tally tally_;
             std::map<std::string, const XmlNode*> byId_;
@@ -1444,8 +1541,8 @@ namespace curvy {
         return head.find("<svg") != std::string_view::npos || head.find(":svg") != std::string_view::npos;
     }
 
-    IoResult SvgFormat::read(std::string_view data, SketchDocument& document, const FormatOptions&, TaskProgress& progress) {
-        return SvgReader(document, progress).read(data);
+    IoResult SvgFormat::read(std::string_view data, SketchDocument& document, const FormatOptions& options, TaskProgress& progress) {
+        return SvgReader(document, options.folder(), progress).read(data);
     }
 
 }

@@ -521,9 +521,9 @@ TEST_F(PdfImport, WhatCurvyCannotDrawIsCountedOnceForEachKind) {
     open(pdfOf("[3 2] 0 d 1 J 0 0 m 9 9 l S 0 0 m 9 9 l S /G gs /I Do BI /W 1 /H 1 /BPC 8 /CS /G ID x EI 0 0 9 9 re f /X Do",
                "/ExtGState << /G << /SMask << /S /Alpha >> >> >> /XObject << /I 5 0 R /X 6 0 R >>",
                stream(5, "/Subtype /Image /Width 1 /Height 1", "x") + stream(6, "/Subtype /Form /BBox [0 0 9 9] /Filter /JBIG2Decode", "x")),
-         {"2 images left out", "2 dashed strokes drawn solid", "2 strokes with round or square caps or joins drawn with butt caps and miter joins",
+         {"1 image left out", "2 dashed strokes drawn solid", "2 strokes with round or square caps or joins drawn with butt caps and miter joins",
           "1 soft mask dropped", "1 part of the drawing that could not be decoded, left out"});
-    EXPECT_EQ(3u, shapes().size()) << "drawing goes on after the inline image";
+    EXPECT_EQ(4u, shapes().size()) << "the inline image is read, and drawing goes on after the inline image";
 }
 
 TEST_F(PdfImport, TextInAnEmbeddedFontBecomesOutlinesNamedAfterIt) {

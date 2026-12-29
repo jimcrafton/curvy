@@ -293,6 +293,10 @@ namespace curvy {
         std::size_t addTraceImage(const std::string& path);
         void setTraceImage(std::size_t index, const TraceImage& image);
         void removeTraceImage(std::size_t index);
+        // Makes a reference picture an Image object on top of a layer or group, in the same place, and returns it: its file's bytes are embedded,
+        // and it is opaque however faint it was to trace over. One undo step. Refused as removeTraceImage and addImage are, and when the file is
+        // missing.
+        NodeRef imageFromTrace(std::size_t index, const NodeRef& object);
         // The perspective rig (vanishing points and horizon, PerspectiveRig): one undo step each, refused like the shape edits. A fourth point
         // is refused; setting one of the first two moves the shared horizon. addVanishingPoint returns the new point's index.
         std::size_t addVanishingPoint(double x, double y);

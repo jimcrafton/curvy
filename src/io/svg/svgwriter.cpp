@@ -13,6 +13,7 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textnode.h"
+#include "curvy/io/svg/svgimage.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgtext.h"
 
@@ -96,6 +97,8 @@ namespace curvy {
                 metadata_ = options.get<bool>("metadata", true);
                 location_ = options.get<bool>("includeLocation", false);
                 liveText_ = options.get<std::string>("text", "outlines") == "live";
+                linkPictures_ = options.get<std::string>("images", "embed") == "link";
+                folder_ = options.folder();
                 decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
             }
 
@@ -140,9 +143,9 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(outlinedTexts_.size()) + (outlinedTexts_.size() == 1 ? " text" : " texts") +
                                               " with letters changed one by one written as outlines");
                 }
-                if (!picturesLeftOut_.empty()) {
-                    result.warnings.push_back(std::to_string(picturesLeftOut_.size()) + (picturesLeftOut_.size() == 1 ? " picture" : " pictures") +
-                                              " left out: this format does not write them yet");
+                if (!missingPictures_.empty()) {
+                    result.warnings.push_back(std::to_string(missingPictures_.size()) +
+                                              (missingPictures_.size() == 1 ? " image whose picture is missing left out" : " images whose pictures are missing left out"));
                 }
                 out = std::move(texts);
                 progress_.set(1.0f);
@@ -315,9 +318,6 @@ namespace curvy {
                     if (lights::isLight(geo, shape)) {
                         continue;
                     }
-                    if (pictures.on(i)) {
-                        picturesLeftOut_.insert(std::string(shape.key));
-                    }
                     BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                     jitnodes::Network* textNetwork = nullptr;
                     const std::optional<svg::LiveText> live = liveText_ ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
@@ -421,23 +421,42 @@ namespace curvy {
                         }
                     }
                     const std::string indent(open_.size() * 2 + 2, ' ');
-                    std::string element = indent + (live ? "<text" : "<path");
+                    const bool filled = fillA != nullptr && fillA[i] > 0.0f && fillR != nullptr && fillG != nullptr && fillB != nullptr;
+                    const bool stroked = strokeA != nullptr && strokeA[i] > 0.0f && strokeW != nullptr && strokeW[i] > 0.0f && strokeR != nullptr &&
+                                         strokeG != nullptr && strokeB != nullptr;
+                    std::string image;
+                    if (pictures.on(i)) {
+                        const bool alone = !filled && !stroked;
+                        const std::string attributes = alone ? identityOf(holder) : std::string();
+                        image = imageText(pictures, i, layers_ ? total.inverse() : Matrix2D(), alone ? pathMatrix : Matrix2D(), alone ? opacity : 1.0f,
+                                          alone ? blend : 0, attributes, alone ? indent : indent + "  ");
+                        if (image.empty()) {
+                            missingPictures_.insert(std::string(shape.key));
+                        }
+                        if (alone) {
+                            text += image;
+                            continue;
+                        }
+                    }
+                    // A picture is between its box's fill and stroke: a group of them, which has the name and the opacity.
+                    const bool parted = !image.empty();
+                    std::string element = indent + (parted ? "<g" : (live ? "<text" : "<path"));
                     if (live) {
                         pathMatrix = layers_ ? live->page.then(total.inverse()).then(pathMatrix) : live->page;
                         strokeScale = std::sqrt(std::fabs(live->page.determinant()));
                     }
-                    if (holder != nullptr) {
-                        element += " id=\"" + svg::escapeXml(uniqueId(holder->name())) + "\"";
-                        const std::string label = objectLabel(*holder);
-                        if (label != holder->name()) {
-                            element += " inkscape:label=\"" + svg::escapeXml(label) + "\"";
-                        }
-                    }
+                    element += identityOf(holder);
                     const std::string transform = svg::transformText(pathMatrix, decimals_);
                     if (!transform.empty()) {
                         element += " transform=\"" + transform + "\"";
                     }
+                    if (parted) {
+                        element += effectAttributes(opacity, blend) + ">\n";
+                        opacity = 1.0f;
+                        blend = 0;
+                    }
                     std::string css, content;
+                    std::string fillText, strokeText;
                     if (live) {
                         element += svg::fontAttributes(textNetwork->node(live->text), decimals_, css) + " xml:space=\"preserve\"";
                         std::string curve;
@@ -446,36 +465,96 @@ namespace curvy {
                         if (!curve.empty()) {
                             text += indent + "<defs><path id=\"" + curveId + "\" d=\"" + curve + "\"/></defs>\n";
                         }
-                    } else {
+                    } else if (!parted) {
                         element += " d=\"" + svg::pathText(path, decimals_) + "\"";
                     }
-                    if (fillA != nullptr && fillA[i] > 0.0f && fillR != nullptr && fillG != nullptr && fillB != nullptr) {
-                        element += " fill=\"" + svg::hexColor(fillR[i], fillG[i], fillB[i]) + "\"";
+                    if (filled) {
+                        fillText += " fill=\"" + svg::hexColor(fillR[i], fillG[i], fillB[i]) + "\"";
                         if (fillA[i] < 1.0f) {
-                            element += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
+                            fillText += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
                         }
                         if (evenOdd != nullptr && evenOdd[i] != 0.0f) {
-                            element += " fill-rule=\"evenodd\"";
+                            fillText += " fill-rule=\"evenodd\"";
                         }
                     } else {
-                        element += " fill=\"none\"";
+                        fillText += " fill=\"none\"";
                     }
-                    if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW != nullptr && strokeW[i] > 0.0f && strokeR != nullptr &&
-                        strokeG != nullptr && strokeB != nullptr) {
-                        element += " stroke=\"" + svg::hexColor(strokeR[i], strokeG[i], strokeB[i]) + "\"";
+                    if (stroked) {
+                        strokeText += " stroke=\"" + svg::hexColor(strokeR[i], strokeG[i], strokeB[i]) + "\"";
                         if (strokeA[i] < 1.0f) {
-                            element += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
+                            strokeText += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
                         }
                         const double width = strokeScale > 0.0 ? double(strokeW[i]) / strokeScale : double(strokeW[i]);
-                        element += " stroke-width=\"" + svg::formatNumber(width, (std::max)(decimals_, 3)) + "\"";
+                        strokeText += " stroke-width=\"" + svg::formatNumber(width, (std::max)(decimals_, 3)) + "\"";
                         if (live ? !isSimilarity(live->page) : layers_ && !isSimilarity(total)) {
                             ++stretchedStrokes_;
                         }
                     }
-                    element += effectAttributes(opacity, blend, css);
+                    if (parted) {
+                        const std::string part = indent + "  <path d=\"" + svg::pathText(path, decimals_) + "\"";
+                        text += element + (filled ? part + fillText + "/>\n" : std::string()) + image +
+                                (stroked ? part + " fill=\"none\"" + strokeText + "/>\n" : std::string()) + indent + "</g>\n";
+                        continue;
+                    }
+                    element += fillText + strokeText + effectAttributes(opacity, blend, css);
                     element += live ? ">" + content + "</text>\n" : std::string("/>\n");
                     text += element;
                 }
+            }
+
+            // The id and label attributes of an object's element.
+            std::string identityOf(const jitnodes::Node* holder) {
+                if (holder == nullptr) {
+                    return std::string();
+                }
+                const std::string label = objectLabel(*holder);
+                return " id=\"" + svg::escapeXml(uniqueId(holder->name())) + "\"" +
+                       (label != holder->name() ? " inkscape:label=\"" + svg::escapeXml(label) + "\"" : std::string());
+            }
+
+            // The <image> of a picture's box, with a clip path before it for a cropped one; empty when the picture is missing. `toOwn` leads
+            // from the page to the space the element's `transform` is written on.
+            std::string imageText(const PictureColumns& pictures, std::uint32_t primitive, const Matrix2D& toOwn, const Matrix2D& transform, float opacity,
+                                  int blend, const std::string& attributes, const std::string& indent) {
+                const PictureColumns::Fill fill = pictures.at(primitive);
+                const PictureHandle picture = pictures::find(fill.key);
+                const std::optional<BLMatrix2D> unit = pictures.placeOf(primitive, 1.0, 1.0);
+                if (picture == nullptr || !unit) {
+                    return std::string();
+                }
+                progress_.check();
+                const bool linked = linkPictures_ && !picture->path().empty() && svg::shownByBrowsers(picture->extension());
+                const std::string href = linked ? svg::linkTo(picture->path(), folder_) : svg::dataUri(*picture);
+                if (href.empty()) {
+                    return std::string();
+                }
+                const Matrix2D place = Matrix2D{unit->m00, unit->m01, unit->m10, unit->m11, unit->m20, unit->m21}.then(toOwn);
+                const double w = std::hypot(place.a, place.b), h = std::hypot(place.c, place.d);
+                const bool upright = place.a > 0.0 && place.d > 0.0 && std::fabs(place.b) < 1e-4 * w && std::fabs(place.c) < 1e-4 * h;
+                const BLRect box = upright ? BLRect(place.e, place.f, w, h) : BLRect(0.0, 0.0, w, h);
+                const Matrix2D whole = upright ? transform : Matrix2D{place.a / w, place.b / w, place.c / h, place.d / h, place.e, place.f}.then(transform);
+                const auto rectangle = [this](const BLRect& r) {
+                    return " x=\"" + svg::formatNumber(r.x, decimals_) + "\" y=\"" + svg::formatNumber(r.y, decimals_) + "\" width=\"" +
+                           svg::formatNumber(r.w, decimals_) + "\" height=\"" + svg::formatNumber(r.h, decimals_) + "\"";
+                };
+                std::string text;
+                std::string element = indent + "<image" + attributes;
+                const BLBox& part = fill.part;
+                if (part.x0 > 0.0 || part.y0 > 0.0 || part.x1 < 1.0 || part.y1 < 1.0) {
+                    const std::string id = uniqueId("crop");
+                    text = indent + "<clipPath id=\"" + id + "\"><rect" +
+                           rectangle(BLRect(box.x + part.x0 * w, box.y + part.y0 * h, (part.x1 - part.x0) * w, (part.y1 - part.y0) * h)) + "/></clipPath>\n";
+                    element += " clip-path=\"url(#" + id + ")\"";
+                }
+                const std::string matrix = svg::transformText(whole, decimals_);
+                if (!matrix.empty()) {
+                    element += " transform=\"" + matrix + "\"";
+                }
+                element += rectangle(box) + " preserveAspectRatio=\"none\"";
+                if (!fill.smooth) {
+                    element += " image-rendering=\"pixelated\"";
+                }
+                return text + element + effectAttributes(opacity * float(fill.opacity), blend) + " xlink:href=\"" + svg::escapeXml(href) + "\"/>\n";
             }
 
             void writeSplats(const jitnodes::Geometry& geo, const BLRect& sheet, std::string& text) {
@@ -596,7 +675,9 @@ namespace curvy {
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;
             int stretchedStrokes_ = 0;
-            std::set<std::string> picturesLeftOut_;   // their shapes
+            std::set<std::string> missingPictures_;   // their shapes
+            bool linkPictures_ = false;
+            std::string folder_;                     // of the file written
             bool flattenedEffects_ = false;
             bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;
@@ -615,6 +696,8 @@ namespace curvy {
              OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep layers and groups", "Flatten"}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {"images", "Images", "embed: every picture is in the file; link: images linked to a file stay links to it.", OptionValue(std::string("embed")),
+             {"embed", "link"}, {"Put pictures in the file", "Keep links to picture files"}},
             {"text", "Text", "outlines: the letters as paths, the same everywhere; live: <text>, drawn in the viewer's own copy of the font.",
              OptionValue(std::string("outlines")), {"outlines", "live"}, {"Convert text to outlines", "Keep text as text"}},
             {"metadata", "Metadata", "Write the title, description and Dublin Core metadata.", OptionValue(true), {}},

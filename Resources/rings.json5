@@ -199,6 +199,7 @@
         { label: "Place image", key: "P", command: "trace.placeImage" },
         { label: "Image tool", key: "I", command: "tool.traceImage", options: "options.traceImage" },
         { label: "Guides", key: "G", command: "trace.toggleGuides" },
+        { label: "To image", key: "O", command: "trace.toImage" },
       ],
     },
     {

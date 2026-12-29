@@ -86,6 +86,12 @@ namespace curvy {
 
         // `given` checked against what the format describes, as the values the format reads: an int given for a number option becomes a
         // double. Empty `problem` when every key is known and every value fits.
+        std::string folderOf(const std::string& path) {
+            std::error_code problem;
+            const std::filesystem::path whole = std::filesystem::absolute(std::filesystem::u8path(path), problem);
+            return problem ? std::string() : whole.parent_path().u8string();
+        }
+
         FormatOptions checkedOptions(const FileFormat& format, const std::vector<FormatOption>& described, const FormatOptions& given,
                                      std::string& problem) {
             FormatOptions checked;
@@ -411,7 +417,8 @@ namespace curvy {
         }
         Importer& importer = *chosen->importer();
         std::string problem;
-        const FormatOptions checked = checkedOptions(*chosen, importer.importOptions(), options, problem);
+        FormatOptions checked = checkedOptions(*chosen, importer.importOptions(), options, problem);
+        checked.setFolder(folderOf(path));
         if (!problem.empty()) {
             return failed(problem);
         }
@@ -444,7 +451,8 @@ namespace curvy {
         }
         Exporter& exporter = *chosen->exporter();
         std::string problem;
-        const FormatOptions checked = checkedOptions(*chosen, exporter.exportOptions(), options, problem);
+        FormatOptions checked = checkedOptions(*chosen, exporter.exportOptions(), options, problem);
+        checked.setFolder(folderOf(path));
         if (!problem.empty()) {
             return failed(problem);
         }

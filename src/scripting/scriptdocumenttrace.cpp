@@ -75,6 +75,11 @@ namespace curvy {
                 .def("set_trace_image", [](const ScriptDocument& d, std::size_t index, const TraceImage& image) { d.get().setTraceImage(index, image); },
                      py::arg("index"), py::arg("image"), "Replaces a picture's box, opacity or visibility (a different path is read again). One undo step. Raises on a bad index, an invalid box or a locked layer.")
                 .def("remove_trace_image", [](const ScriptDocument& d, std::size_t index) { d.get().removeTraceImage(index); }, py::arg("index"), "One undo step. Raises when locked.")
+                .def("trace_image_to_image", [](const ScriptDocument& d, std::size_t index, const ScriptObject& parent) {
+                         return wrapObject(d.guard(), d.get().imageFromTrace(index, parent.liveRef()));
+                     }, py::arg("index"), py::arg("parent"),
+                     "Makes a reference picture an Image on top of a layer or group, in the same place and opaque, takes it off the trace layer and "
+                     "returns it. The file's bytes are embedded. One undo step. Raises on a bad index, a missing file or a locked layer.")
                 .def_property_readonly("vanishing_points", [](const ScriptDocument& d) {
                     std::vector<std::pair<double, double>> points;
                     for (const BLPoint& point : d.get().trace().perspective().points()) {

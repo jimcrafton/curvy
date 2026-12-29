@@ -67,8 +67,14 @@ namespace curvy {
         }
         const std::map<std::string, OptionValue>& values() const { return values_; }
 
+        // The folder of the file being read or written, which links to other files are relative to: FormatRegistry sets it, and it is empty
+        // for bytes that are in no file.
+        const std::string& folder() const { return folder_; }
+        void setFolder(const std::string& folder) { folder_ = folder; }
+
     private:
         std::map<std::string, OptionValue> values_;
+        std::string folder_;
     };
 
     // What every import and export reports.

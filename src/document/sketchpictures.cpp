@@ -116,6 +116,42 @@ namespace curvy {
         return made;
     }
 
+    NodeRef SketchDocument::imageFromTrace(std::size_t index, const NodeRef& object) {
+        requireUnlocked();
+        if (index >= trace_.images().size()) {
+            throw std::runtime_error("no such trace image");
+        }
+        if (trace_.locked()) {
+            throw std::runtime_error("the trace layer is locked");
+        }
+        const TraceImage from = trace_.images()[index];
+        std::string problem;
+        const PictureHandle picture = pictures::embed(from.path, &problem);
+        if (picture == nullptr) {
+            throw std::runtime_error(problem);
+        }
+        BLRect box(from.x, from.y, from.width, from.height);
+        // The trace layer shows a photo as it is stored, an image turns it as its EXIF orientation says: then the box turns about its middle.
+        if (picture->width() != picture->height() && picture->width() == from.pixelHeight && picture->height() == from.pixelWidth) {
+            box = BLRect(box.x + (box.w - box.h) * 0.5, box.y + (box.h - box.w) * 0.5, box.h, box.w);
+        }
+        const std::string description = "Trace Image to Image";
+        const std::size_t mark = undoStack().depth();
+        try {
+            const NodeRef made = addImage(object, picture, box, std::string(), description);
+            const jitnodes::Matrix2D parent = contentToDocument(object);
+            if (parent.invertible()) {
+                transformItems({made}, parent.inverse(), description);
+            }
+            removeTraceImage(index);
+            undoStack().mergeSince(mark, description);
+            return made;
+        } catch (...) {
+            undoStack().rollbackTo(mark);
+            throw;
+        }
+    }
+
     void SketchDocument::setImagePicture(const std::vector<NodeRef>& objects, const PictureHandle& picture, const std::string& description) {
         requireUnlocked();
         if (picture == nullptr) {

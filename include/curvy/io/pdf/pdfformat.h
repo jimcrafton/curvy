@@ -6,9 +6,9 @@ namespace curvy {
 
     // PDF, and the Illustrator files that are PDFs inside (docs/io-plan.md IO-5). Reading: each page read becomes a layer "Page N", N
     // its number in the file, on an artboard "Page N" of the page's size, side by side with a gap of 40 points.
-    // Paths, rectangles and text (as the outlines of the fonts the file embeds, a shape for each run) become path objects in points,
+    // Images become Image objects (pdfimage.h). Paths, rectangles and text (as the outlines of the fonts the file embeds, a shape for each run) become path objects in points,
     // transparency groups with an opacity or a blend mode become groups. What curvy cannot draw yet (gradients, patterns, dashes, caps
-    // and joins, clip paths, soft masks, images, fonts the file does not embed) is approximated or left out with one warning per kind.
+    // and joins, clip paths, soft masks on shapes, fonts the file does not embed) is approximated or left out with one warning per kind.
     // The document information fills the metadata.
     // Writing (pdfwriter.cpp, IO-6) writes PDF 1.4, a page per artboard as drawn at a frame (PageCopy), its bleed around it (the trim box is
     // the artboard): each shape a path in RGB, each object with an opacity or blend a transparency group, splats as a picture; the options

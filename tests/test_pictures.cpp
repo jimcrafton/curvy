@@ -17,9 +17,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
-#include "curvy/io/pdf/pdfformat.h"
-#include "curvy/io/svg/svgformat.h"
-#include "curvy/base/backgroundtask.h"
 
 #include <filesystem>
 #include <fstream>
@@ -98,7 +95,6 @@ namespace {
         SketchDocument& document_ = *owner_.make<SketchDocument>();
         NodeRef layer_;
         fs::path folder_;
-        std::string text_;
     };
 
 }
@@ -398,14 +394,4 @@ TEST_F(Pictures, aPlacedPictureFitsThePage) {
     EXPECT_NEAR(180, fitted.h, 1e-6);
     EXPECT_NEAR(200, fitted.x + fitted.w / 2, 1e-6);
     EXPECT_NEAR(40, natural.w, 1e-6);
-}
-
-TEST_F(Pictures, exportsSayTheyLeaveThemOut) {
-    addTwoColours();
-    addTwoColours(BLRect(0, 0, 40, 20));
-    TaskProgress progress;
-    for (const auto& written : {SvgFormat().write(document(), FormatOptions(), text_, progress), PdfFormat().write(document(), FormatOptions(), text_, progress)}) {
-        EXPECT_TRUE(written.ok) << written.problem;
-        EXPECT_EQ((std::vector<std::string>{"2 pictures left out: this format does not write them yet"}), written.warnings);
-    }
 }

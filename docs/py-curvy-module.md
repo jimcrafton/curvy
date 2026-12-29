@@ -1051,7 +1051,9 @@ Reference pictures (`TraceImage`, linked by path, never embedded): `doc.trace_im
 fits it inside the page without enlarging it, centres it, returns the index; raises for a file that is not an image), `doc.set_trace_image(i, image)`
 (store an edited copy: `x`, `y`, `width`, `height`, `opacity` 0 to 1 and `visible` are read-write on the copy, `path`, `pixel_width`, `pixel_height` and
 `loaded` are read-only; a copy whose `path` differs is read again) and `doc.remove_trace_image(i)`: one undo step each, raising on a bad index, an invalid box or a
-locked layer. Setting a size is `im.width = ...; im.height = ...; doc.set_trace_image(i, im)`. `doc.scale_trace_items(indices, (px, py), sx, sy)` scales trace
+locked layer. Setting a size is `im.width = ...; im.height = ...; doc.set_trace_image(i, im)`.
+`doc.trace_image_to_image(i, parent)` makes trace image i an embedded, opaque `Image` in that layer or group, in the same place, and takes it off the trace
+layer: one undo step. `doc.scale_trace_items(indices, (px, py), sx, sy)` scales trace
 shapes about a pivot in one undo step, `doc.rotate_trace_items(indices, (px, py), degrees)` turns them clockwise about a pivot (a rect becomes a closed polyline, an
 ellipse a closed curve). `TraceImage` is a value like `TraceItem`, so it has no document handle and is not in `guardClass`. Test:
 `ScriptModule.traceImagesAreLinkedAndEdited`.

@@ -206,3 +206,22 @@ TEST_F(PicturesUiTest, aClickOnAClearPartGoesThroughWhenTheSettingSays) {
     canvas.setPickThroughClear(true);
     EXPECT_FALSE(canvas.shapeAt(at, 3.0f).has_value());
 }
+
+TEST_F(PicturesUiTest, aTraceImageIsMadeAnImage) {
+    ASSERT_NE(nullptr, window().commands().find("trace.toImage"));
+    EXPECT_FALSE(window().commands().find("trace.toImage")->enabled());
+    document().addTraceImage(file("photo one.png"));
+    document().addTraceImage(file("second.png"));
+    const std::size_t before = document().undoStack().depth();
+    window().runCommand("trace.toImage");
+    EXPECT_EQ("Choose a trace image with the Trace image tool first", said());
+    EXPECT_EQ(before, document().undoStack().depth());
+    document().removeTraceImage(0);
+    window().runCommand("trace.toImage");
+    ASSERT_EQ(1u, document().images().size());
+    EXPECT_EQ("second.png is an image in the drawing now", said());
+    EXPECT_TRUE(document().trace().images().empty());
+    EXPECT_EQ(before + 2, document().undoStack().depth());
+    EXPECT_EQ("Trace Image to Image", document().undoStack().undoDescription());
+    EXPECT_EQ(document().images(), selection().items());
+}

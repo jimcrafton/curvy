@@ -37,13 +37,15 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 - **Approximated, with a warning:** gradients (axial and radial) are their average colour; a shape cut by a clip path is drawn whole
   (one wholly outside it is left out); dashes are solid; caps and joins are butt and miter; soft masks are dropped; Hue, Saturation and
   the like draw as Normal; layers the file hides are drawn.
-- **Left out, with a warning:** images, tiling patterns, mesh gradients, Type 3 fonts, shapes outside the page, and streams in other
-  filters (RunLength, CCITT, JBIG2, JPEG 2000).
+- **Images** (DG-54) are Image objects, inline ones too; see "Pictures in PDF and SVG" below. Left out, with a warning: JPEG 2000 and JBIG2
+  pictures, and those with mixed (Group 3, 2-D) fax rows.
+- **Left out, with a warning:** tiling patterns, mesh gradients, Type 3 fonts, shapes outside the page, and streams in other
+  filters (RunLength, JBIG2, JPEG 2000).
 - **Known limits without a warning of their own:** colours through PostScript (type 4) functions become gray; composite fonts are read with the
   Identity encodings only.
 
-Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan, which arrives
-empty, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
+Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan of
+ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
 
 ## PDF export in v2 (`.pdf`; FF-10, 2026-12-21)
 
@@ -56,6 +58,7 @@ Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportP
   each layer, group or object with an opacity or blend mode is a transparency group, nested as the objects are. Hidden objects are left out.
 - **Splats:** a picture with a soft mask over the shapes, two pixels to the point and at most 4096 pixels a side, with a warning. Additive
   splats are added to each other in it, but laid over the shapes as a normal picture.
+- **Images:** see "Pictures in PDF and SVG" below.
 - **Metadata:** title, authors, description, keywords and dates in the document information, and those plus copyright, licence and
   (only when asked) the location as XMP. Custom fields are not written.
 - **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `pageColor`, `metadata`, `includeLocation`. White and see-through
@@ -181,8 +184,40 @@ Source: `attic/v1-io/include/curvy/io/eps/epsexport.h`, `attic/v1-io/src/io/eps/
 
 PNG, JPEG, WebP, TIFF and BMP are placed as Image objects (Place, dropping files on the canvas, `layer.add_image`), embedded or linked. newui's
 `decodeImage` reads them with the system's decoder, converts an embedded colour profile to sRGB and turns the picture as its EXIF orientation
-says. SVG and PDF export leave placed pictures out and say so in a warning until DG-54; PNG and EXR renders have them. How the `.curvy` file
-keeps them: `native-format.md`, "Pictures".
+says. PNG and EXR renders draw them like any object. How the `.curvy` file keeps them: `native-format.md`, "Pictures".
+
+## Pictures in PDF and SVG (DG-54, 2026-12-28)
+
+Source: `src/io/imageobject.cpp` (an Image object from what a file says), `src/io/pdf/pdfimage.cpp`, `src/io/svg/svgimage.cpp`, and the two
+readers and writers. Tests: `tests/test_imageformats.cpp`.
+
+**PDF, read** (`pdf::ImageReader`, `pdf::readImages`)
+- A JPEG keeps its bytes. Its EXIF part is taken out, because a PDF shows a JPEG as it is stored, whatever its EXIF says.
+- Everything else becomes a PNG: 1, 2, 4, 8 and 16 bits a sample; gray, RGB, CMYK, Lab, ICC, Indexed, Separation and DeviceN colours;
+  `/Decode`. Fax pages (CCITT G3 and G4) are read by the system's TIFF decoder, so not on Linux.
+- A soft mask (`/SMask`, with `/Matte`), a stencil mask (`/Mask`) or a colour key becomes alpha, at the finer of the two sizes; a JPEG that has one becomes a
+  PNG. A mask that hides nothing leaves the JPEG as it is.
+- An image mask is painted in the fill colour of the moment: one picture for each colour.
+- A CMYK JPEG keeps its bytes when its `/Decode` turns the inks round, as standalone CMYK JPEGs store them; otherwise it becomes a PNG
+  (`newui::decodeInks`).
+- The images of the pages asked for are read before the pages, on up to 16 threads (EX-09). The 89 MB, 103-page magazine imports and is
+  written again in 7 s.
+- The unit square's place gives position and size; turned, skewed or mirrored it is the object's transform. A clip that is a box along
+  the picture's sides is the crop; any other clip is dropped with the usual warning. The fill opacity is the image's opacity.
+- Pixels stay squares only for `/Interpolate false` with pixels over 2 pt.
+
+**PDF, written:** each picture once, however often it is placed. A JPEG's own bytes, with its colour profile, turned by the matrix where its EXIF
+says so; other pictures as pixels, with a soft mask when they are see-through.
+
+**SVG, read:** `<image>` with a data URI (embedded) or a path beside the file (linked; `FormatOptions::folder()`). Nothing is fetched from the web or from
+other computers' shares: those are skipped with a warning. A linked file that is missing gives a marked image that keeps its path.
+`preserveAspectRatio` fits, crops (`slice`) or stretches; a clip path of one upright `<rect>` is the crop; `image-rendering: pixelated`.
+
+**SVG, written:** option `images`: `embed` (default: data URIs) or `link` (pictures linked in the document stay links, relative to the SVG
+where they can; embedded ones are still in the file). TIFF, BMP and QOI become PNG, as browsers do not show them.
+
+**Limits:** an embedded picture placed several times is in the SVG each time. A picture whose file is missing is left out of both, with a
+warning.
 
 ## Raster export and pictures
 
