@@ -9,10 +9,11 @@ import tempfile
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
+import curvyPaths  # noqa: F401  (finds newui_guitest)
 import newui_guitest
 from test_curvy_traceimage import TraceImageGui
 
-SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600"><path fill="none" stroke="#000" stroke-width="2" '
+SVG = ('<svg xmlns="http://www.w3.org/2000/svg" width="600pt" height="600pt" viewBox="0 0 600 600"><path fill="none" stroke="#000" stroke-width="2" '
        'd="M200 300 C230 220 280 300 300 300 C360 300 400 380 420 300"/></svg>')
 
 
