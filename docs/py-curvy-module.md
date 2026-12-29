@@ -191,6 +191,18 @@ passed. Each is one undo step: `points`, `set_points`, `set_point`, `move_points
 `insert_point` and `remove_point` refuse curves (handles are points: the layout would break); closing a curve drops its last anchor
 (which equals the first) and opening it adds it back. A node that is neither a path nor a live shape (a layer) raises.
 
+### Anchors: `Path` (PI-24, 2026-12-28)
+
+`src/scripting/scriptpath.cpp`. A shape object that is a stored path (`storedPathOf`) comes back as a `curvy.Path`, a kind of `Object`; it is
+looked up again on every call, so a path that stopped being one raises RuntimeError. `points` is a list of `PathPoint` copies (`x`, `y`, `in_`,
+`out`: positions or None; `type`: 'corner', 'smooth', 'symmetric'; `subpath`, `closed`), in the path's own space.
+`set_point(i, x=, y=, in_=, out=, type=)` changes one (one handle given: the other follows by the type; both: taken as they are) and
+`delete_points([...])` joins what is left. They count anchors, unlike `doc.points` and `doc.set_point`, which count every handle. Both go through
+`PathEditSession` / `deletePathPoints`, as Direct Select does.
+
+`doc.point_selection` is what Direct Select has selected: `[(object, [indices]), ...]`; setting it selects those shapes as well, and is not an
+undo step. RuntimeError in a run without an editor. Tests: `PathPointsTest.pythonReadsAndEditsThePoints`, `ScriptModule.pointSelection`.
+
 ## Object transforms
 
 A layer's or group's transform is the object node's own parameters (jitnodes' subnet object transform, DG-36), so the whole object, shapes and subgroups, moves with it.

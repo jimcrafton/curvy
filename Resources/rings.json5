@@ -32,6 +32,7 @@
         { label: "Select", key: "V", command: "tool.select", options: "options.select" },
         { label: "Dimension", key: "M", command: "tool.dimension" },
         { label: "Light", key: "I", command: "object.addLight" },
+        { label: "Direct Select", key: "A", command: "tool.directSelect" },
       ],
     },
     {

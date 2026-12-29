@@ -471,6 +471,7 @@ Opened by the context `page`. Opened from `ring.artboard`, the hub. Hub: "Shape 
 | 7 | Select | V | `tool.select` | `options.select` |
 | 8 | Dimension | M | `tool.dimension` |  |
 | 9 | Light | I | `object.addLight` |  |
+| 10 | Direct Select | A | `tool.directSelect` |  |
 
 ### Document (`ring.document`)
 

@@ -90,6 +90,8 @@ add_library(curvy_core STATIC
     src/ui/panels/nodepanel.cpp
     src/ui/panels/transformpanel.cpp
     src/document/selectionmodel.cpp
+    src/document/pathpoints.cpp
+    src/document/pathediting.cpp
     src/document/scrubtags.cpp
     src/document/shapegeometry.cpp
     src/ui/graph/graphoverviews.cpp
@@ -248,6 +250,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptswatches.cpp
     src/scripting/scriptselection.cpp
     src/scripting/scriptobject.cpp
+    src/scripting/scriptpath.cpp
     src/scripting/scriptdocument.cpp
     src/scripting/scriptartboards.cpp
     src/scripting/scriptcameras.cpp
@@ -277,6 +280,7 @@ add_library(curvy_core STATIC
     src/ui/tools/marquee.cpp
     src/ui/tools/tool.cpp
     src/ui/tools/selecttool.cpp
+    src/ui/tools/directselecttool.cpp
     src/ui/tools/boxhandles.cpp
     src/ui/tools/boxdragtool.cpp
     src/ui/tools/shapetool.cpp
@@ -384,7 +388,7 @@ set(NEWUI_REFLECTGEN_BASE_INCLUDE_DIRS
     ${NEWUI_ROOT}/include
     ${CMAKE_BINARY_DIR}/3rdparty/newui/include
     ${NEWUI_ROOT}/3rdparty/json5/include
-    ${NEWUI_ROOT}/3rdparty/blend2d)
+    ${NEWUI_BLEND2D_INCLUDE_DIR})
 
 # Generates registerCurvyReflection() for curvy's reflected classes (CanvasView, GradientBar, ...) so
 # curvy.newui can name them as "type"; main() calls it after newui's own registerReflectionData().
@@ -439,4 +443,6 @@ target_include_directories(curvyTests PRIVATE src)
 target_link_libraries(curvyTests PRIVATE curvy_core GTest::gtest_main)
 curvyCopyPython(curvyTests)
 target_compile_definitions(curvyTests PRIVATE PYTHON_HOME_DIR="${CURVY_PYTHON_HOME}")
+set_source_files_properties(tests/test_thirdpartynotices.cpp PROPERTIES
+    COMPILE_DEFINITIONS "NEWUI_BLEND2D_DIR=\"${NEWUI_BLEND2D_DIR}\";NEWUI_ASMJIT_DIR=\"${NEWUI_ASMJIT_DIR}\"")
 newui_add_resources(curvyTests "${CMAKE_CURRENT_SOURCE_DIR}/Resources")

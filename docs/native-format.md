@@ -135,6 +135,12 @@ Rules:
 - **Saving writes a temporary file beside the target and renames it.** `writeToFile` today truncates the destination first, so a crash or full disk mid-save destroys the
   previous version; a text format that people keep under version control deserves better.
 
+## Points (PI-24, 2026-12-28)
+
+A path's `geometry` may have the int32 point attribute `ptype`: 0 corner, 1 smooth, 2 symmetric, on its anchors (0 on handles). Without it the
+type is read from the handles. The optional `view` section keeps the selected points as `points: [{ path: [ids], anchors: [numbers] }]`: the node
+ids from the root down to the path's node, and anchor numbers counted through its subpaths. A path that is not found is dropped.
+
 ## Pictures (DG-53, 2026-12-28)
 
 A document without embedded pictures is the plain JSON5 text above. With some it is saved one of two ways (`SketchDocument::PictureStorage`,

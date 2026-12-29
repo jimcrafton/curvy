@@ -235,6 +235,13 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
   such as `DocumentPanel` derive from `Panel` and only add content. Close on a docked panel hides it; close on the floating ToolFrame docks the panel back. Panels start expanded.
 
 ### Pen path drawing and editing (mockup `docs/mockups/pen.html`, proposal)
+**Built (PI-24, 2026-12-28): Direct Select** on stored paths; the rest of this section is still the proposal, and `docs/pen-plan.md` replaces its
+`bezierPath` node by the `geometry` node. Key A, the toolbox, Create ring A. Click an anchor, or a segment for its two; Shift adds or removes; a
+drag from empty canvas or from a fill is a marquee; a drag moves the selected anchors, a handle (Alt breaks it) or bends the segment; Alt-drag pulls
+handles out of an anchor without any; Shift keeps 45 degrees; arrows nudge (Shift ten times); Delete joins what is left; Esc cancels a drag, then
+clears. Badges at the pointer: "move point", "pull handles" (Alt), "handle", "break handle" (Alt), "bend", and for a live shape or a text "a live
+shape: point edits come with the edit node (PI-27)", whose anchors are hollow. Handles show for the selected anchors and their neighbours, or all
+with `view.allHandles`. The context HUD is the tool's options card.
 A test bench on pointer events (hover badges, pressure and the eraser end work with a pen; right button stands in for the barrel button).
 - **Pen (P):** click = corner, drag = smooth (the drag pulls the outgoing handle, the incoming one mirrors it). Hover the first point to close, the last
   point of an open path to continue. With paths present the same tool adds a point on a segment and deletes a point, so the tool rarely changes. A badge at

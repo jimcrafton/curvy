@@ -25,7 +25,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 | `ui/<feature>` | Views and controllers, one folder per feature (`workspace`, `canvas`, `widgets`, `tools`, `graph`, `panels`, `swatches`, `timeline`, `assets`, `scripting`, `dialogs`). |
 | `app` | `main` and the headless `curvyCli`. |
 
-`3rdparty/newui` is the UI toolkit (views, controllers, Delegates, undo stack, Blend2D drawing); `3rdparty/jitnodes` is the node engine
+`3rdparty/newui` is the UI toolkit (views, controllers, Delegates, undo stack, Blend2D drawing; another Blend2D can be built in with `NEWUI_BLEND2D_DIR`, see "Using another Blend2D" in newui's README); `3rdparty/jitnodes` is the node engine
 (networks, subnets, snapshots, cooking).
 
 ## 3. The document
@@ -341,6 +341,12 @@ mark's drag (begin / preview / commit, "Move Pivot") and its double-click (`cent
 With one upright area text selected, the box handles are that text's box and a drag resizes it (`Drag::TextBox`).
 Which transform a selected node means is `SketchDocument::transformItemOf`: a layer or group is its own transform, any node of a
 shape's chain is the shape; the Select tool shows the marks of those items only.
+
+Direct Select (`ui/tools/directselecttool.h`, PI-24) edits the points of stored paths. The work is in the document layer: `PathPoints`
+(`document/pathpoints.h`) reads a geometry as anchors with handles and types, applies the handle rules and writes it back with every
+other attribute; `PathPicker` (`document/pathediting.h`) answers what is under a document point, reading a shape only when the pointer is
+near it and forgetting everything when the artwork changes; `PathEditSession` previews an edit and makes one undo step. The selected
+points are `SelectionModel::points()` (anchor numbers per path, `onPointsChanged`), pruned with the graph and kept in the file's view section.
 
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
 no snapping, Esc, the drag threshold and the smallest size) and the snap mark for one of three `DragGesture`s: `box` (Shift square, Alt

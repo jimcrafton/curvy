@@ -60,6 +60,32 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - `ptype` written when tools make paths (SVG and PDF import: corner where the handles are not in line, smooth where they are); Python
   `Path.points` (anchors with handles and type), `Path.set_point(i, ...)`.
 
+**As built** (2026-12-28).
+
+- **How a path is stored.** One jitnodes `geometry` node holds a `Geometry` in its `geometry` parameter: a primitive per subpath, all with the
+  node's shape key, so inner ones cut holes. A primitive is a polyline (its points are the anchors) or cubic (anchor, out handle, in handle,
+  anchor ...: 3n+1 points open, 3n closed, where the last segment ends at the first anchor). A straight segment of a cubic primitive has its
+  handles at a third and two thirds. An edit puts a new `Geometry` in the parameter; `snapshotGraph` before and `commitGraphEdit` after make the
+  undo step, which shares every unchanged node.
+- **Stored paths** are the shapes whose chain starts with a `geometry` node followed only by transforms, looks and brushes
+  (`storedPathOf`): drawn and imported paths, texts converted to outlines, `doc.to_path`. **Not stored:** the generators, a text, and a freehand
+  stroke that goes through an input asset (there is no `fitCurve` node: the asset does the fitting, over the raw samples). Those show their
+  anchors hollow; a click selects them, a drag, nudge or Delete says why not. There is no command that bakes a stroke yet, so decision 4
+  (bake first) and its `ptype` come with PI-27; `PathPoints::writeTypes` is what a bake calls.
+- **`ptype`** is an int32 point attribute (0 corner, 1 smooth, 2 symmetric), written by the SVG and PDF readers (`geometryOf`) and Convert to
+  outlines / `to_path` (`outlineToKeep`), and by the first edit of a path without it. In line is within about a degree, equally long within 1
+  percent. A path of straight lines only has none: all its anchors are corners.
+- **Anchors have numbers**, counted through the subpaths, not point indices: a polyline that gets a handle becomes cubic, which moves every
+  point index. The selection, the saved view and Python use the numbers. Other point attributes stay with their anchors.
+- **Code:** `document/pathpoints.h` (anchors, handles, the handle rules, writing back), `document/pathediting.h` (`pathShapeOf`, `PathPicker`: what
+  is under the pointer, `PathEditSession`: one step per edit, `deletePathPoints`), `ui/tools/directselecttool.h`. The point selection is
+  `SelectionModel::points()`.
+- **The context HUD is the tool's options card** (it stays open, or the Tool Options panel): X, Y, point type, In handle, Out handle, Show every
+  handle, and the count. The path's size is not in it (Transform panel).
+- A click on a fill shows the anchors of its path. The selected points' shape objects are the selected items, so the panels follow.
+- Shift while dragging keeps anchors and handles to 45 degrees. Editing while auto-key is on changes the stored path (PI-27 brings poses).
+- Tests: `PathPointsTest`, `DirectSelectTest`, `tests/gui/test_curvy_directselect.py`.
+
 ### PI-25 The Pen tool
 
 - **Pen (P):** click for a corner point, drag for a smooth point (the drag pulls the out handle, the in handle mirrors it). Shift keeps 45°,
