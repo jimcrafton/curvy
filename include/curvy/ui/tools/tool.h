@@ -41,6 +41,7 @@ namespace curvy {
         double min = 0.0;
         double max = 1.0;
         double reset = 0.0;              // what the card's Reset puts back
+        bool resets = true;              // false: Reset leaves the row alone (it shows what is selected, not a setting)
         std::function<double()> get;
         std::function<void(double)> set;
         std::function<std::string()> text;
@@ -120,6 +121,9 @@ namespace curvy {
         virtual bool keyUp(const ToolKeyEvent&) { return false; }
         // Asked before the key map sees a key on the canvas: true takes the key from its command, so it reaches keyDown instead.
         virtual bool claimsKey(const ToolKeyEvent&) const { return false; }
+
+        // True when Escape is the tool's before it closes the tool's own options card.
+        virtual bool claimsEscape() const { return false; }
 
         // True while text is being typed on the canvas: keys are text input then, not shortcuts, and reach keyDown before anything else.
         virtual bool editingText() const { return false; }

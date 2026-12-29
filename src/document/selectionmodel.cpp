@@ -2,6 +2,7 @@
 
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pathpoints.h"
 
 #include <algorithm>
 
@@ -30,6 +31,7 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Ignored);
             });
         }
+        clearPoints();
         deselect();
     }
 
@@ -371,7 +373,39 @@ namespace curvy {
         return true;
     }
 
+    bool SelectionModel::setPoints(const std::vector<PointSelection>& points) {
+        std::vector<PointSelection> next;
+        for (const PointSelection& part : points) {
+            if (!part.anchors.empty() && known(part.node)) {
+                next.push_back(part);
+            }
+        }
+        if (next == points_) {
+            return false;
+        }
+        points_ = std::move(next);
+        onPointsChanged(*this);
+        return true;
+    }
+
+    void SelectionModel::prunePoints() {
+        if (points_.empty()) {
+            return;
+        }
+        std::vector<PointSelection> kept = points_;
+        for (PointSelection& part : kept) {
+            if (!known(part.node) || document_->node(part.node).typeName() != "geometry") {
+                continue;
+            }
+            if (const jitnodes::GeometryHandle& geometry = document_->node(part.node).geometryParam("geometry")) {
+                part.anchors.erase(part.anchors.lower_bound(PathPoints::anchorCount(*geometry)), part.anchors.end());
+            }
+        }
+        setPoints(kept);
+    }
+
     bool SelectionModel::prune() {
+        prunePoints();
         const bool isolationLost = isolation_.valid() && !known(isolation_);
         if (isolationLost) {
             isolation_ = NodeRef();

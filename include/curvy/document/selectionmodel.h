@@ -7,9 +7,21 @@
 #include <newui/delegate.h>
 #include <newui/models.h>
 
+#include <cstddef>
+#include <set>
 #include <vector>
 
 namespace curvy {
+
+    // The anchors selected on one shape. `node` is what the shape's chain starts with (a path's geometry node, a live shape's generator);
+    // the anchors are named by number (PathPoints).
+    // @reflect ignore=true
+    struct PointSelection {
+        NodeRef node;
+        std::set<std::size_t> anchors;
+
+        bool operator==(const PointSelection& other) const { return node == other.node && anchors == other.anchors; }
+    };
 
     // What is selected in the document, shared by every view of it (the graph view, the canvas, the panels): a list of nodes, one of them the
     // primary, and what the primary means in the graph (the object it belongs to, its fill, its stroke ...). A view only turns its own input into
@@ -101,7 +113,14 @@ namespace curvy {
         // state, not an edit: kept when the document changes; fires onChanged when it changes.
         TransformMode transformMode() const { return transformMode_; }
         bool setTransformMode(TransformMode mode);
-        // Drops the nodes the document no longer has (done by itself on onGraphChanged).
+        // The points Direct Select has selected (docs/pen-plan.md, PI-24), beside the selected items. Not an edit: kept with the view state,
+        // and through undo as far as the points are still there. Shapes without a selected anchor are left out.
+        const std::vector<PointSelection>& points() const { return points_; }
+        bool setPoints(const std::vector<PointSelection>& points);
+        bool clearPoints() { return setPoints({}); }
+        newui::Delegate<SelectionModel> onPointsChanged;
+
+        // Drops the nodes and points the document no longer has (done by itself on onGraphChanged).
         bool prune();
         // The nearest object (layer or group) that contains `node`, not the node itself; kNoNode at the top level.
         NodeRef enclosing(const NodeRef& node) const;
@@ -130,6 +149,7 @@ namespace curvy {
 
     private:
         bool deselect();
+        void prunePoints();
         bool known(const NodeRef& node) const;
         void changed();
         // The object a node belongs to: itself when it is an object, else the nearest enclosing one.
@@ -142,6 +162,7 @@ namespace curvy {
         NodeRef primary_;
         NodeRef isolation_;
         NodeRef activeLayer_;
+        std::vector<PointSelection> points_;
         TransformMode transformMode_ = TransformMode::Local;
     };
 

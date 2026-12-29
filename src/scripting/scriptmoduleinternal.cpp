@@ -1,6 +1,7 @@
 #include "scriptmoduleinternal.h"
 
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pathediting.h"
 #include "curvy/document/shapetable.h"
 #include "curvy/document/textnode.h"
 
@@ -27,6 +28,9 @@ namespace curvy {
             }
             if (guard->get().isText(ref)) {
                 return py::cast(ScriptText(guard, ref));
+            }
+            if (storedPathOf(guard->get(), ref).valid()) {
+                return py::cast(ScriptPath(guard, ref));
             }
             return py::cast(ScriptObject(guard, ref));
         }

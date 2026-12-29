@@ -8,6 +8,7 @@
 #include "curvy/document/renderjob.h"
 #include "curvy/io/drawingimport.h"
 
+#include <jitnodes/graph/subnet.h>
 #include <newui/dialogs.h>
 #include <newui/dragndrop.h>
 #include <newui/rootview.h>
@@ -383,6 +384,17 @@ namespace curvy {
         graphShown.syncCallFirst(*this, shown);
         view.graph->open = shown;
         view.activeLayer = graph_.selectionModel().activeLayer();
+        for (const PointSelection& part : graph_.selectionModel().points()) {
+            PointsViewState points;
+            points.path.push_back(part.node.id);
+            for (NodeRef up = context_.document.parentOfScope(part.node.scope); up.valid(); up = context_.document.parentOfScope(up.scope)) {
+                points.path.insert(points.path.begin(), up.id);
+            }
+            for (const std::size_t anchor : part.anchors) {
+                points.anchors.push_back(std::uint32_t(anchor));
+            }
+            view.points.push_back(std::move(points));
+        }
         return view;
     }
 
@@ -398,6 +410,19 @@ namespace curvy {
         }
         showGraph.syncCall(*this, view.graph && view.graph->open);
         graph_.selectionModel().setActiveLayer(view.activeLayer);
+        std::vector<PointSelection> chosen;
+        for (const PointsViewState& points : view.points) {
+            NodeRef node(0, points.path.front());
+            for (std::size_t i = 1; i < points.path.size() && context_.document.hasNode(node); ++i) {
+                const bool holds = dynamic_cast<const jitnodes::SubnetNode*>(&context_.document.node(node)) != nullptr;
+                node = holds ? NodeRef(context_.document.scopeOfSubnet(node), points.path[i]) : kNoNode;
+            }
+            if (context_.document.hasNode(node)) {
+                chosen.push_back(PointSelection{node, std::set<std::size_t>(points.anchors.begin(), points.anchors.end())});
+            }
+        }
+        graph_.selectionModel().setPoints(chosen);
+        graph_.selectionModel().prune();
     }
 
     void DocumentsController::openFile(const std::string& path) {

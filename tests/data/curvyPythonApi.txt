@@ -599,6 +599,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | place(self: curvy.Document, path: str, x: typing.SupportsFloat | typing.SupportsIndex | None = None, y: typing.SupportsFloat | typing.SupportsIndex | None = None, format: str = '', **kwargs) -> tuple[list, list[str]]
     | 
     | Adds a file of another format to the document: its layers go on top of the document's, as one undo step. The middle of what it draws goes to (x, y) in points; without them it keeps its place on the page. `format` and other keywords as for import_file. The document's page and metadata stay. Returns (layers, warnings). RuntimeError, changing nothing, when it cannot be read.
+  curvy.Document.point_selection: property(get/set)
+    | The points Direct Select has selected: a list of (object, [indices]), the indices into Path.points. Setting it selects those shapes as well; [] selects no point. It is not an undo step.
   curvy.Document.points: instancemethod
     | points(*args, **kwargs) -> object
     | 
@@ -1447,6 +1449,44 @@ class curvy.Palette(pybind11_builtins.pybind11_object)
     | (self: curvy.Palette) -> str
   curvy.Palette.swatches: property(get)
     | (self: curvy.Palette) -> list[curvy.Swatch]
+class curvy.Path(curvy.Object)
+    | A shape object that holds its own points: drawn, imported or converted (Document.to_path). Positions are in the path's own space, before its transforms. Each change is one undo step.
+  curvy.Path.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Path.__repr__: instancemethod
+    | __repr__(self: curvy.Path) -> str
+  curvy.Path._pybind11_conduit_v1_: instancemethod
+  curvy.Path.delete_points: instancemethod
+    | delete_points(self: curvy.Path, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> int
+    | 
+    | Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.
+  curvy.Path.points: property(get)
+    | Its anchors as PathPoint objects, one piece after the other. set_point and delete_points count in this order.
+  curvy.Path.set_point: instancemethod
+    | set_point(self: curvy.Path, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex | None = None, y: typing.SupportsFloat | typing.SupportsIndex | None = None, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None) -> None
+    | 
+    | Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles up, and makes them for an anchor without any.
+class curvy.PathPoint(pybind11_builtins.pybind11_object)
+    | An anchor of a path with its handles, as it was when read: Path.set_point changes it.
+  curvy.PathPoint.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.PathPoint.__repr__: instancemethod
+    | __repr__(self: curvy.PathPoint) -> str
+  curvy.PathPoint._pybind11_conduit_v1_: instancemethod
+  curvy.PathPoint.closed: property(get)
+    | Whether that piece is closed.
+  curvy.PathPoint.in_: property(get)
+    | Where the handle of the segment before it is, as (x, y), or None.
+  curvy.PathPoint.out: property(get)
+    | Where the handle of the segment after it is, as (x, y), or None.
+  curvy.PathPoint.subpath: property(get)
+    | Which piece of the path it is on, from 0.
+  curvy.PathPoint.type: property(get)
+    | 'corner', 'smooth' (its handles in one line) or 'symmetric' (equally long as well).
+  curvy.PathPoint.x: property(get)
+    | (self: curvy.PathPoint) -> float
+  curvy.PathPoint.y: property(get)
+    | (self: curvy.PathPoint) -> float
 class curvy.Selection(pybind11_builtins.pybind11_object)
     | What is selected in the editor (layers, groups and graph nodes). Changing it is not an undo step.
   curvy.Selection.__contains__: instancemethod

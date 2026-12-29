@@ -307,6 +307,7 @@ namespace curvy {
                 showDimensions = defaults.showDimensions;
                 showKerning = defaults.showKerning;
                 showTypeGuides = defaults.showTypeGuides;
+                showAllHandles = defaults.showAllHandles;
                 hintsFade = defaults.hintsFade;
                 recentLength = defaults.recentLength;
                 topBarMiddle = defaults.topBarMiddle;
@@ -405,6 +406,7 @@ namespace curvy {
         flag("showDimensions", showDimensions);
         flag("showKerning", showKerning);
         flag("showTypeGuides", showTypeGuides);
+        flag("showAllHandles", showAllHandles);
         flag("hintsFade", hintsFade);
         number("recentLength", recentLength);
         text("topBarMiddle", topBarMiddleNames[int(topBarMiddle)]);
@@ -588,6 +590,7 @@ namespace curvy {
             readBool(g, "showDimensions", showDimensions);
             readBool(g, "showKerning", showKerning);
             readBool(g, "showTypeGuides", showTypeGuides);
+            readBool(g, "showAllHandles", showAllHandles);
             readBool(g, "hintsFade", hintsFade);
             readInt(g, "recentLength", recentLength, 0, 50);
             choice = int(topBarMiddle);

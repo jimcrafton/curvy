@@ -29,6 +29,9 @@ namespace curvy {
                     }
                     return py::cast(ScriptSelection(d.guard(), *d.selection()));
                 }, "What is selected in the editor, or None when this run has no editor (tests).")
+                .def_property("point_selection", &pointSelectionOf, &setPointSelection,
+                              "The points Direct Select has selected: a list of (object, [indices]), the indices into Path.points. Setting it selects those "
+                              "shapes as well; [] selects no point. It is not an undo step.")
 
                 .def_property_readonly("images", [](const ScriptDocument& d) { return wrapObjects(d.guard(), d.get().images()); },
                      "Every image in the document (Image objects), bottom first.")

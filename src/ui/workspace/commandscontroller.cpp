@@ -29,7 +29,7 @@ namespace curvy {
         const Planned planned[] = {
             {"tool.pencil", "Freehand", "Tools"},
             {"options.pencil", "Freehand options", "Tools"}, {"dialog.shape", "Shape options...", "Tools"},
-            {"tool.directSelect", "Direct select", "Tools"}, {"tool.pen", "Pen", "Tools"}, {"tool.scissors", "Scissors", "Tools"},
+            {"tool.pen", "Pen", "Tools"}, {"tool.scissors", "Scissors", "Tools"},
             {"tool.eraser", "Eraser", "Tools"}, {"tool.shapeBuilder", "Shape builder", "Tools"}, {"tool.eyedropper", "Eyedropper", "Tools"},
             {"tool.lasso", "Lasso", "Tools"}, {"tool.rotate", "Rotate", "Tools"}, {"tool.scale", "Scale", "Tools"},
             {"tool.reflect", "Reflect", "Tools"}, {"tool.hand", "Hand", "Tools"}, {"tool.zoom", "Zoom", "Tools"},

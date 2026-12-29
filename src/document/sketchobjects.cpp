@@ -1,5 +1,7 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/document/pathpoints.h"
+
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/dimensions.h"
 #include "curvy/document/imagechain.h"
@@ -1553,7 +1555,12 @@ namespace curvy {
 
     std::shared_ptr<jitnodes::Geometry> SketchDocument::outlineToKeep(const NodeRef& generator) {
         const jitnodes::GeometryHandle made = cook(outlineNodeOf(generator));
-        return made && made->primitiveCount() > 0 ? std::make_shared<jitnodes::Geometry>(*made) : nullptr;
+        if (!made || made->primitiveCount() == 0) {
+            return nullptr;
+        }
+        auto outline = std::make_shared<jitnodes::Geometry>(*made);
+        PathPoints::writeTypes(*outline);
+        return outline;
     }
 
     NodeRef SketchDocument::replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline) {

@@ -80,6 +80,8 @@ namespace curvy {
         // (view.typographyGuides).
         bool showKerning = false;
         bool showTypeGuides = false;
+        // Direct Select shows every handle of the chosen paths, not only those at the selected points (view.allHandles).
+        bool showAllHandles = false;
         bool hintsFade = true;
         int recentLength = 10;
         // The .curvy files opened or saved, newest first (full paths, once each, at most recentLength); file key workspace.recentDocuments.

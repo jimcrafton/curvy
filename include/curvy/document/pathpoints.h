@@ -1,0 +1,112 @@
+#pragma once
+
+#include <jitnodes/geo/geometry.h>
+
+#include <blend2d/blend2d.h>
+
+#include <cstddef>
+#include <cstdint>
+#include <optional>
+#include <set>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace curvy {
+
+    // How the two handles of an anchor go together: Corner, each on its own; Smooth, in one line; Symmetric, in one line and equally long.
+    // The values are what the point attribute `ptype` holds.
+    enum class PointType { Corner, Smooth, Symmetric };
+
+    // @reflect ignore=true
+    struct PathAnchor {
+        BLPoint at;
+        BLPoint in;                // both handles in the path's space; at the anchor itself when there is none
+        BLPoint out;
+        PointType type = PointType::Corner;
+        std::uint32_t point = 0;   // its index in the geometry it was read from, and those of its handles (its own when it has none)
+        std::uint32_t inPoint = 0;
+        std::uint32_t outPoint = 0;
+
+        bool hasIn() const { return in.x != at.x || in.y != at.y; }
+        bool hasOut() const { return out.x != at.x || out.y != at.y; }
+    };
+
+    // One primitive of a stored path.
+    // @reflect ignore=true
+    struct PathContour {
+        bool closed = false;
+        bool cubic = false;
+        std::uint32_t primitive = 0;
+        std::vector<PathAnchor> anchors;
+
+        std::size_t segmentCount() const { return anchors.size() < 2 ? 0 : closed ? anchors.size() : anchors.size() - 1; }
+        // The curve of segment `segment`, from anchor `segment` to the next one (round to the first in a closed contour).
+        void curve(std::size_t segment, BLPoint out[4]) const;
+    };
+
+    // The anchors and handles of a stored path (docs/pen-plan.md, PI-24): read from its geometry, changed, and written back. All positions are
+    // in the path's own space. An anchor is named by its number, counted through the contours in order: it stays the same when straight lines
+    // become curves, which the point indices of the geometry do not. A straight segment of a cubic primitive has handles at its thirds in
+    // the geometry and none here; it stays straight when its ends move.
+    // @reflect ignore=true
+    class PathPoints {
+    public:
+        // Where an anchor is: its contour and its place in it.
+        using Place = std::pair<std::size_t, std::size_t>;
+
+        PathPoints() = default;
+        explicit PathPoints(const jitnodes::Geometry& geometry);
+
+        const std::vector<PathContour>& contours() const { return contours_; }
+        const PathAnchor& anchor(const Place& place) const { return contours_[place.first].anchors[place.second]; }
+        std::size_t anchorCount() const;
+        std::optional<Place> find(std::size_t number) const;
+        std::size_t numberOf(const Place& place) const;
+        // The anchors a segment joins.
+        std::pair<std::size_t, std::size_t> ends(std::size_t contour, std::size_t segment) const;
+
+        void move(const std::set<std::size_t>& anchors, double dx, double dy);
+        // Moves the anchor to `at` with its handles.
+        void moveTo(const Place& place, const BLPoint& at);
+        // Moves the out or the in handle: the other one keeps the line of a smooth anchor, and the length too of a symmetric one. `breaks`
+        // makes the anchor a corner first.
+        void moveHandle(const Place& place, bool out, const BLPoint& to, bool breaks = false);
+        // Gives the anchor symmetric handles, the out one ending at `to`.
+        void pullHandles(const Place& place, const BLPoint& to);
+        // Makes a handle this long, by the same rules; nothing for a handle that is not there.
+        void setHandleLength(const Place& place, bool out, double length);
+        // Sets one handle and nothing else.
+        void setHandle(const Place& place, bool out, const BLPoint& to);
+        // Moves the point at `t` of a segment by (dx, dy) through its two handles; the anchors stay, and the handles on the other side of
+        // them follow by their type.
+        void bend(std::size_t contour, std::size_t segment, double t, double dx, double dy);
+        // Smooth and symmetric turn the handles into one line; an anchor without handles gets them along the line between its neighbours.
+        void setType(const Place& place, PointType type);
+        // Joins what is left; a contour with fewer than two anchors goes.
+        void remove(const std::set<std::size_t>& anchors);
+
+        // The geometry with these anchors: `source`, the one read, with the points moved, or made again when anchors are gone or a contour of
+        // straight lines has got handles. Every other attribute stays with its points; `ptype` is written when a contour is cubic.
+        jitnodes::GeometryHandle written(const jitnodes::Geometry& source) const;
+
+        // How many anchors a geometry has, without reading them.
+        static std::size_t anchorCount(const jitnodes::Geometry& geometry);
+        // The type the handles of an anchor show: in line within a degree or so, and equally long within 1 percent.
+        static PointType typeOf(const PathAnchor& anchor);
+        // Writes `ptype` for a path as it is made. A path of straight lines only gets none: its anchors are corners.
+        static void writeTypes(jitnodes::Geometry& geometry);
+
+    private:
+        PathAnchor& at(const Place& place) { return contours_[place.first].anchors[place.second]; }
+        void follow(PathAnchor& anchor, bool out);
+
+        std::vector<PathContour> contours_;
+    };
+
+    inline constexpr const char* pointTypeAttrib = "ptype";
+
+    const char* pointTypeName(PointType type);                          // "corner", "smooth", "symmetric"
+    std::optional<PointType> pointTypeNamed(const std::string& name);
+
+}

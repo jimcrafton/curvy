@@ -1,3 +1,4 @@
+#include "curvy/document/imagenode.h"
 #include "curvy/document/effectnodes.h"
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/lightnode.h"
@@ -134,6 +135,7 @@ TEST(NodeCatalogue, theShippedFileCataloguesOrHidesEveryRegisteredType) {
     curvy::registerEffectNodes();
     curvy::registerLightNode();
     curvy::registerTextNodes();
+    curvy::registerImageNode();
     curvy::NodeCatalogue catalogue;
     ASSERT_TRUE(catalogue.load(catalogueFile()));
     EXPECT_TRUE(catalogue.problems().empty()) << catalogue.problems().front().where << ": " << catalogue.problems().front().message;

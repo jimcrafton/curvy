@@ -1,0 +1,189 @@
+#include "scriptmoduleinternal.h"
+
+#include "curvy/document/pathediting.h"
+
+#include <cmath>
+
+namespace curvy {
+
+    namespace scripting::detail {
+
+        namespace {
+
+            using Pair = std::pair<double, double>;
+
+            // One anchor of a path, a copy.
+            struct ScriptPathPoint {
+                double x = 0.0;
+                double y = 0.0;
+                std::optional<Pair> in, out;
+                std::string type;
+                std::size_t subpath = 0;
+                bool closed = false;
+            };
+
+            PathShape shapeFrom(const ScriptPath& path) {
+                std::optional<PathShape> shape = pathShapeOf(path.document(), path.pathNode());
+                if (!shape) {
+                    throw std::runtime_error("the path is scaled to nothing");
+                }
+                return std::move(*shape);
+            }
+
+            std::vector<ScriptPathPoint> pointsOf(const ScriptPath& path) {
+                std::vector<ScriptPathPoint> points;
+                const PathShape shape = shapeFrom(path);
+                for (std::size_t c = 0; c < shape.points.contours().size(); ++c) {
+                    for (const PathAnchor& anchor : shape.points.contours()[c].anchors) {
+                        ScriptPathPoint point;
+                        point.x = anchor.at.x;
+                        point.y = anchor.at.y;
+                        if (anchor.hasIn()) {
+                            point.in = Pair(anchor.in.x, anchor.in.y);
+                        }
+                        if (anchor.hasOut()) {
+                            point.out = Pair(anchor.out.x, anchor.out.y);
+                        }
+                        point.type = pointTypeName(anchor.type);
+                        point.subpath = c;
+                        point.closed = shape.points.contours()[c].closed;
+                        points.push_back(point);
+                    }
+                }
+                return points;
+            }
+
+            BLPoint handleArg(const Pair& at) {
+                if (!std::isfinite(at.first) || !std::isfinite(at.second)) {
+                    throw py::value_error("a point's values are finite numbers");
+                }
+                return BLPoint(at.first, at.second);
+            }
+
+            void setPoint(const ScriptPath& path, long index, const std::optional<double>& x, const std::optional<double>& y,
+                          const std::optional<Pair>& in, const std::optional<Pair>& out, const std::optional<std::string>& type) {
+                std::optional<PointType> kind;
+                if (type) {
+                    kind = pointTypeNamed(*type);
+                    if (!kind) {
+                        throw py::value_error("a point's type is 'corner', 'smooth' or 'symmetric'");
+                    }
+                }
+                const std::size_t number = pointIndex(shapeFrom(path).points.anchorCount(), index);
+                const Pair to(x.value_or(0.0), y.value_or(0.0));
+                (void)handleArg(to);
+                PathEditSession session(path.document());
+                if (!session.begin(std::vector<NodeRef>{path.pathNode()})) {
+                    throw std::runtime_error("the path is locked");
+                }
+                session.preview([&](const PathShape&, PathPoints& points) {
+                    const PathPoints::Place place = *points.find(number);
+                    const BLPoint at = points.anchor(place).at;
+                    points.moveTo(place, BLPoint(x.value_or(at.x), y.value_or(at.y)));
+                    if (in && out) {
+                        points.setHandle(place, false, handleArg(*in));
+                        points.setHandle(place, true, handleArg(*out));
+                        points.setType(place, kind.value_or(PathPoints::typeOf(points.anchor(place))));
+                        return;
+                    }
+                    if (kind) {
+                        points.setType(place, *kind);
+                    }
+                    if (in || out) {
+                        points.moveHandle(place, out.has_value(), handleArg(out ? *out : *in));
+                    }
+                });
+                session.commit("Edit Point");
+            }
+
+            std::size_t deletePoints(const ScriptPath& path, const std::vector<long>& indices) {
+                const std::size_t count = shapeFrom(path).points.anchorCount();
+                PointSelection points;
+                points.node = path.pathNode();
+                for (const long index : indices) {
+                    points.anchors.insert(pointIndex(count, index));
+                }
+                return deletePathPoints(path.document(), {points});
+            }
+
+        }
+
+        NodeRef ScriptPath::pathNode() const {
+            (void)node();
+            const NodeRef found = storedPathOf(document(), ref());
+            if (!found.valid()) {
+                throw std::runtime_error("the object is no longer a path");
+            }
+            return found;
+        }
+
+        void bindPath(py::module_& module) {
+            py::class_<ScriptPathPoint>(module, "PathPoint", "An anchor of a path with its handles, as it was when read: Path.set_point changes it.")
+                .def_readonly("x", &ScriptPathPoint::x)
+                .def_readonly("y", &ScriptPathPoint::y)
+                .def_readonly("in_", &ScriptPathPoint::in, "Where the handle of the segment before it is, as (x, y), or None.")
+                .def_readonly("out", &ScriptPathPoint::out, "Where the handle of the segment after it is, as (x, y), or None.")
+                .def_readonly("type", &ScriptPathPoint::type, "'corner', 'smooth' (its handles in one line) or 'symmetric' (equally long as well).")
+                .def_readonly("subpath", &ScriptPathPoint::subpath, "Which piece of the path it is on, from 0.")
+                .def_readonly("closed", &ScriptPathPoint::closed, "Whether that piece is closed.")
+                .def("__repr__", [](const ScriptPathPoint& point) {
+                    char text[96];
+                    std::snprintf(text, sizeof(text), "PathPoint(%.6g, %.6g, '%s')", point.x, point.y, point.type.c_str());
+                    return std::string(text);
+                });
+            py::class_<ScriptPath, ScriptObject>(module, "Path",
+                                                 "A shape object that holds its own points: drawn, imported or converted (Document.to_path). Positions are in the "
+                                                 "path's own space, before its transforms. Each change is one undo step.")
+                .def_property_readonly("points", &pointsOf, "Its anchors as PathPoint objects, one piece after the other. set_point and delete_points count in this order.")
+                .def("set_point", &setPoint, py::arg("index"), py::arg("x") = py::none(), py::arg("y") = py::none(), py::arg("in_") = py::none(),
+                     py::arg("out") = py::none(), py::arg("type") = py::none(),
+                     "Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are "
+                     "taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles "
+                     "up, and makes them for an anchor without any.")
+                .def("delete_points", &deletePoints, py::arg("indices"),
+                     "Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.")
+                .def("__repr__", [](const ScriptPath& path) {
+                    SketchDocument& doc = path.guard()->get();
+                    return !path.stale() && doc.hasNode(path.ref()) ? "Path('" + doc.node(path.ref()).name() + "')" : std::string("Path(<gone>)");
+                });
+        }
+
+        py::list pointSelectionOf(const ScriptDocument& d) {
+            py::list list;
+            if (d.selection() == nullptr) {
+                return list;
+            }
+            for (const PointSelection& part : d.selection()->points()) {
+                list.append(py::make_tuple(wrapObject(d.guard(), d.get().itemOf(part.node)), std::vector<std::size_t>(part.anchors.begin(), part.anchors.end())));
+            }
+            return list;
+        }
+
+        void setPointSelection(const ScriptDocument& d, const std::vector<std::pair<py::object, std::vector<long>>>& points) {
+            if (d.selection() == nullptr) {
+                throw std::runtime_error("this run has no editor selection");
+            }
+            std::vector<PointSelection> chosen;
+            std::vector<NodeRef> items;
+            for (const auto& [object, indices] : points) {
+                const std::optional<PathShape> shape = pathShapeOf(d.get(), refOf(d.get(), object));
+                if (!shape) {
+                    throw py::value_error("points are selected on shapes");
+                }
+                PointSelection part;
+                part.node = shape->node;
+                for (const long index : indices) {
+                    part.anchors.insert(pointIndex(shape->points.anchorCount(), index));
+                }
+                chosen.push_back(std::move(part));
+                items.push_back(shape->item);
+            }
+            d.selection()->setPoints(chosen);
+            if (!items.empty()) {
+                d.selection()->replace(items);
+            }
+        }
+
+    }
+
+}

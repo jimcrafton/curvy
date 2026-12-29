@@ -281,7 +281,7 @@ namespace curvy {
         // Twice: a row that was greyed on the first pass may be enabled by the reset of a later one.
         for (int pass = 0; pass < 2; ++pass) {
             for (std::size_t i = 0; i < rows_.size(); ++i) {
-                if (rows_[i].option.kind != ToolOption::Kind::Action && rows_[i].option.kind != ToolOption::Kind::Text) {
+                if (rows_[i].option.resets && rows_[i].option.kind != ToolOption::Kind::Action && rows_[i].option.kind != ToolOption::Kind::Text) {
                     apply(i, rows_[i].option.reset);
                 }
             }
@@ -312,6 +312,9 @@ namespace curvy {
             }
             const double v = row.option.get();
             if (row.segments != nullptr) {
+                for (std::size_t i = 0; i < row.option.choices.size(); ++i) {
+                    row.segments->setSegmentEnabled(i, true);   // a disabled segment cannot be selected
+                }
                 row.segments->setSelectedIndex(std::size_t(std::max(0.0, v)));
             }
             if (row.toggle != nullptr) {

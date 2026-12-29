@@ -28,11 +28,19 @@ namespace curvy {
         std::vector<jitnodes::NodeId> selected;  // in the shown network, the one the panel shows last
     };
 
+    // The anchors selected on one shape: the way to its node (the subnets from the root down, then the node) and their numbers.
+    // @reflect ignore=true
+    struct PointsViewState {
+        std::vector<jitnodes::NodeId> path;
+        std::vector<std::uint32_t> anchors;
+    };
+
     // @reflect ignore=true
     struct ViewState {
         std::optional<CanvasViewState> canvas;   // none: the page is centred and fitted
         std::optional<GraphViewState> graph;
         NodeRef activeLayer;                     // SelectionModel::activeLayer; invalid: none chosen yet
+        std::vector<PointsViewState> points;     // SelectionModel::points
     };
 
 }

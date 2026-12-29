@@ -68,4 +68,27 @@ namespace {
         }
     }
 
+    // NEWUI_BLEND2D_DIR and NEWUI_ASMJIT_DIR can be folders outside 3rdparty: the same libraries, with the same notice.
+    TEST(ThirdPartyNoticesTest, theBlend2dAndAsmJitBuiltAreListedWhereverTheyAre) {
+        const std::string cmake = read(sourceDir() / "cmake" / "python.cmake");
+        const std::string rows = tables();
+        const struct {
+            const char* variable;
+            const char* folder;
+            const char* header;
+            const char* row;
+            const char* licence;
+        } libraries[] = {{"NEWUI_BLEND2D_DIR", NEWUI_BLEND2D_DIR, "blend2d/blend2d.h", "| Blend2D (", "blend2d-LICENSE.txt"},
+                         {"NEWUI_ASMJIT_DIR", NEWUI_ASMJIT_DIR, "asmjit/asmjit.h", "| AsmJit (", "asmjit-LICENSE.txt"}};
+        for (const auto& library : libraries) {
+            const std::filesystem::path folder = std::filesystem::u8path(library.folder);
+            EXPECT_TRUE(std::filesystem::exists(folder / library.header)) << library.folder;
+            EXPECT_NE(read(folder / "LICENSE.md").find("This software is provided 'as-is'"), std::string::npos) << library.folder;
+            EXPECT_NE(rows.find(library.row), std::string::npos) << library.row;
+            EXPECT_NE(cmake.find("install(FILES ${" + std::string(library.variable) + "}/LICENSE.md DESTINATION licenses RENAME " + library.licence + ")"),
+                      std::string::npos)
+                << library.variable;
+        }
+    }
+
 }

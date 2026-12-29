@@ -436,6 +436,8 @@ namespace curvy {
         // (SelectionModel::isShapeKeyLocked). Each set is one undo step ("Hide Layer", "Lock Group" ...); throws when `object` is not a layer
         // or group.
         bool objectVisible(const NodeRef& object) const;
+        // It and everything it is in are shown.
+        bool shownWithin(const NodeRef& object) const;
         void setObjectVisible(const NodeRef& object, bool visible);
         bool objectLocked(const NodeRef& object) const;
         void setObjectLocked(const NodeRef& object, bool locked);
@@ -1083,8 +1085,6 @@ namespace curvy {
         void mendBeforeRemoval(const NodeRef& node) override;
         // The kerning overrides of a text go along with its letters when it says something else.
         void mendAfterString(const NodeRef& node, const std::string& name, const std::string& before) override;
-        // It and everything it is in are shown.
-        bool shownWithin(const NodeRef& object) const;
         void writeTextOnPath(const NodeRef& object, const TextOnPath& path);
         void writeDetached(const NodeRef& object);
         // The lens flares that use a light follow its name.

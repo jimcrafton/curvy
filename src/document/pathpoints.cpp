@@ -1,0 +1,380 @@
+#include "curvy/document/pathpoints.h"
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <memory>
+
+namespace curvy {
+
+    namespace {
+
+        constexpr double kInLine = 0.02;       // sine of the angle between two handles in one line
+        constexpr double kEqual = 0.01;
+        constexpr double kStraight = 1e-3;     // of a segment's length: how near its thirds the handles of a straight one are
+        constexpr double kNearestBend = 0.05;  // a segment is not bent nearer its ends than this
+
+        const std::array<const char*, 3> kTypeNames = {"corner", "smooth", "symmetric"};
+
+        double length(const BLPoint& a, const BLPoint& b) { return std::hypot(b.x - a.x, b.y - a.y); }
+
+        BLPoint between(const BLPoint& a, const BLPoint& b, double t) { return BLPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
+
+        bool atThirds(const BLPoint& a, const BLPoint& out, const BLPoint& in, const BLPoint& b) {
+            const double reach = std::max(length(a, b) * kStraight, 1e-9);
+            return length(out, between(a, b, 1.0 / 3.0)) <= reach && length(in, between(a, b, 2.0 / 3.0)) <= reach;
+        }
+
+        // Copies the values of the elements `from` names, in that order.
+        void gather(const jitnodes::AttribArray& source, const std::vector<std::uint32_t>& from, jitnodes::AttribArray& target) {
+            if (source.type() == jitnodes::AttribType::float32) {
+                const auto& values = source.floats();
+                auto& made = target.floats();
+                for (std::size_t i = 0; i < from.size(); ++i) {
+                    made[i] = values[from[i]];
+                }
+                return;
+            }
+            const auto& values = source.ints();
+            auto& made = target.ints();
+            for (std::size_t i = 0; i < from.size(); ++i) {
+                made[i] = values[from[i]];
+            }
+        }
+
+    }
+
+    const char* pointTypeName(PointType type) { return kTypeNames[std::size_t(type)]; }
+
+    std::optional<PointType> pointTypeNamed(const std::string& name) {
+        const auto found = std::find(kTypeNames.begin(), kTypeNames.end(), name);
+        return found == kTypeNames.end() ? std::nullopt : std::optional<PointType>(PointType(found - kTypeNames.begin()));
+    }
+
+    void PathContour::curve(std::size_t segment, BLPoint out[4]) const {
+        const PathAnchor& a = anchors[segment];
+        const PathAnchor& b = anchors[(segment + 1) % anchors.size()];
+        out[0] = a.at;
+        out[1] = a.out;
+        out[2] = b.in;
+        out[3] = b.at;
+        if (!a.hasOut() && !b.hasIn()) {
+            out[1] = between(a.at, b.at, 1.0 / 3.0);
+            out[2] = between(a.at, b.at, 2.0 / 3.0);
+        }
+    }
+
+    PointType PathPoints::typeOf(const PathAnchor& anchor) {
+        const double in = length(anchor.at, anchor.in), out = length(anchor.at, anchor.out);
+        if (in <= 0.0 || out <= 0.0) {
+            return PointType::Corner;
+        }
+        const BLPoint a((anchor.in.x - anchor.at.x) / in, (anchor.in.y - anchor.at.y) / in);
+        const BLPoint b((anchor.out.x - anchor.at.x) / out, (anchor.out.y - anchor.at.y) / out);
+        if (a.x * b.x + a.y * b.y >= 0.0 || std::fabs(a.x * b.y - a.y * b.x) > kInLine) {
+            return PointType::Corner;
+        }
+        return std::fabs(in - out) <= kEqual * std::max(in, out) ? PointType::Symmetric : PointType::Smooth;
+    }
+
+    PathPoints::PathPoints(const jitnodes::Geometry& geometry) {
+        const float* x = geometry.x();
+        const float* y = geometry.y();
+        const jitnodes::AttribArray* types = geometry.findAttrib(jitnodes::AttribClass::point, pointTypeAttrib);
+        const std::vector<jitnodes::Primitive>& primitives = geometry.primitives();
+        contours_.reserve(primitives.size());
+        for (std::size_t p = 0; p < primitives.size(); ++p) {
+            const jitnodes::Primitive& prim = primitives[p];
+            const std::uint32_t segments = jitnodes::cubicSegments(prim);
+            const auto point = [&](std::uint32_t i) { return BLPoint(double(x[prim.start + i]), double(y[prim.start + i])); };
+            PathContour contour;
+            contour.closed = prim.closed;
+            contour.cubic = segments > 0;
+            contour.primitive = std::uint32_t(p);
+            const std::uint32_t count = segments == 0 ? prim.count : prim.closed ? segments : segments + 1;
+            const std::uint32_t step = segments == 0 ? 1 : 3;
+            contour.anchors.resize(count);
+            for (std::uint32_t i = 0; i < count; ++i) {
+                PathAnchor& anchor = contour.anchors[i];
+                anchor.point = anchor.inPoint = anchor.outPoint = prim.start + i * step;
+                anchor.at = anchor.in = anchor.out = point(i * step);
+            }
+            for (std::uint32_t s = 0; s < segments; ++s) {
+                PathAnchor& a = contour.anchors[s];
+                PathAnchor& b = contour.anchors[(s + 1) % count];
+                a.outPoint = prim.start + s * 3 + 1;
+                b.inPoint = prim.start + s * 3 + 2;
+                const BLPoint out = point(s * 3 + 1), in = point(s * 3 + 2);
+                if (!atThirds(a.at, out, in, b.at)) {
+                    a.out = out;
+                    b.in = in;
+                }
+            }
+            for (PathAnchor& anchor : contour.anchors) {
+                anchor.type = types != nullptr ? PointType(std::clamp(int(types->at(anchor.point)), 0, 2)) : typeOf(anchor);
+            }
+            contours_.push_back(std::move(contour));
+        }
+    }
+
+    std::size_t PathPoints::anchorCount() const {
+        std::size_t count = 0;
+        for (const PathContour& contour : contours_) {
+            count += contour.anchors.size();
+        }
+        return count;
+    }
+
+    std::size_t PathPoints::anchorCount(const jitnodes::Geometry& geometry) {
+        std::size_t count = 0;
+        for (const jitnodes::Primitive& prim : geometry.primitives()) {
+            const std::uint32_t segments = jitnodes::cubicSegments(prim);
+            count += segments == 0 ? prim.count : prim.closed ? segments : segments + 1;
+        }
+        return count;
+    }
+
+    std::optional<PathPoints::Place> PathPoints::find(std::size_t number) const {
+        for (std::size_t c = 0; c < contours_.size(); ++c) {
+            if (number < contours_[c].anchors.size()) {
+                return Place(c, number);
+            }
+            number -= contours_[c].anchors.size();
+        }
+        return std::nullopt;
+    }
+
+    std::size_t PathPoints::numberOf(const Place& place) const {
+        std::size_t number = place.second;
+        for (std::size_t c = 0; c < place.first; ++c) {
+            number += contours_[c].anchors.size();
+        }
+        return number;
+    }
+
+    std::pair<std::size_t, std::size_t> PathPoints::ends(std::size_t contour, std::size_t segment) const {
+        const std::size_t first = numberOf(Place(contour, 0));
+        return {first + segment, first + (segment + 1) % contours_[contour].anchors.size()};
+    }
+
+    void PathPoints::moveTo(const Place& place, const BLPoint& to) {
+        PathAnchor& anchor = at(place);
+        const double dx = to.x - anchor.at.x, dy = to.y - anchor.at.y;
+        const bool in = anchor.hasIn(), out = anchor.hasOut();
+        anchor.at = to;
+        anchor.in = in ? BLPoint(anchor.in.x + dx, anchor.in.y + dy) : to;
+        anchor.out = out ? BLPoint(anchor.out.x + dx, anchor.out.y + dy) : to;
+    }
+
+    void PathPoints::move(const std::set<std::size_t>& anchors, double dx, double dy) {
+        std::size_t number = 0;
+        for (std::size_t c = 0; c < contours_.size(); ++c) {
+            for (std::size_t i = 0; i < contours_[c].anchors.size(); ++i, ++number) {
+                if (anchors.count(number) != 0) {
+                    const BLPoint from = contours_[c].anchors[i].at;
+                    moveTo(Place(c, i), BLPoint(from.x + dx, from.y + dy));
+                }
+            }
+        }
+    }
+
+    // The handle opposite the one that moved (`out`) takes the anchor's type into account.
+    void PathPoints::follow(PathAnchor& anchor, bool out) {
+        const BLPoint& moved = out ? anchor.out : anchor.in;
+        BLPoint& other = out ? anchor.in : anchor.out;
+        const double reach = length(anchor.at, moved);
+        const double kept = anchor.type == PointType::Symmetric ? reach : length(anchor.at, other);
+        if (anchor.type == PointType::Corner || reach <= 0.0 || kept <= 0.0) {
+            return;
+        }
+        other = BLPoint(anchor.at.x - (moved.x - anchor.at.x) * kept / reach, anchor.at.y - (moved.y - anchor.at.y) * kept / reach);
+    }
+
+    void PathPoints::setHandle(const Place& place, bool out, const BLPoint& to) {
+        (out ? at(place).out : at(place).in) = to;
+        contours_[place.first].cubic = true;
+    }
+
+    void PathPoints::moveHandle(const Place& place, bool out, const BLPoint& to, bool breaks) {
+        PathAnchor& anchor = at(place);
+        if (breaks) {
+            anchor.type = PointType::Corner;
+        }
+        setHandle(place, out, to);
+        follow(anchor, out);
+    }
+
+    void PathPoints::setHandleLength(const Place& place, bool out, double wanted) {
+        const PathAnchor& anchor = at(place);
+        const BLPoint handle = out ? anchor.out : anchor.in;
+        const double now = length(anchor.at, handle);
+        if (now > 0.0 && wanted > 0.0) {
+            moveHandle(place, out, between(anchor.at, handle, wanted / now));
+        }
+    }
+
+    void PathPoints::pullHandles(const Place& place, const BLPoint& to) {
+        PathAnchor& anchor = at(place);
+        anchor.type = PointType::Symmetric;
+        setHandle(place, true, to);
+        setHandle(place, false, BLPoint(2.0 * anchor.at.x - to.x, 2.0 * anchor.at.y - to.y));
+    }
+
+    void PathPoints::bend(std::size_t index, std::size_t segment, double t, double dx, double dy) {
+        PathContour& contour = contours_[index];
+        BLPoint points[4];
+        contour.curve(segment, points);
+        t = std::clamp(t, kNearestBend, 1.0 - kNearestBend);
+        const double u = 1.0 - t;
+        // The nearer handle takes more of it; together they move the point at t by (dx, dy) exactly.
+        const double share = t * t / (t * t + u * u);
+        const double first = (1.0 - share) / (3.0 * t * u * u), second = share / (3.0 * t * t * u);
+        const std::size_t next = (segment + 1) % contour.anchors.size();
+        setHandle(Place(index, segment), true, BLPoint(points[1].x + dx * first, points[1].y + dy * first));
+        setHandle(Place(index, next), false, BLPoint(points[2].x + dx * second, points[2].y + dy * second));
+        // Only a handle the bend is not itself moving follows (a closed contour of one anchor would turn on itself).
+        if (next != segment) {
+            follow(contour.anchors[segment], true);
+            follow(contour.anchors[next], false);
+        }
+    }
+
+    void PathPoints::setType(const Place& place, PointType type) {
+        PathContour& contour = contours_[place.first];
+        PathAnchor& anchor = at(place);
+        anchor.type = type;
+        if (type == PointType::Corner) {
+            return;
+        }
+        const std::size_t count = contour.anchors.size();
+        const bool hasBefore = contour.closed || place.second > 0, hasAfter = contour.closed || place.second + 1 < count;
+        const BLPoint before = hasBefore ? contour.anchors[(place.second + count - 1) % count].at : anchor.at;
+        const BLPoint after = hasAfter ? contour.anchors[(place.second + 1) % count].at : anchor.at;
+        double in = length(anchor.at, anchor.in), out = length(anchor.at, anchor.out);
+        BLPoint along(after.x - before.x, after.y - before.y);
+        if (in > 0.0 && out > 0.0) {
+            along = BLPoint((anchor.out.x - anchor.at.x) / out - (anchor.in.x - anchor.at.x) / in, (anchor.out.y - anchor.at.y) / out - (anchor.in.y - anchor.at.y) / in);
+        } else if (out > 0.0) {
+            along = BLPoint(anchor.out.x - anchor.at.x, anchor.out.y - anchor.at.y);
+        } else if (in > 0.0) {
+            along = BLPoint(anchor.at.x - anchor.in.x, anchor.at.y - anchor.in.y);
+        }
+        double size = std::hypot(along.x, along.y);
+        if (size < 1e-9) {   // the handles point the same way, or the neighbours are in one place: across them
+            const BLPoint reach = out > 0.0 ? BLPoint(anchor.out.x - anchor.at.x, anchor.out.y - anchor.at.y) : BLPoint(before.x - anchor.at.x, before.y - anchor.at.y);
+            along = BLPoint(-reach.y, reach.x);
+            size = std::hypot(along.x, along.y);
+        }
+        if (size < 1e-9) {
+            return;
+        }
+        in = in > 0.0 ? in : hasBefore ? length(anchor.at, before) / 3.0 : 0.0;
+        out = out > 0.0 ? out : hasAfter ? length(anchor.at, after) / 3.0 : 0.0;
+        if (type == PointType::Symmetric && in > 0.0 && out > 0.0) {
+            in = out = (in + out) * 0.5;
+        }
+        setHandle(place, true, BLPoint(anchor.at.x + along.x / size * out, anchor.at.y + along.y / size * out));
+        setHandle(place, false, BLPoint(anchor.at.x - along.x / size * in, anchor.at.y - along.y / size * in));
+    }
+
+    void PathPoints::remove(const std::set<std::size_t>& anchors) {
+        std::size_t number = 0;
+        for (PathContour& contour : contours_) {
+            std::vector<PathAnchor> kept;
+            for (const PathAnchor& anchor : contour.anchors) {
+                if (anchors.count(number++) == 0) {
+                    kept.push_back(anchor);
+                }
+            }
+            contour.anchors = std::move(kept);
+        }
+        contours_.erase(std::remove_if(contours_.begin(), contours_.end(), [](const PathContour& contour) { return contour.anchors.size() < 2; }), contours_.end());
+    }
+
+    jitnodes::GeometryHandle PathPoints::written(const jitnodes::Geometry& source) const {
+        using jitnodes::AttribClass;
+        std::vector<BLPoint> positions;
+        std::vector<std::uint32_t> from, fromPrimitive;
+        std::vector<int> types;
+        std::vector<jitnodes::Primitive> primitives;
+        bool cubic = false;
+        const auto add = [&](const BLPoint& point, std::uint32_t index, PointType type) {
+            positions.push_back(point);
+            from.push_back(index);
+            types.push_back(int(type));
+        };
+        for (const PathContour& contour : contours_) {
+            jitnodes::Primitive prim;
+            prim.start = std::uint32_t(positions.size());
+            prim.closed = contour.closed;
+            prim.kind = contour.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+            for (std::size_t i = 0; i < contour.anchors.size(); ++i) {
+                const PathAnchor& anchor = contour.anchors[i];
+                add(anchor.at, anchor.point, anchor.type);
+                if (contour.cubic && i < contour.segmentCount()) {
+                    BLPoint curve[4];
+                    contour.curve(i, curve);
+                    add(curve[1], anchor.outPoint, PointType::Corner);
+                    add(curve[2], contour.anchors[(i + 1) % contour.anchors.size()].inPoint, PointType::Corner);
+                }
+            }
+            prim.count = std::uint32_t(positions.size()) - prim.start;
+            cubic = cubic || contour.cubic;
+            primitives.push_back(prim);
+            fromPrimitive.push_back(contour.primitive);
+        }
+        const std::vector<jitnodes::Primitive>& old = source.primitives();
+        const bool sameLayout = positions.size() == source.pointCount() && primitives.size() == old.size() &&
+                                std::equal(primitives.begin(), primitives.end(), old.begin(), [](const jitnodes::Primitive& a, const jitnodes::Primitive& b) {
+                                    return a.start == b.start && a.count == b.count && a.closed == b.closed && a.kind == b.kind;
+                                });
+        std::shared_ptr<jitnodes::Geometry> made;
+        if (sameLayout) {
+            made = std::make_shared<jitnodes::Geometry>(source);
+        } else {
+            made = std::make_shared<jitnodes::Geometry>();
+            made->resizePoints(positions.size());
+            for (const jitnodes::Primitive& prim : primitives) {
+                made->addPrimitive(prim);
+            }
+            for (const auto& [name, values] : source.attribs(AttribClass::point)) {
+                gather(values, from, made->attribLike(AttribClass::point, name, values));
+            }
+            for (const auto& [name, values] : source.attribs(AttribClass::primitive)) {
+                gather(values, fromPrimitive, made->attribLike(AttribClass::primitive, name, values));
+            }
+            for (const auto& [name, value] : source.details()) {
+                made->setDetail(name, value);
+            }
+        }
+        float* x = made->x();
+        float* y = made->y();
+        for (std::size_t i = 0; i < positions.size(); ++i) {
+            x[i] = float(positions[i].x);
+            y[i] = float(positions[i].y);
+        }
+        if (cubic) {
+            auto& stored = made->attrib(AttribClass::point, pointTypeAttrib, jitnodes::AttribType::int32).ints();
+            for (std::size_t i = 0; i < types.size(); ++i) {
+                stored[i] = types[i];
+            }
+        }
+        return made;
+    }
+
+    void PathPoints::writeTypes(jitnodes::Geometry& geometry) {
+        const std::vector<jitnodes::Primitive>& primitives = geometry.primitives();
+        if (std::none_of(primitives.begin(), primitives.end(), [](const jitnodes::Primitive& prim) { return jitnodes::cubicSegments(prim) > 0; })) {
+            return;
+        }
+        geometry.removeAttrib(jitnodes::AttribClass::point, pointTypeAttrib);
+        const PathPoints points(geometry);
+        auto& stored = geometry.attrib(jitnodes::AttribClass::point, pointTypeAttrib, jitnodes::AttribType::int32).ints();
+        for (const PathContour& contour : points.contours()) {
+            for (const PathAnchor& anchor : contour.anchors) {
+                stored[anchor.point] = int(anchor.type);
+            }
+        }
+    }
+
+}

@@ -1,5 +1,7 @@
 #include "curvy/io/pathgeometry.h"
 
+#include "curvy/document/pathpoints.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -139,6 +141,7 @@ namespace curvy {
             geometry->addShapePrimitive(prim, key);
             start += prim.count;
         }
+        PathPoints::writeTypes(*geometry);
         return geometry;
     }
 

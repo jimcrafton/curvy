@@ -21,6 +21,7 @@
 #include "curvy/ui/tools/traceperspectivetool.h"
 #include "curvy/ui/tools/tracepolylinetool.h"
 #include "curvy/ui/tools/tracerecttool.h"
+#include "curvy/ui/tools/directselecttool.h"
 #include "curvy/ui/tools/traceselecttool.h"
 
 #include <jitnodes/graph/network.h>
@@ -73,6 +74,17 @@ namespace curvy {
                 claimed = tools_.current()->claimsKey(keyEvent) || (deleteKey && tools_.current() != selectTool_);
             }
             return SyncReturn::Handled;
+        });
+        connect(graph_.selectionModel().onPointsChanged, [this](SelectionModel&) {
+            context_.canvas.style().markDirty();
+            syncOptionsCard();
+            return SyncReturn::Handled;
+        });
+        connect(context_.document.onGraphChanged, [this](GraphDocument&) {
+            if (directSelectTool_ != nullptr && tools_.current() == directSelectTool_ && !directSelectTool_->busy()) {
+                syncOptionsCard();   // an undo or a script moved the points the card shows
+            }
+            return SyncReturn(SyncReturn::Ignored);
         });
         connect(toolOptionsPanel_.onToggled,[this](auto&&...) {
             onFocusReleased(*this);
@@ -221,6 +233,7 @@ namespace curvy {
             return ClipboardManager::getText(text) ? text : std::u16string();
         };
         selectTool_ = static_cast<SelectTool*>(&tools_.add(std::make_unique<SelectTool>(context)));
+        directSelectTool_ = static_cast<DirectSelectTool*>(&tools_.add(std::make_unique<DirectSelectTool>(context)));
         textTool_ = static_cast<TextTool*>(&tools_.add(std::make_unique<TextTool>(context, *createOwned<TextEditor>(context))));
         tools_.add(std::make_unique<FreehandTool>(context));
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Paintbrush));
@@ -303,6 +316,10 @@ namespace curvy {
 
     void CanvasInputController::deleteSelection() {
         SelectionModel& selection = graph_.selectionModel();
+        if (tools_.current() == directSelectTool_ && !selection.points().empty()) {
+            directSelectTool_->deletePoints();
+            return;
+        }
         const std::vector<NodeRef> items = selection.items();
         if (items.empty()) {
             context_.model.say("Nothing is selected to delete");
@@ -730,6 +747,16 @@ namespace curvy {
         };
 
         tool("tool.select", "Select tool", "select", "Select").bindings = {{"canvas", vkLetterV, kmUndefined}};
+        tool("tool.directSelect", "Direct Select", "directSelect",
+             "Direct Select: drag a point, a handle or a segment (Shift adds, Alt breaks a handle, arrows nudge, Delete removes)", true).bindings = {{"canvas", vkLetterA, kmUndefined}};
+        CommandRegistry::Entry& allHandles = commands_.add(*this, "view.allHandles", "Direct Select: show every handle of the chosen paths", "View", [this] {
+            context_.settings.showAllHandles = !context_.settings.showAllHandles;
+            settingsController_.save();
+            context_.model.say(context_.settings.showAllHandles ? "Every handle shows" : "The selected points' handles show");
+            context_.canvas.style().markDirty();
+            syncOptionsCard();
+        });
+        allHandles.checked = [this] { return context_.settings.showAllHandles; };
         commands_.add(*this, "options.select", "Select tool options", "Tools", [this] { showToolOptions("select", ringAnchorPoint()); });
         tool("tool.pencil", "Freehand", "pencil", "Freehand: drag to draw a line, it is fitted with curves when you let go").bindings = {{"canvas", vkLetterB, kmUndefined}};
         options("options.pencil", "Freehand options", "pencil");
@@ -1072,7 +1099,8 @@ namespace curvy {
             perspectivePicker_->close();
             return true;
         }
-        if (vk == vkEscape && optionsCard_ != nullptr && optionsCard_->isOpen()) {
+        const bool claimed = tools_.current() != nullptr && tools_.current()->claimsEscape() && !isGraphShown();
+        if (vk == vkEscape && !claimed && optionsCard_ != nullptr && optionsCard_->isOpen()) {
             optionsCard_->close();
             return true;
         }

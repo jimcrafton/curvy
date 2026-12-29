@@ -254,6 +254,19 @@ namespace curvy {
             NodeRef inner() const;
         };
 
+        // An object that is a stored path (storedPathOf).
+        class ScriptPath : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+
+            // Its geometry node.
+            NodeRef pathNode() const;
+        };
+        void bindPath(py::module_& module);
+        // Document.point_selection.
+        py::list pointSelectionOf(const ScriptDocument& d);
+        void setPointSelection(const ScriptDocument& d, const std::vector<std::pair<py::object, std::vector<long>>>& points);
+
         // An object that is a text (SketchDocument::isText).
         class ScriptText : public ScriptObject {
         public:

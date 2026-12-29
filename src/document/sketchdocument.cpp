@@ -330,6 +330,16 @@ namespace curvy {
                 b += json5::value(double(view.activeLayer.id));
                 b["activeLayer"] = b.pop();
             }
+            if (!view.points.empty()) {
+                b.push_array();
+                for (const PointsViewState& part : view.points) {
+                    b.push_object();
+                    writeViewIds(b, "path", part.path);
+                    writeViewIds(b, "anchors", part.anchors);
+                    b += b.pop();
+                }
+                b["points"] = b.pop();
+            }
             if (artboard != jitnodes::invalidNodeId) {
                 b["activeArtboard"] = json5::value(double(artboard));
             }
@@ -379,6 +389,16 @@ namespace curvy {
             double layer[2] = {0.0, 0.0};
             if (readViewPair(part, "activeLayer", layer) && layer[0] >= 0.0 && layer[0] < 4e9 && layer[1] >= 0.0 && layer[1] < 4e9) {
                 view.activeLayer = NodeRef(std::uint32_t(layer[0]), jitnodes::NodeId(layer[1]));
+            }
+            json5::value pointsPart;
+            if (find(part, "points", pointsPart)) {
+                const json5::array_view list(pointsPart);
+                for (std::size_t i = 0; list.is_valid() && i < list.size(); ++i) {
+                    PointsViewState points{readViewIds(list[i], "path"), readViewIds(list[i], "anchors")};
+                    if (!points.path.empty() && !points.anchors.empty()) {
+                        view.points.push_back(std::move(points));
+                    }
+                }
             }
             return view;
         }
@@ -1915,7 +1935,7 @@ namespace curvy {
             const jitnodes::NodeId chosen = !boards.empty() && activeArtboard() != boards.front() ? activeArtboard().id : jitnodes::invalidNodeId;
             const std::vector<NodeRef> all = cameras();
             const jitnodes::NodeId camera = !all.empty() && activeCamera() != all.front() ? activeCamera().id : jitnodes::invalidNodeId;
-            if (viewState_.canvas || viewState_.graph || viewState_.activeLayer.valid() || chosen != jitnodes::invalidNodeId ||
+            if (viewState_.canvas || viewState_.graph || viewState_.activeLayer.valid() || !viewState_.points.empty() || chosen != jitnodes::invalidNodeId ||
                 camera != jitnodes::invalidNodeId) {
                 writeViewSection(b, viewState_, chosen, camera);
             }

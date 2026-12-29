@@ -100,12 +100,12 @@ TEST_F(ToolButtonTest, everyChoiceOfAToolIsCountedInTheSettings) {
 
 TEST_F(ToolButtonTest, beforeThereIsAHabitTheMenuListsTheBuiltToolsInTheToolboxsOrder) {
     open();
-    EXPECT_EQ((std::vector<std::string>{"Select", "Dimension", "Rectangle", "Ellipse", "Polygon", "-", "All tools..."}), lines());
+    EXPECT_EQ((std::vector<std::string>{"Select", "Dimension", "Direct Select", "Rectangle", "Ellipse", "-", "All tools..."}), lines());
     EXPECT_TRUE(line("Select")->checked) << "the current tool is ticked";
-    ASSERT_NE(line("Polygon"), nullptr);
-    EXPECT_FALSE(line("Polygon")->checked);
+    ASSERT_NE(line("Ellipse"), nullptr);
+    EXPECT_FALSE(line("Ellipse")->checked);
     EXPECT_EQ("V", line("Select")->shortcut);
-    EXPECT_EQ("tool.polygon", line("Polygon")->command);
+    EXPECT_EQ("tool.ellipse", line("Ellipse")->command);
 }
 
 TEST_F(ToolButtonTest, theMostUsedToolsComeFirstAndANotBuiltOneNeverShows) {

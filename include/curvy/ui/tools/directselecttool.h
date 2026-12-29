@@ -1,0 +1,105 @@
+#pragma once
+
+#include "curvy/document/pathediting.h"
+#include "curvy/ui/tools/marquee.h"
+#include "curvy/ui/tools/tool.h"
+
+#include <cstddef>
+#include <limits>
+#include <optional>
+#include <string>
+#include <vector>
+
+namespace curvy {
+
+    // Direct Select (docs/pen-plan.md, PI-24): selects and moves the anchors, handles and segments of stored paths. A click selects an anchor
+    // or a segment's two (Shift adds or removes), a drag moves the selected anchors, a handle, or bends the segment; a drag from empty canvas
+    // or from a fill is a marquee over the anchors of every path. Alt-drag breaks a handle, or pulls handles out of an anchor without any.
+    // The arrow keys nudge, Delete removes, Escape clears. Each drag is one undo step. Live shapes and texts show their anchors hollow: they
+    // can be selected, not moved. What is selected is SelectionModel::points(); the shape objects those are on are the selected items, so the
+    // panels, and the Select tool afterwards, have them.
+    // @reflect ignore=true
+    class DirectSelectTool : public Tool {
+    public:
+        explicit DirectSelectTool(ToolContext context)
+            : context_(std::move(context)), picker_(context_.document, context_.selection), session_(context_.document) {}
+
+        std::string id() const override { return "directSelect"; }
+        std::string title() const override { return "Direct Select"; }
+
+        // Lets go of points on shapes that were deselected while another tool was current.
+        void activate() override;
+        void cancel() override;
+        bool busy() const override { return drag_ != Drag::None || session_.active(); }
+        std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
+        bool inputDown(const ToolEvent& event) override;
+        void inputMove(const ToolEvent& event) override;
+        void inputUp(const ToolEvent& event) override;
+        bool keyDown(const ToolKeyEvent& event) override;
+        bool keyUp(const ToolKeyEvent& event) override;
+        bool claimsEscape() const override { return busy() || !context_.selection.points().empty() || !context_.selection.empty(); }
+        void paintOverlay(BLContext& ctx) const override;
+
+        std::vector<ToolOption> options() override;
+        bool optionsStayOpen() const override { return true; }
+        // How many points are selected.
+        std::string optionsNote() const override;
+
+        // What is under a view point.
+        PathHit hitAt(const newui::Point& pt) const;
+        // The label beside the pointer: what a press would do, or how far a drag has gone; empty for nothing.
+        std::string badge() const;
+        // The arrow keys: each of dx and dy -1, 0 or 1. Nudges of the same points within a second join one undo step.
+        bool nudge(int dx, int dy, bool large);
+        // False when no point is selected, or none that can be deleted (which it says).
+        bool deletePoints();
+        void setType(PointType type);
+
+    private:
+        enum class Drag { None, Pressed, Moving, Handle, Pulling, Bending, Marquee, Scrubbing };
+
+        // Selects these points, and the shape objects they are on.
+        void choose(const std::vector<PointSelection>& points);
+        // `anchors` of `node` joined to the selection, or taken out of it.
+        std::vector<PointSelection> with(const NodeRef& node, const std::set<std::size_t>& anchors, bool add) const;
+        std::size_t selectedCount() const;
+        // The box of the selected points in the document; only those that can be moved with `stored`.
+        std::optional<BLBox> selectedBox(bool stored) const;
+        // The one selected anchor when it is on a stored path.
+        std::optional<std::pair<std::shared_ptr<const PathShape>, PathPoints::Place>> single() const;
+        void look() const;
+        void beginDrag(const ToolEvent& event);
+        void updateDrag(const ToolEvent& event);
+        void finishMarquee();
+        void moveSelected(double dx, double dy);
+        void sayLive();
+        void repaint() const;
+        ToolOption position(const std::string& id, const std::string& label, bool isX);
+        ToolOption handleLength(const std::string& id, const std::string& label, bool out);
+        std::optional<double> lengthOf(bool out) const;
+        void setLength(bool out, double length);
+
+        ToolContext context_;
+        mutable PathPicker picker_;   // it keeps what it read of the artwork, painting included
+        PathEditSession session_;
+        Drag drag_ = Drag::None;
+        PathHit press_;
+        PathHit hover_;
+        Marquee marquee_;
+        BLPoint pressAt_;
+        BLPoint delta_;
+        newui::Point pressView_;
+        newui::Point pointer_;
+        bool pointerSeen_ = false;
+        bool alt_ = false;
+        bool deselectOnUp_ = false;   // a Shift+press on what was selected: without a drag it leaves the selection
+        bool aloneOnUp_ = false;      // a press on one of several: without a drag it becomes the only one
+        double scrubFrom_ = 0.0;
+
+        std::size_t nudgeMark_ = 0;
+        std::size_t nudgeDepth_ = std::numeric_limits<std::size_t>::max();
+        double nudgeTime_ = 0.0;
+        std::vector<PointSelection> nudged_;
+    };
+
+}

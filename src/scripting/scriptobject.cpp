@@ -695,6 +695,7 @@ namespace curvy {
                 });
             bindText(module);
             bindImage(module);
+            bindPath(module);
         }
 
     }

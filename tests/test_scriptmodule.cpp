@@ -3813,3 +3813,28 @@ TEST(ScriptModule, images) {
     std::error_code ignored;
     std::filesystem::remove_all(folder, ignored);
 }
+
+TEST(ScriptModule, pointSelection) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Points", 612.0f, 792.0f);
+    auto& selection = *owner.make<curvy::SelectionModel>();
+    selection.setDocument(&document);
+    const auto result = curvytest::sharedConsole().run("layer = doc.add_layer('a')\n"
+                                                       "layer.add_path([(0, 0), (10, 0), (10, 10)], closed=True)\n"
+                                                       "p = layer.items[0]\n"
+                                                       "print(doc.point_selection)\n"
+                                                       "doc.point_selection = [(p, [0, -1])]\n"
+                                                       "print([(type(o).__name__, i) for o, i in doc.point_selection], len(doc.selection))\n"
+                                                       "try:\n"
+                                                       "    doc.point_selection = [(layer, [0])]\n"
+                                                       "except ValueError as e:\n"
+                                                       "    print(e)\n"
+                                                       "p.delete_points([1])\n"
+                                                       "print(doc.point_selection[0][1])\n"
+                                                       "doc.point_selection = []\n"
+                                                       "print(doc.point_selection)\n",
+                                                       &document, &selection);
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[]\n[('Path', [0, 2])] 1\npoints are selected on shapes\n[0]\n[]\n");
+}
