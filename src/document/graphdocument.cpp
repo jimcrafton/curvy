@@ -14,6 +14,7 @@
 #include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/animation.h>
+#include <jitnodes/graph/editNode.h>
 
 #include <algorithm>
 #include <cmath>
@@ -398,6 +399,17 @@ namespace curvy {
         return set[(id == 0 ? 0 : id - 1) % set.size()];
     }
 
+    bool isPoseParam(const jitnodes::Node& node, const std::string& name) {
+        return name == jitnodes::EditNode::poseParam && dynamic_cast<const jitnodes::EditNode*>(&node) != nullptr;
+    }
+
+    std::vector<jitnodes::Keyframe> posesByOrder(std::vector<jitnodes::Keyframe> keys) {
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            keys[i].value = float(i);
+        }
+        return keys;
+    }
+
     const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer) {
         return layer == 0 ? node.keyframes(name) : node.layerKeyframes(name, layer);
     }
@@ -472,7 +484,7 @@ namespace curvy {
         // explicit key or auto-key) goes to the active layer of `root`'s table; a plain write goes there only when the parameter is
         // already animated on it, else to the base.
         std::uint32_t writeLayer(const jitnodes::Network& root, const jitnodes::Node& node, const std::string& name, bool keyLayer) {
-            const std::uint32_t layer = root.activeAnimLayer();
+            const std::uint32_t layer = isPoseParam(node, name) ? 0 : root.activeAnimLayer();
             if (layer != 0 && !keyLayer && node.layerKeyframes(name, layer).empty() && node.layerExpression(name, layer).empty()) {
                 return 0;
             }
@@ -602,21 +614,24 @@ namespace curvy {
 
     std::size_t GraphDocument::keyGraphParamsLive(const std::vector<ParamRef>& params) {
         const double time = network_->time();
-        const std::uint32_t layer = network_->activeAnimLayer();
         // The value each key keeps the parameter at: the base's own value on the base; on a layer the layer's own value where it has keys,
         // else the value that leaves what the parameter shows as it is. All are worked out before anything is written.
         std::vector<std::pair<std::size_t, float>> keys;
         for (std::size_t i = 0; i < params.size(); ++i) {
             const auto& [ref, name] = params[i];
             jitnodes::Network& net = networkOf(ref.scope);
-            const jitnodes::Node& node = net.node(ref.id);
+            jitnodes::Node& node = net.node(ref.id);
+            const std::uint32_t layer = writeLayer(*network_, node, name, true);
             const std::vector<jitnodes::Keyframe>& own = keysOnLayer(node, name, layer);
             if (!expressionOnLayer(node, name, layer).empty() || keyAt(own, time) != nullptr) {
                 continue;
             }
             refuseLockedLayers({layer});
             float value = 0.0f;
-            if (layer == 0) {
+            if (isPoseParam(node, name)) {
+                auto& edit = dynamic_cast<jitnodes::EditNode&>(node);
+                value = edit.addPose(jitnodes::EditNode::writeOffsets(edit.offsetsAt(time)));
+            } else if (layer == 0) {
                 value = net.paramValueBelowLayer(ref.id, name, 0, time);
             } else if (!own.empty()) {
                 value = jitnodes::evaluateKeyframes(own, time);
@@ -632,15 +647,15 @@ namespace curvy {
         for (const auto& [index, value] : keys) {
             const auto& [ref, name] = params[index];
             jitnodes::Network& net = networkOf(ref.scope);
-            putKey(net.node(ref.id), name, time, value, layer);
+            putKey(net.node(ref.id), name, time, value, writeLayer(*network_, net.node(ref.id), name, true));
             net.markDirty(ref.id);
         }
         return keys.size();
     }
 
     std::size_t GraphDocument::removeGraphKeys(const std::vector<ParamRef>& params, const std::string& description) {
-        const std::uint32_t layer = network_->activeAnimLayer();
         for (const auto& [ref, name] : params) {
+            const std::uint32_t layer = writeLayer(*network_, node(ref), name, true);
             if (keyAt(keysOnLayer(node(ref), name, layer), network_->time()) != nullptr) {
                 refuseLockedLayers({layer});
             }
@@ -649,7 +664,7 @@ namespace curvy {
         std::size_t removed = 0;
         for (const auto& [ref, name] : params) {
             jitnodes::Network& net = networkOf(ref.scope);
-            if (dropKey(net.node(ref.id), name, network_->time(), layer)) {
+            if (dropKey(net.node(ref.id), name, network_->time(), writeLayer(*network_, net.node(ref.id), name, true))) {
                 net.markDirty(ref.id);
                 ++removed;
             }
@@ -776,6 +791,9 @@ namespace curvy {
         if (!node.hasFloat(name)) {
             throw std::invalid_argument("the node has no number parameter '" + name + "'");
         }
+        if (isPoseParam(node, name)) {
+            throw std::runtime_error("a pose has no number to type: move the points at a frame with auto-key on");
+        }
         if (layer != 0 && network_->findAnimLayer(layer) == nullptr) {
             throw std::runtime_error("no animation layer with id " + std::to_string(layer));
         }
@@ -866,9 +884,14 @@ namespace curvy {
             }
             jitnodes::Network& net = networkOf(ref.node.scope);
             jitnodes::Node& node = net.node(ref.node.id);
-            std::vector<jitnodes::Keyframe> list = keysOnLayer(node, ref.param, ref.layer);
+            const std::vector<jitnodes::Keyframe> was = keysOnLayer(node, ref.param, ref.layer);
+            const bool poses = isPoseParam(node, ref.param);
+            std::vector<jitnodes::Keyframe> list = poses ? posesByOrder(was) : was;
             const auto at = std::find_if(list.begin(), list.end(), [&ref](const jitnodes::Keyframe& key) { return std::abs(key.time - ref.time) < kKeyTolerance; });
             if (at != list.end() && edit(list, std::size_t(at - list.begin()))) {
+                for (std::size_t i = 0; poses && i < list.size(); ++i) {
+                    list[i].value = was[i].value;
+                }
                 setKeysOnLayer(node, ref.param, ref.layer, std::move(list));
                 net.markDirty(ref.node.id);
                 ++changed;
@@ -951,7 +974,10 @@ namespace curvy {
             const jitnodes::Keyframe* key = keyAt(keysOnLayer(node(ref.node), ref.param, ref.layer), ref.time);
             if (key != nullptr) {
                 copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp, key->tangent, key->inSlope, key->inInfluence,
-                                         key->outSlope, key->outInfluence, ref.layer});
+                                         key->outSlope, key->outInfluence, ref.layer, nullptr});
+                if (isPoseParam(node(ref.node), ref.param)) {
+                    copies.back().pose = dynamic_cast<const jitnodes::EditNode&>(node(ref.node)).poseOf(key->value);
+                }
             }
         }
         if (copies.empty()) {
@@ -989,7 +1015,8 @@ namespace curvy {
                 continue;
             }
             const double time = std::round((at + copy.offset) * fps) / fps;
-            putKey(target, copy.param, time, copy.value, layer);
+            const bool pose = isPoseParam(target, copy.param);
+            putKey(target, copy.param, time, pose ? dynamic_cast<jitnodes::EditNode&>(target).addPose(copy.pose) : copy.value, layer);
             std::vector<jitnodes::Keyframe> list = keysOnLayer(target, copy.param, layer);
             for (jitnodes::Keyframe& key : list) {
                 if (std::abs(key.time - time) < kKeyTolerance) {
@@ -1060,7 +1087,7 @@ namespace curvy {
     }
 
     bool GraphDocument::hasKeyAtTime(const NodeRef& ref, const std::string& name) const {
-        return keyAt(keysOnLayer(node(ref), name, network_->activeAnimLayer()), network_->time()) != nullptr;
+        return keyAt(keysOnLayer(node(ref), name, writeLayer(*network_, node(ref), name, true)), network_->time()) != nullptr;
     }
 
     void GraphDocument::toggleGraphKey(const NodeRef& ref, const std::string& name) {

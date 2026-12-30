@@ -55,7 +55,7 @@ namespace curvy {
                 case PenTool::Action::AddPoint: return "add point";
                 case PenTool::Action::DeletePoint: return "delete point";
                 case PenTool::Action::Convert: return "convert";
-                case PenTool::Action::Live: return liveShapeHint;
+                case PenTool::Action::Live: return "make path";
                 default: return "";
             }
         }
@@ -161,7 +161,7 @@ namespace curvy {
         if (hover_.action != told_ && !rests) {
             told_ = hover_.action;
             if (hover_.action == Action::Live) {
-                context_.say(std::string("This is ") + liveShapeHint);
+                context_.say(std::string("A click asks to make it a path: this is ") + liveShapeHint);
             } else if (const char* hint = hintOf(hover_.action)) {
                 context_.say(hint);
             } else if (drawing()) {
@@ -240,7 +240,7 @@ namespace curvy {
                 deletePoint(press_.hit);
                 break;
             case Action::Live:
-                context_.say(std::string("This is ") + liveShapeHint);
+                gesture_ = Gesture::Asking;
                 break;
         }
         hover_ = Aim();
@@ -350,7 +350,11 @@ namespace curvy {
         drag(event);
         const Gesture ended = gesture_;
         gesture_ = Gesture::None;
-        if (ended == Gesture::Ending) {
+        if (ended == Gesture::Asking) {
+            const PathHit hit = press_.hit;
+            press_ = hover_ = Aim();
+            editLive(hit, (event.keys & kmAlt) != 0);
+        } else if (ended == Gesture::Ending) {
             complete(press_);
         } else if (ended == Gesture::Converting) {
             if (moved_) {
@@ -403,6 +407,32 @@ namespace curvy {
         context_.selection.selectNodes({hit.shape->item}, SelectionModel::Combine::Replace);
         context_.selection.setPoints({{hit.shape->node, hit.anchors()}});
         context_.say("Convert Point");
+    }
+
+    void PenTool::editLive(const PathHit& hit, bool alt) {
+        const bool anchor = hit.kind == PathHit::Kind::Anchor;
+        UndoStack& undo = context_.document.undoStack();
+        const std::size_t mark = undo.depth();
+        const std::map<NodeRef, NodeRef> made = context_.makePathFirst({hit.shape->item}, !anchor ? "add a point" : alt ? "convert the point" : "delete the point");
+        if (made.empty()) {
+            return;
+        }
+        look();
+        PathHit now = hit;   // the path has the points the shape had
+        now.shape = picker_.shape(made.begin()->second);
+        if (!now.shape) {
+            return;
+        }
+        if (!anchor) {
+            addPoint(now);
+        } else if (alt) {
+            convert(now);
+        } else {
+            deletePoint(now);
+        }
+        if (undo.canUndo()) {
+            undo.mergeSince(mark, std::string(undo.undoDescription()));
+        }
     }
 
     // ---- Ending ----

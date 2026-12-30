@@ -1,12 +1,11 @@
 #include "curvy/document/sketchdocument.h"
 
-#include "curvy/document/pathpoints.h"
-
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/dimensions.h"
 #include "curvy/document/imagechain.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
+#include "curvy/document/pathediting.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/scattershapes.h"
@@ -16,6 +15,7 @@
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/textnode.h"
 
+#include <jitnodes/graph/editNode.h>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
 
@@ -1516,6 +1516,59 @@ namespace curvy {
         return generator;
     }
 
+    NodeRef SketchDocument::editedOutlineOf(const NodeRef& generator) const {
+        NodeRef last = outlineNodeOf(generator);
+        bool after = false;
+        for (const NodeRef& link : hasNode(last) ? shapeChainOf(*this, last) : std::vector<NodeRef>()) {
+            if (after && dynamic_cast<const jitnodes::EditNode*>(&node(link)) == nullptr) {
+                break;
+            }
+            if (after) {
+                last = link;
+            }
+            after = after || link == last;
+        }
+        return last;
+    }
+
+    NodeRef SketchDocument::insertEditNodeLive(const NodeRef& after) { return insertNodeAfter(*this, after, "edit", "edit"); }
+
+    NodeRef SketchDocument::makePathLive(const NodeRef& ref) {
+        const std::optional<PathShape> shape = pathShapeOf(*this, ref);
+        if (!shape) {
+            throw std::runtime_error("only a shape or a text with an outline becomes a path");
+        }
+        if (itemLocked(shape->item)) {
+            throw std::runtime_error("'" + itemLabel(shape->item) + "' is locked");
+        }
+        NodeRef last = shape->source;
+        const std::vector<NodeRef> chain = shapeChainOf(*this, shape->node);
+        for (const NodeRef& link : chain) {
+            const std::string& type = node(link).typeName();
+            if (type == fillNodeType || type == strokeNodeType || type == "calligraphy" || type == "strokeScatter") {
+                break;
+            }
+            if (link == ref) {
+                last = link;
+            }
+        }
+        if (last == shape->node && shape->stored) {
+            throw std::runtime_error("'" + itemLabel(shape->item) + "' is a path already");
+        }
+        const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(last);
+        if (outline == nullptr) {
+            throw std::runtime_error("the shape makes no outline to keep");
+        }
+        return replaceByPath(shape->node, last, outline);
+    }
+
+    NodeRef SketchDocument::makePath(const NodeRef& ref) {
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        const NodeRef made = makePathLive(ref);
+        commitGraphEdit(before, "Make Path");
+        return made;
+    }
+
     NodeRef SketchDocument::setObjectLabel(const NodeRef& node, const std::string& label) {
         return relabelObject(node, trimmedLabel(label), false);
     }
@@ -1576,19 +1629,29 @@ namespace curvy {
         return object;
     }
 
-    std::shared_ptr<jitnodes::Geometry> SketchDocument::outlineToKeep(const NodeRef& generator) {
-        const jitnodes::GeometryHandle made = cook(outlineNodeOf(generator));
+    std::shared_ptr<jitnodes::Geometry> SketchDocument::outlineToKeep(const NodeRef& last) {
+        const jitnodes::GeometryHandle made = cook(last);
         if (!made || made->primitiveCount() == 0) {
             return nullptr;
         }
         auto outline = std::make_shared<jitnodes::Geometry>(*made);
-        PathPoints::writeTypes(*outline);
+        if (!outline->hasAttrib(jitnodes::AttribClass::point, pointTypeAttrib)) {
+            PathPoints::writeTypes(*outline);
+        }
+        const PathPoints welded = PathPoints::welded(*outline);
+        if (welded.hasWelds()) {
+            auto fewer = std::make_shared<jitnodes::Geometry>(*welded.written(*outline));
+            for (std::size_t i = 0; i < fewer->primitiveCount(); ++i) {
+                fewer->setShapeKey(i, outline->shapeKey(i));
+            }
+            return fewer;
+        }
         return outline;
     }
 
-    NodeRef SketchDocument::replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline) {
+    NodeRef SketchDocument::replaceByPath(const NodeRef& generator, const NodeRef& lastNode, const std::shared_ptr<jitnodes::Geometry>& outline) {
         Network& net = networkOf(generator.scope);
-        const NodeId last = outlineNodeOf(generator).id;
+        const NodeId last = lastNode.id;
         std::vector<std::pair<NodeId, int>> users;
         for (const NodeId id : net.nodeIds()) {
             for (int i = 0; i < net.node(id).inputCount(); ++i) {
@@ -1630,12 +1693,12 @@ namespace curvy {
         if (!generator.valid()) {
             throw std::runtime_error("only a rect, ellipse, polygon, star, circle, line or text shape becomes a path");
         }
-        const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(generator);
+        const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(editedOutlineOf(generator));
         if (outline == nullptr) {
             throw std::runtime_error("the shape makes no outline to keep");
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
-        const NodeRef made = replaceByPath(generator, outline);
+        const NodeRef made = replaceByPath(generator, editedOutlineOf(generator), outline);
         commitGraphEdit(before, "Convert to Path");
         return made;
     }
@@ -1645,7 +1708,7 @@ namespace curvy {
         std::vector<std::pair<NodeRef, std::shared_ptr<jitnodes::Geometry>>> found;
         for (const NodeRef& text : textsAmong(texts)) {
             const NodeRef generator = textNodeOf(text);
-            if (const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(generator)) {
+            if (const std::shared_ptr<jitnodes::Geometry> outline = outlineToKeep(editedOutlineOf(generator))) {
                 found.emplace_back(generator, outline);
             }
         }
@@ -1654,7 +1717,7 @@ namespace curvy {
         }
         const jitnodes::GraphSnapshot before = snapshotGraph();
         for (const auto& [generator, outline] : found) {
-            replaceByPath(generator, outline);
+            replaceByPath(generator, editedOutlineOf(generator), outline);
         }
         commitGraphEdit(before, "Convert to Outlines");
         return found.size();
@@ -1676,7 +1739,7 @@ namespace curvy {
         if (!generator.valid()) {
             throw std::runtime_error("the node has no path (points node) or shape generator upstream");
         }
-        const jitnodes::GeometryHandle made = cook(outlineNodeOf(generator));
+        const jitnodes::GeometryHandle made = cook(editedOutlineOf(generator));
         std::vector<PathPoint> points;
         for (std::size_t i = 0; made && i < made->pointCount(); ++i) {
             points.push_back({made->x()[i], made->y()[i]});

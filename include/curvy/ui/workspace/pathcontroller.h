@@ -6,7 +6,9 @@
 #include "curvy/ui/workspace/workspacecontext.h"
 
 #include <newui/controllers.h>
+#include <newui/delegate.h>
 
+#include <map>
 #include <string>
 #include <vector>
 
@@ -24,11 +26,23 @@ namespace curvy {
         void registerCommands();
         // The lines of the Path submenu.
         std::vector<PanelMenuEntry> menuEntries() const;
+        // path.makePath on this node: bakes its shape up to there (SketchDocument::makePath), and says so.
+        bool makePath(const NodeRef& node);
+
+        // Asks a yes or no question: title, question, answer.
+        newui::Delegate<PathController, const std::string&, const std::string&, bool&> confirm;
 
     private:
         // Why the operation cannot run now, empty when it can.
         std::string refusal(PathOperation operation) const;
         void run(PathOperation operation);
+        void makePaths();
+        // The nodes path.makePath works on: the selected ones with something to bake.
+        std::vector<NodeRef> toBake() const;
+        // ToolContext::makePathFirst.
+        std::map<NodeRef, NodeRef> askFirst(const std::vector<NodeRef>& shapes, const std::string& what);
+        // Bakes these as one undo step and takes the point selection along; returns askFirst's answer.
+        std::map<NodeRef, NodeRef> bake(const std::vector<NodeRef>& nodes);
         // Whether the first of the paths meant is closed: what the ring's Close / Open slot does.
         bool closed() const;
 

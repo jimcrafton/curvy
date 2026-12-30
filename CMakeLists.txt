@@ -154,6 +154,7 @@ add_library(curvy_core STATIC
     src/ui/panels/fontcard.cpp
     src/ui/panels/fontstab.cpp
     src/ui/panels/imagesection.cpp
+    src/ui/panels/pointssection.cpp
     src/ui/panels/textsection.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp

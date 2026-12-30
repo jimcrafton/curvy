@@ -26,7 +26,7 @@ namespace curvy {
             };
 
             PathShape shapeFrom(const ScriptPath& path) {
-                std::optional<PathShape> shape = pathShapeOf(path.document(), path.pathNode());
+                std::optional<PathShape> shape = restShapeOf(path.document(), path.pathNode());
                 if (!shape) {
                     throw std::runtime_error("the path is scaled to nothing");
                 }
@@ -97,6 +97,20 @@ namespace curvy {
                 SketchDocument& document = o.document();
                 const NodeRef last = document.addPath(o.ref(), PathPoints(std::move(made)), lookOf(fill, stroke, strokeWidth), name);
                 return wrapObject(o.guard(), document.itemOf(last));
+            }
+
+            bool editPoints(const ScriptObject& o, const std::vector<long>& indices, double dx, double dy) {
+                (void)handleArg(Pair(dx, dy));
+                (void)o.node();
+                const std::optional<PathShape> shape = pathShapeOf(o.document(), o.ref());
+                if (!shape) {
+                    throw std::runtime_error("the object has no points to edit");
+                }
+                std::set<std::size_t> anchors;
+                for (const long index : indices) {
+                    anchors.insert(pointIndex(shape->points.anchorCount(), index));
+                }
+                return offsetPathPoints(o.document(), shape->node, anchors, dx, dy);
             }
 
             // One undo step; RuntimeError for a locked path.
@@ -325,7 +339,18 @@ namespace curvy {
                 .def("add_path", &addPathTo, py::arg("points"), py::arg("closed") = false, py::arg("fill") = py::none(),
                      py::arg("stroke") = OptionalRgba(Rgba(0.0f, 0.0f, 0.0f, 1.0f)), py::arg("stroke_width") = 1.0f, py::arg("name") = "",
                      "The same from PathPoint anchors with handles and types, such as Path.points; returns the new Path. Anchors with another subpath "
-                     "number make another piece; a piece is closed when `closed` or one of its anchors says so.");
+                     "number make another piece; a piece is closed when `closed` or one of its anchors says so.")
+                .def("edit_points", &editPoints, py::arg("indices"), py::arg("dx"), py::arg("dy"),
+                     "Moves these anchors of a shape object with their handles by (dx, dy) in the shape's own space, in an edit node behind what "
+                     "makes the shape: a rectangle, star or text stays one, and a Path keeps its own points. With auto-key on, or when the edit node "
+                     "has keys, the offsets are a pose key at the current time (Document.poses). Anchors count as in Path.points. One undo step; "
+                     "returns whether anything moved.")
+                .def("make_path", [](const ScriptObject& o) {
+                         (void)o.node();
+                         return wrapObject(o.guard(), o.document().itemOf(o.document().makePath(o.ref())));
+                     },
+                     "Bakes a shape object into a path with the points it has now, its point edits included, and returns it as a Path. What made the "
+                     "shape goes, with its keys; its look and transform stay. One undo step.");
         }
 
         py::list pointSelectionOf(const ScriptDocument& d) {
@@ -346,7 +371,7 @@ namespace curvy {
             std::vector<PointSelection> chosen;
             std::vector<NodeRef> items;
             for (const auto& [object, indices] : points) {
-                const std::optional<PathShape> shape = pathShapeOf(d.get(), refOf(d.get(), object));
+                const std::optional<PathShape> shape = restShapeOf(d.get(), refOf(d.get(), object));
                 if (!shape) {
                     throw py::value_error("points are selected on shapes");
                 }

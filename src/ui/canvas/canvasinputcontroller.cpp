@@ -204,6 +204,11 @@ namespace curvy {
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
         context.duplicatedByDrag = [this](const std::vector<NodeRef>& copies, float dx, float dy) { duplicate_->remember(copies, dx, dy); };
         context.runCommand = [this](const std::string& command) { commands_.run(command); };
+        context.makePathFirst = [this](const std::vector<NodeRef>& shapes, const std::string& what) {
+            std::map<NodeRef, NodeRef> made;
+            makePathFirst.syncCallFirst(*this, shapes, what, made);
+            return made;
+        };
         context.runKey = [this](std::uint32_t vk) {
             for (const KeyMap::Binding& binding : commands_.keyMap().bindings()) {
                 if (binding.context == "canvas" && binding.key == KeyMap::Key{vk, kmUndefined}) {

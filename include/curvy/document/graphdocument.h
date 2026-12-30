@@ -62,6 +62,10 @@ namespace curvy {
     // A parameter's keys and expression on an animation layer (0: the base, Node::keyframes and Node::expression).
     const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
     const std::string& expressionOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
+    // The parameter of an edit node whose keys hold poses (jitnodes/graph/editNode.h). It is keyed on the base only, whatever layer is active.
+    bool isPoseParam(const jitnodes::Node& node, const std::string& name);
+    // Keys of such a parameter with 0, 1, 2 ... as their values: what may be eased as other keys are.
+    std::vector<jitnodes::Keyframe> posesByOrder(std::vector<jitnodes::Keyframe> keys);
     // Replaces them (empty keys on a layer remove the parameter from it; on the base they leave its value as it is).
     void setKeysOnLayer(jitnodes::Node& node, const std::string& name, std::uint32_t layer, std::vector<jitnodes::Keyframe> keys);
     // The layers a parameter has animation on, in the table's order, the base first when it has keys or an expression.
@@ -82,6 +86,7 @@ namespace curvy {
         float outSlope = 0.0f;
         float outInfluence = 1.0f / 3.0f;
         std::uint32_t layer = 0;   // the animation layer it came from
+        jitnodes::GeometryHandle pose;   // of a key of an edit node's poses, whose value is only the pose's number there
     };
 
     // New bezier handles for keys (GraphDocument::setGraphKeyHandles): the parts that are set change, the rest stay. Slopes in value

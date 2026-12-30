@@ -1,5 +1,6 @@
 #include "scriptmoduleinternal.h"
 
+#include "curvy/document/pathediting.h"
 #include "curvy/document/renderjob.h"
 
 #include <cmath>
@@ -252,6 +253,32 @@ namespace curvy {
                      "'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles). `layer` "
                      "(an animation layer's id or name; None or 'Base' the base) picks the layer whose keys these are; a layer's keys hold its "
                      "own values.")
+                .def("poses", [](const ScriptDocument& d, const py::object& node) {
+                         SketchDocument& doc = d.get();
+                         const NodeRef ref = refOf(doc, node);
+                         const auto* edit = dynamic_cast<const jitnodes::EditNode*>(&doc.node(ref));
+                         if (edit == nullptr) {
+                             const NodeRef found = editNodeOf(doc, ref);
+                             edit = found.valid() ? dynamic_cast<const jitnodes::EditNode*>(&doc.node(found)) : nullptr;
+                         }
+                         py::list out;
+                         if (edit == nullptr) {
+                             return out;
+                         }
+                         const double fps = doc.network().fps();
+                         const bool keyed = edit->isAnimated(jitnodes::EditNode::poseParam);
+                         for (const jitnodes::EditNode::Pose& pose : edit->poses()) {
+                             py::dict offsets;
+                             for (const jitnodes::PointOffset& one : jitnodes::EditNode::readOffsets(pose.offsets)) {
+                                 offsets[py::int_(one.point)] = py::make_tuple(one.dx, one.dy);
+                             }
+                             out.append(py::make_tuple(keyed ? py::object(py::float_(std::round(pose.key.time * fps * 1e6) / 1e6)) : py::object(py::none()), offsets));
+                         }
+                         return out;
+                     }, py::arg("node"),
+                     "The point edits of an edit node, or of the shape it is in, as (frame, offsets) tuples in time order: offsets maps the number of "
+                     "a point (as in jitnodes geometry, handles counted) to its (dx, dy). The frame is None for edits without keys. [] without edits. "
+                     "The keys are those of its parameter 'pose', for keys, retime_keys, delete_keys, set_key_interp and ease_keys.")
                 .def("animated_layers", [](const ScriptDocument& d, const py::object& node, const std::string& param) {
                          SketchDocument& doc = d.get();
                          const NodeRef ref = refOf(doc, node);

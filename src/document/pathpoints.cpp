@@ -84,6 +84,15 @@ namespace curvy {
         }
     }
 
+    void PathPoints::set(const Place& place, const PathAnchor& anchor) {
+        PathAnchor& target = at(place);
+        const PathAnchor was = target;
+        target = anchor;
+        target.point = was.point;
+        target.inPoint = was.inPoint;
+        target.outPoint = was.outPoint;
+    }
+
     PointType PathPoints::typeOf(const PathAnchor& anchor) {
         const double in = length(anchor.at, anchor.in), out = length(anchor.at, anchor.out);
         if (in <= 0.0 || out <= 0.0) {
@@ -135,6 +144,68 @@ namespace curvy {
             }
             contours_.push_back(std::move(contour));
         }
+    }
+
+    PathPoints PathPoints::welded(const jitnodes::Geometry& geometry) {
+        PathPoints points(geometry);
+        for (std::size_t c = 0; c < points.contours_.size(); ++c) {
+            PathContour& contour = points.contours_[c];
+            if (!contour.cubic) {
+                continue;
+            }
+            const auto together = [](const PathAnchor& a, const PathAnchor& b) {
+                return a.at.x == b.at.x && a.at.y == b.at.y && !a.hasOut() && !b.hasIn();
+            };
+            std::vector<PathAnchor> kept;
+            const std::size_t welds = points.welds_.size();
+            for (const PathAnchor& anchor : contour.anchors) {
+                if (kept.empty() || !together(kept.back(), anchor)) {
+                    kept.push_back(anchor);
+                    continue;
+                }
+                PathAnchor& last = kept.back();
+                const Place place(c, kept.size() - 1);
+                for (const std::uint32_t point : {last.outPoint, anchor.inPoint, anchor.point}) {
+                    points.welds_.emplace_back(point, place);
+                }
+                last.out = anchor.out;
+                last.outPoint = anchor.outPoint;
+            }
+            if (kept.size() < 2) {
+                points.welds_.resize(welds);
+            } else {
+                contour.anchors = std::move(kept);
+            }
+        }
+        return points;
+    }
+
+    std::shared_ptr<jitnodes::Geometry> PathPoints::moved(const jitnodes::Geometry& source) const {
+        auto made = std::make_shared<jitnodes::Geometry>(source);
+        float* x = made->x();
+        float* y = made->y();
+        const auto put = [&](std::uint32_t point, const BLPoint& at) {
+            x[point] = float(at.x);
+            y[point] = float(at.y);
+        };
+        for (const PathContour& contour : contours_) {
+            if (contour.cubic != (jitnodes::cubicSegments(source.primitives()[contour.primitive]) > 0)) {
+                return nullptr;
+            }
+            for (std::size_t i = 0; i < contour.anchors.size(); ++i) {
+                put(contour.anchors[i].point, contour.anchors[i].at);
+                if (contour.cubic && i < contour.segmentCount()) {
+                    BLPoint curve[4];
+                    contour.curve(i, curve);
+                    put(contour.anchors[i].outPoint, curve[1]);
+                    put(contour.anchors[(i + 1) % contour.anchors.size()].inPoint, curve[2]);
+                }
+            }
+        }
+        for (const auto& [point, place] : welds_) {
+            put(point, anchor(place).at);
+        }
+        return made;
     }
 
     std::size_t PathPoints::anchorCount() const {

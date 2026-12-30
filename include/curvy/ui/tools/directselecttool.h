@@ -18,8 +18,8 @@ namespace curvy {
     // Direct Select (docs/pen-plan.md, PI-24): selects and moves the anchors, handles and segments of stored paths. A click selects an anchor
     // or a segment's two (Shift adds or removes), a drag moves the selected anchors, a handle, or bends the segment; a drag from empty canvas
     // or from a fill is a marquee over the anchors of every path. Alt-drag breaks a handle, or pulls handles out of an anchor without any.
-    // The arrow keys nudge, Delete removes, Escape clears. Each drag is one undo step. Live shapes and texts show their anchors hollow: they
-    // can be selected, not moved. What is selected is SelectionModel::points(); the shape objects those are on are the selected items, so the
+    // The arrow keys nudge, Delete removes, Escape clears. Each drag is one undo step. Live shapes and texts show their anchors hollow: what moves
+    // them goes to an edit node and the shape stays live (PathEditSession); what changes their number asks to make the shape a path first. What is selected is SelectionModel::points(); the shape objects those are on are the selected items, so the
     // panels, and the Select tool afterwards, have them.
     // @reflect ignore=true
     class DirectSelectTool : public Tool {
@@ -86,16 +86,18 @@ namespace curvy {
         // `anchors` of `node` joined to the selection, or taken out of it.
         std::vector<PointSelection> with(const NodeRef& node, const std::set<std::size_t>& anchors, bool add) const;
         std::size_t selectedCount() const;
-        // The box of the selected points in the document; only those that can be moved with `stored`.
-        std::optional<BLBox> selectedBox(bool stored) const;
-        // The one selected anchor when it is on a stored path.
+        // The box of the selected points in the document.
+        std::optional<BLBox> selectedBox() const;
+        // The one selected anchor.
         std::optional<std::pair<std::shared_ptr<const PathShape>, PathPoints::Place>> single() const;
         void look() const;
         void beginDrag(const ToolEvent& event);
         void updateDrag(const ToolEvent& event);
         void finishMarquee();
         void moveSelected(double dx, double dy);
-        void sayLive();
+        bool begin(const std::vector<PointSelection>& points);
+        // Commits the drag; says what was done, or why it was not.
+        void finish(const char* step);
         void repaint() const;
         ToolOption position(const std::string& id, const std::string& label, bool isX);
         ToolOption handleLength(const std::string& id, const std::string& label, bool out);
@@ -108,6 +110,7 @@ namespace curvy {
         ToolContext context_;
         mutable PathPicker picker_;   // it keeps what it read of the artwork, painting included
         PathEditSession session_;
+        std::vector<PointSelection> before_;   // the points selected before the session made paths of strokes
         Drag drag_ = Drag::None;
         PathHit press_;
         PathHit hover_;

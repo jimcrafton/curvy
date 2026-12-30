@@ -651,7 +651,7 @@ namespace curvy {
         std::string missingPictureOf(const NodeRef& object) const;
         // A sentence saying so, for the image `ref` is or is in; empty when it has its picture.
         std::string missingPictureHint(const NodeRef& ref);
-        // missingFontHint or missingPictureHint, whichever has something to say.
+        // missingFontHint, missingPictureHint or pointEditHint (pathediting.h), whichever has something to say.
         std::string missingHint(const NodeRef& ref);
         // The linked files that are gone, sorted, each once.
         std::vector<std::string> missingPictures() const;
@@ -944,6 +944,15 @@ namespace curvy {
         NodeRef shapeGenerator(const NodeRef& node) const;
         // The node whose result is the generator's outline: the Glyphs node after a Text node, else the generator.
         NodeRef outlineNodeOf(const NodeRef& generator) const;
+        // Bakes a shape into a path (docs/pen-plan.md, PI-27): a node that holds the points it has now, with their types, in place of its chain
+        // up to `node`; for the shape object, a look or a brush up to its last edit node, before its transforms. Keys and expressions of what is
+        // baked go. Texts become outlines. Returns the path's node; one undo step "Make Path". Throws std::runtime_error with the reason when
+        // there is nothing to bake.
+        NodeRef makePath(const NodeRef& node);
+        // The same without an undo step.
+        NodeRef makePathLive(const NodeRef& node);
+        // An edit node behind `after` in its chain, without an undo step.
+        NodeRef insertEditNodeLive(const NodeRef& after);
         // Replaces the shape's generator by a `geometry` node holding the outline it makes now (its expressions and keys go), wired where the
         // generator was, under the generator's name, as one undo step "Convert to Path"; its points can then be edited. Returns the path node.
         // A text becomes a path of its glyphs' contours, one shape per glyph, where they are drawn now (along its curve, when it has one).
@@ -1106,9 +1115,12 @@ namespace curvy {
         // A geometry node holding what `make` returns for its shape key, and the look, in a shape object on top of `object`: one step "Add Path".
         NodeRef addPathGeometry(const NodeRef& object, const std::function<jitnodes::GeometryHandle(const std::string& key)>& make,
                                 const PathLook& look, const std::string& name);
-        // A copy of what a generator draws now, null when that is nothing; and a points node holding it put in the generator's place.
-        std::shared_ptr<jitnodes::Geometry> outlineToKeep(const NodeRef& generator);
-        NodeRef replaceByPath(const NodeRef& generator, const std::shared_ptr<jitnodes::Geometry>& outline);
+        // A copy of what this node makes now, null when that is nothing; and a points node holding it put in the generator's place.
+        std::shared_ptr<jitnodes::Geometry> outlineToKeep(const NodeRef& last);
+        // `last`: the node of the generator's chain whose result `outline` is.
+        NodeRef replaceByPath(const NodeRef& generator, const NodeRef& last, const std::shared_ptr<jitnodes::Geometry>& outline);
+        // outlineNodeOf, or the last of the edit nodes right behind it.
+        NodeRef editedOutlineOf(const NodeRef& generator) const;
         // The item is locked, or a layer or group it is in is.
         bool lockedWithin(const NodeRef& item);
         void setItemOrder(const NodeRef& parent, const std::vector<NodeRef>& order, const std::string& description);

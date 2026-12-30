@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node panel points section (converter input)</title>
+<!-- PI-27: what the Node panel shows for a shape with point edits, and for one that is no path yet. PointsSection
+     (src/ui/panels/pointssection.cpp) fills it: pointsEditRow shows for a shape with an edit node, pointsWarnRow when its edits were made on
+     another number of points, pointsPathRow for a shape Make path can bake.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelPoints.html -o Resources/nodePanelPoints.newui --name nodePanelPoints --fragment -->
+<style>
+  body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px; height: 28px; }
+  .warn { height: 52px; }
+  .cap { width: 70px; color: #a0a0a0; }
+  .grow { flex-grow: 1; }
+  .wide { width: 74px; }
+  .problem { color: #ffb454; height: 48px; }
+</style>
+</head>
+<body>
+  <div class="row" id="pointsEditRow"><span class="cap">Edits</span><span id="pointsEdits" class="grow">3 points, 2 poses</span><button id="pointsClear" class="wide">Clear</button></div>
+  <div class="row warn" id="pointsWarnRow"><span id="pointsWarning" class="grow problem">Made on 4 points, the shape has 6 now: they may sit on other points</span></div>
+  <div class="row" id="pointsPathRow"><span class="cap">Points</span><span id="pointsKind" class="grow">of a live shape</span><button id="pointsMakePath" class="wide">Make path</button></div>
+</body>
+</html>

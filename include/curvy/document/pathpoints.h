@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -57,12 +58,18 @@ namespace curvy {
 
         PathPoints() = default;
         explicit PathPoints(const jitnodes::Geometry& geometry);
+        // The same, but anchors joined by a segment without any length are one: a generator gives a sharp corner the two anchors a rounded one
+        // needs. written() then makes the geometry anew without them; moved() keeps them.
+        static PathPoints welded(const jitnodes::Geometry& geometry);
+        bool hasWelds() const { return !welds_.empty(); }
         // Anchors that come from no geometry (a path being made): written() takes an empty one as the source.
         explicit PathPoints(std::vector<PathContour> contours) : contours_(std::move(contours)) {}
 
         const std::vector<PathContour>& contours() const { return contours_; }
         const PathAnchor& anchor(const Place& place) const { return contours_[place.first].anchors[place.second]; }
         std::size_t anchorCount() const;
+        // Replaces an anchor as it is; its point indices stay.
+        void set(const Place& place, const PathAnchor& anchor);
         std::optional<Place> find(std::size_t number) const;
         std::size_t numberOf(const Place& place) const;
         // The anchors a segment joins.
@@ -119,6 +126,10 @@ namespace curvy {
         // straight lines has got handles. Every other attribute stays with its points; `ptype` is written when a contour is cubic.
         jitnodes::GeometryHandle written(const jitnodes::Geometry& source) const;
 
+        // `source`, the geometry read, with its points where the anchors and handles are now: as many as before, for anchors that only moved. Null
+        // when a contour of straight lines has got handles.
+        std::shared_ptr<jitnodes::Geometry> moved(const jitnodes::Geometry& source) const;
+
         // How many anchors a geometry has, without reading them.
         static std::size_t anchorCount(const jitnodes::Geometry& geometry);
         // The type the handles of an anchor show: in line within a degree or so, and equally long within 1 percent.
@@ -131,6 +142,7 @@ namespace curvy {
         void follow(PathAnchor& anchor, bool out);
 
         std::vector<PathContour> contours_;
+        std::vector<std::pair<std::uint32_t, Place>> welds_;   // the points of the geometry read that lie on an anchor besides its own
     };
 
     inline constexpr const char* pointTypeAttrib = "ptype";

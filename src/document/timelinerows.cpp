@@ -57,7 +57,7 @@ namespace curvy {
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
                                                   {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
-                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
+                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"pose", "Poses"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
                 return caption[1];
@@ -332,6 +332,13 @@ namespace curvy {
                     }
                     bool allHeld = true;
                     row.keyframes = keysOnLayer(node, name, layer);
+                    row.poses = isPoseParam(node, name);
+                    if (row.poses) {
+                        row.keyframes = posesByOrder(std::move(row.keyframes));
+                        for (jitnodes::Keyframe& key : row.keyframes) {
+                            key.value += 1.0f;
+                        }
+                    }
                     for (const jitnodes::Keyframe& key : row.keyframes) {
                         row.keys.push_back(TimelineKey{key.time * fps, key.time, key.value, key.interp});
                         row.keyFrames.push_back(key.time * fps);
@@ -454,10 +461,14 @@ namespace curvy {
                 values[i].text = "= " + row.expression;
                 continue;
             }
-            const float value = document_.networkOf(row.node.scope).paramValue(row.node.id, row.param);
-            char text[32];
-            std::snprintf(text, sizeof(text), std::fabs(value) < 10.0f ? "%.2f" : "%.1f", double(value));
-            values[i].text = text;
+            if (row.poses) {
+                values[i].text = std::to_string(row.keys.size()) + (row.keys.size() == 1 ? " pose" : " poses");
+            } else {
+                const float value = document_.networkOf(row.node.scope).paramValue(row.node.id, row.param);
+                char text[32];
+                std::snprintf(text, sizeof(text), std::fabs(value) < 10.0f ? "%.2f" : "%.1f", double(value));
+                values[i].text = text;
+            }
             // The row's own layer's keys, not the active layer's.
             const std::vector<jitnodes::Keyframe>& keys = keysOnLayer(document_.node(row.node), row.param, row.layer);
             const bool onKey = std::any_of(keys.begin(), keys.end(), [this](const jitnodes::Keyframe& key) { return std::fabs(key.time - document_.time()) < 1e-6; });

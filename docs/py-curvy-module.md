@@ -212,6 +212,13 @@ Point operations (PI-26, `document/pathoperations.h`): `cut(i)` returns the new 
 converts as the editor does: 'corner' takes the handles off. `Document.join` is bound with the other `Document` methods, since `Document` is
 registered after `Path`. Test: `PathOperationsPython.cutJoinReverseSimplifyAndSmooth`.
 
+Point edits (PI-27): `Object.edit_points([i, ...], dx, dy)` moves anchors of any shape object through its edit node, in the shape's own space; with
+auto-key on, or when the node has keys, as a pose at the current time. `Object.make_path()` bakes the shape and returns the `Path`.
+`doc.poses(node)` lists `(frame, {point: (dx, dy)})` for an edit node or the shape it is in; the frame is None without keys, and the numbers are those of
+the geometry's points, handles counted. The keys are those of the parameter `pose`, so `doc.retime_keys`, `delete_keys`, `set_key_interp` and
+`ease_keys` work on them; their values are pose numbers and mean nothing else. A `Path`'s own methods work on its own points, under the poses. The
+first two are bound in `bindPath`, on the `Object` class. Test: `PointEditsPython.editPointsMakePathAndPoses`.
+
 `doc.point_selection` is what Direct Select has selected: `[(object, [indices]), ...]`; setting it selects those shapes as well, and is not an
 undo step. RuntimeError in a run without an editor. Tests: `PathPointsTest.pythonReadsAndEditsThePoints`, `ScriptModule.pointSelection`.
 

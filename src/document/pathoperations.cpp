@@ -31,15 +31,16 @@ namespace curvy {
         std::string counted(std::size_t count, const char* one) { return std::to_string(count) + " " + one + (count == 1 ? "" : "s"); }
 
         // The stored paths among the targets that can be changed; `refusal` says why there is none.
-        std::vector<Target> usable(SketchDocument& document, const std::vector<PointSelection>& targets, std::string& refusal) {
+        std::vector<Target> usable(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation, std::string& refusal,
+                                   bool asPaths = false) {
             std::vector<Target> found;
             refusal = "Select points first, with Direct Select (A)";
             for (const PointSelection& part : targets) {
-                std::optional<PathShape> shape = pathShapeOf(document, part.node);
+                std::optional<PathShape> shape = movesPoints(operation) ? pathShapeOf(document, part.node) : restShapeOf(document, part.node);
                 if (!shape) {
                     continue;
                 }
-                if (!shape->stored) {
+                if (!shape->stored && !movesPoints(operation) && !asPaths) {
                     refusal = std::string("This is ") + liveShapeHint;
                     continue;
                 }
@@ -114,8 +115,10 @@ namespace curvy {
         std::vector<PathEnd> chosenEnds(const std::vector<Target>& targets) {
             std::vector<PathEnd> ends;
             for (const Target& target : targets) {
+                PathShape path = target.shape;
+                path.stored = true;   // with `asPaths` it may be one still to be made
                 for (const std::size_t anchor : target.anchors) {
-                    if (const std::optional<PathEnd> end = pathEndAt(target.shape, anchor)) {
+                    if (const std::optional<PathEnd> end = pathEndAt(path, anchor)) {
                         ends.push_back(*end);
                     }
                 }
@@ -160,7 +163,7 @@ namespace curvy {
         }
 
         BLPoint endPoint(SketchDocument& document, const PathEnd& end) {
-            const std::optional<PathShape> shape = pathShapeOf(document, end.node);
+            const std::optional<PathShape> shape = restShapeOf(document, end.node);
             if (!shape || end.contour >= shape->points.contours().size()) {
                 throw std::runtime_error("the path has changed");
             }
@@ -170,18 +173,23 @@ namespace curvy {
 
         // An edit of every target; false when it changed nothing.
         bool edit(SketchDocument& document, const std::vector<Target>& targets, const char* step,
-                  const std::function<void(const Target& target, PathPoints& points)>& change) {
+                  const std::function<void(const Target& target, PathPoints& points)>& change, PathEdit what = PathEdit::Change, bool animating = false) {
             std::vector<NodeRef> nodes;
             for (const Target& target : targets) {
                 nodes.push_back(target.shape.node);
             }
             PathEditSession session(document);
-            if (!session.begin(nodes)) {
+            session.setAnimating(animating);
+            if (!session.begin(nodes, what)) {
+                if (!session.refusal().empty()) {
+                    throw std::runtime_error(session.refusal());
+                }
                 return false;
             }
             session.preview([&](const PathShape& shape, PathPoints& points) {
                 for (const Target& target : targets) {
-                    if (target.shape.node == shape.node) {
+                    const auto made = session.baked().find(target.shape.node);
+                    if ((made == session.baked().end() ? target.shape.node : made->second) == shape.node) {
                         change(target, points);
                     }
                 }
@@ -189,7 +197,7 @@ namespace curvy {
             return session.commit(step);
         }
 
-        bool alignPoints(SketchDocument& document, const std::vector<Target>& targets, const char* step, bool x, bool y) {
+        bool alignPoints(SketchDocument& document, const std::vector<Target>& targets, const char* step, bool x, bool y, bool animating) {
             BLPoint mean(0.0, 0.0);
             eachAnchor(targets, [&mean](const PathShape& shape, const PathPoints::Place& place) {
                 const BLPoint at = shape.shown(shape.points.anchor(place).at);
@@ -203,7 +211,7 @@ namespace curvy {
                     const BLPoint at = target.shape.shown(points.anchor(place).at);
                     points.moveTo(place, target.shape.pointInside(BLPoint(x ? mean.x : at.x, y ? mean.y : at.y)));
                 }
-            });
+            }, PathEdit::Move, animating);
         }
 
         std::vector<PointSelection> selectionOf(const std::vector<Target>& targets) {
@@ -216,6 +224,29 @@ namespace curvy {
             return points;
         }
 
+    }
+
+    bool movesPoints(PathOperation operation) {
+        return operation == PathOperation::Average || operation == PathOperation::AlignH || operation == PathOperation::AlignV;
+    }
+
+    std::vector<NodeRef> shapesToMakePaths(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation) {
+        std::vector<NodeRef> shapes;
+        if (movesPoints(operation)) {
+            return shapes;
+        }
+        for (const PointSelection& part : targets) {
+            const std::optional<PathShape> shape = pathShapeOf(document, part.node);
+            if (shape && !shape->stored && !document.itemLocked(shape->item)) {
+                shapes.push_back(shape->item);
+            }
+        }
+        return shapes;
+    }
+
+    bool canMakePath(SketchDocument& document, const NodeRef& node) {
+        const NodeRef last = pointsNodeOf(document, node);
+        return last.valid() && last != storedPathOf(document, node) && pathShapeOf(document, node).has_value();
     }
 
     std::vector<PointSelection> pathTargets(SketchDocument& document, const SelectionModel& selection) {
@@ -233,9 +264,9 @@ namespace curvy {
         return targets;
     }
 
-    std::string pathOperationRefusal(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation) {
+    std::string pathOperationRefusal(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation, bool asPaths) {
         std::string refusal;
-        const std::vector<Target> found = usable(document, targets, refusal);
+        const std::vector<Target> found = usable(document, targets, operation, refusal, asPaths);
         return found.empty() ? refusal : refusalOf(found, operation);
     }
 
@@ -267,7 +298,7 @@ namespace curvy {
     }
 
     std::vector<PointSelection> cutPath(SketchDocument& document, const NodeRef& path, const std::set<std::size_t>& anchors) {
-        std::optional<PathShape> shape = pathShapeOf(document, path);
+        std::optional<PathShape> shape = restShapeOf(document, path);
         if (!shape || !shape->stored) {
             throw std::runtime_error(std::string("this is ") + liveShapeHint);
         }
@@ -342,9 +373,9 @@ namespace curvy {
     }
 
     PathOperationResult runPathOperation(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation,
-                                         const SimplifyOptions& options) {
+                                         const SimplifyOptions& options, bool animating) {
         std::string refusal;
-        const std::vector<Target> found = usable(document, targets, refusal);
+        const std::vector<Target> found = usable(document, targets, operation, refusal);
         if (!found.empty()) {
             refusal = refusalOf(found, operation);
         }
@@ -484,15 +515,15 @@ namespace curvy {
                 result.said = "Reverse Path";
                 break;
             case PathOperation::Average:
-                result.changed = alignPoints(document, found, "Average Points", true, true);
+                result.changed = alignPoints(document, found, "Average Points", true, true, animating);
                 result.said = "Averaged " + counted(chosen, "point");
                 break;
             case PathOperation::AlignH:
-                result.changed = alignPoints(document, found, "Align Points", false, true);
+                result.changed = alignPoints(document, found, "Align Points", false, true, animating);
                 result.said = counted(chosen, "point") + " on a horizontal line";
                 break;
             case PathOperation::AlignV:
-                result.changed = alignPoints(document, found, "Align Points", true, false);
+                result.changed = alignPoints(document, found, "Align Points", true, false, animating);
                 result.said = counted(chosen, "point") + " on a vertical line";
                 break;
             case PathOperation::Simplify: {

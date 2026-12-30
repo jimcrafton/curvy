@@ -99,6 +99,7 @@ Ordered roughly by dependency. Items marked (jit) are changes in jitnodes.
 - [ ] Line boil and held-frame handling
 
 ### F. Rigging and deformation (cut-out)
+- [x] Point animation (2026-12-29, PI-27): poses of point offsets as keys of an `edit` node, on any shape; see `docs/pen-plan.md`
 - [ ] Skeleton as transform nodes: bones with head, length, parent, attach fraction; rest/bind pose store and restore
 - [ ] Pegs/parenting UI and constraints; IK
 - [ ] Skinning/deformers: linear blend skinning with per-point weights (weights as point attributes), bend/squash/wave deformers

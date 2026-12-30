@@ -27,6 +27,19 @@ namespace curvy {
             return std::find(types.begin(), types.end(), type) != types.end();
         }
 
+        bool isEdit(const jitnodes::Node& node) { return dynamic_cast<const jitnodes::EditNode*>(&node) != nullptr; }
+
+        jitnodes::EditNode& editNode(SketchDocument& document, const NodeRef& node) { return dynamic_cast<jitnodes::EditNode&>(document.node(node)); }
+
+        jitnodes::GeometryHandle cookNow(SketchDocument& document, const NodeRef& node) {
+            jitnodes::Network& network = document.networkOf(node.scope);
+            const double time = document.network().time();
+            if (network.time() != time) {
+                network.setTime(time);
+            }
+            return document.cook(node);
+        }
+
         const jitnodes::GeometryHandle& geometryOf(SketchDocument& document, const NodeRef& node) {
             return document.node(node).geometryParam(kGeometryParam);
         }
@@ -110,11 +123,57 @@ namespace curvy {
         if (chain.empty() || document.node(chain.front()).typeName() != kGeometryNode || !geometryOf(document, chain.front())) {
             return kNoNode;
         }
-        const bool own = std::all_of(chain.begin() + 1, chain.end(), [&](const NodeRef& link) { return keepsPoints(document.node(link).typeName()); });
+        const bool own = std::all_of(chain.begin() + 1, chain.end(), [&](const NodeRef& link) { return isEdit(document.node(link)) || keepsPoints(document.node(link).typeName()); });
         return own ? chain.front() : kNoNode;
     }
 
-    std::optional<PathShape> pathShapeOf(SketchDocument& document, const NodeRef& node) {
+    NodeRef pointsNodeOf(SketchDocument& document, const NodeRef& node) {
+        if (!node.valid() || !document.hasNode(node)) {
+            return kNoNode;
+        }
+        const std::vector<NodeRef> chain = shapeChainOf(document, node);
+        for (auto link = chain.rbegin(); link != chain.rend(); ++link) {
+            if (isEdit(document.node(*link))) {
+                return *link;
+            }
+            if (!keepsPoints(document.node(*link).typeName())) {
+                break;
+            }
+        }
+        if (const NodeRef path = storedPathOf(document, node); path.valid()) {
+            return path;
+        }
+        NodeRef found = kNoNode;
+        for (const NodeRef& link : chain) {
+            if (keepsPoints(document.node(link).typeName())) {
+                break;
+            }
+            found = link;
+        }
+        return found;
+    }
+
+    bool isFreshStroke(SketchDocument& document, const NodeRef& node) {
+        const NodeRef last = pointsNodeOf(document, node);
+        if (!last.valid() || storedPathOf(document, node).valid()) {
+            return false;
+        }
+        const std::vector<NodeRef> chain = shapeChainOf(document, node);
+        if (document.node(chain.front()).typeName() != kGeometryNode) {
+            return false;
+        }
+        for (const NodeRef& link : chain) {
+            if (document.node(link).isAssetInstance()) {
+                return true;
+            }
+            if (link == last) {
+                break;
+            }
+        }
+        return false;
+    }
+
+    static std::optional<PathShape> shapeAt(SketchDocument& document, const NodeRef& node, bool rest) {
         if (!node.valid() || !document.hasNode(node)) {
             return std::nullopt;
         }
@@ -128,23 +187,13 @@ namespace curvy {
         const std::vector<NodeRef> chain = shapeChainOf(document, shape.node);
         shape.stored = storedPathOf(document, shape.node).valid();
         jitnodes::GeometryHandle geometry;
-        NodeRef outline = shape.node;
-        if (shape.stored) {
+        const NodeRef outline = shape.stored && rest ? shape.node : pointsNodeOf(document, shape.node);
+        shape.source = outline;
+        if (outline == shape.node && shape.stored) {
             geometry = geometryOf(document, shape.node);
         } else {
-            for (const NodeRef& link : chain) {
-                const std::string& type = document.node(link).typeName();
-                if (type == kTransformNode || type == fillNodeType || type == strokeNodeType) {
-                    break;
-                }
-                outline = link;
-            }
             try {
-                jitnodes::Network& network = document.networkOf(outline.scope);
-                if (network.time() != time) {
-                    network.setTime(time);
-                }
-                geometry = document.cook(outline);
+                geometry = cookNow(document, outline);
             } catch (const std::exception&) {
                 return std::nullopt;
             }
@@ -163,9 +212,13 @@ namespace curvy {
         if (!shape.toDocument.invertible()) {
             return std::nullopt;
         }
-        shape.points = PathPoints(*geometry);
+        shape.points = shape.stored ? PathPoints(*geometry) : PathPoints::welded(*geometry);
         return shape;
     }
+
+    std::optional<PathShape> pathShapeOf(SketchDocument& document, const NodeRef& node) { return shapeAt(document, node, false); }
+
+    std::optional<PathShape> restShapeOf(SketchDocument& document, const NodeRef& node) { return shapeAt(document, node, true); }
 
     const std::set<std::size_t>* selectedOn(const std::vector<PointSelection>& points, const NodeRef& node) {
         const auto found = std::find_if(points.begin(), points.end(), [&](const PointSelection& part) { return part.node == node; });
@@ -363,7 +416,7 @@ namespace curvy {
                 continue;
             }
             const std::shared_ptr<const PathShape> found = shape(document_.nodeForShapeKey(entry.key));
-            if (!found || !found->stored || selectedOn(taken, found->node) != nullptr) {
+            if (!found || selectedOn(taken, found->node) != nullptr) {
                 continue;
             }
             PointSelection part;
@@ -387,33 +440,81 @@ namespace curvy {
 
     // ---- Edits ----
 
-    bool PathEditSession::begin(const std::vector<PointSelection>& points) {
+    bool PathEditSession::begin(const std::vector<PointSelection>& points, PathEdit what) {
         std::vector<NodeRef> nodes;
         for (const PointSelection& part : points) {
             nodes.push_back(part.node);
         }
-        return begin(nodes);
+        return begin(nodes, what);
     }
 
-    bool PathEditSession::begin(const std::vector<NodeRef>& nodes) {
+    bool PathEditSession::begin(const std::vector<NodeRef>& nodes, PathEdit what) {
         cancel();
         paths_.clear();
-        for (const NodeRef& node : nodes) {
-            std::optional<PathShape> shape = pathShapeOf(document_, node);
-            const bool twice = shape && std::any_of(paths_.begin(), paths_.end(), [&](const Path& path) { return path.shape.node == shape->node; });
-            if (!shape || !shape->stored || twice || document_.itemLocked(shape->item)) {
-                continue;
+        baked_.clear();
+        refusal_.clear();
+        before_ = document_.snapshotGraph();
+        try {
+            for (const NodeRef& node : nodes) {
+                std::optional<PathShape> shape = what == PathEdit::Change ? restShapeOf(document_, node) : pathShapeOf(document_, node);
+                const auto known = [&](const Path& path) { return path.shape.item == shape->item; };
+                if (!shape || std::any_of(paths_.begin(), paths_.end(), known) || document_.itemLocked(shape->item)) {
+                    continue;
+                }
+                if (what == PathEdit::Change && !shape->stored) {
+                    continue;
+                }
+                if (what != PathEdit::Change && isFreshStroke(document_, shape->node)) {
+                    const NodeRef was = shape->node;
+                    touched_ = true;
+                    baked_[was] = document_.makePathLive(shape->item);
+                    shape = pathShapeOf(document_, baked_[was]);
+                    if (!shape) {
+                        continue;
+                    }
+                }
+                Path path;
+                path.edited = shape->points;
+                path.shape = std::move(*shape);
+                const bool offsets = what == PathEdit::Offset || (what == PathEdit::Move && (!path.shape.stored || animating_ || document_.autoKey()));
+                if (offsets) {
+                    if (!addOffsets(path)) {
+                        continue;
+                    }
+                } else {
+                    path.geometry = geometryOf(document_, path.shape.node);
+                    if (path.shape.source != path.shape.node) {
+                        path.rest = restShapeOf(document_, path.shape.node);
+                        path.geometry = cookNow(document_, path.shape.source);
+                    }
+                }
+                paths_.push_back(std::move(path));
             }
-            Path path;
-            path.geometry = geometryOf(document_, shape->node);
-            path.edited = shape->points;
-            path.shape = std::move(*shape);
-            paths_.push_back(std::move(path));
+        } catch (...) {
+            cancel();
+            throw;
         }
         if (paths_.empty()) {
+            cancel();
             return false;
         }
-        before_ = document_.snapshotGraph();
+        return true;
+    }
+
+    bool PathEditSession::addOffsets(Path& path) {
+        path.edit = path.shape.source;
+        if (!isEdit(document_.node(path.edit))) {
+            touched_ = true;
+            path.edit = document_.insertEditNodeLive(path.shape.source);
+            path.shape.source = path.edit;
+        }
+        path.weight = document_.networkOf(path.edit.scope).paramValue(path.edit.id, "weight");
+        if (path.weight <= 0.0f) {
+            refusal_ = "The weight of '" + document_.node(path.edit).name() + "' is 0: point edits do not show";
+            return false;
+        }
+        path.geometry = cookNow(document_, path.edit);
+        path.offsets = editNode(document_, path.edit).offsetsAt(document_.network().time());
         return true;
     }
 
@@ -421,42 +522,106 @@ namespace curvy {
         if (!active()) {
             return;
         }
+        refusal_.clear();
+        touched_ = true;
         for (Path& path : paths_) {
             path.edited = path.shape.points;
             edit(path.shape, path.edited);
-            document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.edited.written(*path.geometry));
+            if (path.edit.valid()) {
+                writeOffsets(path);
+            } else if (path.rest) {
+                writeRest(path, edit);
+            } else {
+                document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.edited.written(*path.geometry));
+            }
         }
         document_.graphReplaced();
     }
 
-    void PathEditSession::restore() {
-        for (const Path& path : paths_) {
-            if (document_.hasNode(path.shape.node)) {
-                document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.geometry);
+    void PathEditSession::writeOffsets(Path& path) {
+        const jitnodes::GeometryHandle moved = path.edited.moved(*path.geometry);
+        const std::size_t count = path.geometry->pointCount();
+        if (moved == nullptr) {
+            refusal_ = path.shape.stored ? "Straight segments have no handles to animate: give them some with auto-key off, in the Draw workspace"
+                                         : "The straight segments of a live shape have no handles: Make path gives it a path's";
+            path.edited = path.shape.points;
+        }
+        std::map<std::uint32_t, jitnodes::PointOffset> offsets;
+        for (const jitnodes::PointOffset& one : path.offsets) {
+            offsets[one.point] = one;
+        }
+        if (moved != nullptr) {
+            for (std::uint32_t i = 0; i < count; ++i) {
+                const float dx = moved->x()[i] - path.geometry->x()[i], dy = moved->y()[i] - path.geometry->y()[i];
+                if (dx != 0.0f || dy != 0.0f) {
+                    jitnodes::PointOffset& one = offsets[i];
+                    one.point = i;
+                    one.dx += dx / path.weight;
+                    one.dy += dy / path.weight;
+                }
             }
         }
-        document_.graphReplaced();
+        jitnodes::EditNode::Offsets all;
+        for (const auto& [point, one] : offsets) {
+            all.push_back(one);
+        }
+        jitnodes::EditNode& node = editNode(document_, path.edit);
+        if (animating_ || document_.autoKey() || !node.keyframes(jitnodes::EditNode::poseParam).empty()) {
+            node.keyOffsets(document_.network().time(), all, count);
+        } else {
+            node.setOffsets(all, count);
+        }
+    }
+
+    void PathEditSession::writeRest(Path& path, const std::function<void(const PathShape& shape, PathPoints& points)>& edit) {
+        const jitnodes::GeometryHandle& own = geometryOf(document_, path.rest->node);
+        const jitnodes::GeometryHandle written = path.edited.written(*path.geometry);
+        if (written->pointCount() != path.geometry->pointCount() || path.rest->points.anchorCount() != path.shape.points.anchorCount()) {
+            // Points came: the offsets keep their indices, and the edit is done to the path as it is without them.
+            path.onRest = true;
+            path.edited = path.rest->points;
+            edit(*path.rest, path.edited);
+            document_.node(path.rest->node).setGeometryParam(kGeometryParam, path.edited.written(*own));
+            return;
+        }
+        path.onRest = false;
+        PathPoints moved = path.rest->points;
+        const auto add = [&path](const BLPoint& rest, const BLPoint& was, const BLPoint& now) {
+            const BLPoint a = path.shape.shown(was), b = path.shape.shown(now), by = path.rest->inside(b.x - a.x, b.y - a.y);
+            return BLPoint(rest.x + by.x, rest.y + by.y);
+        };
+        for (std::size_t c = 0; c < moved.contours().size(); ++c) {
+            for (std::size_t i = 0; i < moved.contours()[c].anchors.size(); ++i) {
+                const PathPoints::Place place(c, i);
+                const PathAnchor rest = moved.anchor(place), &was = path.shape.points.anchor(place), &now = path.edited.anchor(place);
+                PathAnchor made = rest;
+                made.at = add(rest.at, was.at, now.at);
+                made.in = !now.hasIn() ? made.at : rest.hasIn() ? add(rest.in, was.in, now.in) : add(rest.at, was.at, now.in);
+                made.out = !now.hasOut() ? made.at : rest.hasOut() ? add(rest.out, was.out, now.out) : add(rest.at, was.at, now.out);
+                made.type = now.type;
+                moved.set(place, made);
+            }
+        }
+        document_.node(path.rest->node).setGeometryParam(kGeometryParam, moved.written(*own));
     }
 
     bool PathEditSession::commit(const std::string& description) {
         if (!active()) {
             return false;
         }
-        bool changed = false;
-        for (const Path& path : paths_) {
-            if (samePoints(path.shape.points, path.edited)) {
-                document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.geometry);
-            } else {
-                changed = true;
-            }
-        }
+        const bool changed = std::any_of(paths_.begin(), paths_.end(), [](const Path& path) {
+            return !samePoints(path.onRest ? path.rest->points : path.shape.points, path.edited);
+        });
         if (!changed) {
+            const std::string why = refusal_;
             cancel();
+            refusal_ = why;
             return false;
         }
         const jitnodes::GraphSnapshot before = std::move(*before_);
         before_.reset();
         paths_.clear();
+        touched_ = false;
         document_.commitGraphEdit(before, description);
         return true;
     }
@@ -465,16 +630,85 @@ namespace curvy {
         if (!active()) {
             return;
         }
-        restore();
+        const jitnodes::GraphSnapshot before = std::move(*before_);
         before_.reset();
         paths_.clear();
+        baked_.clear();
+        if (touched_) {
+            touched_ = false;
+            document_.restoreGraph(before);
+        }
+    }
+
+    std::vector<PointSelection> PathEditSession::renamed(std::vector<PointSelection> points) const {
+        for (PointSelection& part : points) {
+            if (const auto found = baked_.find(part.node); found != baked_.end()) {
+                part.node = found->second;
+            }
+        }
+        return points;
+    }
+
+    bool offsetPathPoints(SketchDocument& document, const NodeRef& node, const std::set<std::size_t>& anchors, double dx, double dy) {
+        const std::optional<PathShape> shape = pathShapeOf(document, node);
+        if (!shape) {
+            throw std::runtime_error("the object has no points to edit");
+        }
+        if (document.itemLocked(shape->item)) {
+            throw std::runtime_error("'" + document.itemLabel(shape->item) + "' is locked");
+        }
+        PathEditSession session(document);
+        if (!session.begin(std::vector<NodeRef>{shape->node}, PathEdit::Offset)) {
+            throw std::runtime_error(session.refusal().empty() ? "the object takes no point edits" : session.refusal());
+        }
+        session.preview([&](const PathShape&, PathPoints& points) { points.move(anchors, dx, dy); });
+        return session.commit("Edit Points");
+    }
+
+    NodeRef editNodeOf(SketchDocument& document, const NodeRef& node) {
+        if (!node.valid() || !document.hasNode(node)) {
+            return kNoNode;
+        }
+        const std::vector<NodeRef> chain = shapeChainOf(document, node);
+        const auto found = std::find_if(chain.rbegin(), chain.rend(), [&](const NodeRef& link) { return isEdit(document.node(link)); });
+        return found == chain.rend() ? kNoNode : *found;
+    }
+
+    std::string pointEditHint(SketchDocument& document, const NodeRef& node) {
+        if (!node.valid() || !document.hasNode(node)) {
+            return std::string();
+        }
+        for (const NodeRef& link : isEdit(document.node(node)) ? std::vector<NodeRef>{node} : shapeChainOf(document, node)) {
+            const auto* edit = dynamic_cast<const jitnodes::EditNode*>(&document.node(link));
+            const jitnodes::NodeId input = edit != nullptr && edit->edited() ? document.networkOf(link.scope).inputOf(link.id, 0) : jitnodes::invalidNodeId;
+            if (input == jitnodes::invalidNodeId) {
+                continue;
+            }
+            std::size_t now = 0;
+            try {
+                now = cookNow(document, NodeRef(link.scope, input))->pointCount();
+            } catch (const std::exception&) {
+                continue;   // the node that fails says so itself
+            }
+            if (now != edit->editedPointCount()) {
+                return "The point edits of " + document.itemLabel(link) + " were made on " + std::to_string(edit->editedPointCount()) + " points, it has " +
+                       std::to_string(now) + " now: they may sit on other points (Clear is in the Node panel)";
+            }
+        }
+        return std::string();
+    }
+
+    void clearPointEdits(SketchDocument& document, const NodeRef& edit) {
+        const jitnodes::GraphSnapshot before = document.snapshotGraph();
+        editNode(document, edit).clear();
+        document.commitGraphEdit(before, "Clear Point Edits");
     }
 
     std::size_t deletePathPoints(SketchDocument& document, const std::vector<PointSelection>& points) {
         std::size_t removed = 0;
         std::vector<NodeRef> emptied, kept;
         for (const PointSelection& part : points) {
-            std::optional<PathShape> shape = pathShapeOf(document, part.node);
+            std::optional<PathShape> shape = restShapeOf(document, part.node);
             if (!shape || !shape->stored || document.itemLocked(shape->item)) {
                 continue;
             }
@@ -507,7 +741,7 @@ namespace curvy {
     namespace {
 
         PathShape openEnd(SketchDocument& document, const PathEnd& end) {
-            std::optional<PathShape> shape = pathShapeOf(document, end.node);
+            std::optional<PathShape> shape = restShapeOf(document, end.node);
             if (!shape || !shape->stored || end.contour >= shape->points.contours().size() || shape->points.contours()[end.contour].closed) {
                 throw std::runtime_error("the path it was drawn from has changed");
             }

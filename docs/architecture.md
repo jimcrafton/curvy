@@ -342,16 +342,20 @@ With one upright area text selected, the box handles are that text's box and a d
 Which transform a selected node means is `SketchDocument::transformItemOf`: a layer or group is its own transform, any node of a
 shape's chain is the shape; the Select tool shows the marks of those items only.
 
-Direct Select (`ui/tools/directselecttool.h`, PI-24) edits the points of stored paths. The work is in the document layer: `PathPoints`
+Direct Select (`ui/tools/directselecttool.h`, PI-24) edits the points of shapes. The work is in the document layer: `PathPoints`
 (`document/pathpoints.h`) reads a geometry as anchors with handles and types, applies the handle rules and writes it back with every
 other attribute; `PathPicker` (`document/pathediting.h`) answers what is under a document point, reading a shape only when the pointer is
-near it and forgetting everything when the artwork changes; `PathEditSession` previews an edit and makes one undo step. The selected
+near it and forgetting everything when the artwork changes; `PathEditSession` previews an edit and makes one undo step. It also decides
+where the edit goes (`PathEdit`, PI-27): the geometry of a stored path, or a jitnodes `edit` node behind what makes the outline, for a live shape and
+while animating. The `edit` node's poses hang on the keys of its float parameter `pose`, whose values are only the numbers of the poses it holds, so
+`GraphDocument`'s key functions treat it apart (`isPoseParam`: base layer only, copies carry the pose, eases work on 0, 1, 2 ...). The selected
 points are `SelectionModel::points()` (anchor numbers per path, `onPointsChanged`), pruned with the graph and kept in the file's view section.
 The Pen (`ui/tools/pentool.h`, PI-25) keeps what is drawn itself, in document coordinates, and makes one edit when it ends (`addPath` with
 `PathPoints`, or `extendPath`). A tool with such a drawing gets undo first (`Tool::stepDrawing`) and is told before a command that changes the
 document (`Tool::finishDrawing`). Both tools draw points with `ui/tools/pathoverlay.h`.
 The operations on selected points (cut, join, simplify and the rest, PI-26) are functions in `document/pathoperations.h`, which scripts use too;
-`PathController` (`ui/workspace/pathcontroller.h`) registers them as the `path.*` commands. A command that can say why it cannot run has a
+`PathController` (`ui/workspace/pathcontroller.h`) registers them as the `path.*` commands, and asks before a live shape becomes a path
+(`ToolContext::makePathFirst` for the tools; `SketchDocument::makePath` bakes it). A command that can say why it cannot run has a
 `CommandRegistry::Entry::refusal`: it is disabled while that returns a text, and `CommandsController::run`, the ring and the palette show it.
 
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl

@@ -18,7 +18,7 @@ namespace curvy {
     }
 
     bool timelinecurves::isCurve(const TimelineRow& row) {
-        if (row.kind != TimelineRowKind::Param) {
+        if (row.kind != TimelineRowKind::Param || row.poses) {
             return false;
         }
         if (!row.expression.empty()) {

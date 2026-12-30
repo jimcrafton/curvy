@@ -5,6 +5,7 @@
 #include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/workspace/effectscontroller.h"
 #include "curvy/ui/workspace/textcontroller.h"
+#include "curvy/document/pathediting.h"
 #include "curvy/ui/workspace/pathcontroller.h"
 #include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/workspace/fontscontroller.h"
@@ -346,6 +347,8 @@ namespace curvy {
         listen(nodePanel_->imageSection().onEmbedRequested, [this]() { commands_->run("image.embed"); });
         texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
         paths_ = frame_.rootView().createOwned<PathController>(*context_, graphView_->selectionModel(), *commands_, *input_);
+        listen(paths_->confirm, [this](const std::string& title, const std::string& question, bool& yes) { yes = confirm(title, question); });
+        listen(nodePanel_->pointsSection().onMakePathRequested, [this](const NodeRef& node) { paths_->makePath(node); });
         fontCard_ = new FontCard();
         canvas_->addChild(fontCard_);
         input_->setFontCard(fontCard_);
@@ -366,8 +369,11 @@ namespace curvy {
         listen(documentPanel_->fonts().onReplace, [this](const std::string& font) { fonts_->replace(font); });
         listen(outlinePanel_->onMissingRequested, [this](const NodeRef& node) {
             const std::string font = document_.missingFontOf(document_.itemOf(node));
+            const std::string edits = pointEditHint(document_, node);
             graphView_->selectionModel().set(node);
-            if (font.empty()) {
+            if (font.empty() && document_.missingPictureOf(document_.itemOf(node)).empty() && !edits.empty()) {
+                model_->say(edits);   // Clear is in the Node panel, which shows the shape now
+            } else if (font.empty()) {
                 commands_->run("image.relink");
             } else {
                 fonts_->replace(font);

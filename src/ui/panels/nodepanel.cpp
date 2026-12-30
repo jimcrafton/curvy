@@ -63,6 +63,11 @@ namespace curvy {
         return fixedContentHeight() + float(paramRows) * paramRowHeight();
     }
 
+    float NodePanel::preferredHeight() const {
+        constexpr float pathRow = 28.0f;   // of the points section, which comes and goes with the selection
+        return contentHeightFor(kPreferredParamRows) + (pointsSection_ != nullptr && pointsSection_->isVisible() ? 0.0f : pathRow);
+    }
+
     float NodePanel::contentBottom() const {
         float bottom = 0.0f;
         for (const SubView* child : root_.childViews()) {
@@ -98,7 +103,7 @@ namespace curvy {
         if (renderRow_ != nullptr) {
             renderRow_->setVisible(false);
         }
-        setPreferredBodyHeight(contentHeightFor(kPreferredParamRows));
+        setPreferredBodyHeight(preferredHeight());
         body().onSizeChanged += [this](View&, const Size&) {
             layoutContent();
             return SyncReturn::Handled;
@@ -124,6 +129,7 @@ namespace curvy {
         buildCodeSection();
         buildTextSection();
         buildImageSection();
+        buildPointsSection();
         makePicker();
         scroll_ =dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));
         viewport_ = dynamic_cast<SubView*>(root_.findView("graphParamViewport"));
@@ -178,16 +184,29 @@ namespace curvy {
         });
     }
 
-    void NodePanel::buildImageSection() {
-        imageSection_ = new ImageSection(document_);
-        root_.addChild(imageSection_);
+    void NodePanel::placeAfterData(SubView* section) {
+        root_.addChild(section);
         const auto& children = root_.childViews();
         for (std::size_t i = 0; i < children.size(); ++i) {
             if (children[i]->name() == "graphDataRow") {
-                root_.reorderChild(imageSection_, i + 1);
+                root_.reorderChild(section, i + 1);
                 break;
             }
         }
+    }
+
+    void NodePanel::buildPointsSection() {
+        pointsSection_ = new PointsSection(document_);
+        placeAfterData(pointsSection_);
+        connect(pointsSection_->onEdited, [this](PointsSection&) {
+            onEdited(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+    }
+
+    void NodePanel::buildImageSection() {
+        imageSection_ = new ImageSection(document_);
+        placeAfterData(imageSection_);
         connect(imageSection_->onEdited, [this](ImageSection&) {
             onEdited(*this);
             return SyncReturn(SyncReturn::Handled);
@@ -207,17 +226,23 @@ namespace curvy {
         const bool imageShown = imageSection_->isVisible();
         const float imageHeight = imageSection_->desiredSize().height;
         imageSection_->show(images.empty() ? kNoNode : images.front());
-        if (wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
+        const bool pointsShown = pointsSection_->isVisible();
+        const float pointsHeight = pointsSection_->desiredSize().height;
+        pointsSection_->show(graph_ == nullptr ? node : kNoNode);
+        if (pointsShown != pointsSection_->isVisible() || pointsHeight != pointsSection_->desiredSize().height || wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
             imageHeight != imageSection_->desiredSize().height) {
             layoutContent();
         }
     }
 
     void NodePanel::followTextEdit() {
-        if ((!textSection_->isVisible() && !imageSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+        if ((!textSection_->isVisible() && !imageSection_->isVisible() && !pointsSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
             return;
         }
         updateText(node_);
+        if (!textSection_->isVisible() && !imageSection_->isVisible()) {
+            return;
+        }
         for (std::size_t row = 0; row < rows_.size() && row < entries_.size(); ++row) {
             if (!entries_[row].isRamp() && !rows_[row].field->isFocused()) {
                 fillRow(row);
@@ -353,7 +378,7 @@ namespace curvy {
             codeToggle_->setText(open ? "Code (open)" : "Code");
         }
         layoutCode();
-        setPreferredBodyHeight(contentHeightFor(kPreferredParamRows));
+        setPreferredBodyHeight(preferredHeight());
         layoutContent();
         onCodeToggled(*this, open);
     }
@@ -613,6 +638,9 @@ namespace curvy {
                 plain.push_back(entry);
             };
             for (const std::string& n : names) {
+                if (shown->paramTagValue(n, "kind").value_or("") == "pose") {
+                    continue;   // its keys are poses, not numbers (PointsSection)
+                }
                 const auto group = shown->paramTagValue(n, "group");
                 if (!group || shown->paramTagValue(n, "kind").value_or("") != "color") {
                     addPlain(n);

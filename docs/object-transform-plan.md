@@ -297,7 +297,9 @@ which is what ED-06 did; picking is unchanged (decision 5 still open). Python: `
   `ScriptModule.theTransformModePicksWhatTransformsAndKeysChange`; GUI `test_ctrl_click_picks_the_shape_inside_a_group` in
   `tests/gui/test_curvy_canvasselect.py`.
 
-### DG-40 Point edits: the edit node (later)
+### DG-40 Point edits: the edit node
+
+**Built by PI-27** (2026-12-29): see its As built in `docs/pen-plan.md`. The notes below are the first sketch.
 
 - A jitnodes `edit` node: stores per-point offsets by point index, applied to its input; keyable as a whole (a weight) and per edit
   session. Direct Select (`tool.directSelect`) creates or reuses the last `edit` node in the chain, as Local mode does for transforms.

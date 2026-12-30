@@ -18,11 +18,20 @@ namespace curvy {
         Smooth, Corner, Symmetric, DeletePoints, AddMidpoints, Cut, Join, Close, Open, Reverse, Average, AlignH, AlignV, Simplify, SmoothPath
     };
 
+    // Whether it only moves points: live shapes take it then, and it is a pose while animating (PathEdit::Move).
+    bool movesPoints(PathOperation operation);
+
+    // The shape objects among the targets that must become paths before this operation can be done to them (SketchDocument::makePath).
+    std::vector<NodeRef> shapesToMakePaths(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation);
+    // Whether SketchDocument::makePath has something to bake at `node`.
+    bool canMakePath(SketchDocument& document, const NodeRef& node);
+
     // What an operation works on: the selected points, or without any the paths among the selected items, whole (a part without anchors).
     std::vector<PointSelection> pathTargets(SketchDocument& document, const SelectionModel& selection);
 
-    // Why the operation cannot be done to `targets`, as a sentence for the user; empty when it can.
-    std::string pathOperationRefusal(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation);
+    // Why the operation cannot be done to `targets`, as a sentence for the user; empty when it can. With `asPaths` live shapes count as the
+    // paths they can be made.
+    std::string pathOperationRefusal(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation, bool asPaths = false);
 
     // @reflect ignore=true
     struct PathOperationResult {
@@ -33,9 +42,9 @@ namespace curvy {
     };
 
     // Does it as one undo step. Live and locked shapes among the targets are left. `options.space` is not used: the tolerance is in the document.
-    // Throws std::runtime_error with the refusal when it cannot be done, and nothing has changed then.
+    // Throws std::runtime_error with the refusal when it cannot be done, and nothing has changed then. `animating` as in PathEditSession.
     PathOperationResult runPathOperation(SketchDocument& document, const std::vector<PointSelection>& targets, PathOperation operation,
-                                         const SimplifyOptions& options = SimplifyOptions());
+                                         const SimplifyOptions& options = SimplifyOptions(), bool animating = false);
 
     // The path of `shape` simplified, with the tolerance in the document; `anchors` as in simplified().
     PathPoints simplifiedInDocument(const PathShape& shape, const std::set<std::size_t>& anchors, const SimplifyOptions& options);

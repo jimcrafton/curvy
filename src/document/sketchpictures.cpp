@@ -2,6 +2,7 @@
 
 #include "curvy/document/imagenode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pathediting.h"
 
 #include <algorithm>
 #include <cmath>
@@ -239,7 +240,8 @@ namespace curvy {
 
     std::string SketchDocument::missingHint(const NodeRef& ref) {
         const std::string font = missingFontHint(ref);
-        return font.empty() ? missingPictureHint(ref) : font;
+        const std::string found = font.empty() ? missingPictureHint(ref) : font;
+        return found.empty() ? pointEditHint(*this, ref) : found;
     }
 
     std::vector<std::string> SketchDocument::missingPictures() const {

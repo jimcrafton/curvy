@@ -550,14 +550,18 @@ TEST_F(PathOperationsTest, disabledCommandsSayWhy) {
         window().runCommand(command);
         EXPECT_EQ(said(), "Select points first, with Direct Select (A)") << command;
     }
-    const std::string live = std::string("This is ") + curvy::liveShapeHint;
     const NodeRef star = document().addShape(layer_, "star", {}, curvy::SketchDocument::PathLook());
     const NodeRef text = document().addText(layer_, "Words", 100.0f, 600.0f, "Arial", 24.0f, curvy::SketchDocument::PathLook());
     for (const NodeRef& node : {star, text}) {
         selection().replace({document().itemOf(node)});
-        EXPECT_EQ(refusal("path.simplify"), live);
-        EXPECT_EQ(refusal("path.smooth"), live);
+        EXPECT_TRUE(window().commands().enabled("path.simplify")) << "it asks to make a path first";
+        EXPECT_TRUE(window().commands().enabled("path.makePath"));
+        selection().setPoints({{curvy::pathShapeOf(document(), node)->node, {0}}});
+        EXPECT_TRUE(window().commands().enabled("path.smooth"));
+        selection().clearPoints();
     }
+    selection().replace({document().itemOf(line_)});
+    EXPECT_EQ(refusal("path.makePath"), "Select a shape or a text that is no path yet");
     document().setObjectLocked(layer_, true);
     selection().setPoints({{line_, {1}}});
     EXPECT_NE(refusal("path.smooth").find("is locked"), std::string::npos) << refusal("path.smooth");
@@ -595,7 +599,7 @@ TEST_F(PathOperationsTest, theRingsSlotsAndKeys) {
     for (const curvy::RadialSlot& slot : ring->slots) {
         slots.push_back(slot.label + " " + slot.key);
     }
-    EXPECT_EQ(slots, (std::vector<std::string>{"Smooth S", "Corner C", "Symmetric Y", "Delete X", "Add A", "Cut T", "Close O", "Reverse R"}));
+    EXPECT_EQ(slots, (std::vector<std::string>{"Smooth S", "Corner C", "Symmetric Y", "Delete X", "Add A", "Cut T", "Close O", "Reverse R", "Make path M"}));
     canvas().onMouseMove(canvas(), at(200, 100), 0, 0);
     window().openRing(false);
     ASSERT_TRUE(window().menu().isOpen());
@@ -632,7 +636,7 @@ TEST_F(PathOperationsTest, theEditMenusPathLinesFollowTheSelection) {
             EXPECT_EQ(entry.shortcut, "Ctrl+J");
         }
     }
-    EXPECT_EQ(lines, 15u);
+    EXPECT_EQ(lines, 16u);
     EXPECT_NE(std::find(on.begin(), on.end(), "path.join"), on.end());
     EXPECT_EQ(std::find(on.begin(), on.end(), "path.cut"), on.end());
     EXPECT_EQ(std::find(on.begin(), on.end(), "path.open"), on.end());

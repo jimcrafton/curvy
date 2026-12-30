@@ -26,7 +26,6 @@ namespace curvy {
         constexpr double kDragPixels = 3.0;
         constexpr double kPointReach = 7.0;     // pixels, for anchors and handles
         constexpr double kSegmentReach = 5.0;
-        constexpr const char* kLiveShape = liveShapeHint;
         constexpr const char* kNudge = "Nudge Points";
 
         BLRgba32 rgb(std::uint32_t value) { return BLRgba32(Theme::argb(value)); }
@@ -57,7 +56,11 @@ namespace curvy {
     }
 
     void DirectSelectTool::cancel() {
+        const bool stroke = session_.active() && !session_.baked().empty();
         session_.cancel();
+        if (stroke) {
+            choose(before_);
+        }
         marquee_.cancel();
         drag_ = Drag::None;
         press_ = PathHit();
@@ -71,7 +74,36 @@ namespace curvy {
         return picker_.hit(context_.canvas.toDocument(pt), kPointReach / zoom, kSegmentReach / zoom, context_.settings.showAllHandles);
     }
 
-    void DirectSelectTool::sayLive() { context_.say(std::string("This is ") + kLiveShape); }
+    bool DirectSelectTool::begin(const std::vector<PointSelection>& points) {
+        session_.setAnimating(context_.settings.workspaceKind == Settings::WorkspaceKind::Animate);
+        before_ = context_.selection.points();
+        try {
+            if (session_.begin(points, PathEdit::Move)) {
+                if (!session_.baked().empty()) {
+                    choose(session_.renamed(before_));
+                }
+                return true;
+            }
+            context_.say(session_.refusal().empty() ? "These points cannot be moved" : session_.refusal());
+        } catch (const std::exception& problem) {
+            context_.say(problem.what());
+        }
+        return false;
+    }
+
+    void DirectSelectTool::finish(const char* step) {
+        const bool stroke = !session_.baked().empty();
+        if (session_.commit(step)) {
+            context_.say(stroke ? std::string(step) + ": the stroke is a path now" : std::string(step));
+        } else {
+            if (stroke) {
+                choose(before_);
+            }
+            if (!session_.refusal().empty()) {
+                context_.say(session_.refusal());
+            }
+        }
+    }
 
     // ---- The selection ----
 
@@ -112,12 +144,12 @@ namespace curvy {
         return count;
     }
 
-    std::optional<BLBox> DirectSelectTool::selectedBox(bool stored) const {
+    std::optional<BLBox> DirectSelectTool::selectedBox() const {
         look();
         std::optional<BLBox> box;
         for (const PointSelection& part : context_.selection.points()) {
             const std::shared_ptr<const PathShape> shape = picker_.shape(part.node);
-            if (!shape || (stored && !shape->stored)) {
+            if (!shape) {
                 continue;
             }
             if (const std::optional<BLBox> one = shape->boxOf(part.anchors)) {
@@ -134,7 +166,7 @@ namespace curvy {
         look();
         const PointSelection& part = context_.selection.points().front();
         const std::shared_ptr<const PathShape> shape = picker_.shape(part.node);
-        const std::optional<PathPoints::Place> place = shape && shape->stored ? shape->points.find(*part.anchors.begin()) : std::nullopt;
+        const std::optional<PathPoints::Place> place = shape ? shape->points.find(*part.anchors.begin()) : std::nullopt;
         return place ? std::make_optional(std::make_pair(shape, *place)) : std::nullopt;
     }
 
@@ -167,7 +199,7 @@ namespace curvy {
             } else {
                 choose(shift ? with(press_.shape->node, anchors, true) : std::vector<PointSelection>{{press_.shape->node, anchors}});
             }
-            context_.say(press_.shape->stored ? counted(selectedCount()) + " selected" : std::string("This is ") + kLiveShape);
+            context_.say(counted(selectedCount()) + " selected");
             return true;
         }
         if (shift) {
@@ -180,7 +212,7 @@ namespace curvy {
         context_.selection.clearPoints();
         if (shape) {
             context_.selection.set(shape->item);
-            context_.say(shape->stored ? context_.document.itemLabel(shape->item) : std::string("This is ") + kLiveShape);
+            context_.say(context_.document.itemLabel(shape->item));
         } else {
             context_.selection.clear();
         }
@@ -196,7 +228,7 @@ namespace curvy {
         if (hit.kind != PathHit::Kind::Anchor) {
             context_.say("The eraser end deletes the point it touches");
         } else if (!hit.shape->stored) {
-            sayLive();
+            context_.say(std::string("This is ") + liveShapeHint);
         } else {
             choose({{hit.shape->node, hit.anchors()}});
             deletePoints();
@@ -211,7 +243,7 @@ namespace curvy {
             marquee_.begin(Marquee::Shape::Rectangle, pressView_, RegionMode::Inside, shift ? SelectionModel::Combine::Add : SelectionModel::Combine::Replace, false);
             return;
         }
-        std::vector<NodeRef> nodes = {press_.shape->node};
+        std::vector<PointSelection> nodes = {{press_.shape->node, {}}};
         Drag next = Drag::Bending;
         if (press_.kind == PathHit::Kind::Handle) {
             next = Drag::Handle;
@@ -220,12 +252,11 @@ namespace curvy {
             next = alt_ && !anchor.hasIn() && !anchor.hasOut() ? Drag::Pulling : Drag::Moving;
             if (next == Drag::Moving) {
                 for (const PointSelection& part : context_.selection.points()) {
-                    nodes.push_back(part.node);
+                    nodes.push_back(part);
                 }
             }
         }
-        if (!press_.shape->stored || !session_.begin(nodes)) {
-            sayLive();
+        if (!begin(nodes)) {
             cancel();
             return;
         }
@@ -233,7 +264,7 @@ namespace curvy {
     }
 
     void DirectSelectTool::moveSelected(double dx, double dy) {
-        const std::vector<PointSelection>& points = context_.selection.points();
+        const std::vector<PointSelection> points = context_.selection.points();
         session_.preview([&](const PathShape& shape, PathPoints& edited) {
             if (const std::set<std::size_t>* anchors = selectedOn(points, shape.node)) {
                 const BLPoint by = shape.inside(dx, dy);
@@ -322,9 +353,7 @@ namespace curvy {
         } else {
             updateDrag(event);
             const char* step = drag_ == Drag::Moving ? "Move Points" : drag_ == Drag::Handle ? (alt_ ? "Break Handle" : "Move Handle") : drag_ == Drag::Pulling ? "Pull Handles" : "Bend Segment";
-            if (session_.commit(step)) {
-                context_.say(step);
-            }
+            finish(step);
         }
         drag_ = Drag::None;
         press_ = PathHit();
@@ -357,7 +386,7 @@ namespace curvy {
     }
 
     std::optional<CursorKind> DirectSelectTool::cursorAt(const ToolEvent&) const {
-        if (hover_.kind != PathHit::Kind::None && hover_.shape->stored) {
+        if (hover_.kind != PathHit::Kind::None) {
             return CursorKind::SizeAll;
         }
         return std::nullopt;
@@ -423,11 +452,7 @@ namespace curvy {
 
     bool DirectSelectTool::nudge(int dx, int dy, bool large) {
         const std::vector<PointSelection> points = context_.selection.points();
-        if (points.empty()) {
-            return false;
-        }
-        if (!session_.begin(points)) {
-            sayLive();
+        if (points.empty() || !begin(points)) {
             return false;
         }
         UndoStack& stack = context_.document.undoStack();
@@ -437,7 +462,9 @@ namespace curvy {
         const std::size_t mark = inRun ? nudgeMark_ : stack.depth();
         const double step = context_.settings.nudgeDistance * (large ? 10.0 : 1.0);
         moveSelected(dx * step, dy * step);
-        if (!session_.commit(kNudge)) {
+        const std::size_t before = stack.depth();
+        finish(kNudge);
+        if (stack.depth() == before) {
             return false;
         }
         if (inRun) {
@@ -446,7 +473,7 @@ namespace curvy {
         nudgeMark_ = mark;
         nudgeDepth_ = stack.depth();
         nudgeTime_ = now;
-        nudged_ = points;
+        nudged_ = context_.selection.points();
         repaint();
         return true;
     }
@@ -456,6 +483,12 @@ namespace curvy {
         if (points.empty()) {
             return false;
         }
+        if (!shapesToMakePaths(context_.document, points, PathOperation::DeletePoints).empty()) {
+            const std::size_t depth = context_.document.undoStack().depth();
+            context_.runCommand("path.deletePoints");   // it asks to make them paths first
+            hover_ = PathHit();
+            return context_.document.undoStack().depth() != depth;
+        }
         std::size_t deleted = 0;
         try {
             deleted = deletePathPoints(context_.document, points);
@@ -464,7 +497,7 @@ namespace curvy {
             return false;
         }
         if (deleted == 0) {
-            sayLive();
+            context_.say("These points cannot be deleted");
             return false;
         }
         context_.selection.clearPoints();
@@ -537,8 +570,8 @@ namespace curvy {
     }
 
     std::vector<ToolOption> DirectSelectTool::simplifyOptions() {
-        const auto possible = [this] {
-            return pathOperationRefusal(context_.document, pathTargets(context_.document, context_.selection), PathOperation::Simplify).empty();
+        const auto possible = [this](bool asPaths) {
+            return pathOperationRefusal(context_.document, pathTargets(context_.document, context_.selection), PathOperation::Simplify, asPaths).empty();
         };
         ToolOption tolerance;
         tolerance.id = "simplifyTolerance";
@@ -607,7 +640,7 @@ namespace curvy {
         preview.label = "Preview simplify";
         preview.kind = ToolOption::Kind::Toggle;
         preview.resets = false;
-        preview.enabled = possible;
+        preview.enabled = [possible] { return possible(false); };
         preview.get = [this] { return simplifying_ ? 1.0 : 0.0; };
         preview.set = [this](double value) { setSimplifyPreview(value >= 0.5); };
         ToolOption run;
@@ -615,7 +648,7 @@ namespace curvy {
         run.label = "The path";
         run.kind = ToolOption::Kind::Action;
         run.choices = {"Simplify", "Smooth"};
-        run.enabled = preview.enabled;
+        run.enabled = [possible] { return possible(true); };
         run.set = [this](double value) { context_.runCommand(value < 0.5 ? "path.simplify" : "path.smoothPath"); };
         return {tolerance, corner, counts, preview, run};
     }
@@ -629,7 +662,7 @@ namespace curvy {
 
     ToolOption DirectSelectTool::position(const std::string& id, const std::string& label, bool isX) {
         const auto value = [this, isX]() -> std::optional<double> {
-            const std::optional<BLBox> box = selectedBox(true);
+            const std::optional<BLBox> box = selectedBox();
             return box ? std::make_optional(isX ? box->x0 : box->y0) : std::nullopt;
         };
         ToolOption option;
@@ -649,9 +682,9 @@ namespace curvy {
                 context_.say("'" + typed + "' is not a length");
                 return false;
             }
-            if (typed != sizetext::format(context_.document, *now) && session_.begin(context_.selection.points())) {
+            if (typed != sizetext::format(context_.document, *now) && begin(context_.selection.points())) {
                 moveTo(*now, wanted);
-                session_.commit("Move Points");
+                finish("Move Points");
                 repaint();
             }
             return true;
@@ -659,7 +692,7 @@ namespace curvy {
         option.scrubUnit = 1.0;
         option.scrubBegin = [this, value](double& shown) {
             const std::optional<double> now = value();
-            if (!now || busy() || !session_.begin(context_.selection.points())) {
+            if (!now || busy() || !begin(context_.selection.points())) {
                 return false;
             }
             drag_ = Drag::Scrubbing;
@@ -673,7 +706,7 @@ namespace curvy {
         };
         option.scrubEnd = [this](bool changed) {
             if (changed) {
-                session_.commit("Move Points");
+                finish("Move Points");
             }
             cancel();
         };
@@ -725,9 +758,9 @@ namespace curvy {
                 context_.say("'" + typed + "' is not a length");
                 return false;
             }
-            if (typed != sizetext::format(context_.document, *now) && session_.begin(context_.selection.points())) {
+            if (typed != sizetext::format(context_.document, *now) && begin(context_.selection.points())) {
                 setLength(out, wanted);
-                session_.commit("Handle Length");
+                finish("Handle Length");
                 repaint();
             }
             return true;
@@ -735,7 +768,7 @@ namespace curvy {
         option.scrubUnit = 1.0;
         option.scrubBegin = [this, out](double& shown) {
             const std::optional<double> now = lengthOf(out);
-            if (!now || busy() || !session_.begin(context_.selection.points())) {
+            if (!now || busy() || !begin(context_.selection.points())) {
                 return false;
             }
             drag_ = Drag::Scrubbing;
@@ -748,7 +781,7 @@ namespace curvy {
         };
         option.scrubEnd = [this](bool changed) {
             if (changed) {
-                session_.commit("Handle Length");
+                finish("Handle Length");
             }
             cancel();
         };
@@ -762,14 +795,14 @@ namespace curvy {
         type.kind = ToolOption::Kind::Choice;
         type.choices = {"Corner", "Smooth", "Symmetric", "-"};   // the last: none selected, or of several types
         type.resets = false;
-        type.enabled = [this] { return selectedBox(true).has_value(); };
+        type.enabled = [this] { return selectedBox().has_value(); };
         type.get = [this] {
             look();
             std::optional<PointType> found;
             for (const PointSelection& part : context_.selection.points()) {
                 const std::shared_ptr<const PathShape> shape = picker_.shape(part.node);
                 for (const std::size_t anchor : part.anchors) {
-                    const std::optional<PathPoints::Place> place = shape && shape->stored ? shape->points.find(anchor) : std::nullopt;
+                    const std::optional<PathPoints::Place> place = shape ? shape->points.find(anchor) : std::nullopt;
                     if (place && found && *found != shape->points.anchor(*place).type) {
                         return 3.0;
                     }
@@ -817,9 +850,6 @@ namespace curvy {
         }
         if (hover_.kind == PathHit::Kind::None) {
             return std::string();
-        }
-        if (!hover_.shape->stored) {
-            return kLiveShape;
         }
         if (hover_.kind == PathHit::Kind::Handle) {
             return alt_ ? "break handle" : "handle";

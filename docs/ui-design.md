@@ -239,21 +239,27 @@ The card the graph panel's colour swatch opens (`ColorPickerCard`) shows the act
 `bezierPath` node by the `geometry` node. Key A, the toolbox, Create ring A. Click an anchor, or a segment for its two; Shift adds or removes; a
 drag from empty canvas or from a fill is a marquee; a drag moves the selected anchors, a handle (Alt breaks it) or bends the segment; Alt-drag pulls
 handles out of an anchor without any; Shift keeps 45 degrees; arrows nudge (Shift ten times); Delete joins what is left; Esc cancels a drag, then
-clears. Badges at the pointer: "move point", "pull handles" (Alt), "handle", "break handle" (Alt), "bend", and for a live shape or a text "a live
-shape: point edits come with the edit node (PI-27)", whose anchors are hollow. Handles show for the selected anchors and their neighbours, or all
+clears. Badges at the pointer: "move point", "pull handles" (Alt), "handle", "break handle" (Alt), "bend", the same on a live shape or
+a text, whose anchors are hollow. Handles show for the selected anchors and their neighbours, or all
 with `view.allHandles`. The context HUD is the tool's options card.
 
 **Built (PI-25, 2026-12-28): the Pen.** Key P, the toolbox, Create ring N (P is the Polygon there). Click a corner, drag a smooth point: Shift 45
 degrees (the next segment too), Alt breaks the handle, Space held moves the point, Ctrl does not snap. The first point closes; Enter, Esc, a
 double-click or another tool ends an open path; Backspace or Ctrl+Z takes back a point. A dashed band shows the next segment and a dot where a press
 lands. Badges: "close", "join", "continue" (with a ring round the anchor), and between drawings "add point" and "delete point" on selected
-paths, "convert" with Alt (a click corner or smooth, a drag pulls handles), or the live-shape text above.
+paths, "convert" with Alt (a click corner or smooth, a drag pulls handles), or "make path" on a live shape.
 
 **Built (PI-26, 2026-12-29): the point operations.** Space over a point, or anywhere while points are selected, opens the point ring (Smooth S, Corner
 C, Symmetric Y, Delete X, Add A, Cut T, Close / Open O, Reverse R) in Direct Select and the Pen. The top bar's Edit button (new) has them in its Path
 submenu, with Join (Ctrl+J), Average, Align horizontally and vertically, Simplify and Smooth path. A command that cannot run is grey, and says why
 in the hint. Direct Select's card has the Simplify tolerance, the corner angle, the point count before and after, a Preview switch and the two
 buttons Simplify and Smooth. The pen's eraser end deletes the point it touches with both tools.
+
+**Built (PI-27, 2026-12-29): live shapes and point animation.** Dragging a point of a rectangle, star or text leaves it live: the offsets ride on top of
+its parameters. In the Animate workspace, or with auto-key on, a drag on any shape is a pose at the current frame, and the points go from pose to pose
+(timeline row "Poses"). The Node panel's points section shows "3 points, 2 poses" with Clear, an amber warning when the shape has another number of
+points than when it was edited, and Make path. What changes the number of points of a live shape asks "Make it a path?" first. Make path is also M
+in the point ring and in the Path submenu.
 
 A test bench on pointer events (hover badges, pressure and the eraser end work with a pen; right button stands in for the barrel button).
 - **Pen (P):** click = corner, drag = smooth (the drag pulls the outgoing handle, the incoming one mirrors it). Hover the first point to close, the last

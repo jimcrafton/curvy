@@ -372,17 +372,43 @@ TEST_F(PenToolTest, altConvertsBothWaysAndPullsHandlesOut) {
     EXPECT_EQ(undo().depth(), steps + 1);
 }
 
-TEST_F(PenToolTest, liveShapesAndTextsRefuse) {
+TEST_F(PenToolTest, aClickOnALiveShapeAsksToMakeItAPathFirst) {
     curvy::SketchDocument::PathLook look;
     const NodeRef rect = document().itemOf(document().addShape(layer_, "rect", {{"x", 100.0f}, {"y", 100.0f}, {"width", 100.0f}, {"height", 60.0f}}, look));
     selection().set(rect);
+    std::vector<std::string> questions;
+    bool answer = false;
+    window().onConfirm.add([&](curvy::WorkspaceController&, const std::string&, const std::string& question, bool& yes) {
+        questions.push_back(question);
+        yes = answer;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
     const std::size_t steps = undo().depth();
     hover(100, 130);
-    EXPECT_NE(tool().badge().find("PI-27"), std::string::npos);
+    EXPECT_EQ(tool().badge(), "make path");
     click(100, 130);
-    click(100, 100, newui::kmAlt);
+    ASSERT_EQ(questions.size(), 1u);
+    EXPECT_NE(questions[0].find("is a live shape. Make it a path to add a point?"), std::string::npos) << questions[0];
+    EXPECT_EQ(undo().depth(), steps) << "no is no";
+    EXPECT_FALSE(curvy::storedPathOf(document(), rect).valid());
+    answer = true;
+    click(100, 130);
+    EXPECT_EQ(undo().depth(), steps + 1) << "the path and the point are one step";
+    EXPECT_EQ(undo().undoDescription(), "Add Point");
+    EXPECT_TRUE(curvy::storedPathOf(document(), rect).valid());
+    EXPECT_EQ(shape(rect).points.anchorCount(), 5u);
+    undo().undo();
+    EXPECT_FALSE(curvy::storedPathOf(document(), rect).valid());
+    selection().set(rect);
+    click(100, 100);
+    EXPECT_NE(questions.back().find("to delete the point?"), std::string::npos) << questions.back();
+    EXPECT_EQ(shape(rect).points.anchorCount(), 3u);
+    undo().undo();
+    selection().set(rect);
+    click(200, 100, newui::kmAlt);
+    EXPECT_NE(questions.back().find("to convert the point?"), std::string::npos) << questions.back();
+    EXPECT_EQ(undo().undoDescription(), "Convert Point");
     EXPECT_FALSE(tool().drawing());
-    EXPECT_EQ(undo().depth(), steps);
 }
 
 TEST_F(PenToolTest, inATurnedGroupThePathLandsWhereThePointerWas) {

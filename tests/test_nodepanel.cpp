@@ -735,6 +735,7 @@ TEST_F(NodePanelTest, theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph)
     auto* row = dynamic_cast<newui::SubView*>(panel.findView("graphRenderRow"));
     ASSERT_NE(row, nullptr);
     EXPECT_FALSE(row->isVisible());
+    window().graph().selectionModel().set(look_);
     const float without = panel.contentHeightFor(3);
 
     // Pressing it is DocumentsControllerTest.theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask (it needs the run loop).

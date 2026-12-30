@@ -908,7 +908,7 @@ namespace curvy {
     std::vector<XsheetColumn> TimelineController::xsheetColumns() const {
         std::vector<XsheetColumn> columns;
         for (const TimelineRow& row : rows_->rows()) {
-            if (row.kind != TimelineRowKind::Param || !row.expression.empty() || row.keyframes.empty()) {
+            if (row.kind != TimelineRowKind::Param || row.poses || !row.expression.empty() || row.keyframes.empty()) {
                 continue;
             }
             XsheetColumn column;

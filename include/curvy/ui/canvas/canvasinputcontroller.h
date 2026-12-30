@@ -153,6 +153,8 @@ namespace curvy {
         // A stroke that went through an input asset ended.
         newui::Delegate<CanvasInputController, const StrokeData&> onStrokeRecorded;
         newui::Delegate<CanvasInputController, const std::string&> onEditInputAsset;
+        // ToolContext::makePathFirst. A query: the last parameter is the answer.
+        newui::Delegate<CanvasInputController, const std::vector<NodeRef>&, const std::string&, std::map<NodeRef, NodeRef>&> makePathFirst;
         // The card, picker or panel is done with the keyboard: it goes back to the canvas.
         newui::Delegate<CanvasInputController> onFocusReleased;
         // The clipboard: a test answers these instead of the system's. Nobody answers: the system clipboard.

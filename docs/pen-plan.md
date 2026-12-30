@@ -70,8 +70,7 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - **Stored paths** are the shapes whose chain starts with a `geometry` node followed only by transforms, looks and brushes
   (`storedPathOf`): drawn and imported paths, texts converted to outlines, `doc.to_path`. **Not stored:** the generators, a text, and a freehand
   stroke that goes through an input asset (there is no `fitCurve` node: the asset does the fitting, over the raw samples). Those show their
-  anchors hollow; a click selects them, a drag, nudge or Delete says why not. There is no command that bakes a stroke yet, so decision 4
-  (bake first) and its `ptype` come with PI-27; `PathPoints::writeTypes` is what a bake calls.
+  anchors hollow; what a drag, nudge or Delete does to them is PI-27's.
 - **`ptype`** is an int32 point attribute (0 corner, 1 smooth, 2 symmetric), written by the SVG and PDF readers (`geometryOf`) and Convert to
   outlines / `to_path` (`outlineToKeep`), and by the first edit of a path without it. In line is within about a degree, equally long within 1
   percent. A path of straight lines only has none: all its anchors are corners.
@@ -83,7 +82,7 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - **The context HUD is the tool's options card** (it stays open, or the Tool Options panel): X, Y, point type, In handle, Out handle, Show every
   handle, and the count. The path's size is not in it (Transform panel).
 - A click on a fill shows the anchors of its path. The selected points' shape objects are the selected items, so the panels follow.
-- Shift while dragging keeps anchors and handles to 45 degrees. Editing while auto-key is on changes the stored path (PI-27 brings poses).
+- Shift while dragging keeps anchors and handles to 45 degrees. While auto-key is on an edit is a pose (PI-27).
 - Tests: `PathPointsTest`, `DirectSelectTest`, `tests/gui/test_curvy_directselect.py`.
 
 ### PI-25 The Pen tool
@@ -111,7 +110,7 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - **Joining** keeps the path drawn from, with its look; the other's shape object goes. The two ends are joined by a segment, not merged. A new path
   that ends at a stored one becomes part of that one.
 - **Which paths:** continue, join and convert work on any open end or anchor; add and delete only on selected paths, so drawing over other artwork
-  is not caught by it. A selected live shape or text says PI-27; one that is not selected is drawn over.
+  is not caught by it. A selected live shape or text asks to become a path (PI-27); one that is not selected is drawn over.
 - A drag on the anchor that closes or joins gives its in handle, mirrored from the pointer, as a drag on any new anchor does; its out handle stays.
 - Once Alt has broken a handle it stays broken until the button is let go. Placed anchors snap as the shape tools do (Ctrl: not); handles do not.
 - Not here: pressure on the anchors (pen.html stores it), and the pen's eraser end on a point (PI-26).
@@ -166,6 +165,38 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
   the rest pose stays the path's own.
 - **Make path** (command, ring, Node panel): bakes everything up to the selected node into a geometry node (as Convert to outlines does).
 - Fresh freehand (decision 4) and Python: `Shape.edit_points(...)`, `Shape.make_path()`.
+
+**As built** (2026-12-29). It closes DG-40.
+
+- **The node** is jitnodes' `edit` (`EditNode`, `3rdparty/jitnodes/docs/editNode.md`): offsets by point index, only of moved points, scaled by
+  `weight` (0 to 1, keyable). Poses hang on an ordinary float parameter `pose`: the value of each key is the number of a pose the node holds, so
+  times, eases, moving, copying, deleting, undo and saving are those of any key. A pose is immutable and held by handle, so snapshots share it.
+  A point first edited at a later key rests in the earlier ones. Before the first and after the last key the pose holds.
+- **Poses are on the base layer only.** Whatever animation layer is active, a pose key goes to the base; layers do not mix poses.
+- **Where an edit goes** (`PathEdit`, `PathEditSession`): what only moves points goes to the path itself for a stored path while drawing, else to the
+  edit node; what changes the count or the types always goes to the stored path itself, its rest pose. In the edit node an edit is a key with
+  auto-key on, in the Animate workspace, and whenever the node has keys already; otherwise it is one offset for all times. **This replaces PI-24's
+  "auto-key changes the path itself".** While drawing, a stored path with an edit node is still changed itself, under its offsets.
+- **The edit node** goes right behind what makes the outline, before transforms and looks; the last one there is used again. With its weight at 0
+  an edit is refused, with the reason.
+- **Sharp corners:** a generator gives every corner two anchors on one spot, so that its count does not change with the corner radius. Curvy
+  reads them as one anchor (`PathPoints::welded`), which moves them together, and Make path keeps one. A rounded corner has two.
+- **The count check:** the count of the first edit is kept. When the shape has another one, the Node panel warns, the Outline marks the shape
+  (a double-click selects it and says why) and the hint says so (`pointEditHint`); offsets apply up to the smaller count. Clear is in the Node panel.
+- **Asking first:** add, delete, convert, cut, join, close, open, reverse, simplify and smooth on a live shape or a text ask "Make it a path?";
+  yes makes the path and does the operation in one undo step. Average and Align only move points, so they do not ask.
+- **Make path** (`path.makePath`: the Edit menu's Path submenu, the point ring M, the Node panel's button; `SketchDocument::makePath`): bakes the chain
+  up to the selected node into a geometry node with `ptype`; for the shape object or a look, up to its last edit node. The keys of what is baked go. A
+  text becomes outlines.
+- **Fresh strokes** (through an input asset): a point edit makes a path of the stroke in the same undo step, and the hint says so.
+- **The Node panel** has a points section (`PointsSection`, `docs/mockups/nodePanelPoints.html`): the edits and poses, Clear, the warning, Make path.
+- **The timeline** shows the row "Poses" with its keys. It has no curve and is not in the Xsheet, as its values are no quantity. Handles set the
+  ease from pose to pose.
+- **Not here:** onion skin is not built, so poses do not show in it. Straight segments of a live shape have no handles to pull or bend, nor have
+  those of a path while animating: the hint says so.
+- **Python:** `Object.edit_points(indices, dx, dy)`, `Object.make_path()`, `Document.poses(node)`.
+- Tests: `PointEditsTest`, `PointEditsPython`, `PenToolTest.aClickOnALiveShapeAsksToMakeItAPathFirst`, jitnodes' edit node tests,
+  `tests/gui/test_curvy_pointanim.py`.
 
 ### PI-28 Snapping and point dimensions
 

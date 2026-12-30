@@ -5,6 +5,7 @@
 #include "curvy/ui/widgets/keydiamond.h"
 #include "curvy/document/noderef.h"
 #include "curvy/ui/panels/imagesection.h"
+#include "curvy/ui/panels/pointssection.h"
 #include "curvy/ui/panels/textsection.h"
 #include "curvy/ui/widgets/numberscrubber.h"
 #include "curvy/ui/workspace/panel.h"
@@ -172,6 +173,7 @@ namespace curvy {
         // The text section, shown while the node is in a text of the document (its shape object, the Text node, its fill, ...).
         TextSection& textSection() { return *textSection_; }
         ImageSection& imageSection() { return *imageSection_; }
+        PointsSection& pointsSection() { return *pointsSection_; }
 
         // The colour card a colour row's swatch opens (a floating box in the node area: wheel, RGB / HSB / CMYK / Gray sliders, alpha when the colour has
         // one, hex); clicking the swatch again closes it. It edits the row's r, g, b (and alpha) live and makes each gesture one undo step. Closed when
@@ -239,12 +241,16 @@ namespace curvy {
         void buildCodeSection();
         void buildTextSection();
         void buildImageSection();
+        void buildPointsSection();
+        float preferredHeight() const;
+        void placeAfterData(newui::SubView* section);
         // Shows the section for `node`, laying the content out again when its height changed.
         void updateText(const NodeRef& node);
         // While a text is shown: its section and the rows show an edit made elsewhere (a scrub or the ticks on the canvas, a command).
         void followTextEdit();
         TextSection* textSection_ = nullptr;
         ImageSection* imageSection_ = nullptr;
+        PointsSection* pointsSection_ = nullptr;
         void layoutCode();
         void updateCode(const jitnodes::Node* shown, bool nodeChanged);
         std::string committedCode() const;

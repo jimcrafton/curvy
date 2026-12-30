@@ -5,6 +5,7 @@
 #include "curvy/base/utf8.h"
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pathediting.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/workspace/theme.h"
@@ -232,7 +233,8 @@ namespace curvy {
         row.icon = document.isLight(item) ? lightIcon : document.isImage(item) ? iconForType(imageNodeType) : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
         row.hidden = document.node(item).bypassed();
         addChip(document, item, row);
-        row.missing = !document.missingFontOf(item).empty() || !document.missingPictureOf(item).empty();
+        row.missing = !document.missingFontOf(item).empty() || !document.missingPictureOf(item).empty() ||
+                      !pointEditHint(document, item).empty();
         rows.push_back(std::move(row));
         for (const NodeRef& link : chain) {
             OutlineRow step;

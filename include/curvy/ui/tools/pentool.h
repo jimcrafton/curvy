@@ -62,7 +62,7 @@ namespace curvy {
         std::string badge() const;
 
     private:
-        enum class Gesture { None, Placing, Starting, Ending, Converting };
+        enum class Gesture { None, Placing, Starting, Ending, Converting, Asking };
 
         void look() const;
         // Where a press at `event` places an anchor: snapped, and with Shift at 45 degrees from the last one.
@@ -72,6 +72,8 @@ namespace curvy {
         void convert(const PathHit& hit);
         void addPoint(const PathHit& hit);
         void deletePoint(const PathHit& hit);
+        // Add, delete or convert (`alt`) a point of a live shape: asks to make it a path first.
+        void editLive(const PathHit& hit, bool alt);
         void removeLast();
         // Ends the drawing at `end` when it closes or joins, else at its last anchor.
         void complete(const std::optional<Aim>& end);

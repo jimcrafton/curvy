@@ -144,6 +144,7 @@
         { label: "Cut", key: "T", command: "path.cut" },
         { label: "Close", key: "O", command: "path.closeOrOpen" },
         { label: "Reverse", key: "R", command: "path.reverse" },
+        { label: "Make path", key: "M", command: "path.makePath" },
       ],
     },
     {
@@ -279,6 +280,7 @@
       id: "ring.nodes.deform", title: "Deform", caption: "Back", hub: "ring.nodes", openAt: "parent",
       slots: [
         { label: "Transform", key: "T", command: "node.add.transform" },
+        { label: "Edit points", key: "E", command: "node.add.edit" },
         { label: "Shape transform", key: "H", command: "node.add.shapeTransform" },
         { label: "Twist", key: "W", command: "node.add.twist" },
         { label: "Push along normals", key: "N", command: "node.add.peak" },

@@ -64,6 +64,7 @@ namespace curvy {
         std::vector<jitnodes::Keyframe> keyframes;   // the same keys as the parameter stores them (handles included), for Curves
         std::string expression;          // a parameter driven by an expression (no keys then)
         std::vector<std::pair<double, float>> samples;   // an expression's value at frames of the range, (frame, value), for Curves
+        bool poses = false;             // the poses of an edit node: the keys' values count them from 1, and there is no curve
         bool stepped = false;           // every key holds its value (constant interpolation): drawn as exposure cells
     };
 

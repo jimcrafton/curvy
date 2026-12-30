@@ -613,6 +613,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | points(self: curvy.Document, node: object) -> list[tuple[float, float]]
     | 
     | The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain, or its shape object. For a live generator shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.
+  curvy.Document.poses: instancemethod
+    | poses(*args, **kwargs) -> object
+    | 
+    | poses(self: curvy.Document, node: object) -> list
+    | 
+    | The point edits of an edit node, or of the shape it is in, as (frame, offsets) tuples in time order: offsets maps the number of a point (as in jitnodes geometry, handles counted) to its (dx, dy). The frame is None for edits without keys. [] without edits. The keys are those of its parameter 'pose', for keys, retime_keys, delete_keys, set_key_interp and ease_keys.
   curvy.Document.ppi: property(get/set)
     | (*args, **kwargs) -> object
   curvy.Document.promote_ramp: instancemethod
@@ -1371,6 +1377,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | How much brighter a camera sees it, in stops (0; -10 to 10): 1 doubles its light, which may go above white. Adds to that of the object it is in.
   curvy.Object.depth: property(get/set)
     | How far it lies behind the artboard, in points: above 0 farther from a camera, below 0 nearer. Counts from the object it is in. Only what a camera sees shows it.
+  curvy.Object.edit_points: instancemethod
+    | edit_points(*args, **kwargs) -> object
+    | 
+    | edit_points(self: curvy.Object, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex], dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex) -> bool
+    | 
+    | Moves these anchors of a shape object with their handles by (dx, dy) in the shape's own space, in an edit node behind what makes the shape: a rectangle, star or text stays one, and a Path keeps its own points. With auto-key on, or when the edit node has keys, the offsets are a pose key at the current time (Document.poses). Anchors count as in Path.points. One undo step; returns whether anything moved.
   curvy.Object.group: instancemethod
     | group(*args, **kwargs) -> object
     | 
@@ -1389,6 +1401,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | What the Outline, the graph view and the timeline show ('Rectangle 1'); the name when it has none of its own. Setting it renames the object as the Outline does: the name becomes the label made into an identifier, made unique, and expressions follow. One undo step.
   curvy.Object.locked: property(get/set)
     | True keeps a click or a marquee on the canvas from picking its shapes; setting it is one undo step.
+  curvy.Object.make_path: instancemethod
+    | make_path(*args, **kwargs) -> object
+    | 
+    | make_path(self: curvy.Object) -> object
+    | 
+    | Bakes a shape object into a path with the points it has now, its point edits included, and returns it as a Path. What made the shape goes, with its keys; its look and transform stay. One undo step.
   curvy.Object.move_to: instancemethod
     | move_to(*args, **kwargs) -> object
     | 

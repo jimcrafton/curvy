@@ -30,6 +30,7 @@
     ] },
     { id: "deform", label: "Deform", key: "D", color: "#7e57c2", icon: "twist", nodes: [
       { type: "transform", label: "Transform", key: "T" },
+      { type: "edit", label: "Edit points", key: "E" },
       { type: "shapeTransform", label: "Shape transform", key: "H" },
       { type: "twist", label: "Twist", key: "W" },
       { type: "peak", label: "Push along normals", key: "N" },

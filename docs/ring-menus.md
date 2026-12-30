@@ -194,15 +194,16 @@ Opened from `ring.nodes`, slot 2 (Deform). Hub: "Back" -> `ring.nodes`. Opens wh
 | # | Slot | Key | Command | Option box |
 |---|---|---|---|---|
 | 0 | Transform | T | `node.add.transform` |  |
-| 1 | Shape transform | H | `node.add.shapeTransform` |  |
-| 2 | Twist | W | `node.add.twist` |  |
-| 3 | Push along normals | N | `node.add.peak` |  |
-| 4 | Lattice | L | `node.add.lattice` |  |
-| 5 | Polar bend | P | `node.add.polar` |  |
-| 6 | Mirror | M | `node.add.mirror` |  |
-| 7 | Smooth | S | `node.add.smooth` |  |
-| 8 | Offset curves | O | `node.add.offset` |  |
-| 9 | Bevel corners | B | `node.add.bevel` |  |
+| 1 | Edit points | E | `node.add.edit` |  |
+| 2 | Shape transform | H | `node.add.shapeTransform` |  |
+| 3 | Twist | W | `node.add.twist` |  |
+| 4 | Push along normals | N | `node.add.peak` |  |
+| 5 | Lattice | L | `node.add.lattice` |  |
+| 6 | Polar bend | P | `node.add.polar` |  |
+| 7 | Mirror | M | `node.add.mirror` |  |
+| 8 | Smooth | S | `node.add.smooth` |  |
+| 9 | Offset curves | O | `node.add.offset` |  |
+| 10 | Bevel corners | B | `node.add.bevel` |  |
 
 ### Topology (`ring.nodes.topology`)
 
@@ -402,6 +403,7 @@ Opened by the context `overPoint`. Hub: "Object..." -> `ring.object`.
 | 5 | Cut | T | `path.cut` |  |
 | 6 | Close | O | `path.closeOrOpen` |  |
 | 7 | Reverse | R | `path.reverse` |  |
+| 8 | Make path | M | `path.makePath` |  |
 
 ### Object (`ring.object`)
 

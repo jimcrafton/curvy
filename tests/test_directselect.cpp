@@ -285,25 +285,6 @@ TEST_F(DirectSelectTest, pointsAreEditedThroughAGroupThatIsTurned) {
     }
 }
 
-TEST_F(DirectSelectTest, liveShapesAndTextsRefuseWithTheHint) {
-    curvy::SketchDocument::PathLook look;
-    const NodeRef rect = document().addShape(layer_, "rect", {{"x", 400.0f}, {"y", 400.0f}, {"width", 100.0f}, {"height", 60.0f}}, look);
-    const NodeRef text = document().addText(layer_, "H", 100.0f, 500.0f, "", 96.0f, look);
-    for (const NodeRef& live : {rect, text}) {
-        const std::size_t steps = undo().depth();
-        const BLPoint corner = anchor(live, 0);
-        hover(corner.x, corner.y);
-        EXPECT_NE(tool().badge().find("PI-27"), std::string::npos);
-        drag(corner.x, corner.y, corner.x + 30, corner.y + 30);
-        EXPECT_NE(window().workspace().hintKeys().find("a live shape: point edits come with the edit node (PI-27)"), std::string::npos);
-        EXPECT_EQ(selected(), 1u) << "it can be selected";
-        EXPECT_FALSE(tool().nudge(1, 0, false));
-        EXPECT_FALSE(tool().deletePoints());
-        EXPECT_EQ(undo().depth(), steps);
-        expectAt(anchor(live, 0), corner.x, corner.y, 1e-3);
-    }
-}
-
 TEST_F(DirectSelectTest, lockedShapesArePassedOver) {
     document().setObjectLocked(layer_, true);
     click(200, 100);
