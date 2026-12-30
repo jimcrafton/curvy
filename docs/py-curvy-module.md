@@ -937,7 +937,7 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 `doc.ensure_output_node(path)` returns it, or makes one in one undo step (`path` with `$F4` for the frame, `start`/`end` from the frame range).
 `doc.render_output(node=None)` renders that node's frames to disk from a copy of the graph and returns the paths; it blocks, releases the GIL
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
-node (`out['end'] = 12`, `out['half'] = 1`) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
+node (`out['end'] = 12`; `out['half'] = 0` for 32-bit EXR channels, a new node has 16-bit ones) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
 `step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do,
 and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); `motion_blur` (True or False) and `samples` replace what the camera says; the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.

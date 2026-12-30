@@ -17,6 +17,10 @@ namespace curvy {
 
     inline const char* const imageOutNodeType = "imageOut";
 
+    // What a new image output node starts with where that is not jitnodes' default: 16-bit float channels. Set on the node, so documents that
+    // left `half` at its default stay 32-bit. Does nothing to other nodes.
+    void setNewImageOutput(jitnodes::Node& node);
+
     // Settings a render uses instead of the output node's own, on the copy only (the document is left as it is). Unset fields keep the
     // node's value.
     // @reflect ignore=true

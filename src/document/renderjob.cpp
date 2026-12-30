@@ -74,6 +74,12 @@ namespace curvy {
 
     }
 
+    void setNewImageOutput(jitnodes::Node& node) {
+        if (node.typeName() == imageOutNodeType) {
+            node.setFloat("half", 1.0f);
+        }
+    }
+
     RenderJob::RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides)
         : output_(output), motionBlur_(overrides.motionBlur), samples_(overrides.samples) {
         if (samples_ && (*samples_ < 2 || *samples_ > 64)) {

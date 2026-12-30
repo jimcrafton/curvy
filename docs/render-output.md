@@ -24,7 +24,7 @@ Phase 1 of `docs/animation-plan.md`. The model follows Houdini: one node says ho
   - `path`: `$F` is the frame, `$F4` the frame padded to 4 digits (`render/shot.$F4.exr`).
   - `format`: `auto` (from the extension), `exr` or `png`.
   - `linear` (EXR, on): converts the 8-bit sRGB picture to linear light. Colour stays **premultiplied** by alpha (the OpenEXR convention).
-  - `half` (EXR, off): 16-bit float channels instead of 32-bit. `compress` (EXR, on): ZIP. `alpha` (PNG, on): RGBA with straight colour.
+  - `half` (EXR, on in a new node since 2026-12-30; an output saved before keeps its setting): 16-bit float channels instead of 32-bit. `compress` (EXR, on): ZIP. `alpha` (PNG, on): RGBA with straight colour.
     A picture the image effects or the highlight boost made is dithered lightly in a PNG, as on the screen.
   - `start`, `end`, `step`: the frames `renderRange` writes. A new node gets the document's frame range.
 

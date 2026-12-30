@@ -1903,6 +1903,7 @@ namespace curvy {
         jitnodes::Network& net = network();
         const NodeId id = net.addNode(imageOutNodeType, net.uniqueName("output"));
         jitnodes::Node& node = net.node(id);
+        setNewImageOutput(node);
         node.setString("path", path);
         node.setFloat("start", float(frameRange_.first));
         node.setFloat("end", float(frameRange_.last));

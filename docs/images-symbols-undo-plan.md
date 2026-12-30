@@ -154,6 +154,46 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
 - Undo (from DG-52): instances hold their definition by handle only; a test in `tests/test_undomemory.cpp` that a step on an instance leaves
   the definition shared, and that an edit of the definition costs what changed in it, whatever the number of instances.
 
+**As built: not built yet.** Looked into on 2026-12-30; the design below waits for the owner.
+
+**How assets work today:**
+
+- *Where definitions live:* as JSON5 text in `NodeRegistry`, one per type name, **for the whole process**: every open document and the asset library
+  share them. `AssetLibrary` adds the source file (`*.asset.json` in the user's asset folder), saving and change notices. curvy's `LibraryDocument` is a graph
+  of its own in which library assets are edited and published. A saved graph embeds the text of each asset it uses; on loading, a type that is
+  already registered wins unless the file's version is higher.
+- *How an instance gets its contents:* `instantiateAsset` parses the text into an `AssetNode` with a child network of its own. The node keeps the
+  registry's revision of the text. Nothing rebuilds by itself: an instance with another revision is "outdated" until `updateAssetInstances` makes it anew
+  from the text and copies its parameters over (renames and the migration hook apply).
+- *What an instance stores:* its type, name, wiring, parameter values and version, never its contents. Undo snapshots leave the contents out too.
+- *Exposed parameters:* spare floats and ramps of the instance, with a label, limits and group from the definition. The contents read them as
+  `parent.<name>`: a float through an expression, a ramp by that text. There is no exposed string.
+- *The Assets panel:* the library by category with search; version and badges (Brush, Outdated); the details of the chosen asset with its
+  instance count; New, Edit, Save, Load, Update, Unlock. No previews.
+
+**What the plan did not foresee:**
+
+1. *A definition cannot belong to a document.* Two documents that each have a "Symbol 1" would share one: the second one opened would draw the
+   first one's artwork.
+2. *A definition is outside undo.* Undoing an edit of it would restore the instances' parameters and leave the new contents in place.
+3. *Following an edit live* would mean writing the definition as text and parsing it again for every instance at each move of the pointer.
+4. *A text's string cannot be exposed*, only numbers and ramps.
+
+**Proposed (A, recommended): the definition is part of the document's graph.**
+
+- *Stored* as a `curvyObject` subnet in the root network, tagged `symbol` and wired to nothing, as artboards are. Saving, pictures in the package, undo,
+  copies for renders, node ids and scripting then work as for any object, and a step that does not touch it shares its snapshot.
+- *Instances:* a shape object whose chain is one instance node, as an image is, so transform, opacity, blend mode and depth are the object's. The node is an
+  `AssetNode` of a new kind in jitnodes: it names its definition by a node path (which follows renames and recooks on edits, as text on a path
+  does) and brings its contents in line with the definition's by snapshot, so only changed nodes are redone.
+- *Overrides:* the exposed parameter is a spare parameter of the definition, read inside as `parent.<name>`. Each instance has it too, with its own
+  value or the definition's.
+- *jitnodes gets* that node and spare strings with a way for a string parameter to follow one.
+- *Library assets* stay as they are.
+
+**The other way (B): a registry per document.** Definitions stay text, held by each `Network` and its snapshots. Closer to decision 3 as written, but
+it keeps problem 3, has to turn a definition into a graph and back to edit it, and changes loading, pasting and every place that reads the registry.
+
 ### DG-56 Symbols in time and in files
 
 - Time modes on instances: loop, play once, one frame; start offset; speed. The timeline shows an instance's cycle.

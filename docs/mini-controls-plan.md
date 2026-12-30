@@ -160,7 +160,7 @@ Plan: 1 and 2 only, with the control-size work.
      palette, new document) stay Regular. `swatchestab.cpp` / `assetmanagerpanel.cpp`: the muted description and status
      labels are `ControlSize::Mini` instead of an explicit 11 px.
    - Unused files (`propertyDock`, `canvasDock`, `graphDock`, `pdfpagesdialog`, `previewPanel`, `xsheetPanel`: nothing loads them)
-     got pass A only. `curvy.newui`'s header names a generator (`tools/gen_newui.py`) that no longer exists.
+     got pass A only (the first three were deleted 2026-12-30, MD-04). `curvy.newui`'s header names a generator (`tools/gen_newui.py`) that no longer exists.
    - The validator reports the same errors before and after (curvy's own view types are not in newui's schema).
    - Test `WorkspaceTest.TheBarsAndPanelsUseTheirControlSizesAndTheUiFont`. curvyTests 1437 pass.
    Custom-painted views done 2026-12-02:

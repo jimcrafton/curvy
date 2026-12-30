@@ -9,6 +9,7 @@
 #include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/renderjob.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/textnode.h"
@@ -1106,6 +1107,7 @@ namespace curvy {
     NodeRef GraphDocument::addGraphNode(const std::string& type, const std::string& name, std::uint32_t scope) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         const NodeRef ref(scope, networkOf(scope).addNode(type, name.empty() ? defaultNodeName(scope, type) : name));
+        setNewImageOutput(networkOf(scope).node(ref.id));
         commitGraphEdit(before, "Add " + type);
         return ref;
     }
@@ -1145,6 +1147,7 @@ namespace curvy {
         }
         const jitnodes::NodeId id = network.addNode(type, name.empty() ? defaultNodeName(scope, type) : name);
         network.node(id).setPosition(x, y);
+        setNewImageOutput(network.node(id));
         const jitnodes::Node& added = network.node(id);
         const bool takesInput = added.inputCount() > 0 || added.hasVariableInputs();
         try {

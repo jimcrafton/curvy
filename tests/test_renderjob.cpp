@@ -101,10 +101,31 @@ TEST_F(RenderJobTest, theOutputNodeIsMadeOnceWiredFromTheRendererInOneUndoStep) 
     EXPECT_FALSE(document.outputNode().valid());
 }
 
+TEST_F(RenderJobTest, aNewOutputWritesHalfFloatsAndOneSavedWithoutThemStaysAsItWas) {
+    animate();
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef output = document.ensureOutputNode(pattern());
+    const curvy::NodeRef scripted = document.addGraphNode(curvy::imageOutNodeType);
+    const curvy::NodeRef dropped = document.addGraphNodeAt(curvy::imageOutNodeType, 0, 10.0f, 20.0f);
+    for (const curvy::NodeRef& made : {output, scripted, dropped}) {
+        EXPECT_FLOAT_EQ(document.node(made).getFloat("half"), 1.0f);
+    }
+
+    document.node(scripted).setFloat("half", 0.0f);
+    std::filesystem::create_directories(folder_);
+    const std::string file = (folder_ / "outputs.curvy").u8string();
+    ASSERT_TRUE(document.save(file)) << document.lastError();
+    curvy::SketchDocument opened;
+    ASSERT_TRUE(opened.load(file)) << opened.lastError();
+    EXPECT_FLOAT_EQ(opened.node(output).getFloat("half"), 1.0f);
+    EXPECT_FLOAT_EQ(opened.node(scripted).getFloat("half"), 0.0f);
+}
+
 TEST_F(RenderJobTest, threeFramesMatchTheOnScreenRenderAndLeaveThePlayheadAlone) {
     animate();
     curvy::SketchDocument& document = window().document();
     const curvy::NodeRef output = document.ensureOutputNode(pattern());
+    document.node(output).setFloat("half", 0.0f);   // compared to 1e-5, finer than 16-bit floats
     document.node(output).setFloat("start", 0.0f);
     document.node(output).setFloat("end", 2.0f);
     renderNode().setFloat("outputScale", 2.0f);
