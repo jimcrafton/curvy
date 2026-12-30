@@ -88,7 +88,7 @@ class CurvyCase(AppTestCase):
         self.app.key("p")
         self.app.wait_until(lambda: not self.ring_open(), "the ring to close")
 
-    # The top bar's drop-downs (viewButton, panelsButton, scriptsButton) are native popup menus: the app reports their lines while one is
+    # The top bar's drop-downs (editMenuButton, viewButton, panelsButton, scriptsButton) are native popup menus: the app reports their lines while one is
     # up. A line's text may carry its key after a tab ("Graph\tTab"); these match on the text before it.
     @staticmethod
     def menu_label(entry):

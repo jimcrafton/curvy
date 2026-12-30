@@ -175,6 +175,19 @@
             type: "ToolbarButton",
             bounds: {
               type: "Rect",
+              pos: { type: "Point", x: 1194, y: 2 },
+              size: { type: "Size", width: 34, height: 28 }
+            },
+            name: "editMenuButton",
+            desiredSize: { type: "Size", width: 34, height: 28 },
+            desiredSizeOverride: true,
+            icon: "icons/layout-edit.svg",
+            iconSize: 20
+          },
+          {
+            type: "ToolbarButton",
+            bounds: {
+              type: "Rect",
               pos: { type: "Point", x: 1236, y: 2 },
               size: { type: "Size", width: 34, height: 28 }
             },

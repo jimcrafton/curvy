@@ -77,6 +77,8 @@ namespace curvy {
         // stays open); the answer starts true. Nobody answers: every command is enabled.
         newui::Delegate<RadialMenu, const std::string&, bool&> isEnabled;
         bool commandEnabled(const std::string& command);
+        // A dimmed command was chosen: whoever knows why it cannot run says so. The ring stays open.
+        newui::Delegate<RadialMenu, const std::string&> onRefused;
 
         // Design mode (the ring designer's preview): the ring stays open in the middle of the view, gaps are drawn as outlines and the slot
         // `picked` (radiallayout::hub for the hub) is lit. A press picks a slot or the hub (onPicked), a drag from one slot to another moves

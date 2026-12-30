@@ -98,7 +98,12 @@ namespace curvy {
 
     bool CommandRegistry::enabled(const std::string& id) const {
         const Entry* entry = find(id);
-        return entry != nullptr && (!entry->enabled || entry->enabled());
+        return entry != nullptr && (!entry->enabled || entry->enabled()) && (!entry->refusal || entry->refusal().empty());
+    }
+
+    std::string CommandRegistry::refusal(const std::string& id) const {
+        const Entry* entry = find(id);
+        return entry != nullptr && entry->refusal ? entry->refusal() : std::string();
     }
 
     bool CommandRegistry::run(const std::string& id) const {

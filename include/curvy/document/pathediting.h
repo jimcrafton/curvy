@@ -156,6 +156,7 @@ namespace curvy {
         bool closes = false;
         std::optional<PathEnd> to;
         std::optional<BLPoint> toHandle;   // the handle towards the drawing of the anchor it ends at
+        bool merge = false;   // the two ends become one anchor halfway instead of being joined by a segment; only when nothing is drawn between
     };
 
     // Makes an extension one undo step. False, and nothing changed, when it adds nothing. Throws std::runtime_error when a path is gone or

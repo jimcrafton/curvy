@@ -264,6 +264,8 @@ namespace curvy {
         };
         void bindPath(py::module_& module);
         // Document.point_selection.
+        // Document.join.
+        py::object joinPaths(const ScriptDocument& d, const ScriptPath& first, long firstIndex, const ScriptPath& second, long secondIndex);
         py::list pointSelectionOf(const ScriptDocument& d);
         void setPointSelection(const ScriptDocument& d, const std::vector<std::pair<py::object, std::vector<long>>>& points);
 

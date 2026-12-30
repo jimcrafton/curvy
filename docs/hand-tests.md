@@ -59,8 +59,8 @@ wheel went to its end (fixed by TX-21).
 
 Result:
 
-**7. The eraser end** (PI-26, when it is built).
-1. Choose Direct Select, click a path and touch one of its points with the pen's eraser end.
+**7. The eraser end** (PI-26). In Settings the pen's eraser end is set to Erase.
+1. Choose Direct Select, click a path and touch one of its points with the pen's eraser end. Then the same with the Pen tool.
 2. Look for: only that point goes, and Ctrl+Z brings it back.
 
 Result:

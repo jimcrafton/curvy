@@ -5,6 +5,7 @@
 #include "curvy/ui/workspace/camerascontroller.h"
 #include "curvy/ui/workspace/effectscontroller.h"
 #include "curvy/ui/workspace/textcontroller.h"
+#include "curvy/ui/workspace/pathcontroller.h"
 #include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/workspace/fontscontroller.h"
 #include "curvy/ui/workspace/imagescontroller.h"
@@ -207,6 +208,7 @@ namespace curvy {
         cameras_ = nullptr;
         effects_ = nullptr;
         texts_ = nullptr;
+        paths_ = nullptr;
         fonts_ = nullptr;
         motionBlur_ = nullptr;
         images_ = nullptr;
@@ -343,6 +345,7 @@ namespace curvy {
         listen(nodePanel_->imageSection().onRelinkRequested, [this]() { commands_->run("image.relink"); });
         listen(nodePanel_->imageSection().onEmbedRequested, [this]() { commands_->run("image.embed"); });
         texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
+        paths_ = frame_.rootView().createOwned<PathController>(*context_, graphView_->selectionModel(), *commands_, *input_);
         fontCard_ = new FontCard();
         canvas_->addChild(fontCard_);
         input_->setFontCard(fontCard_);
@@ -904,6 +907,12 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Handled);
             });
         }
+        if (auto* button = find<ToolbarButton>(frame_, "editMenuButton")) {
+            connect(button->onClick, [this, button](Control&) {
+                showTopBarMenu(*button, editMenuEntries());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
         if (auto* button = find<ToolbarButton>(frame_, "viewButton")) {
             connect(button->onClick, [this, button](Control&) {
                 showTopBarMenu(*button, viewMenuEntries());
@@ -989,6 +998,25 @@ namespace curvy {
     void WorkspaceController::showTopBarMenu(View& button, const std::vector<PanelMenuEntry>& entries) {
         panels_->presentMenu(entries, button.localToScreen(Point(0.0f, button.bounds().height())));
         focusSurface();
+    }
+
+    std::vector<PanelMenuEntry> WorkspaceController::editMenuEntries() {
+        PanelMenuEntry line;
+        line.separator = true;
+        PanelMenuEntry path;
+        path.text = "Path";
+        path.children = paths_->menuEntries();
+        std::vector<PanelMenuEntry> entries = {commands_->menuEntry("edit.undo", "Undo"), commands_->menuEntry("edit.redo", "Redo"), line,
+                                               commands_->menuEntry("edit.cut", "Cut"), commands_->menuEntry("edit.copy", "Copy"),
+                                               commands_->menuEntry("edit.paste", "Paste"), commands_->menuEntry("edit.duplicate", "Duplicate"),
+                                               commands_->menuEntry("edit.delete", "Delete"), line, commands_->menuEntry("edit.selectAll", "Select all"),
+                                               line, path};
+        for (PanelMenuEntry& entry : entries) {
+            if (!entry.command.empty()) {
+                entry.enabled = commands().enabled(entry.command);
+            }
+        }
+        return entries;
     }
 
     std::vector<PanelMenuEntry> WorkspaceController::viewMenuEntries() {
@@ -1205,6 +1233,7 @@ namespace curvy {
         cameras_->registerCommands();
         effects_->registerCommands();
         texts_->registerCommands();
+        paths_->registerCommands();
         motionBlur_->registerCommands();
         images_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {

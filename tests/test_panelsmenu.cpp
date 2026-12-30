@@ -277,7 +277,7 @@ TEST_F(PanelsMenuTest, TheViewMenuTicksWhatIsShown) {
 }
 
 TEST_F(PanelsMenuTest, TheTopBarButtonsShowTheirMenusUnderThemselves) {
-    for (const char* name : {"viewButton", "panelsButton", "scriptsButton"}) {
+    for (const char* name : {"editMenuButton", "viewButton", "panelsButton", "scriptsButton"}) {
         auto* button = dynamic_cast<newui::ToolbarButton*>(frame_.rootView().findView(name));
         ASSERT_NE(nullptr, button) << name;
         EXPECT_FALSE(button->icon().empty()) << name;

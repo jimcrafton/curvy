@@ -178,7 +178,9 @@ namespace curvy {
         }
         if (!commands_.enabled(command)) {
             const CommandRegistry::Entry* entry = commands_.find(command);
+            const std::string refusal = commands_.refusal(command);
             setHint(entry != nullptr && entry->planned ? entry->title + " is not built yet"
+                    : !refusal.empty()                 ? refusal
                                                        : command + " cannot run right now (for example, it needs an open document)");
             return false;
         }

@@ -3,7 +3,7 @@
 The ring (`RadialMenu`, `include/curvy/ui/workspace/radialmenu.h`) is the editor's only menu. Right press (pen barrel or mouse), a Space tap, or a click that the Select
 tool treats as a "ring click" opens it at the pointer. Which ring opens depends only on context; it is decided in one place,
 `RingsController::openRing` (`src/ui/workspace/ringscontroller.cpp`), which names a context (`timeline`, `node`, `graphEmpty`, `noDocument`, `tracing`,
-`overText`, `overShape`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
+`overPoint`, `overText`, `overShape`, `artboard`, `page`, `workspace`); `contexts` in `Resources/rings.json5` says which ring each one opens. Ring contents are data in that same file
 (`RingSet`, `include/curvy/services/ringset.h`; plan and schema in `docs/ring-menu-designer-plan.md`): edit the file, not C++, and run
 `rings.reload` to see a change without restarting. A `null` slot is an empty position. Problems in the file go to the message log (source `rings`).
 A user's changes are kept apart, in `rings.json5` next to `settings.json5` (only what they changed: a ring's title, caption or hub, single slots,
@@ -16,6 +16,7 @@ How a ring works, the same for every ring:
 - Slots sit clockwise from the top (slot 0). Each has a label, a key (press it while the ring is open) and a command. A slot with an option box (a small
   circle at its outer end, or Shift + key) runs a second command, usually a card of options.
 - The hub (centre) names the ring. Tapping it runs the hub command: the "..." dialog for a context ring, or "Back" (`ring.<parent>`) for a sub-ring.
+- A dimmed slot does nothing and the ring stays open; when its command says why it cannot run, the hint shows the reason after the ring's name.
 - Choosing a slot closes the ring and runs the command. A `ring.*` command opens another ring at once (that is how sub-rings work). Esc closes the ring.
   There is no history: "Back" is just a hub command that names the parent.
 - A press that opened the ring also works as a flick: release over a slot to choose it.
@@ -59,6 +60,7 @@ Which ring each context opens (in the order `openRing` checks them):
 | `graphEmpty` | node graph shown, the pointer over empty graph or a wire; graph.addAfter; a wire dropped on empty graph | `ring.nodes` |
 | `noDocument` | no document open | `ring.new` |
 | `tracing` | a trace tool is current | `ring.trace` |
+| `overPoint` | Direct Select or the Pen is current: the pointer over a point of a path, or anywhere while points are selected | `ring.points` |
 | `overText` | pointer over a text, also between its letters | `ring.text` |
 | `overShape` | pointer over another shape | `ring.object` |
 | `artboard` | pointer over an artboard with the Artboard tool; else on an artboard's name, or on the selected artboard | `ring.artboard` |
@@ -386,6 +388,47 @@ Opened from `ring.trace`, slot 0 (Draw). Hub: "Back" -> `ring.trace`.
 | 4 | Arc | A | `tool.traceArc` | `options.traceArc` |
 | 5 | PolyLine | P | `tool.tracePolyline` | `options.tracePolyline` |
 
+### Points (`ring.points`)
+
+Opened by the context `overPoint`. Hub: "Object..." -> `ring.object`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Smooth | S | `path.smooth` |  |
+| 1 | Corner | C | `path.corner` |  |
+| 2 | Symmetric | Y | `path.symmetric` |  |
+| 3 | Delete | X | `path.deletePoints` |  |
+| 4 | Add | A | `path.addMidpoints` |  |
+| 5 | Cut | T | `path.cut` |  |
+| 6 | Close | O | `path.closeOrOpen` |  |
+| 7 | Reverse | R | `path.reverse` |  |
+
+### Object (`ring.object`)
+
+Opened by the context `overShape`. Opened from `ring.points`, the hub. Hub: "Properties..." -> `dialog.object`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Arrange | 1 | `ring.arrange` |  |
+| 1 | Group | 2 | `object.group` |  |
+| 2 | Color | 3 | `card.color` |  |
+| 3 | Stroke | 4 | `card.stroke` |  |
+| 4 | Duplicate | D | `edit.duplicate` |  |
+| 5 | Delete | X | `edit.delete` |  |
+| 6 | Flip | F | `object.flipHorizontal` |  |
+| 7 | Lock | K | `object.lock` |  |
+
+### Arrange (`ring.arrange`)
+
+Opened from `ring.object`, slot 0 (Arrange). Hub: "Back" -> `ring.object`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | To front | F | `arrange.bringToFront` |  |
+| 1 | Forward | W | `arrange.bringForward` |  |
+| 2 | Backward | B | `arrange.sendBackward` |  |
+| 3 | To back | K | `arrange.sendToBack` |  |
+
 ### Text (`ring.text`)
 
 Opened by the context `overText`. Hub: "Object..." -> `ring.object`.
@@ -414,32 +457,6 @@ Opened from `ring.text`, slot 8 (Animate). Hub: "Back" -> `ring.text`. Opens whe
 | 3 | Bounce in | B | `text.animate.bounce` |  |
 | 4 | Scramble | S | `text.animate.scramble` |  |
 | 5 | Animator | A | `text.animate.animator` |  |
-
-### Object (`ring.object`)
-
-Opened by the context `overShape`. Opened from `ring.text`, the hub. Hub: "Properties..." -> `dialog.object`.
-
-| # | Slot | Key | Command | Option box |
-|---|---|---|---|---|
-| 0 | Arrange | 1 | `ring.arrange` |  |
-| 1 | Group | 2 | `object.group` |  |
-| 2 | Color | 3 | `card.color` |  |
-| 3 | Stroke | 4 | `card.stroke` |  |
-| 4 | Duplicate | D | `edit.duplicate` |  |
-| 5 | Delete | X | `edit.delete` |  |
-| 6 | Flip | F | `object.flipHorizontal` |  |
-| 7 | Lock | K | `object.lock` |  |
-
-### Arrange (`ring.arrange`)
-
-Opened from `ring.object`, slot 0 (Arrange). Hub: "Back" -> `ring.object`.
-
-| # | Slot | Key | Command | Option box |
-|---|---|---|---|---|
-| 0 | To front | F | `arrange.bringToFront` |  |
-| 1 | Forward | W | `arrange.bringForward` |  |
-| 2 | Backward | B | `arrange.sendBackward` |  |
-| 3 | To back | K | `arrange.sendToBack` |  |
 
 ### Artboard (`ring.artboard`)
 

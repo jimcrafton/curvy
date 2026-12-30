@@ -20,6 +20,26 @@ namespace curvy {
 
         BLPoint between(const BLPoint& a, const BLPoint& b, double t) { return BLPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t); }
 
+        // One anchor halfway between the end of one run and the start of the next: `before` gives its in handle, `after` its out handle.
+        PathAnchor merged(const PathAnchor& before, const PathAnchor& after) {
+            PathAnchor made = before;
+            made.at = between(before.at, after.at, 0.5);
+            const auto moved = [&made](const PathAnchor& from, const BLPoint& handle) {
+                return BLPoint(handle.x + made.at.x - from.at.x, handle.y + made.at.y - from.at.y);
+            };
+            made.in = before.hasIn() ? moved(before, before.in) : made.at;
+            made.out = after.hasOut() ? moved(after, after.out) : made.at;
+            made.outPoint = after.outPoint;
+            made.type = PathPoints::typeOf(made);
+            return made;
+        }
+
+        // An anchor the path now ends at has no handle on the far side.
+        void endAt(PathAnchor& anchor, bool out) {
+            (out ? anchor.out : anchor.in) = anchor.at;
+            anchor.type = PointType::Corner;
+        }
+
         bool atThirds(const BLPoint& a, const BLPoint& out, const BLPoint& in, const BLPoint& b) {
             const double reach = std::max(length(a, b) * kStraight, 1e-9);
             return length(out, between(a, b, 1.0 / 3.0)) <= reach && length(in, between(a, b, 2.0 / 3.0)) <= reach;
@@ -277,6 +297,34 @@ namespace curvy {
         setHandle(place, false, BLPoint(anchor.at.x - along.x / size * in, anchor.at.y - along.y / size * in));
     }
 
+    void PathPoints::smoothen(const Place& place) {
+        PathAnchor& anchor = at(place);
+        anchor.in = anchor.out = anchor.at;
+        setType(place, PointType::Smooth);
+    }
+
+    void PathPoints::convert(const Place& place, PointType type) {
+        PathAnchor& anchor = at(place);
+        if (type == PointType::Corner) {
+            anchor.in = anchor.out = anchor.at;
+            anchor.type = type;
+            return;
+        }
+        const PathContour& contour = contours_[place.first];
+        const bool end = !contour.closed && (place.second == 0 || place.second + 1 == contour.anchors.size());
+        const bool keeps = end ? anchor.hasIn() || anchor.hasOut() : typeOf(anchor) != PointType::Corner;
+        if (!keeps) {
+            smoothen(place);
+        }
+        anchor.type = type;
+        const double in = length(anchor.at, anchor.in), out = length(anchor.at, anchor.out);
+        if (type == PointType::Symmetric && in > 0.0 && out > 0.0) {
+            const double each = (in + out) * 0.5;
+            setHandle(place, false, between(anchor.at, anchor.in, each / in));
+            setHandle(place, true, between(anchor.at, anchor.out, each / out));
+        }
+    }
+
     void PathPoints::placeHandle(const Place& place, bool out, const BLPoint& to) {
         setHandle(place, out, to);
         at(place).type = typeOf(at(place));
@@ -330,14 +378,85 @@ namespace curvy {
         contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
     }
 
-    void PathPoints::close(std::size_t index) { contours_[index].closed = true; }
+    void PathPoints::close(std::size_t index, bool merge) {
+        PathContour& contour = contours_[index];
+        contour.closed = true;
+        if (merge && contour.anchors.size() > 2) {
+            contour.anchors.front() = merged(contour.anchors.back(), contour.anchors.front());
+            contour.anchors.pop_back();
+        }
+    }
 
-    void PathPoints::join(std::size_t index, bool last, std::size_t other, bool otherLast) {
+    void PathPoints::open(std::size_t index, std::size_t anchor) {
+        PathContour& contour = contours_[index];
+        std::rotate(contour.anchors.begin(), contour.anchors.begin() + std::ptrdiff_t(anchor), contour.anchors.end());
+        contour.closed = false;
+        endAt(contour.anchors.front(), false);
+        endAt(contour.anchors.back(), true);
+    }
+
+    std::vector<PathContour> PathPoints::cut(std::size_t index, const std::set<std::size_t>& anchors) {
+        PathContour& contour = contours_[index];
+        std::set<std::size_t> cuts = anchors;
+        if (contour.closed && !cuts.empty()) {
+            const std::size_t first = *cuts.begin();
+            std::rotate(contour.anchors.begin(), contour.anchors.begin() + std::ptrdiff_t(first), contour.anchors.end());
+            contour.anchors.push_back(contour.anchors.front());
+            contour.closed = false;
+            endAt(contour.anchors.front(), false);
+            endAt(contour.anchors.back(), true);
+            std::set<std::size_t> moved;
+            for (const std::size_t cut : cuts) {
+                moved.insert(cut - first);
+            }
+            cuts = std::move(moved);
+        }
+        std::vector<PathContour> pieces;
+        const std::vector<PathAnchor> all = contour.anchors;
+        std::size_t from = 0;
+        const auto piece = [&](std::size_t to) {
+            PathContour made;
+            made.cubic = contour.cubic;
+            made.primitive = contour.primitive;
+            made.anchors.assign(all.begin() + std::ptrdiff_t(from), all.begin() + std::ptrdiff_t(to) + 1);
+            if (from > 0) {
+                endAt(made.anchors.front(), false);
+            }
+            if (to + 1 < all.size()) {
+                endAt(made.anchors.back(), true);
+            }
+            pieces.push_back(std::move(made));
+            from = to;
+        };
+        for (const std::size_t cut : cuts) {
+            if (cut > 0 && cut + 1 < all.size()) {
+                piece(cut);
+            }
+        }
+        if (pieces.empty()) {
+            return {};
+        }
+        piece(all.size() - 1);
+        contour = std::move(pieces.front());
+        pieces.erase(pieces.begin());
+        return pieces;
+    }
+
+    void PathPoints::reverse(std::size_t index) { reverse(contours_[index].anchors); }
+
+    void PathPoints::join(std::size_t index, bool last, std::size_t other, bool otherLast, bool merge) {
         PathContour& contour = contours_[index];
         std::vector<PathAnchor> added = contours_[other].anchors;
         contour.cubic = contour.cubic || contours_[other].cubic;
         if (last == otherLast) {
             reverse(added);
+        }
+        if (merge && last) {
+            contour.anchors.back() = merged(contour.anchors.back(), added.front());
+            added.erase(added.begin());
+        } else if (merge) {
+            contour.anchors.front() = merged(added.back(), contour.anchors.front());
+            added.pop_back();
         }
         contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
         contours_.erase(contours_.begin() + std::ptrdiff_t(other));

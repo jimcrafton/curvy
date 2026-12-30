@@ -61,6 +61,7 @@ namespace curvy {
     class CamerasController;
     class EffectsController;
     class TextController;
+    class PathController;
     class FontsController;
     class FontCard;
     class ImagesController;
@@ -321,8 +322,9 @@ namespace curvy {
         // The dock areas, the panel table and the panel menus; presentMenu there is how every menu of the window is shown.
         PanelsController& panels() { return *panels_; }
         DockLayout& panelLayout() { return panels_->layout(); }
-        // The lines of the top bar's View, Panels and Scripts menus as they are now (the popup itself blocks, so tests read the lines
-        // instead). Each line but a script file runs a registered command.
+        // The lines of the top bar's Edit, View, Panels and Scripts menus as they are now (the popup itself blocks, so tests read the lines
+        // instead). Each line but a script file and the Path submenu runs a registered command.
+        std::vector<PanelMenuEntry> editMenuEntries();
         std::vector<PanelMenuEntry> viewMenuEntries();
         std::vector<PanelMenuEntry> panelsMenuEntries();
         // DG-39: Draw (timeline hidden, Select tool in Local mode) or Animate (timeline shown, Object mode), kept in the settings. Changing
@@ -541,6 +543,7 @@ namespace curvy {
         CamerasController* cameras_ = nullptr;
         EffectsController* effects_ = nullptr;
         TextController* texts_ = nullptr;
+        PathController* paths_ = nullptr;
         FontsController* fonts_ = nullptr;
         MotionBlurController* motionBlur_ = nullptr;
         ImagesController* images_ = nullptr;

@@ -153,6 +153,10 @@ namespace curvy {
             return;
         }
         onBeforeCommand(*this, command);
+        if (const std::string refusal = registry_.refusal(command); !refusal.empty()) {
+            model_.say(refusal);
+            return;
+        }
         registry_.run(command);
     }
 
@@ -182,6 +186,7 @@ namespace curvy {
         entry.command = command;
         entry.shortcut = shortcutFor(command);
         entry.checked = found != nullptr && found->checked && found->checked();
+        entry.enabled = found == nullptr || !found->refusal || found->refusal().empty();
         entry.run = [this, command]() { run(command); };
         return entry;
     }

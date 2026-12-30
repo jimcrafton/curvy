@@ -590,9 +590,9 @@ namespace curvy {
             points.extend(contour, extension.from.last, drawn);
         }
         if (extension.closes) {
-            points.close(contour);
+            points.close(contour, extension.merge);
         } else if (extension.to) {
-            points.join(contour, extension.from.last, target, targetLast);
+            points.join(contour, extension.from.last, target, targetLast, extension.merge);
         }
 
         const std::size_t mark = document.undoStack().depth();

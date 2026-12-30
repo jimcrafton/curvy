@@ -154,7 +154,7 @@ namespace curvy {
     }
 
     const std::vector<std::string>& RingSet::contexts() {
-        static const std::vector<std::string> names = {"timeline", "node", "graphEmpty", "noDocument", "tracing", "overText", "overShape", "artboard", "page", "workspace"};
+        static const std::vector<std::string> names = {"timeline", "node", "graphEmpty", "noDocument", "tracing", "overPoint", "overText", "overShape", "artboard", "page", "workspace"};
         return names;
     }
 

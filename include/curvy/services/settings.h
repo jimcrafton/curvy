@@ -82,6 +82,9 @@ namespace curvy {
         bool showTypeGuides = false;
         // Direct Select shows every handle of the chosen paths, not only those at the selected points (view.allHandles).
         bool showAllHandles = false;
+        // path.simplify (PI-26): how far the curve may move, in points of the document, and the turn in degrees from which a corner stays.
+        double simplifyTolerance = 1.0;
+        double simplifyCornerAngle = 30.0;
         bool hintsFade = true;
         int recentLength = 10;
         // The .curvy files opened or saved, newest first (full paths, once each, at most recentLength); file key workspace.recentDocuments.

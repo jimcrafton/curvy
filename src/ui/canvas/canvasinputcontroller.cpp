@@ -86,6 +86,13 @@ namespace curvy {
             syncOptionsCard();
             return SyncReturn::Handled;
         });
+        // Selected in the Outline or by a script: the card's simplify rows work on whole paths too.
+        connect(graph_.selectionModel().onChanged, [this](Model&) {
+            if (directSelectTool_ != nullptr && tools_.current() == directSelectTool_ && !directSelectTool_->busy()) {
+                syncOptionsCard();
+            }
+            return SyncReturn(SyncReturn::Ignored);
+        });
         connect(context_.document.onGraphChanged, [this](GraphDocument&) {
             if (directSelectTool_ != nullptr && tools_.current() == directSelectTool_ && !directSelectTool_->busy()) {
                 syncOptionsCard();   // an undo or a script moved the points the card shows
@@ -950,7 +957,10 @@ namespace curvy {
         if (pen.eraser && (buttons & mbmLeftButton) != 0) {
             switch (context_.settings.eraserEnd) {
                 case Settings::EraserAction::Erase:
-                    context_.model.say("(erase is not wired yet)");
+                    if (!context_.model.documentOpen() || !context_.canvas.canEditArtwork() || isGraphShown() || isRingOpen() ||
+                        !tools_.current()->eraserDown(toolEvent(pt, buttons, keys, false))) {
+                        context_.model.say("The eraser end does nothing here: it erases points with Direct Select and the Pen");
+                    }
                     break;
                 case Settings::EraserAction::Undo:
                     if (tools_.current()->stepDrawing(false)) {

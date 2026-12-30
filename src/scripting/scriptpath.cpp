@@ -1,6 +1,7 @@
 #include "scriptmoduleinternal.h"
 
 #include "curvy/document/pathediting.h"
+#include "curvy/document/pathoperations.h"
 
 #include <cmath>
 #include <functional>
@@ -170,7 +171,9 @@ namespace curvy {
                         points.setType(place, kind.value_or(PathPoints::typeOf(points.anchor(place))));
                         return;
                     }
-                    if (kind) {
+                    if (kind && !in && !out) {
+                        points.convert(place, *kind);
+                    } else if (kind) {
                         points.setType(place, *kind);
                     }
                     if (in || out) {
@@ -190,6 +193,61 @@ namespace curvy {
                 return deletePathPoints(path.document(), {points});
             }
 
+            py::object cutAt(const ScriptPath& path, long index) {
+                const std::size_t anchor = pointIndex(shapeFrom(path).points.anchorCount(), index);
+                const std::vector<PointSelection> ends = cutPath(path.document(), path.pathNode(), {anchor});
+                return ends.size() < 2 ? py::object(py::none()) : wrapObject(path.guard(), path.document().itemOf(ends[1].node));
+            }
+
+            void reversePath(const ScriptPath& path) {
+                edit(path, "Reverse Path", [](PathPoints& points) {
+                    for (std::size_t c = 0; c < points.contours().size(); ++c) {
+                        points.reverse(c);
+                    }
+                });
+            }
+
+            std::size_t simplifyPath(const ScriptPath& path, double tolerance, double cornerAngle) {
+                if (!std::isfinite(tolerance) || tolerance <= 0.0 || !std::isfinite(cornerAngle) || cornerAngle < 0.0 || cornerAngle > 180.0) {
+                    throw py::value_error("the tolerance is more than 0, and corner_angle between 0 and 180");
+                }
+                SimplifyOptions options;
+                options.tolerance = tolerance;
+                options.cornerAngle = cornerAngle;
+                std::size_t gone = 0;
+                edit(path, "Simplify Path", [&](PathPoints& points) {
+                    const std::size_t before = points.anchorCount();
+                    points = simplified(points, {}, options);
+                    gone = before - points.anchorCount();
+                });
+                return gone;
+            }
+
+            void smoothPath(const ScriptPath& path) {
+                edit(path, "Smooth Path", [](PathPoints& points) { points = smoothed(points, {}); });
+            }
+
+            PathEnd endArg(const ScriptPath& path, long index) {
+                const PathShape shape = shapeFrom(path);
+                const std::optional<PathEnd> end = pathEndAt(shape, pointIndex(shape.points.anchorCount(), index));
+                if (!end) {
+                    throw py::value_error("a path is joined at the first or last point of an open piece");
+                }
+                return *end;
+            }
+
+        }
+
+        py::object joinPaths(const ScriptDocument& d, const ScriptPath& first, long firstIndex, const ScriptPath& second, long secondIndex) {
+            if (&first.document() != &d.get() || &second.document() != &d.get()) {
+                throw py::value_error("the paths are of another document");
+            }
+            const PathEnd a = endArg(first, firstIndex), b = endArg(second, secondIndex);
+            if (a.node == b.node && a.contour == b.contour && a.last == b.last) {
+                throw py::value_error("the two ends are the same point");
+            }
+            joinPathEnds(d.get(), a, b);
+            return wrapObject(d.guard(), d.get().itemOf(a.node));
         }
 
         NodeRef ScriptPath::pathNode() const {
@@ -237,8 +295,9 @@ namespace curvy {
                 .def("set_point", &setPoint, py::arg("index"), py::arg("x") = py::none(), py::arg("y") = py::none(), py::arg("in_") = py::none(),
                      py::arg("out") = py::none(), py::arg("type") = py::none(),
                      "Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are "
-                     "taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles "
-                     "up, and makes them for an anchor without any.")
+                     "taken as they are and, without a type, give it. A handle at the anchor itself is none. A type without a handle "
+                     "converts as the editor does: 'corner' takes the handles off, 'smooth' keeps handles in one line and else makes them along the "
+                     "direction of the neighbours, 'symmetric' makes them equally long too.")
                 .def("append_point", &appendPoint, py::arg("x"), py::arg("y"), py::arg("in_") = py::none(), py::arg("out") = py::none(),
                      py::arg("type") = py::none(), py::arg("subpath") = -1,
                      "Adds an anchor after the last one of an open piece (the last piece) and returns its index. The segment to it leaves the anchor before "
@@ -247,6 +306,15 @@ namespace curvy {
                      "Adds an anchor at t (between 0 and 1) of a segment, the curve staying as it is, and returns its index. Segments count from 0 through "
                      "the pieces; the closing one is a segment too.")
                 .def("close", &closePath, "Closes every open piece of the path, by a segment from its last anchor to its first.")
+                .def("cut", &cutAt, py::arg("index"),
+                     "Cuts the path at this anchor, which both ends then have. An open piece becomes two paths: this one keeps the part before, the part "
+                     "after is a copy of this object with the same look and transform, which is returned. A closed piece opens there, and an end is not "
+                     "cut: None.")
+                .def("reverse", &reversePath, "Turns the direction of every piece around; the drawing stays as it is.")
+                .def("simplify", &simplifyPath, py::arg("tolerance"), py::arg("corner_angle") = 30.0,
+                     "Takes out anchors while the curve stays within `tolerance`, in the path's own units; anchors where it turns by more than corner_angle "
+                     "degrees stay. Returns how many went.")
+                .def("smooth", &smoothPath, "Makes a smooth curve through the same anchors, with new handles.")
                 .def("delete_points", &deletePoints, py::arg("indices"),
                      "Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.")
                 .def("__repr__", [](const ScriptPath& path) {

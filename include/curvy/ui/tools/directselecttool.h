@@ -6,8 +6,11 @@
 
 #include <cstddef>
 #include <limits>
+#include <memory>
 #include <optional>
+#include <set>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace curvy {
@@ -29,10 +32,13 @@ namespace curvy {
 
         // Lets go of points on shapes that were deselected while another tool was current.
         void activate() override;
+        void deactivate() override;
         void cancel() override;
         bool busy() const override { return drag_ != Drag::None || session_.active(); }
         std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
         bool inputDown(const ToolEvent& event) override;
+        // Deletes the anchor under the pen's eraser end, selected or not.
+        bool eraserDown(const ToolEvent& event) override;
         void inputMove(const ToolEvent& event) override;
         void inputUp(const ToolEvent& event) override;
         bool keyDown(const ToolKeyEvent& event) override;
@@ -53,9 +59,26 @@ namespace curvy {
         bool nudge(int dx, int dy, bool large);
         // False when no point is selected, or none that can be deleted (which it says).
         bool deletePoints();
-        void setType(PointType type);
+        // For the point ring, whichever of the point tools is current: true when an anchor is there, which is selected unless it already was.
+        bool selectPointAt(const newui::Point& view);
+        // The preview of path.simplify: what it would leave is drawn over the paths, and the card tells how many points go. It ends when the
+        // command runs or another tool is chosen, and with Escape.
+        bool simplifyPreview() const { return simplifying_; }
+        void setSimplifyPreview(bool on);
+        // The points path.simplify would work on, before and after.
+        std::pair<std::size_t, std::size_t> simplifyCounts() const;
 
     private:
+        // A path as path.simplify would leave it, kept until the path, the points or the options change.
+        // @reflect ignore=true
+        struct Simplified {
+            std::shared_ptr<const PathShape> from;
+            std::set<std::size_t> anchors;
+            double tolerance = 0.0;
+            double cornerAngle = 0.0;
+            PathShape shape;
+        };
+
         enum class Drag { None, Pressed, Moving, Handle, Pulling, Bending, Marquee, Scrubbing };
 
         // Selects these points, and the shape objects they are on.
@@ -78,6 +101,9 @@ namespace curvy {
         ToolOption handleLength(const std::string& id, const std::string& label, bool out);
         std::optional<double> lengthOf(bool out) const;
         void setLength(bool out, double length);
+        // The paths path.simplify works on: those with selected points, else the selected ones.
+        const std::vector<Simplified>& simplified() const;
+        std::vector<ToolOption> simplifyOptions();
 
         ToolContext context_;
         mutable PathPicker picker_;   // it keeps what it read of the artwork, painting included
@@ -95,6 +121,8 @@ namespace curvy {
         bool deselectOnUp_ = false;   // a Shift+press on what was selected: without a drag it leaves the selection
         bool aloneOnUp_ = false;      // a press on one of several: without a drag it becomes the only one
         double scrubFrom_ = 0.0;
+        bool simplifying_ = false;
+        mutable std::vector<Simplified> simplified_;
 
         std::size_t nudgeMark_ = 0;
         std::size_t nudgeDepth_ = std::numeric_limits<std::size_t>::max();

@@ -248,6 +248,27 @@ namespace curvy {
         return true;
     }
 
+    bool PenTool::eraserDown(const ToolEvent& event) {
+        if (busy()) {
+            context_.say("Finish the path first (Enter); Backspace takes back its last point");
+            return true;
+        }
+        look();
+        const double zoom = double(context_.canvas.zoom());
+        const PathHit hit = picker_.hitPath(context_.canvas.toDocument(event.view), kPointReach / zoom, 0.0);
+        if (hit.kind != PathHit::Kind::Anchor) {
+            context_.say("The eraser end deletes the point it touches");
+        } else if (!hit.shape->stored) {
+            context_.say(std::string("This is ") + liveShapeHint);
+        } else {
+            pressView_ = event.view;
+            deletePoint(hit);
+            hover_ = Aim();
+            repaint();
+        }
+        return true;
+    }
+
     bool PenTool::inputDoubleClick(const ToolEvent& event) {
         if (event.secondary || !context_.documentOpen() || context_.graphShown() || context_.menuOpen()) {
             return false;
@@ -376,14 +397,7 @@ namespace curvy {
             return;
         }
         session_.preview([&](const PathShape&, PathPoints& points) {
-            const PathAnchor anchor = points.anchor(hit.place);
-            if (anchor.type == PointType::Corner) {
-                points.setType(hit.place, PointType::Smooth);
-                return;
-            }
-            points.setHandle(hit.place, false, anchor.at);
-            points.setHandle(hit.place, true, anchor.at);
-            points.setType(hit.place, PointType::Corner);
+            points.convert(hit.place, points.anchor(hit.place).type == PointType::Corner ? PointType::Smooth : PointType::Corner);
         });
         session_.commit("Convert Point");
         context_.selection.selectNodes({hit.shape->item}, SelectionModel::Combine::Replace);

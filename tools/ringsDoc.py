@@ -25,6 +25,7 @@ CONTEXTS = [
     ("graphEmpty", "node graph shown, the pointer over empty graph or a wire; graph.addAfter; a wire dropped on empty graph"),
     ("noDocument", "no document open"),
     ("tracing", "a trace tool is current"),
+    ("overPoint", "Direct Select or the Pen is current: the pointer over a point of a path, or anywhere while points are selected"),
     ("overText", "pointer over a text, also between its letters"),
     ("overShape", "pointer over another shape"),
     ("artboard", "pointer over an artboard with the Artboard tool; else on an artboard's name, or on the selected artboard"),

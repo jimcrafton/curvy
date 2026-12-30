@@ -55,7 +55,7 @@ namespace curvy {
         // The first key of a command in a context a ring user can reach, "" when it has none.
         std::string shortcutFor(const std::string& command) const;
         // A menu line that runs a registered command as run() does: `text` (the command's title when empty), its key, and a tick when the
-        // command is a switch that is on.
+        // command is a switch that is on. Grey while the command says why it cannot run (Entry::refusal).
         PanelMenuEntry menuEntry(const std::string& command, const std::string& text = std::string());
         // Makes `keys` the key map and gives every command Action its bindings; the Settings Keyboard page calls it after each edit.
         void applyKeyMap(const KeyMap& keys);

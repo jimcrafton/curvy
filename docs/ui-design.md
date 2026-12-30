@@ -248,6 +248,13 @@ degrees (the next segment too), Alt breaks the handle, Space held moves the poin
 double-click or another tool ends an open path; Backspace or Ctrl+Z takes back a point. A dashed band shows the next segment and a dot where a press
 lands. Badges: "close", "join", "continue" (with a ring round the anchor), and between drawings "add point" and "delete point" on selected
 paths, "convert" with Alt (a click corner or smooth, a drag pulls handles), or the live-shape text above.
+
+**Built (PI-26, 2026-12-29): the point operations.** Space over a point, or anywhere while points are selected, opens the point ring (Smooth S, Corner
+C, Symmetric Y, Delete X, Add A, Cut T, Close / Open O, Reverse R) in Direct Select and the Pen. The top bar's Edit button (new) has them in its Path
+submenu, with Join (Ctrl+J), Average, Align horizontally and vertically, Simplify and Smooth path. A command that cannot run is grey, and says why
+in the hint. Direct Select's card has the Simplify tolerance, the corner angle, the point count before and after, a Preview switch and the two
+buttons Simplify and Smooth. The pen's eraser end deletes the point it touches with both tools.
+
 A test bench on pointer events (hover badges, pressure and the eraser end work with a pen; right button stands in for the barrel button).
 - **Pen (P):** click = corner, drag = smooth (the drag pulls the outgoing handle, the incoming one mirrors it). Hover the first point to close, the last
   point of an open path to continue. With paths present the same tool adds a point on a segment and deletes a point, so the tool rarely changes. A badge at

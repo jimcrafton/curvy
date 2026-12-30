@@ -459,6 +459,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | items_box(self: curvy.Document, items: collections.abc.Iterable) -> object
     | 
     | The box (x0, y0, x1, y1) of what the items draw, their paths without their strokes, in document units; None when they draw nothing.
+  curvy.Document.join: instancemethod
+    | join(*args, **kwargs) -> object
+    | 
+    | join(self: curvy.Document, path_a: curvy.Path, index_a: typing.SupportsInt | typing.SupportsIndex, path_b: curvy.Path, index_b: typing.SupportsInt | typing.SupportsIndex) -> object
+    | 
+    | Joins two end points and returns the Path. Two ends of one piece close it; two paths become one, with the look and the place of path_a, and path_b goes. Ends within a point of each other become one anchor, others get a straight segment between them. One undo step. ValueError for a point that is not an end.
   curvy.Document.key_anim_layer_weight: instancemethod
     | key_anim_layer_weight(*args, **kwargs) -> object
     | 
@@ -1471,6 +1477,10 @@ class curvy.Path(curvy.Object)
     | close(self: curvy.Path) -> None
     | 
     | Closes every open piece of the path, by a segment from its last anchor to its first.
+  curvy.Path.cut: instancemethod
+    | cut(self: curvy.Path, index: typing.SupportsInt | typing.SupportsIndex) -> object
+    | 
+    | Cuts the path at this anchor, which both ends then have. An open piece becomes two paths: this one keeps the part before, the part after is a copy of this object with the same look and transform, which is returned. A closed piece opens there, and an end is not cut: None.
   curvy.Path.delete_points: instancemethod
     | delete_points(self: curvy.Path, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> int
     | 
@@ -1481,10 +1491,22 @@ class curvy.Path(curvy.Object)
     | Adds an anchor at t (between 0 and 1) of a segment, the curve staying as it is, and returns its index. Segments count from 0 through the pieces; the closing one is a segment too.
   curvy.Path.points: property(get)
     | Its anchors as PathPoint objects, one piece after the other. set_point and delete_points count in this order.
+  curvy.Path.reverse: instancemethod
+    | reverse(self: curvy.Path) -> None
+    | 
+    | Turns the direction of every piece around; the drawing stays as it is.
   curvy.Path.set_point: instancemethod
     | set_point(self: curvy.Path, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex | None = None, y: typing.SupportsFloat | typing.SupportsIndex | None = None, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None) -> None
     | 
-    | Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are taken as they are and, without a type, give it. A handle at the anchor itself is none. type 'smooth' or 'symmetric' lines the handles up, and makes them for an anchor without any.
+    | Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are taken as they are and, without a type, give it. A handle at the anchor itself is none. A type without a handle converts as the editor does: 'corner' takes the handles off, 'smooth' keeps handles in one line and else makes them along the direction of the neighbours, 'symmetric' makes them equally long too.
+  curvy.Path.simplify: instancemethod
+    | simplify(self: curvy.Path, tolerance: typing.SupportsFloat | typing.SupportsIndex, corner_angle: typing.SupportsFloat | typing.SupportsIndex = 30.0) -> int
+    | 
+    | Takes out anchors while the curve stays within `tolerance`, in the path's own units; anchors where it turns by more than corner_angle degrees stay. Returns how many went.
+  curvy.Path.smooth: instancemethod
+    | smooth(self: curvy.Path) -> None
+    | 
+    | Makes a smooth curve through the same anchors, with new handles.
 class curvy.PathPoint(pybind11_builtins.pybind11_object)
     | An anchor of a path with its handles, as it was when read: Path.set_point changes it. Made by hand it goes into Object.add_path.
   curvy.PathPoint.__init__: instancemethod

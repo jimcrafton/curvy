@@ -350,6 +350,9 @@ points are `SelectionModel::points()` (anchor numbers per path, `onPointsChanged
 The Pen (`ui/tools/pentool.h`, PI-25) keeps what is drawn itself, in document coordinates, and makes one edit when it ends (`addPath` with
 `PathPoints`, or `extendPath`). A tool with such a drawing gets undo first (`Tool::stepDrawing`) and is told before a command that changes the
 document (`Tool::finishDrawing`). Both tools draw points with `ui/tools/pathoverlay.h`.
+The operations on selected points (cut, join, simplify and the rest, PI-26) are functions in `document/pathoperations.h`, which scripts use too;
+`PathController` (`ui/workspace/pathcontroller.h`) registers them as the `path.*` commands. A command that can say why it cannot run has a
+`CommandRegistry::Entry::refusal`: it is disabled while that returns a text, and `CommandsController::run`, the ring and the palette show it.
 
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
 no snapping, Esc, the drag threshold and the smallest size) and the snap mark for one of three `DragGesture`s: `box` (Shift square, Alt

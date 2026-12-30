@@ -92,6 +92,8 @@ add_library(curvy_core STATIC
     src/document/selectionmodel.cpp
     src/document/pathpoints.cpp
     src/document/pathediting.cpp
+    src/document/pathsimplify.cpp
+    src/document/pathoperations.cpp
     src/document/scrubtags.cpp
     src/document/shapegeometry.cpp
     src/ui/graph/graphoverviews.cpp
@@ -175,6 +177,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/effectscontroller.cpp
     src/ui/workspace/fontscontroller.cpp
     src/ui/workspace/textcontroller.cpp
+    src/ui/workspace/pathcontroller.cpp
     src/ui/workspace/imagescontroller.cpp
     src/ui/workspace/motionblurcontroller.cpp
     src/ui/workspace/scrubscontroller.cpp

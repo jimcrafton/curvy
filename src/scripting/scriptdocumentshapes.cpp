@@ -81,6 +81,10 @@ namespace curvy {
                      py::arg("node"),
                      "The (x, y) points of a path: every anchor and handle of a curve. `node` is any node of the path's chain, or its shape object. For a live generator "
                      "shape (add_rect and the like) the points it makes now, to read only: doc.to_path makes them editable.")
+                .def("join", &joinPaths, py::arg("path_a"), py::arg("index_a"), py::arg("path_b"), py::arg("index_b"),
+                     "Joins two end points and returns the Path. Two ends of one piece close it; two paths become one, with the look and the place of "
+                     "path_a, and path_b goes. Ends within a point of each other become one anchor, others get a straight segment between them. One undo "
+                     "step. ValueError for a point that is not an end.")
                 .def("to_path", [](const ScriptDocument& d, const py::object& node) { return wrapNode(d.get(), d.get().convertToPath(refOf(d.get(), node))); },
                      py::arg("node"),
                      "Turns a live generator shape (rect, ellipse, polygon, star, circle) or a text into a path holding the outline it makes now, so its points "

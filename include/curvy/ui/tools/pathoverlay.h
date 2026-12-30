@@ -21,6 +21,8 @@ namespace curvy {
                    const std::set<std::size_t>* selected);
         void paintHandle(BLContext& ctx, const BLPoint& anchor, const BLPoint& end, bool stored = true);
         void paintAnchor(BLContext& ctx, const BLPoint& at, PointType type, bool selected, bool stored = true);
+        // A path as an edit would leave it, over the one that is there: its outline and anchors in the highlight colour.
+        void paintPreview(BLContext& ctx, const CanvasView& canvas, const PathShape& shape);
         // The ring round an anchor a click closes, joins or draws on from.
         void paintRing(BLContext& ctx, const BLPoint& at);
 

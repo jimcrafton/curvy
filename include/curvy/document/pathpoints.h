@@ -85,6 +85,11 @@ namespace curvy {
         void bend(std::size_t contour, std::size_t segment, double t, double dx, double dy);
         // Smooth and symmetric turn the handles into one line; an anchor without handles gets them along the line between its neighbours.
         void setType(const Place& place, PointType type);
+        // Corner takes the handles away. Smooth lays them along the line between the neighbours, a third of the way to each; an anchor whose
+        // handles are in one line already keeps them, and so does an end with its one handle. Symmetric makes them equally long as well.
+        void convert(const Place& place, PointType type);
+        // Lays the handles along the line between the neighbours, a third of the way to each, whatever they were; the anchor is smooth.
+        void smoothen(const Place& place);
         // Sets one handle; the anchor becomes the type its handles then show.
         void placeHandle(const Place& place, bool out, const BLPoint& to);
         // Adds an anchor at `t` (0 to 1) of a segment and returns where it is. The curve stays as it is: the handles beside it get shorter, so
@@ -93,10 +98,18 @@ namespace curvy {
         // Adds anchors after the last anchor of an open contour, or before its first. They are in the order they were drawn, away from that
         // end: the first is next to it, and `in` is the handle towards it.
         void extend(std::size_t contour, bool last, const std::vector<PathAnchor>& anchors);
-        // Joins the last anchor of an open contour to its first.
-        void close(std::size_t contour);
-        // Joins an end of one open contour to an end of another by a segment. The first keeps its place and direction; the other goes.
-        void join(std::size_t contour, bool last, std::size_t other, bool otherLast);
+        // Joins the last anchor of an open contour to its first by a segment; with `merge` the two become one anchor between them.
+        void close(std::size_t contour, bool merge = false);
+        // Joins an end of one open contour to an end of another by a segment, or with `merge` makes the two ends one anchor. The first keeps
+        // its place and direction; the other goes.
+        void join(std::size_t contour, bool last, std::size_t other, bool otherLast, bool merge = false);
+        // Takes the segment that ends at this anchor out of a closed contour, which then starts there.
+        void open(std::size_t contour, std::size_t anchor);
+        // Cuts a contour at these of its anchors, each of which becomes two. An open one is cut into pieces (its ends are no cuts); a closed one
+        // opens at the first and is cut into pieces at the others. The contour is the first piece; the others are returned, in order.
+        std::vector<PathContour> cut(std::size_t contour, const std::set<std::size_t>& anchors);
+        // The contour runs the other way; it is drawn the same.
+        void reverse(std::size_t contour);
         // Turned round: the first anchor becomes the last.
         static void reverse(std::vector<PathAnchor>& anchors);
         // Joins what is left; a contour with fewer than two anchors goes.

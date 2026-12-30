@@ -127,6 +127,34 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
 - **Simplify** (removes anchors within a tolerance, keeps the shape) and **Smooth** (re-fits through the anchors) on a selection.
 - The eraser end of a pen deletes the point it touches.
 
+**As built** (2026-12-29).
+
+- **The operations** are free functions of the document layer (`document/pathoperations.h`: `pathTargets`, `pathOperationRefusal`,
+  `runPathOperation`, `joinPathEnds`, `cutPath`; `document/pathsimplify.h`: `simplified`, `smoothed`) on `PathPoints` and `PathEditSession`,
+  which got `convert`, `smoothen`, `open`, `cut` and merging in `close` and `join`. Each is one undo step.
+- **The commands** (`PathController`, `ui/workspace/pathcontroller.h`): `path.smooth`, `corner`, `symmetric`, `deletePoints`, `addMidpoints`, `cut`,
+  `join` (Ctrl+J, canvas), `close`, `open`, `reverse`, `average`, `alignH`, `alignV`, `simplify`, `smoothPath`, and `path.closeOrOpen` for the
+  ring's one slot. A command can say why it cannot run (`CommandRegistry::Entry::refusal`): the hint, the ring and the palette show it.
+- **What they act on:** the selected points. Close, Open, Reverse, Simplify and Smooth path take the selected paths whole when no point is
+  selected.
+- **The Edit menu is new**: the top bar had none. `editMenuButton` opens Undo, Redo, the clipboard, Duplicate, Delete, Select all and the Path submenu
+  (`PanelMenuEntry` has `children` and `enabled`).
+- **Point ring** `ring.points`, context `overPoint` (Direct Select or the Pen current): S, C, Y, X, A, T, O, R. Its hub opens the Object ring. A
+  point under the pointer is selected first unless it already is.
+- **Convert:** Smooth and Symmetric keep the line of handles that are in line already; otherwise they go along the neighbours' direction, a
+  third of the way to each. The same rule for the card's Point type, the Pen's Alt-click and `set_point(type=)`.
+- **Cut:** the pieces after a contour's first are copies of the object (`duplicateItems`), each just above the original. The ends at the cut are
+  selected, so Join puts them together again.
+- **Join** merges ends within 1 pt of each other in the document. The first selected path stays, with its fill, stroke and place.
+- **Align horizontally** puts the points on one horizontal line (their mean y), vertically on one vertical line.
+- **Simplify** fits one curve over as many segments as stay within the tolerance (least squares, measured in the document). The ends of an open
+  path, the first anchor of a closed one and corners that turn more than the angle stay. With points selected only those can go. The tolerance
+  (`simplifyTolerance`, 1 pt) and the angle (`simplifyCornerAngle`, 30) are settings, set in Direct Select's card; changing one turns the preview on,
+  which draws the result over the path and shows the count. Esc, another tool or the command itself ends it.
+- **Eraser end** (`Tool::eraserDown`): Direct Select and the Pen delete the anchor it touches, selected or not, when the pen setting is Erase.
+  Other tools say which tools erase.
+- Tests: `PathConvert`, `PathSimplify`, `PathSmooth`, `PathOperationsTest`, `PathOperationsPython`, `tests/gui/test_curvy_pathops.py`.
+
 ### PI-27 The edit node: live shapes and point animation (DG-40)
 
 - jitnodes `edit` node: per-point offsets by point index (anchors and handles), applied to its input; poses as keys (each key holds the

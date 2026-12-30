@@ -98,8 +98,8 @@ TEST_F(PenTest, TheEraserEndUndoesWhenSetTo) {
     EXPECT_NE(std::string::npos, window().workspace().hintKeys().find("Nothing to undo"));
 }
 
-TEST_F(PenTest, EraseSaysItIsNotWiredYet) {
+TEST_F(PenTest, EraseWithAnotherToolSaysWhichToolsErase) {
     settings_.eraserEnd = Settings::EraserAction::Erase;
     window().pressed(eraser_, at_, newui::mbmLeftButton, 0);
-    EXPECT_NE(std::string::npos, window().workspace().hintKeys().find("erase"));
+    EXPECT_NE(std::string::npos, window().workspace().hintKeys().find("Direct Select"));
 }

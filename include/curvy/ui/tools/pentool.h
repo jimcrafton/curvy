@@ -43,6 +43,8 @@ namespace curvy {
         bool stepDrawing(bool forward) override;
         bool busy() const override { return drawing() || session_.active(); }
         bool inputDown(const ToolEvent& event) override;
+        // Deletes the anchor under the pen's eraser end; not while a path is being drawn.
+        bool eraserDown(const ToolEvent& event) override;
         bool inputDoubleClick(const ToolEvent& event) override;
         void inputMove(const ToolEvent& event) override;
         void inputUp(const ToolEvent& event) override;

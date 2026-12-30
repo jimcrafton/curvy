@@ -211,7 +211,8 @@ namespace curvy {
             }
         }
         if (!command.empty() && !commandEnabled(command)) {
-            return;   // a command that is not built yet does nothing, and the ring stays open
+            onRefused(*this, command);
+            return;   // a command that cannot run or is not built yet does nothing, and the ring stays open
         }
         close();
         if (!command.empty()) {

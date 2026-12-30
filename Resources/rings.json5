@@ -4,7 +4,7 @@
   version: 1,
   contexts: {
     timeline: "ring.timeline", node: "ring.node", graphEmpty: "ring.nodes", noDocument: "ring.new", tracing: "ring.trace",
-    overText: "ring.text", overShape: "ring.object", artboard: "ring.artboard", page: "ring.create", workspace: "ring.document",
+    overPoint: "ring.points", overText: "ring.text", overShape: "ring.object", artboard: "ring.artboard", page: "ring.create", workspace: "ring.document",
   },
   rings: [
     {
@@ -131,6 +131,19 @@
         { label: "Forward", key: "W", command: "arrange.bringForward" },
         { label: "Backward", key: "B", command: "arrange.sendBackward" },
         { label: "To back", key: "K", command: "arrange.sendToBack" },
+      ],
+    },
+    {
+      id: "ring.points", title: "Points", caption: "Object...", hub: "ring.object",
+      slots: [
+        { label: "Smooth", key: "S", command: "path.smooth" },
+        { label: "Corner", key: "C", command: "path.corner" },
+        { label: "Symmetric", key: "Y", command: "path.symmetric" },
+        { label: "Delete", key: "X", command: "path.deletePoints" },
+        { label: "Add", key: "A", command: "path.addMidpoints" },
+        { label: "Cut", key: "T", command: "path.cut" },
+        { label: "Close", key: "O", command: "path.closeOrOpen" },
+        { label: "Reverse", key: "R", command: "path.reverse" },
       ],
     },
     {

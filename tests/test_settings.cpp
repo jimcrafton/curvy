@@ -19,6 +19,8 @@ namespace {
         changed.rulersVisible = true;
         changed.showDimensions = true;
         changed.showKerning = true;
+        changed.simplifyTolerance = 2.5;
+        changed.simplifyCornerAngle = 45.0;
         changed.showTypeGuides = true;
         changed.hintsFade = false;
         changed.recentLength = 25;
@@ -102,6 +104,8 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_TRUE(back.rulersVisible);
     EXPECT_TRUE(back.showDimensions);
     EXPECT_TRUE(back.showKerning);
+    EXPECT_DOUBLE_EQ(2.5, back.simplifyTolerance);
+    EXPECT_DOUBLE_EQ(45.0, back.simplifyCornerAngle);
     EXPECT_TRUE(back.showTypeGuides);
     EXPECT_FALSE(back.hintsFade);
     EXPECT_EQ(25, back.recentLength);

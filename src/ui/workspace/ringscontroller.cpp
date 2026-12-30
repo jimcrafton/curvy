@@ -26,6 +26,12 @@ namespace curvy {
             enabled = context_.commands.enabled(command);
             return SyncReturn::Handled;
         });
+        connect(menu_->onRefused, [this](RadialMenu&, const std::string& command) {
+            if (const std::string refusal = context_.commands.refusal(command); !refusal.empty()) {
+                context_.model.setRing(menu_->ring().title + " - " + refusal);   // the hint names the ring while one is open
+            }
+            return SyncReturn::Handled;
+        });
         connect(commands_.ringOpen, [this](CommandsController&, bool& open) {
             open = menu_->isOpen();
             return SyncReturn::Handled;
@@ -493,6 +499,13 @@ namespace curvy {
         const Point at = ringPoint();
         if (!context_.canvas.canEditArtwork()) {
             showContext("workspace", at, byPress);
+            return;
+        }
+        // With a point tool: over a point, or anywhere while points are selected, the point ring.
+        const Tool* tool = input_.tools().current();
+        if (tool != nullptr && !tool->busy() && (tool->id() == "directSelect" || tool->id() == "pen") && rings_.ringFor("overPoint") != nullptr &&
+            (input_.directSelectTool().selectPointAt(at) || !graph_.selectionModel().points().empty())) {
+            showContext("overPoint", at, byPress);
             return;
         }
         const std::optional<ShapeHit> hit = context_.canvas.shapeAt(at);

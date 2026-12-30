@@ -206,6 +206,12 @@ closed=False)` makes an anchor (without a type, the one its handles show), and `
 them, `Path.points` included, and returns the new `Path`; the (x, y) form still returns the chain's last node. The second form is bound in
 `bindPath`, on the `Object` class, since it needs `PathPoint`. Test: `PenPython.addsPathsFromAnchorsAndEditsThem`.
 
+Point operations (PI-26, `document/pathoperations.h`): `cut(i)` returns the new `Path` (None when the path only opened, or at an end),
+`reverse()`, `simplify(tolerance, corner_angle=30)` in the path's own units (returns how many anchors went), `smooth()`, and
+`doc.join(path_a, i_a, path_b, i_b)`, which returns `path_a` (ValueError for a point that is not an end). `set_point(type=)` without a handle
+converts as the editor does: 'corner' takes the handles off. `Document.join` is bound with the other `Document` methods, since `Document` is
+registered after `Path`. Test: `PathOperationsPython.cutJoinReverseSimplifyAndSmooth`.
+
 `doc.point_selection` is what Direct Select has selected: `[(object, [indices]), ...]`; setting it selects those shapes as well, and is not an
 undo step. RuntimeError in a run without an editor. Tests: `PathPointsTest.pythonReadsAndEditsThePoints`, `ScriptModule.pointSelection`.
 

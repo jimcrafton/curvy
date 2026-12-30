@@ -35,6 +35,7 @@ namespace curvy {
             std::string category;
             std::function<void()> handler;
             std::function<bool()> enabled;   // empty = always enabled
+            std::function<std::string()> refusal;   // why it cannot run now, "" when it can: a command with one is disabled while it says why
             std::function<std::string()> label;   // the command's short name as it is now ("Keys" / "Curves"); empty = each place's own
             std::function<bool()> checked;        // a switch: whether it is on now (a ring draws it green with a tick); empty = not a switch
             bool allowedWhileBusy = false;   // runs while a background task is running (the rest are refused)
@@ -61,8 +62,10 @@ namespace curvy {
 
         bool has(const std::string& id) const;
         const Entry* find(const std::string& id) const;
-        // True when the command exists and its enabled predicate (if any) says yes.
+        // True when the command exists, its enabled predicate (if any) says yes and it has no refusal.
         bool enabled(const std::string& id) const;
+        // Why the command cannot run now, for the hint bar; "" for one that can, or that does not say.
+        std::string refusal(const std::string& id) const;
         // Runs the handler; false when the command is unknown or disabled. Busy gating is the caller's (it needs the task label to say).
         bool run(const std::string& id) const;
 

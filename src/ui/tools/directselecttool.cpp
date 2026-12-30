@@ -1,5 +1,6 @@
 #include "curvy/ui/tools/directselecttool.h"
 
+#include "curvy/document/pathoperations.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sizetext.h"
 #include "curvy/document/sketchdocument.h"
@@ -48,6 +49,11 @@ namespace curvy {
         }
         context_.selection.setPoints(kept);
         repaint();
+    }
+
+    void DirectSelectTool::deactivate() {
+        simplifying_ = false;
+        cancel();
     }
 
     void DirectSelectTool::cancel() {
@@ -179,6 +185,22 @@ namespace curvy {
             context_.selection.clear();
         }
         repaint();
+        return true;
+    }
+
+    bool DirectSelectTool::eraserDown(const ToolEvent& event) {
+        cancel();
+        look();
+        const double zoom = double(context_.canvas.zoom());
+        const PathHit hit = picker_.hitPath(context_.canvas.toDocument(event.view), kPointReach / zoom, 0.0);
+        if (hit.kind != PathHit::Kind::Anchor) {
+            context_.say("The eraser end deletes the point it touches");
+        } else if (!hit.shape->stored) {
+            sayLive();
+        } else {
+            choose({{hit.shape->node, hit.anchors()}});
+            deletePoints();
+        }
         return true;
     }
 
@@ -366,6 +388,10 @@ namespace curvy {
                 context_.say("Cancelled");
                 return true;
             }
+            if (simplifying_) {
+                setSimplifyPreview(false);
+                return true;
+            }
             if (context_.selection.points().empty() && context_.selection.empty()) {
                 return false;
             }
@@ -448,21 +474,150 @@ namespace curvy {
         return true;
     }
 
-    void DirectSelectTool::setType(PointType type) {
-        const std::vector<PointSelection> points = context_.selection.points();
-        if (!session_.begin(points)) {
-            sayLive();
-            return;
+    bool DirectSelectTool::selectPointAt(const Point& view) {
+        look();
+        const double zoom = double(context_.canvas.zoom());
+        const PathHit hit = picker_.hitPath(context_.canvas.toDocument(view), kPointReach / zoom, 0.0);
+        if (hit.kind != PathHit::Kind::Anchor) {
+            return false;
         }
-        session_.preview([&](const PathShape& shape, PathPoints& edited) {
-            for (const std::size_t anchor : *selectedOn(points, shape.node)) {
-                if (const std::optional<PathPoints::Place> place = edited.find(anchor)) {
-                    edited.setType(*place, type);
-                }
-            }
-        });
-        session_.commit("Change Point Type");
+        const std::set<std::size_t> anchors = hit.anchors();
+        const std::set<std::size_t>* chosen = selectedOn(context_.selection.points(), hit.shape->node);
+        if (chosen == nullptr || !std::includes(chosen->begin(), chosen->end(), anchors.begin(), anchors.end())) {
+            choose({{hit.shape->node, anchors}});
+        }
+        return true;
+    }
+
+    // ---- Simplify ----
+
+    void DirectSelectTool::setSimplifyPreview(bool on) {
+        simplifying_ = on;
+        if (on) {
+            const auto [before, after] = simplifyCounts();
+            context_.say(before == 0 ? "Simplify: select a path first"
+                                     : "Simplify: " + std::to_string(before) + " to " + counted(after) + ". Simplify in the card does it, Esc leaves it");
+        }
         repaint();
+    }
+
+    const std::vector<DirectSelectTool::Simplified>& DirectSelectTool::simplified() const {
+        look();
+        std::vector<Simplified> made;
+        for (const PointSelection& part : pathTargets(context_.document, context_.selection)) {
+            const std::shared_ptr<const PathShape> shape = picker_.shape(part.node);
+            if (!shape || !shape->stored || context_.document.itemLocked(shape->item)) {
+                continue;
+            }
+            SimplifyOptions options;
+            options.tolerance = context_.settings.simplifyTolerance;
+            options.cornerAngle = context_.settings.simplifyCornerAngle;
+            const auto same = std::find_if(simplified_.begin(), simplified_.end(), [&](const Simplified& known) {
+                return known.from == shape && known.anchors == part.anchors && known.tolerance == options.tolerance && known.cornerAngle == options.cornerAngle;
+            });
+            if (same != simplified_.end()) {
+                made.push_back(std::move(*same));
+                continue;
+            }
+            Simplified one{shape, part.anchors, options.tolerance, options.cornerAngle, *shape};
+            one.shape.points = simplifiedInDocument(*shape, part.anchors, options);
+            made.push_back(std::move(one));
+        }
+        simplified_ = std::move(made);
+        return simplified_;
+    }
+
+    std::pair<std::size_t, std::size_t> DirectSelectTool::simplifyCounts() const {
+        std::pair<std::size_t, std::size_t> counts(0, 0);
+        for (const Simplified& one : simplified()) {
+            counts.first += one.from->points.anchorCount();
+            counts.second += one.shape.points.anchorCount();
+        }
+        return counts;
+    }
+
+    std::vector<ToolOption> DirectSelectTool::simplifyOptions() {
+        const auto possible = [this] {
+            return pathOperationRefusal(context_.document, pathTargets(context_.document, context_.selection), PathOperation::Simplify).empty();
+        };
+        ToolOption tolerance;
+        tolerance.id = "simplifyTolerance";
+        tolerance.label = "Simplify within";
+        tolerance.kind = ToolOption::Kind::Text;
+        tolerance.text = [this] { return sizetext::format(context_.document, context_.settings.simplifyTolerance); };
+        tolerance.setText = [this](const std::string& typed) {
+            double wanted = 0.0;
+            if (!sizetext::parse(context_.document, typed, wanted)) {
+                context_.say("'" + typed + "' is not a length");
+                return false;
+            }
+            context_.settings.simplifyTolerance = wanted;
+            context_.saveSettings();
+            setSimplifyPreview(true);
+            return true;
+        };
+        tolerance.scrubUnit = 0.1;
+        tolerance.scrubBegin = [this](double& shown) {
+            shown = context_.settings.simplifyTolerance * inUnits(context_.document);
+            scrubFrom_ = context_.settings.simplifyTolerance;
+            return true;
+        };
+        tolerance.scrubChange = [this](double shown) {
+            context_.settings.simplifyTolerance = std::clamp(shown / inUnits(context_.document), 0.01, 1000.0);
+            setSimplifyPreview(true);
+        };
+        tolerance.scrubEnd = [this](bool changed) {
+            if (changed) {
+                context_.saveSettings();
+            } else {
+                context_.settings.simplifyTolerance = scrubFrom_;
+            }
+            repaint();
+        };
+        ToolOption corner;
+        corner.id = "simplifyCorner";
+        corner.label = "Keep corners";
+        corner.kind = ToolOption::Kind::Number;
+        corner.max = 180.0;
+        corner.reset = Settings().simplifyCornerAngle;
+        corner.get = [this] { return context_.settings.simplifyCornerAngle; };
+        corner.set = [this](double value) {
+            if (std::lround(value) == std::lround(context_.settings.simplifyCornerAngle)) {
+                return;
+            }
+            context_.settings.simplifyCornerAngle = value;
+            context_.saveSettings();
+            setSimplifyPreview(true);
+        };
+        ToolOption counts;
+        counts.id = "simplifyCount";
+        counts.label = "Points";
+        counts.kind = ToolOption::Kind::Text;
+        counts.enabled = [] { return false; };   // it only shows
+        counts.text = [this] {
+            if (!simplifying_) {
+                return std::string();
+            }
+            const auto [before, after] = simplifyCounts();
+            return std::to_string(before) + " to " + std::to_string(after);
+        };
+        counts.setText = [](const std::string&) { return false; };
+        ToolOption preview;
+        preview.id = "simplifyPreview";
+        preview.label = "Preview simplify";
+        preview.kind = ToolOption::Kind::Toggle;
+        preview.resets = false;
+        preview.enabled = possible;
+        preview.get = [this] { return simplifying_ ? 1.0 : 0.0; };
+        preview.set = [this](double value) { setSimplifyPreview(value >= 0.5); };
+        ToolOption run;
+        run.id = "simplifyRun";
+        run.label = "The path";
+        run.kind = ToolOption::Kind::Action;
+        run.choices = {"Simplify", "Smooth"};
+        run.enabled = preview.enabled;
+        run.set = [this](double value) { context_.runCommand(value < 0.5 ? "path.simplify" : "path.smoothPath"); };
+        return {tolerance, corner, counts, preview, run};
     }
 
     // ---- The card ----
@@ -627,7 +782,7 @@ namespace curvy {
         };
         type.set = [this](double value) {
             if (value < 3.0) {
-                setType(PointType(int(value)));
+                context_.runCommand(value < 1.0 ? "path.corner" : value < 2.0 ? "path.smooth" : "path.symmetric");
             }
         };
         ToolOption handles;
@@ -640,8 +795,12 @@ namespace curvy {
             context_.saveSettings();
             repaint();
         };
-        return {position("pointX", "X", true), position("pointY", "Y", false), type, handleLength("handleIn", "In handle", false),
-                handleLength("handleOut", "Out handle", true), handles};
+        std::vector<ToolOption> options = {position("pointX", "X", true), position("pointY", "Y", false), type, handleLength("handleIn", "In handle", false),
+                                           handleLength("handleOut", "Out handle", true), handles};
+        for (ToolOption& option : simplifyOptions()) {
+            options.push_back(std::move(option));
+        }
+        return options;
     }
 
     // ---- The overlay ----
@@ -689,6 +848,11 @@ namespace curvy {
         for (const std::shared_ptr<const PathShape>& shape : shapes) {
             pathoverlay::paint(ctx, context_.canvas, *shape, picker_.handles(*shape, context_.settings.showAllHandles),
                                selectedOn(context_.selection.points(), shape->node));
+        }
+        if (simplifying_ && drag_ == Drag::None) {
+            for (const Simplified& one : simplified()) {
+                pathoverlay::paintPreview(ctx, context_.canvas, one.shape);
+            }
         }
         if (drag_ == Drag::None && hover_.kind == PathHit::Kind::Segment) {
             const BLPoint at = context_.canvas.toView(hover_.at);
