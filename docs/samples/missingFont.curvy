@@ -1,0 +1,80 @@
+{
+  format: "curvy",
+  version: 5,
+  meta: { app: "curvy", appVersion: "0.1.0", saved: "2026-12-29T12:00:00Z" },
+  document: {
+    name: "Missing font",
+    page: { ppi: 72, colorMode: "rgb" },
+    units: { length: "px", angle: "deg" }
+  },
+  graph: {
+    format: "jitnodes",
+    version: 1,
+    fps: 24,
+    time: 0,
+    display: 2,
+    nodes: [
+      { id: 1, type: "merge", name: "layers", uid: 1, pos: [210, 0], tags: ["document:merge"], inputs: [3, 0] },
+      { id: 2, type: "curvyRender", name: "render", uid: 2, pos: [420, 0], tags: ["document:render"], inputs: [1] },
+      {
+        id: 3,
+        type: "curvyObject",
+        name: "Layer1",
+        uid: 3,
+        pos: [0, 0],
+        tags: ["layer"],
+        graph: {
+          display: 1,
+          nodes: [
+            { id: 1, type: "merge", name: "merge", uid: 1, tags: ["object:merge"], inputs: [2, 3, 4, 0] },
+            {
+              id: 2,
+              type: "curvyObject",
+              name: "missingOne",
+              uid: 4,
+              tags: ["shape"],
+              graph: {
+                display: 4,
+                nodes: [
+                  { id: 2, type: "curvyText", name: "text", uid: 5, floats: { x: 60, y: 120, size: 48 }, strings: { text: "First missing", font: "Curvy Missing Sans" } },
+                  { id: 3, type: "curvyGlyphs", name: "glyphs", uid: 6, inputs: [2] },
+                  { id: 4, type: "curvyFill", name: "fill", uid: 7, floats: { alpha: 1, r: 0.9, g: 0.2, b: 0.2 }, inputs: [3] }
+                ]
+              }
+            },
+            {
+              id: 3,
+              type: "curvyObject",
+              name: "missingTwo",
+              uid: 8,
+              tags: ["shape"],
+              graph: {
+                display: 4,
+                nodes: [
+                  { id: 2, type: "curvyText", name: "text", uid: 9, floats: { x: 60, y: 200, size: 48 }, strings: { text: "Second missing", font: "Curvy Missing Sans" } },
+                  { id: 3, type: "curvyGlyphs", name: "glyphs", uid: 10, inputs: [2] },
+                  { id: 4, type: "curvyFill", name: "fill", uid: 11, floats: { alpha: 1, r: 0.2, g: 0.45, b: 0.9 }, inputs: [3] }
+                ]
+              }
+            },
+            {
+              id: 4,
+              type: "curvyObject",
+              name: "installed",
+              uid: 12,
+              tags: ["shape"],
+              graph: {
+                display: 4,
+                nodes: [
+                  { id: 2, type: "curvyText", name: "text", uid: 13, floats: { x: 60, y: 280, size: 48 }, strings: { text: "Installed (Georgia)", font: "Georgia" } },
+                  { id: 3, type: "curvyGlyphs", name: "glyphs", uid: 14, inputs: [2] },
+                  { id: 4, type: "curvyFill", name: "fill", uid: 15, floats: { alpha: 1, r: 0.1, g: 0.1, b: 0.1 }, inputs: [3] }
+                ]
+              }
+            }
+          ]
+        }
+      }
+    ]
+  }
+}

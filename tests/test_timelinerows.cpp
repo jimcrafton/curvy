@@ -225,7 +225,7 @@ TEST_F(TimelineRowsTest, theHeadersTwirlOpensAndClosesAndTheWheelScrolls) {
     headers.onMouseDown(headers, newui::Point(x, y), newui::mbmLeftButton, 0);
     EXPECT_TRUE(rows().isOpen(layer));
 
-    view.lanes().onMouseWheel(view.lanes(), newui::Point(10.0f, 10.0f), -3.0f);
+    view.lanes().onMouseWheel(view.lanes(), newui::Point(10.0f, 10.0f), -120.0f);   // one notch: three rows
     EXPECT_GE(view.rowsShown().scroll, 0.0f);
     const float most = (std::max)(float(view.rowsShown().rows.size()) * curvy::TimelineRowsBase::kRowHeight - view.lanes().bounds().height(), 0.0f);
     EXPECT_FLOAT_EQ(view.rowsShown().scroll, (std::min)(most, 3.0f * curvy::TimelineRowsBase::kRowHeight));

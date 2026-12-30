@@ -55,7 +55,7 @@ namespace curvy {
     std::vector<OutlineRow> filterOutlineRows(const std::vector<OutlineRow>& rows, const std::string& filter);
 
     // What a press at `x` (from the row's left edge) on a row `width` wide hits.
-    enum class OutlineHit { Row, Eye, Lock };
+    enum class OutlineHit { Row, Eye, Lock, Missing };
     OutlineHit outlineHitAt(const OutlineRow& row, float width, float x);
 
     // @reflect ignore=true

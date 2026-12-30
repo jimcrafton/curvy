@@ -204,6 +204,10 @@ TEST_F(XsheetTest, theFrameColumnMovesThePlayheadAndFollowKeepsItInView) {
     EXPECT_FALSE(sheet().following());
     timeline().setFrame(0);
     EXPECT_GT(sheet().scroll(), 0.0f) << "without Follow the sheet stays where it was";
+
+    sheet().scrollTo(0.0f);
+    sheet().onMouseWheel(sheet(), newui::Point(10.0f, 60.0f), -120.0f);
+    EXPECT_FLOAT_EQ(sheet().scroll(), 3.0f * curvy::XsheetView::kRowHeight) << "one notch is three rows";
 }
 
 TEST_F(XsheetTest, thePreviewFollowsTheFrameAndPicksShapes) {

@@ -78,6 +78,27 @@ class FontCard(textscrub.TextScrub):
         self.wait_closed()
         self.assertTrue(self.read("t.font").startswith("Cour"), "the first match was kept")
 
+    def test_the_wheel_scrolls_the_list_and_the_scroll_bar_leaves_the_keyboard(self):
+        self.open_card()
+        rows = self.app.find("fontCardRows")
+        scroll = self.app.find("fontCardScroll")
+        self.assertLess(rows.x + rows.w, scroll.x + scroll.w, "a scroll bar beside the rows")
+        third = (rows.x + rows.w // 2, rows.y + 28 * 2 + 14)
+        self.app.wheel(third, 40)   # to the top
+        self.app.wheel(third, -1)
+        self.app.wait_idle()
+        self.app.click_at((scroll.x + scroll.w - 6, scroll.y + scroll.h - 30))   # pages down
+        self.app.wait_idle()
+        self.assertTrue(self.card_open())
+        self.assertEqual("fontCardSearch", self.app.focused_name())
+        self.app.wheel(third, 40)
+        self.app.wheel(third, -1)
+        self.app.wait_idle()
+        self.app.click_at(third)
+        self.wait_closed()
+        families = self.read("curvy.font_families()")
+        self.assertEqual(eval(families)[5], self.read("t.font"), "one notch is three rows")
+
     def test_the_rings_font_slot_opens_it(self):
         self.rest_on(self.letter)
         self.app.key("space")

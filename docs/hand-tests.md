@@ -1,6 +1,6 @@
 # Hand tests
 
-What only a person can check. About 20 minutes in all, without the input methods and Acrobat if they are not installed. Write
+What only a person can check. About 20 minutes in all, without check 1 (put off) and Acrobat if it is not installed. Write
 "passed" or "problem: ..." with the date after **Result**; the row id says which tracker row a problem belongs to.
 
 ## Typing (5 minutes)
@@ -14,13 +14,14 @@ Simplified with Pinyin, Japanese, Korean). Do it for each one that is installed.
 4. Do the same in the name field of the Node panel. Start to compose and click elsewhere: what was composed stays.
 5. Click the canvas, with the input method still on, and press V, then P: the tools change, nothing is composed.
 
-Result:
+Result: put off by the owner, 2026-12-29: no input method is installed. Not on the to-do list.
 
 **2. Colour emoji and CJK in labels** (TX-08).
 1. Name a layer `日本語 한국어 😀👍🏽` (Win+. gives the emoji).
 2. Look for: every character is drawn, no empty boxes; the emoji are in colour in the Outline, the Node panel and the graph.
 
-Result:
+Result: passed, 2026-12-29 (seen in the Outline), after a first try the same day showed the emoji as outlines, with the skin tone of 👍🏽 as
+a hatched square beside the hand (fixed by TX-20).
 
 ## Pictures and fonts (5 minutes)
 
@@ -29,21 +30,26 @@ Result:
 2. Look for: each lands where it is dropped, the right way up; Ctrl+Z takes the drop back in one step; a photo taken in portrait stands
    upright.
 
-Result:
+Result: passed, 2026-12-29.
 
 **4. A linked picture whose file is moved** (DG-53).
-1. Place a picture as linked, save, close. Rename the picture's file in Explorer. Open the document.
-2. Look for: the picture is marked as missing. Select it, press Relink in the Node panel and choose the renamed file: it comes back in the
-   same place and size. Two images linked to the same file come back together.
+1. Place a picture with the Import ring's Linked picture (K). Picture (P) and dropping a file embed it: there is no file to lose then,
+   and no Relink. With the image selected the Node panel says "linked".
+2. Save, close. Rename the picture's file in Explorer. Open the document.
+3. Look for: the picture is marked as missing. Select it: the Node panel says "The file is missing", with Relink beside it (the button is
+   only there then). Press it and choose the renamed file: it comes back in the same place and size. Two images linked to the same file
+   come back together.
 
-Result:
+Result: passed, 2026-12-29 (a crossed box while the file was missing, and Relink brought the picture back). The owner's wish from it, a
+double-click on the Outline's mark to relink, is DG-58.
 
 **5. A font that is not installed** (TX-11, TX-14).
-1. Open a document whose text uses a font this computer does not have (made on another computer, or uninstall the font first).
+1. Open `docs/samples/missingFont.curvy`: two texts in "Curvy Missing Sans", which nobody has, and one in Georgia.
 2. Look for: the text shows in another font and is marked; the Document panel's Fonts tab lists the font as missing.
 3. Press Replace there and choose a font: every text with the missing font changes; one Ctrl+Z puts them back.
 
-Result:
+Result: passed, 2026-12-29: the texts show in another font, and Replace works. A problem on the way: the font card's list had no scroll bar, and one notch of the
+wheel went to its end (fixed by TX-21).
 
 ## Pen tablet (3 minutes)
 
@@ -66,7 +72,7 @@ Result:
 2. Start curvy again. Look for: it asks whether to recover; Yes brings the drawing back, titled "(recovered)" and unsaved.
 3. Do it once more and answer No: the old document is as it was saved and the question does not come again.
 
-Result:
+Result: passed, both answers, 2026-12-29.
 
 **9. Exported PDF and SVG in other programs** (FF-10, FF-06, DG-54, TX-16).
 1. Export one document with a text, a picture, a thick dashed line and a half-transparent shape as PDF and as SVG.
@@ -75,7 +81,7 @@ Result:
    selected (that is so on purpose); nothing is cut off at the edges of the
    printed page.
 
-Result:
+Result: passed, 2026-12-29, but for printing (no printer; Microsoft Print to PDF not tried).
 
 ## Now and then (1 minute)
 

@@ -153,14 +153,17 @@ namespace curvy {
         setVisible(true);
         onMouseDown.add(this, &FontList::handleMouseDown);
         onMouseMove.add(this, &FontList::handleMouseMove);
-        onMouseWheel.add(this, &FontList::handleWheel);
+        onQueryContentSize.add(this, &FontList::handleQueryContentSize);
+        onScrollOffsetChanged.add(this, &FontList::handleScrollOffset);
     }
 
     void FontList::setItems(std::vector<Item> items, std::size_t lit) {
         items_ = std::move(items);
         lit_ = (std::min)(lit, items_.size());
-        scrollTo(0.0f);
+        onContentSizeChanged(*this);
+        keepInSight(0);
         keepInSight(lit_);
+        style().markDirty();
     }
 
     void FontList::light(std::size_t index) {
@@ -190,24 +193,22 @@ namespace curvy {
         return (std::min)(std::size_t((pt.y + scroll_) / rowHeight), items_.size());
     }
 
-    void FontList::scrollTo(float top) {
-        const float most = (std::max)(0.0f, float(items_.size()) * rowHeight - getClientBounds().height());
-        scroll_ = std::clamp(top, 0.0f, most);
-        style().markDirty();
+    void FontList::keepInSight(std::size_t index) {
+        if (index < items_.size()) {
+            onRequestScrollIntoView(*this, Rect(0.0f, float(index) * rowHeight, getClientBounds().width(), rowHeight));
+            style().markDirty();
+        }
     }
 
-    void FontList::keepInSight(std::size_t index) {
-        if (index >= items_.size()) {
-            return;
-        }
-        const float top = float(index) * rowHeight;
-        const float height = getClientBounds().height();
-        if (top < scroll_) {
-            scrollTo(top);
-        } else if (top + rowHeight > scroll_ + height) {
-            scrollTo(top + rowHeight - height);
-        }
+    SyncReturn FontList::handleQueryContentSize(View&, Size& size) {
+        size = Size(getClientBounds().width(), float(items_.size()) * rowHeight);
+        return SyncReturn::Handled;
+    }
+
+    SyncReturn FontList::handleScrollOffset(View&, const Point& offset) {
+        scroll_ = offset.y;
         style().markDirty();
+        return SyncReturn::Handled;
     }
 
     SyncReturn FontList::handleMouseDown(View&, const Point& pt, std::uint32_t buttons, std::uint32_t) {
@@ -228,11 +229,6 @@ namespace curvy {
             pointer_ = pt;
             light(rowAt(pt));
         }
-        return SyncReturn::Handled;
-    }
-
-    SyncReturn FontList::handleWheel(View&, const Point&, float delta) {
-        scrollTo(scroll_ - delta * rowHeight * 3.0f);
         return SyncReturn::Handled;
     }
 
@@ -333,8 +329,13 @@ namespace curvy {
         };
         filters_ = new FontFilterRow();
         fill("fontCardFilters", filters_);
+        scroll_ = new ScrollView();
+        scroll_->setName("fontCardScroll");
+        scroll_->setLineStep(FontList::rowHeight);
+        scroll_->setClickTakesFocus(false);   // the search field keeps the keyboard
+        fill("fontCardList", scroll_);
         list_ = new FontList();
-        fill("fontCardList", list_);
+        scroll_->addChild(list_);
 
         searchField_->caret().setColor(Theme::current().textColor());
         searchField_->setWantsTabKey(true);

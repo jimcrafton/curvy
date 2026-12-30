@@ -361,6 +361,15 @@ namespace curvy {
         });
         listen(nodePanel_->textSection().onReplaceRequested, [this](const std::string& font) { fonts_->replace(font); });
         listen(documentPanel_->fonts().onReplace, [this](const std::string& font) { fonts_->replace(font); });
+        listen(outlinePanel_->onMissingRequested, [this](const NodeRef& node) {
+            const std::string font = document_.missingFontOf(document_.itemOf(node));
+            graphView_->selectionModel().set(node);
+            if (font.empty()) {
+                commands_->run("image.relink");
+            } else {
+                fonts_->replace(font);
+            }
+        });
     }
 
     void WorkspaceController::focusSurface() {

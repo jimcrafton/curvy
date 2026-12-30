@@ -38,6 +38,7 @@ namespace curvy {
 
     // The font card's rows: a star, the family's name set in the family itself, and marks for a variable font and for one the document uses. The row
     // under the pointer is the lit one; it changes only when the pointer moves, so a list that scrolls under a resting pointer keeps it.
+    // Made to be the content of a ScrollView: it draws only the rows in sight, and the scroll view has the bar, the wheel and the position.
     // @reflect ignore=true
     class FontList : public newui::SubView {
     public:
@@ -70,8 +71,8 @@ namespace curvy {
     private:
         newui::SyncReturn handleMouseDown(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
         newui::SyncReturn handleMouseMove(newui::View& sender, const newui::Point& pt, std::uint32_t buttons, std::uint32_t keys);
-        newui::SyncReturn handleWheel(newui::View& sender, const newui::Point& pt, float delta);
-        void scrollTo(float top);
+        newui::SyncReturn handleQueryContentSize(newui::View& sender, newui::Size& size);
+        newui::SyncReturn handleScrollOffset(newui::View& sender, const newui::Point& offset);
         void keepInSight(std::size_t index);
         void paintRow(BLContext& ctx, const Item& item, bool lit, double top, double width);
 
@@ -133,6 +134,7 @@ namespace curvy {
         std::string title() const { return title_->text(); }
         std::string countText() const { return count_->text(); }
         FontList& list() { return *list_; }
+        newui::ScrollView& scrollView() { return *scroll_; }
         FontFilterRow& filters() { return *filters_; }
         newui::TextField& searchField() { return *searchField_; }
 
@@ -154,6 +156,7 @@ namespace curvy {
         newui::Label* count_ = nullptr;
         newui::TextField* searchField_ = nullptr;
         FontFilterRow* filters_ = nullptr;
+        newui::ScrollView* scroll_ = nullptr;
         FontList* list_ = nullptr;
         Offer offer_;
         std::string search_;

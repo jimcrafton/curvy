@@ -320,7 +320,7 @@ namespace curvy {
     }
 
     SyncReturn NodeResultsView::handleWheel(View&, const Point&, float delta) {
-        scrollBy(-delta * (mode_ == Mode::list ? rowHeight * 3.0f : tileHeight * 0.5f));
+        scrollBy(-delta / 120.0f * (mode_ == Mode::list ? rowHeight * 3.0f : tileHeight * 0.5f));
         return SyncReturn::Handled;
     }
 

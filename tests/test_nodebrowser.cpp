@@ -182,6 +182,16 @@ TEST_F(NodeBrowserTest, browseNodesOpensOnTheGraphWithTheTextAndShowsTheDetailOf
     EXPECT_NE(card().detailText("nodeBrowserDetailPorts").find("Output"), std::string::npos);
 }
 
+TEST_F(NodeBrowserTest, aWheelNotchScrollsThreeRows) {
+    graph().browseNodes(std::string(), std::string(), {}, {}, false);
+    curvy::NodeResultsView& results = card().results();
+    ASSERT_FLOAT_EQ(results.scroll(), 0.0f);
+    results.onMouseWheel(results, newui::Point(20.0f, 20.0f), -120.0f);
+    EXPECT_FLOAT_EQ(results.scroll(), 3.0f * curvy::NodeResultsView::rowHeight);
+    results.onMouseWheel(results, newui::Point(20.0f, 20.0f), 120.0f);
+    EXPECT_FLOAT_EQ(results.scroll(), 0.0f);
+}
+
 TEST_F(NodeBrowserTest, theKeysMoveStepCategoriesSwitchTheViewAndEscCloses) {
     graph().browseNodes(std::string(), std::string(), {}, {}, false);
     const std::vector<std::string> shown = card().shownTypes();

@@ -9,6 +9,7 @@
 #include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/panels/fontstab.h"
 #include "curvy/ui/panels/nodepanel.h"
+#include "curvy/ui/panels/outlinepanel.h"
 #include "curvy/ui/tools/selectscrub.h"
 #include "curvy/ui/tools/texttool.h"
 #include "testowner.h"
@@ -448,6 +449,34 @@ TEST_F(FontCardTest, theCardStaysInsideTheCanvasAndPaints) {
     EXPECT_GT(inked, 1000u);
 }
 
+TEST_F(FontCardTest, theListScrollsThreeRowsANotchAndHasAScrollBar) {
+    open();
+    curvy::FontList& list = card().list();
+    newui::ScrollView& scroll = card().scrollView();
+    if (float(list.items().size()) * curvy::FontList::rowHeight < list.bounds().height() * 2.0f) {
+        GTEST_SKIP() << "too few fonts to scroll";
+    }
+    EXPECT_TRUE(scroll.vBar()->isVisible());
+    EXPECT_FALSE(scroll.hBar()->isVisible());
+    scroll.vBar()->setValue(0.0f);
+    EXPECT_EQ(list.rowAt(Point(50.0f, 1.0f)), 0u);
+    const Rect at = scroll.vBar()->bounds();
+    EXPECT_LE(list.bounds().right(), at.left() + 0.5f) << "the rows end beside the bar";
+
+    EXPECT_TRUE(list.onMouseWheel.empty()) << "the scroll view has the wheel";
+    scroll.onMouseWheel(scroll, Point(60.0f, 40.0f), -120.0f);
+    EXPECT_EQ(list.rowAt(Point(50.0f, 1.0f)), 3u);
+    scroll.onMouseWheel(scroll, Point(60.0f, 40.0f), 120.0f);
+    EXPECT_EQ(list.rowAt(Point(50.0f, 1.0f)), 0u);
+
+    card().move(int(list.items().size()));
+    EXPECT_EQ(list.lit(), list.items().size() - 1);
+    EXPECT_EQ(list.rowAt(Point(50.0f, list.bounds().height() - 2.0f)), list.items().size() - 1) << "the lit row is kept in sight";
+    card().setSearch(list.items().back().family);
+    EXPECT_FALSE(scroll.vBar()->isVisible()) << "what fits needs no bar";
+    EXPECT_EQ(list.rowAt(Point(50.0f, 1.0f)), 0u);
+}
+
 TEST_F(FontCardTest, ctrlTOpensItOverTheCanvas) {
     EXPECT_TRUE(UIInputManager::instance().routeHotkeyDown(&frame_.rootView(), kmCtrl, vkLetterT));
     EXPECT_TRUE(card().isOpen());
@@ -482,6 +511,54 @@ TEST_F(FontCardTest, theFontsTabListsThemAndReplacesAMissingOne) {
     EXPECT_EQ(document().undoStack().undoDescription(), "Replace Font");
     ASSERT_EQ(tab.rowCount(), 1u);
     EXPECT_EQ(tab.noteOf(0), "2 texts");
+}
+
+TEST_F(FontCardTest, aDoubleClickOnTheOutlinesMarkReplacesAMissingFont) {
+    curvy::OutlinePanel& panel = window().outlinePanel();
+    panel.setBounds(Rect(0.0f, 0.0f, 280.0f, 420.0f));   // the test window does not lay the dock out
+    panel.updateLayout();
+    newui::TreeView& tree = panel.tree();
+    const auto rowOf = [&](const NodeRef& text) {
+        const auto& rows = panel.rows();
+        return std::find_if(rows.begin(), rows.end(), [&](const curvy::OutlineRow& row) {
+            return row.kind == curvy::OutlineRow::Kind::Shape && document().itemOf(row.node) == document().itemOf(text);
+        });
+    };
+    const auto row = rowOf(second_);
+    ASSERT_NE(row, panel.rows().end());
+    ASSERT_TRUE(row->missing);
+    EXPECT_FALSE(rowOf(first_)->missing);
+    const std::optional<Rect> rect = tree.rectForPath(*panel.pathOfNode(row->node));
+    ASSERT_TRUE(rect.has_value());
+    float markX = -1.0f;
+    for (float x = 0.0f; x < rect->width(); x += 1.0f) {
+        EXPECT_NE(curvy::outlineHitAt(*rowOf(first_), rect->width(), x), curvy::OutlineHit::Missing);
+        if (markX < 0.0f && curvy::outlineHitAt(*row, rect->width(), x) == curvy::OutlineHit::Missing) {
+            markX = x + 5.0f;
+        }
+    }
+    ASSERT_GE(markX, 0.0f);
+    const auto doubleClick = [&](float x) {
+        const Point at(rect->left() + x, rect->top() + rect->height() * 0.5f);
+        tree.onMouseDown(tree, at, mbmLeftButton, 0);
+        tree.onMouseUp(tree, at, 0, 0);
+        EXPECT_FALSE(card().isOpen()) << "one click only selects";
+        tree.onMouseDblClick(tree, at, mbmLeftButton, 0);
+        EXPECT_FALSE(card().isOpen()) << "not before the button is let go";
+        tree.onMouseUp(tree, at, 0, 0);
+    };
+    doubleClick(markX);
+    ASSERT_TRUE(card().isOpen());
+    EXPECT_EQ(card().title(), "Replace No Such Font");
+    EXPECT_FALSE(panel.renaming().has_value());
+    card().setSearch(plainFont());
+    ASSERT_TRUE(card().choose());
+    EXPECT_EQ(fontOf(second_), plainFont());
+    EXPECT_FALSE(rowOf(second_)->missing);
+
+    doubleClick(markX);
+    EXPECT_FALSE(card().isOpen());
+    EXPECT_TRUE(panel.renaming().has_value()) << "without the mark a double-click there renames";
 }
 
 TEST_F(FontCardTest, theNodePanelsButtonsOpenIt) {

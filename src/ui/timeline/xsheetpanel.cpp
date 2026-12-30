@@ -99,7 +99,7 @@ namespace curvy {
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(onMouseWheel, [this](View&, const Point&, float delta) {
-            scrollTo(scroll_ - delta * kRowHeight * 3.0f);
+            scrollTo(scroll_ - delta / 120.0f * kRowHeight * 3.0f);
             return SyncReturn(SyncReturn::Handled);
         });
         connect(onKeyDown, [this](View&, std::uint32_t, int, int, std::uint32_t vk) {

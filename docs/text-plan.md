@@ -212,6 +212,7 @@ system:
 - **Font card** (`FontCard`, `FontsController`): as planned, beside the texts. Its All filter comes first; a family says "variable" and "in document"; Ctrl+B or the star
   marks a favourite. The kinds are the font's own (OS/2 class, PANOSE, fixed pitch), else its name. Recent holds the last 12 fonts kept with the card, not those
   scrubbed with F. Closing it without keeping one leaves the document as it was, unmodified too. Ctrl+T works on the canvas and in the graph, not while text is typed.
+  The list is the content of a `ScrollView`, with a scroll bar and three rows to a wheel notch (TX-21).
 - **Fonts tab** (`FontsTab`, Document panel): each font with its number of texts; a missing one has Replace. Texts in asset instances are counted apart and not replaced.
 - **Node panel**: the font list became a button that opens the card; a slider for each of up to five axes, one undo step a drag.
 - **Python**: `Text.weight`, `font_width`, `slant`, `optical_size`, `axes`, `font_axes`; `doc.fonts()`, `doc.replace_font()`; `curvy.font_families()`.

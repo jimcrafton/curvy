@@ -25,6 +25,12 @@ def write_png(path, width, height, rgb):
 
 
 class Images(FormatsCase):
+    def launch(self):
+        away = ("document", "transform", "toolOptions", "select", "assets", "animLayers", "effects", "sideView", "pyconsole", "pyeditor")
+        with open(self.settings_file, "w") as f:   # the Outline and the Node panel in sight, without scrolling the dock
+            f.write("{ " + self.TALL_WINDOW + "panels: { outline: {}, node: {}, " + ", ".join(name + ": { hidden: true }" for name in away) + " } }")
+        return super().launch()
+
     def picture(self, name="photo.png"):
         path = os.path.join(self._dir.name, name)
         write_png(path, 200, 100, (200, 40, 40))
@@ -67,7 +73,7 @@ class Images(FormatsCase):
             self.assertIn("drawing.json5", z.namelist())
             self.assertEqual(1, len([n for n in z.namelist() if n.startswith("pictures/")]))
 
-    def test_a_missing_linked_picture_is_marked(self):
+    def test_a_missing_linked_picture_is_marked_and_a_double_click_on_the_mark_relinks_it(self):
         self.new_document()
         path = self.picture()
         self.place("k", path)
@@ -80,7 +86,8 @@ class Images(FormatsCase):
         self.app.wait_idle()
         with open(saved, "rb") as f:
             self.assertNotEqual(b"PK", f.read(2), "a linked picture leaves the file plain text")
-        os.remove(path)
+        moved = os.path.join(self._dir.name, "moved.png")
+        os.rename(path, moved)
         self.document_ring("o")
         self.type_path(saved)
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened linked"), "the document to open", timeout=30)
@@ -88,6 +95,13 @@ class Images(FormatsCase):
         self.app.click("canvas")                                  # the picture is in the middle of the view
         self.app.wait_until(lambda: self.app.prop("imageMissingRow", "visible"), "the missing row")
         self.assertEqual("The file is missing", self.app.prop("imageMissing", "text"))
+        tree = self.app.find("outlineTree")
+        mark = (tree.x + tree.w - 13, tree.y + 22 + 11)           # the second row, under the layer's; the mark is its last 14 points but 6
+        self.app.double_click(mark, settle=False)
+        self.type_path(moved)
+        self.app.wait_until(lambda: self.hint_keys() == "Linked 1 image to moved.png", "the picture to be linked", timeout=30)
+        self.app.wait_until(lambda: not self.app.prop("imageMissingRow", "visible"), "the missing row to go")
+        self.assertEqual("moved.png", self.app.prop("imageFile", "text"))
 
     def test_a_picture_comes_in_with_an_svg_and_goes_out_in_one(self):
         self.new_document()

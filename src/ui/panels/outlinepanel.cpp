@@ -97,8 +97,10 @@ namespace curvy {
                 return SyncReturn(SyncReturn::Ignored);
             }
             const OutlineHit hit = outlineHitAt(*row, rect->width(), inRow.x);
-            if (hit == OutlineHit::Row) {
+            missingNode_ = kNoNode;
+            if (hit == OutlineHit::Row || hit == OutlineHit::Missing) {
                 pressedPath_ = path;
+                pressedMissing_ = hit == OutlineHit::Missing;
                 return SyncReturn(SyncReturn::Ignored);
             }
             const auto& all = model_->rows();
@@ -137,7 +139,19 @@ namespace curvy {
             if (row == nullptr) {
                 return SyncReturn(SyncReturn::Ignored);
             }
+            if (pressedMissing_ && row->missing) {
+                missingNode_ = row->node;
+                return SyncReturn(SyncReturn::Handled);
+            }
             return SyncReturn(beginRename(std::size_t(row - model_->rows().data())) ? SyncReturn::Handled : SyncReturn::Ignored);
+        });
+        connect(tree_->onMouseUp, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+            const NodeRef node = missingNode_;
+            missingNode_ = kNoNode;
+            if (node.valid() && document_.hasNode(node)) {
+                onMissingRequested(*this, node);
+            }
+            return SyncReturn(SyncReturn::Ignored);
         });
 
         if (ToolbarButton* add = button("outlineNewLayer", "icons/layer-add.svg", "Layer")) {

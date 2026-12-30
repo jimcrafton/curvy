@@ -197,6 +197,11 @@ namespace curvy {
         float eyeLeft(float width) {
             return lockLeft(width) - kToggleStep;
         }
+
+        // The mark of a missing font or picture, beside the chip.
+        float missingLeft(const OutlineRow& row, float width) {
+            return width - kRightMargin - (row.chip ? float(kChipWidth) + 6.0f : 0.0f) - kToggleSize;
+        }
     }
 
     std::vector<OutlineRow> outlineItemRows(SketchDocument& document, const SelectionModel& selection, const NodeRef& item, std::size_t depth,
@@ -289,10 +294,11 @@ namespace curvy {
     }
 
     OutlineHit outlineHitAt(const OutlineRow& row, float width, float x) {
-        if (!row.toggles) {
-            return OutlineHit::Row;
-        }
         const float pad = (kToggleStep - kToggleSize) * 0.5f;
+        if (!row.toggles) {
+            const float left = missingLeft(row, width);
+            return row.missing && x >= left - pad && x < left + kToggleSize + pad ? OutlineHit::Missing : OutlineHit::Row;
+        }
         if (x >= lockLeft(width) - pad && x < lockLeft(width) + kToggleSize + pad) {
             return OutlineHit::Lock;
         }
@@ -489,7 +495,7 @@ namespace curvy {
             right = x - 6.0;
         }
         if (row->missing) {
-            const double x = right - kToggleSize;
+            const double x = left + missingLeft(*row, float(width));
             Item::paintItemIcon(ctx, x, centerY, std::string("icons/missing-font.svg"), kToggleSize, 0.0f);
             right = x - 6.0;
         }

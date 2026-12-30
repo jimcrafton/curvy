@@ -60,6 +60,9 @@ namespace curvy {
 
         // A refusal or a result for the window's status line.
         newui::Delegate<OutlinePanel, const std::string&> onMessage;
+        // The mark of a missing font or picture was double-clicked, on the row of this node. Fired when the button is let go: what answers may
+        // open a dialog.
+        newui::Delegate<OutlinePanel, const NodeRef&> onMissingRequested;
 
     private:
         void graphEdited();
@@ -88,6 +91,8 @@ namespace curvy {
         newui::TextField* renameField_ = nullptr;   // a child of the tree, shown over the row being renamed
         NodeRef renameNode_;                        // the row's node while the field shows
         std::optional<std::vector<std::size_t>> pressedPath_;   // the last row pressed, which a double-click renames
+        bool pressedMissing_ = false;               // that press was on the row's mark of a missing font or picture
+        NodeRef missingNode_;                       // the row's node between a double-click on the mark and its release
         void endRename(bool keep);
         OutlineTreeController* controller_ = nullptr;
         OutlineTreeModel* model_ = nullptr;

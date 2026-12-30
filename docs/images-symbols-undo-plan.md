@@ -111,7 +111,8 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
   smoothing, crop); drawing in the artwork painter (planes, camera and effects work); hit testing by the image's box (or alpha, a setting).
 - Place (File › Place..., drag and drop of PNG, JPEG, WebP, TIFF, BMP; the existing Place command for curvy and SVG files extends to
   pictures); colour profiles converted to sRGB once on load, EXIF rotation applied.
-- Linked or embedded per image; a missing linked picture marked with Relink.
+- Linked or embedded per image; a missing linked picture marked with Relink. A double-click on the mark in the Outline relinks it too, and on a
+  text's mark opens Replace for its missing font (DG-58, `OutlinePanel::onMissingRequested`).
 - Python `Layer.add_image(path, x, y, width=, height=)`, `Image`.
 - Undo (from DG-52): the node holds its picture by handle only, never the bytes; `jitnodes::unsharedBytes` counts a handle a step does not
   share; a test in `tests/test_undomemory.cpp` that a step on an image object, and one beside it, leaves the picture shared.

@@ -41,7 +41,7 @@ disabled). A dimmed command is registered as a disabled `planned` entry, so the 
 | `file.placeImage` | Place a picture (PNG, JPEG, WebP, TIFF, BMP) as an image on top of the active layer or group, embedded, centred as `file.place`; one undo step "Place photo.png". `file.place` and files dropped on the canvas do the same for pictures (DG-53) | Import ring P | wired |
 | `file.placeLinkedImage` | The same, linked to its file | Import ring K | wired |
 | `image.replace` | Show another picture file in the images selected, embedded or linked as the first is; also the Node panel's Replace button | | wired |
-| `image.relink` | Find the missing file of the image selected, for every image linked to it; also the Node panel's Relink button | | wired |
+| `image.relink` | Find the missing file of the image selected, for every image linked to it; also the Node panel's Relink button and a double-click on the mark of a missing picture in the Outline | | wired |
 | `image.embed` | Take the linked files of the images selected into the document; also the Node panel's Embed button | | wired |
 | `file.traceImage` | Trace a picture | Import ring T | dimmed |
 | `file.exportImage` | Export image | Export ring I | dimmed (port from `tmp/`) |

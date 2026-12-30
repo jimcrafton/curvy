@@ -51,7 +51,7 @@ namespace curvy {
     TimelineRowsBase::TimelineRowsBase() {
         setVisible(true);
         connect(onMouseWheel, [this](View&, const Point&, float delta) {
-            onScroll(*this, -delta * kRowHeight);
+            onScroll(*this, -delta / 120.0f * kRowHeight * 3.0f);
             return SyncReturn(SyncReturn::Handled);
         });
     }

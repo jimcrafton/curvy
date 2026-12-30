@@ -176,6 +176,18 @@ Strings themselves are already fine: newui and curvy keep UTF-8 `std::string`, t
 - Tests: newui `unittests/test_fontfallback.cpp`; GUI `tests/gui/test_curvy_unicode.py` (names in Chinese, Japanese and Korean are not
   boxes) and `tests/gui/test_curvy_inputmethod.py` (typing with a real input method; skipped for a language that is not installed).
 
+### TX-20 Emoji in colour, and sequences joined (changes decision 4)
+
+**As built (2026-12-29).**
+
+- Emoji are drawn in colour on Windows too, in everything drawn with `fillText` and in newui's text fields. The painter that Linux had
+  is shared now (`src/colorglyphs.cpp`, was `src/linux/colorglyphs_linux.cpp`): HarfBuzz reads the font's colour layers, Blend2D fills
+  them. The fill's alpha fades the emoji with its text. Text fields draw through Direct2D, which is told to use colour fonts.
+- What is in a colour font is shaped with HarfBuzz, not Blend2D, which left a skin tone (👍🏽) as a square beside the hand.
+- `addTextOutlines` and text on the canvas (`shapeLine`) still give outlines.
+- Open: a keycap (1️⃣) draws as a digit with a square beside it, as Segoe UI has both characters itself and no other font is looked for.
+- macOS: as before, emoji draw as boxes (Apple Color Emoji has only bitmaps, which Blend2D cannot load).
+
 ### TX-09 Right-to-left and shaping check (later, decision 5)
 
 - Arabic and Hebrew: the text editor through DirectWrite already shapes and orders; Blend2D labels need bidi order and shaping per run
@@ -198,6 +210,7 @@ file names work; TX-06 makes Chinese and Japanese pleasant; TX-08 makes every ch
 3. **Caret and deletion by clusters** (DirectWrite), with Backspace taking one code point of a combining sequence (as Windows' own edit
    controls do) and the whole of an emoji sequence. Recommended: yes.
 4. **Colour emoji drawn as outlines** in the text colour for now; Blend2D draws no colour fonts. Recommended: outlines.
+   **Changed 2026-12-29: in colour** (TX-20, section 4); text on the canvas stays outlines.
 5. **Right-to-left later** (TX-09), with the Text node. Recommended: later.
 6. **The UTF-8 code page by manifest** rather than converting every narrow path by hand (`std::filesystem::u8path`, `_wfopen`). Needs
    Windows 10 1903 or later (2019); curvy runs on Windows 11. Recommended: the manifest.
