@@ -271,7 +271,7 @@ TEST_F(PointEditsTest, anotherPointCountWarnsAppliesWhatFitsAndClearRemoves) {
     curvy::PointsSection& section = window().nodePanel().pointsSection();
     selection().set(document().itemOf(star));
     EXPECT_TRUE(section.isVisible());
-    EXPECT_NE(section.editsText().find(" points"), std::string::npos) << section.editsText();
+    EXPECT_EQ(section.editsText(), "1 point") << "the other one is gone with the count";
     EXPECT_EQ(section.warningText(), hint);
     section.clearButton().onClick(section.clearButton());
     EXPECT_EQ(undo().undoDescription(), "Clear Point Edits");

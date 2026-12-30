@@ -16,7 +16,7 @@ from test_curvy_traceimage import TraceImageGui
 
 
 class PointAnimGui(TraceImageGui):
-    SCRIPT_PANELS_SETTINGS = TraceImageGui.SCRIPT_PANELS_SETTINGS.replace("node: { collapsed: true }", "node: {}").replace("assets: { collapsed: true }", "assets: { hidden: true }")
+    SCRIPT_PANELS_SETTINGS = TraceImageGui.SCRIPT_PANELS_SETTINGS.replace("node: { collapsed: true }", "node: {}").replace("pyeditor: {}", "pyeditor: { hidden: true }")
 
     def setUp(self):
         super().setUp()

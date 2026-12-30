@@ -1,12 +1,12 @@
 #include "curvy/ui/panels/pointssection.h"
 
+#include "curvy/document/pathediting.h"
 #include "curvy/document/pathoperations.h"
 
 #include <jitnodes/graph/editNode.h>
 
 #include <newui/bundle.h>
 
-#include <set>
 #include <stdexcept>
 
 namespace curvy {
@@ -26,18 +26,13 @@ namespace curvy {
 
         std::string counted(std::size_t count, const char* one) { return std::to_string(count) + " " + one + (count == 1 ? "" : "s"); }
 
-        std::string described(const jitnodes::EditNode& edit) {
-            const std::vector<jitnodes::EditNode::Pose> poses = edit.poses();
-            std::set<std::uint32_t> points;
-            for (const jitnodes::EditNode::Pose& pose : poses) {
-                for (const jitnodes::PointOffset& one : jitnodes::EditNode::readOffsets(pose.offsets)) {
-                    points.insert(one.point);
-                }
-            }
-            if (points.empty()) {
+        std::string described(SketchDocument& document, const NodeRef& ref) {
+            const auto& edit = dynamic_cast<const jitnodes::EditNode&>(document.node(ref));
+            if (!edit.edited()) {
                 return "none";
             }
-            return counted(points.size(), "point") + (edit.isAnimated(jitnodes::EditNode::poseParam) ? ", " + counted(poses.size(), "pose") : std::string());
+            return counted(editedAnchorCount(document, ref), "point") +
+                   (edit.isAnimated(jitnodes::EditNode::poseParam) ? ", " + counted(edit.poses().size(), "pose") : std::string());
         }
 
     }
@@ -107,7 +102,7 @@ namespace curvy {
         std::string warning;
         if (edit_.valid()) {
             const auto& edit = dynamic_cast<const jitnodes::EditNode&>(document_.node(edit_));
-            edits_->setText(described(edit));
+            edits_->setText(described(document_, edit_));
             clear_->setEnabled(edit.edited() && !document_.itemLocked(document_.itemOf(edit_)));
             warning = pointEditHint(document_, edit_);
         }

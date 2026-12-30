@@ -174,6 +174,8 @@ namespace curvy {
 
     // The last edit node in the chain of a shape; kNoNode when it has none.
     NodeRef editNodeOf(SketchDocument& document, const NodeRef& node);
+    // How many anchors the offsets of an edit node move, by themselves or by a handle, in any of its poses.
+    std::size_t editedAnchorCount(SketchDocument& document, const NodeRef& edit);
     // What is wrong with the point edits of the shape `node` belongs to (one that is an edit node: of that one), as a sentence: they were made
     // on another number of points than it has now. Empty when nothing is.
     std::string pointEditHint(SketchDocument& document, const NodeRef& node);

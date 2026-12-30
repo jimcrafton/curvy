@@ -674,6 +674,27 @@ namespace curvy {
         return found == chain.rend() ? kNoNode : *found;
     }
 
+    std::size_t editedAnchorCount(SketchDocument& document, const NodeRef& edit) {
+        std::set<std::uint32_t> moved;
+        for (const jitnodes::EditNode::Pose& pose : editNode(document, edit).poses()) {
+            for (const jitnodes::PointOffset& one : jitnodes::EditNode::readOffsets(pose.offsets)) {
+                moved.insert(one.point);
+            }
+        }
+        const std::optional<PathShape> shape = moved.empty() ? std::nullopt : pathShapeOf(document, edit);
+        if (!shape) {
+            return 0;
+        }
+        std::size_t count = 0;
+        for (const PathContour& contour : shape->points.contours()) {
+            count += std::size_t(std::count_if(contour.anchors.begin(), contour.anchors.end(), [&moved](const PathAnchor& anchor) {
+                return moved.count(anchor.point) != 0 || (anchor.hasIn() && moved.count(anchor.inPoint) != 0) ||
+                       (anchor.hasOut() && moved.count(anchor.outPoint) != 0);
+            }));
+        }
+        return count;
+    }
+
     std::string pointEditHint(SketchDocument& document, const NodeRef& node) {
         if (!node.valid() || !document.hasNode(node)) {
             return std::string();
