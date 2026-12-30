@@ -32,7 +32,7 @@ namespace curvy {
 
         explicit PenTool(ToolContext context)
             : context_(std::move(context)), picker_(context_.document, context_.selection), session_(context_.document),
-              snapper_(context_.document, &context_.settings.snap) {}
+              snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         std::string id() const override { return "pen"; }
         std::string title() const override { return "Pen"; }

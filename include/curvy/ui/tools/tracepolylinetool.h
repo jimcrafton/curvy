@@ -18,7 +18,7 @@ namespace curvy {
     class TracePolyLineTool : public Tool {
     public:
         explicit TracePolyLineTool(ToolContext context, TraceItem::Kind kind = TraceItem::Kind::PolyLine)
-            : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap), kind_(kind) {}
+            : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap, context_.snaps), kind_(kind) {}
 
         std::string id() const override { return "tracePolyline"; }
         std::string title() const override { return "Trace polyline"; }

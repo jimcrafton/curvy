@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/pathediting.h"
+#include "curvy/document/snapper.h"
 #include "curvy/ui/tools/marquee.h"
 #include "curvy/ui/tools/tool.h"
 
@@ -25,7 +26,8 @@ namespace curvy {
     class DirectSelectTool : public Tool {
     public:
         explicit DirectSelectTool(ToolContext context)
-            : context_(std::move(context)), picker_(context_.document, context_.selection), session_(context_.document) {}
+            : context_(std::move(context)), picker_(context_.document, context_.selection), session_(context_.document),
+              snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         std::string id() const override { return "directSelect"; }
         std::string title() const override { return "Direct Select"; }
@@ -55,6 +57,8 @@ namespace curvy {
         PathHit hitAt(const newui::Point& pt) const;
         // The label beside the pointer: what a press would do, or how far a drag has gone; empty for nothing.
         std::string badge() const;
+        // Where the anchor being dragged snapped.
+        const SnapResult& snapped() const { return snap_; }
         // The arrow keys: each of dx and dy -1, 0 or 1. Nudges of the same points within a second join one undo step.
         bool nudge(int dx, int dy, bool large);
         // False when no point is selected, or none that can be deleted (which it says).
@@ -95,6 +99,10 @@ namespace curvy {
         void updateDrag(const ToolEvent& event);
         void finishMarquee();
         void moveSelected(double dx, double dy);
+        // How far the anchor pressed goes: with the pointer, with Shift at steps of 45 degrees, snapped unless Ctrl is held.
+        BLPoint anchorTravel(const ToolEvent& event);
+        // The artwork to snap to, without the anchors that move.
+        void holdSnaps();
         bool begin(const std::vector<PointSelection>& points);
         // Commits the drag; says what was done, or why it was not.
         void finish(const char* step);
@@ -110,7 +118,10 @@ namespace curvy {
         ToolContext context_;
         mutable PathPicker picker_;   // it keeps what it read of the artwork, painting included
         PathEditSession session_;
-        std::vector<PointSelection> before_;   // the points selected before the session made paths of strokes
+        Snapper snapper_;
+        SnapResult snap_;                      // of the anchor being dragged
+        std::optional<SnapHold> hold_;         // from the start of a drag of anchors to its end
+        std::vector<PointSelection> before_;  // the points selected before the session made paths of strokes
         Drag drag_ = Drag::None;
         PathHit press_;
         PathHit hover_;

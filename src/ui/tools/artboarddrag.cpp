@@ -6,6 +6,7 @@
 #include "curvy/document/sketchdocument.h"
 #include "curvy/services/settings.h"
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
@@ -45,7 +46,7 @@ namespace curvy {
     }
 
     ArtboardDrag::ArtboardDrag(const ToolContext& context)
-        : context_(context), session_(context_.document), snapper_(context_.document, &context_.settings.snap) {}
+        : context_(context), session_(context_.document), snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
     void ArtboardDrag::press(const NodeRef& artboard, const BoxHandle& handle, const ToolEvent& event) {
         cancel();
@@ -91,6 +92,7 @@ namespace curvy {
             context_.say(std::to_string(session_.skipped()) + (session_.skipped() == 1 ? " locked item stays" : " locked items stay"));
         }
         snapper_.leaveOutArtboard(artboard_);
+        hold_.emplace(context_.snaps, artwork);
         phase_ = handle_.valid ? Phase::Resizing : Phase::Moving;
         update(event);
     }
@@ -103,10 +105,7 @@ namespace curvy {
         } else if ((event.keys & kmCtrl) == 0) {
             const std::vector<BLPoint> points = boxhandles::snapPoints(boxOf(session_.start()));
             const double zoom = double(context_.canvas.zoom());
-            Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom);
-            if (!result.hit.snapped()) {
-                result = snapper_.alignMove(points, travel, zoom);
-            }
+            const Snapper::MoveResult result = snapper_.move(points, travel, zoom);
             lastSnap_ = result.hit;
             travel = result.delta;
         }
@@ -191,6 +190,7 @@ namespace curvy {
         const char* const step = phase_ == Phase::Moving ? "Move Artboard" : "Artboard Size";
         phase_ = Phase::None;
         lastSnap_ = SnapResult();
+        hold_.reset();
         const bool committed = session_.commit(step);
         if (original_.valid()) {
             const char* const duplicate = "Duplicate Artboard";
@@ -207,6 +207,7 @@ namespace curvy {
         const bool started = dragging();
         phase_ = Phase::None;
         lastSnap_ = SnapResult();
+        hold_.reset();
         if (!started) {
             return;
         }
@@ -239,7 +240,7 @@ namespace curvy {
         if (!dragging()) {
             return;
         }
-        Snapper::paintMarker(ctx, lastSnap_, context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
+        paintSnap(ctx, lastSnap_, context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
         boxhandles::paintReadout(ctx, readout(), BLPoint(double(pointer_.x), double(pointer_.y)));
     }
 

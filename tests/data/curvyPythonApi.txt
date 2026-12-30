@@ -1033,6 +1033,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | shapes_where(self: curvy.Document, **kwargs) -> list
     | 
     | The nodes that made the shapes that match every given criterion: tag='name' (any tag of the shape), fill='#RRGGBB' or None (not filled), stroke=..., width=2.0 (stroke width, to half a unit) or None, type='circle' (node type), layer='name'.
+  curvy.Document.snap: instancemethod
+    | snap(*args, **kwargs) -> object
+    | 
+    | snap(self: curvy.Document, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, kinds: collections.abc.Sequence[str] | None = None, zoom: typing.SupportsFloat | typing.SupportsIndex = 1.0, options: curvy.SnapOptions | None = None) -> tuple[float, float, str, list[tuple[float, float]]]
+    | 
+    | What the pointer of a drawing tool would snap to at (x, y), in document points, within 8 screen pixels at `zoom`: the guides, the artwork, the artboards and the trace shapes, then what it lines up with. Returns (x, y, kind, lines): kind is 'none', 'corner', 'midpoint', 'center', 'intersection', 'edge', 'guide', 'align', 'anchor', 'path' or 'baseline'; lines holds the one or two (x, y) points it lines up with. `kinds` is a list of these names to look for; None looks for all. Raises for another name. Follows `options` (a SnapOptions) when given, else the editor's `snap_options`, else has every snap on.
   curvy.Document.snap_options: property(get/set)
     | A copy of the editor's snap flags (what the Trace ring's Snap card shows); assign a SnapOptions to change them for the rest of the session (the settings file is written the next time the editor saves its settings). Not an undo step. Raises when the run has no editor settings.
   curvy.Document.snap_point: instancemethod
@@ -1662,13 +1668,15 @@ class curvy.Selection(pybind11_builtins.pybind11_object)
   curvy.Selection.transform_mode: property(get/set)
     | What the Select tool's drags, the Transform panel's active page, the dimensions and K change: 'local' (a shape's local transform) or 'object' (the shape object's own transform). The editor's, shared with the canvas (` switches it).
 class curvy.SnapOptions(pybind11_builtins.pybind11_object)
-    | Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up and perspective switch one kind each. All default to True.
+    | Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up, perspective, artwork (its anchors, midpoints, paths, boxes and baselines) and smart_guides (lining up with its anchors, corners and centres) switch one kind each. All default to True. locked_artwork, False at first, snaps to locked objects too.
   curvy.SnapOptions.__init__: instancemethod
     | __init__(self: curvy.SnapOptions) -> None
   curvy.SnapOptions.__repr__: instancemethod
     | __repr__(self: curvy.SnapOptions) -> str
   curvy.SnapOptions._pybind11_conduit_v1_: instancemethod
   curvy.SnapOptions.artboards: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.artwork: property(get/set)
     | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.crossings: property(get/set)
     | (self: curvy.SnapOptions) -> bool
@@ -1680,9 +1688,13 @@ class curvy.SnapOptions(pybind11_builtins.pybind11_object)
     | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.line_up: property(get/set)
     | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.locked_artwork: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.perspective: property(get/set)
     | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.points: property(get/set)
+    | (self: curvy.SnapOptions) -> bool
+  curvy.SnapOptions.smart_guides: property(get/set)
     | (self: curvy.SnapOptions) -> bool
 class curvy.Swatch(pybind11_builtins.pybind11_object)
     | A colour (red, green, blue, alpha in 0..1) with an optional name. Changing one changes a copy only; use the document's swatch calls to edit a palette.

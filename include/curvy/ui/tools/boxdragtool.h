@@ -57,7 +57,7 @@ namespace curvy {
 
     protected:
         BoxDragTool(ToolContext context, DragGesture gesture = DragGesture::box)
-            : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap), gesture_(gesture) {}
+            : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap, context_.snaps), gesture_(gesture) {}
 
         // The matrix from the box space to the document, asked at each press.
         virtual jitnodes::Matrix2D boxSpace() { return jitnodes::Matrix2D(); }

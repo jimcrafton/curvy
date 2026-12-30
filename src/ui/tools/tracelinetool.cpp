@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/tracelinetool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/tracelook.h"
 
@@ -194,7 +195,7 @@ namespace curvy {
         if (preview_.has_value()) {
             TraceLayer::paintItem(ctx, *preview_, origin, zoom);
         }
-        Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        paintSnap(ctx, lastSnap_, origin, zoom);
         const TraceLayer& trace = context_.document.trace();
         if (start_.has_value() && trace.guidesShown() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
             constexpr double kFar = 100000.0;

@@ -9,7 +9,7 @@ namespace curvy {
 
     // Shows and edits the selection's measurements (DimensionOverlay): a click on a shape selects it (Shift or Ctrl adds), a click on empty
     // canvas clears the selection, a drag on a size label scrubs it and a double-click on one types a value. Esc ends a scrub, then clears the
-    // selection. Only this tool shows them; a tool that makes shapes shows its own while drawing (Settings::showDimensions).
+    // selection. With points selected in Direct Select it measures those; a click on a shape or Esc leaves the points first. Only this tool shows them; a tool that makes shapes shows its own while drawing (Settings::showDimensions).
     // @reflect ignore=true
     class DimensionTool : public Tool {
     public:

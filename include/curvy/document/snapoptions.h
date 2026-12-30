@@ -14,6 +14,9 @@ namespace curvy {
         bool artboards = true;     // the artboards' corners, midpoints, centres and edges, and lining up with them
         bool lineUp = true;        // lining up with the x or y of another shape's points
         bool perspective = true;   // the perspective rig: vanishing points, fan rays, horizon
+        bool artwork = true;       // the artwork: anchors, midpoints, paths, boxes, baselines
+        bool smartGuides = true;   // lining up with the artwork's anchors, corners and centres
+        bool lockedArtwork = false;   // both also with what is locked
     };
 
 }

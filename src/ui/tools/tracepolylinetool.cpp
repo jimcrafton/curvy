@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/tracepolylinetool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/tracelook.h"
 
@@ -154,7 +155,7 @@ namespace curvy {
             ctx.set_fill_style(BLRgba32(TraceLook::current().lineArgb()));
             ctx.fill_rect(BLRect(origin.x + points_[0].x * zoom - 4.0, origin.y + points_[0].y * zoom - 4.0, 8.0, 8.0));
         }
-        Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        paintSnap(ctx, lastSnap_, origin, zoom);
         const TraceLayer& trace = context_.document.trace();
         if (!points_.empty() && trace.guidesShown() && context_.settings.snap.enabled && context_.settings.snap.perspective) {
             constexpr double kFar = 100000.0;

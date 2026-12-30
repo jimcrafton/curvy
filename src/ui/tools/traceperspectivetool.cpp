@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/traceperspectivetool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/document/sketchdocument.h"
 
 #include <newui/keyboard_constants.h>
@@ -440,7 +441,7 @@ namespace curvy {
             }
         }
         if (mode_ != Mode::Box) {
-            Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+            paintSnap(ctx, lastSnap_, origin, zoom);
         }
     }
 

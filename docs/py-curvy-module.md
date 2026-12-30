@@ -1108,6 +1108,12 @@ wrapper reaches `Settings`: `ScriptConsole::setSnapOptions(&settings.snap)` hand
 console, a test) `doc.snap_options` raises. `doc.snap_point(x, y, zoom=1.0, options=None)` follows `options` when given, else the editor's flags, else has
 everything on. Test: `ScriptModule.theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem`.
 
+Snapping to the artwork (PI-28, 2026-12-29): `SnapOptions` also has `artwork` and `smart_guides` (True by default) and `locked_artwork` (False).
+`doc.snap(x, y, kinds=None, zoom=1.0, options=None)` answers what a drawing tool's pointer would snap to, as `(x, y, kind, lines)`: `kind` adds `'anchor'`,
+`'path'`, `'baseline'` and `'align'` to those of `snap_point`, `lines` holds the points it lines up with, and `kinds` limits what is looked for (an unknown
+name raises). It reads the whole document, not only what is in view, with an `ArtworkSnaps` of its own. `snap_point` is unchanged: it never sees the
+artwork. Test: `ScriptModule.snapSaysWhatThePointerWouldSnapTo`.
+
 ### Commands: `curvy.commands` (2026-11-22, AC-01 phase 7)
 
 The editor's commands (`CommandRegistry`, docs/actions-plan.md, docs/command-index.md) and their keyboard shortcuts (`KeyMap`). It is a submodule

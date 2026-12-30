@@ -180,6 +180,8 @@
         { label: "Lock guides", key: "L", command: "view.lockGuides" },
         { label: "Clear guides", key: "C", command: "view.clearGuides" },
         { label: "Reset origin", key: "O", command: "view.resetRulerOrigin" },
+        { label: "Snap to artwork", key: "A", command: "view.snapToArtwork" },
+        { label: "Smart guides", key: "S", command: "view.smartGuides" },
         { label: "Kerning", key: "K", command: "view.kerning" },
         { label: "Type guides", key: "T", command: "view.typographyGuides" },
       ],

@@ -29,7 +29,7 @@ namespace curvy {
                     return "Swatch(" + std::to_string(s.r) + ", " + std::to_string(s.g) + ", " + std::to_string(s.b) + ", " + std::to_string(s.a) + ", '" + s.name + "')";
                 });
 
-            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up and perspective switch one kind each. All default to True.")
+            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up, perspective, artwork (its anchors, midpoints, paths, boxes and baselines) and smart_guides (lining up with its anchors, corners and centres) switch one kind each. All default to True. locked_artwork, False at first, snaps to locked objects too.")
                 .def(py::init<>())
                 .def_readwrite("enabled", &SnapOptions::enabled)
                 .def_readwrite("points", &SnapOptions::points)
@@ -39,11 +39,15 @@ namespace curvy {
                 .def_readwrite("artboards", &SnapOptions::artboards)
                 .def_readwrite("line_up", &SnapOptions::lineUp)
                 .def_readwrite("perspective", &SnapOptions::perspective)
+                .def_readwrite("artwork", &SnapOptions::artwork)
+                .def_readwrite("smart_guides", &SnapOptions::smartGuides)
+                .def_readwrite("locked_artwork", &SnapOptions::lockedArtwork)
                 .def("__repr__", [](const SnapOptions& o) {
                     return std::string("SnapOptions(enabled=") + (o.enabled ? "True" : "False") + ", points=" + (o.points ? "True" : "False") + ", edges=" + (o.edges ? "True" : "False") +
                            ", crossings=" + (o.crossings ? "True" : "False") + ", guides=" + (o.guides ? "True" : "False") +
                            ", artboards=" + (o.artboards ? "True" : "False") + ", line_up=" + (o.lineUp ? "True" : "False") +
-                           ", perspective=" + (o.perspective ? "True" : "False") + ")";
+                           ", perspective=" + (o.perspective ? "True" : "False") + ", artwork=" + (o.artwork ? "True" : "False") +
+                           ", smart_guides=" + (o.smartGuides ? "True" : "False") + ", locked_artwork=" + (o.lockedArtwork ? "True" : "False") + ")";
                 });
 
             py::class_<Guide>(module, "Guide", "A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.")

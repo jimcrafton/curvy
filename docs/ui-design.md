@@ -255,6 +255,13 @@ submenu, with Join (Ctrl+J), Average, Align horizontally and vertically, Simplif
 in the hint. Direct Select's card has the Simplify tolerance, the corner angle, the point count before and after, a Preview switch and the two
 buttons Simplify and Smooth. The pen's eraser end deletes the point it touches with both tools.
 
+**Built (PI-28, 2026-12-29): snapping to the artwork and point dimensions.** Every tool that places or moves something snaps within 8 pixels to the anchors,
+box corners, centres and baseline ends of the artwork, then to midpoints, then onto a path; guides go first. The mark sits on the point, and a
+badge above and right of it says what it is: "anchor", "corner", "center", "midpoint", "on path", "baseline", "aligned". A smart guide is a
+solid line across the two things that line up, one on each axis at most. Ctrl held turns it all off for the drag; the View menu and the Rulers ring
+have "Snap to artwork" (A) and "Smart guides" (S), the Snap card also "Locked artwork too". With points selected the Dimension tool labels a
+segment with its length and an anchor's handles with their angle and length; a double-click types, a drag scrubs.
+
 **Built (PI-27, 2026-12-29): live shapes and point animation.** Dragging a point of a rectangle, star or text leaves it live: the offsets ride on top of
 its parameters. In the Animate workspace, or with auto-key on, a drag on any shape is a pose at the current frame, and the points go from pose to pose
 (timeline row "Poses"). The Node panel's points section shows "3 points, 2 poses" with Clear, an amber warning when the shape has another number of

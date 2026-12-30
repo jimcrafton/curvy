@@ -6,6 +6,7 @@
 #include "curvy/services/settings.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/boxhandles.h"
+#include "curvy/ui/tools/snapmark.h"
 
 #include <newui/keyboard_constants.h>
 #include <newui/mouse_constants.h>
@@ -46,7 +47,7 @@ namespace curvy {
     }
 
     CameraDrag::CameraDrag(const ToolContext& context)
-        : context_(context), session_(context_.document), snapper_(context_.document, &context_.settings.snap) {}
+        : context_(context), session_(context_.document), snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
     void CameraDrag::press(const NodeRef& camera, CameraPart part, const ToolEvent& event) {
         cancel();
@@ -84,10 +85,7 @@ namespace curvy {
             std::vector<BLPoint> points(corners.begin(), corners.end());
             points.push_back(session_.start().centreInDocument());
             const double zoom = double(context_.canvas.zoom());
-            Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom);
-            if (!result.hit.snapped()) {
-                result = snapper_.alignMove(points, travel, zoom);
-            }
+            const Snapper::MoveResult result = snapper_.move(points, travel, zoom);
             lastSnap_ = result.hit;
             travel = result.delta;
         }
@@ -202,7 +200,7 @@ namespace curvy {
         if (!dragging()) {
             return;
         }
-        Snapper::paintMarker(ctx, lastSnap_, context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
+        paintSnap(ctx, lastSnap_, context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
         boxhandles::paintReadout(ctx, readout(), BLPoint(double(pointer_.x), double(pointer_.y)));
     }
 

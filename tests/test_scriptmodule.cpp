@@ -67,6 +67,25 @@ TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
     EXPECT_TRUE(editor.edges);
 }
 
+TEST(ScriptModule, snapSaysWhatThePointerWouldSnapTo) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Snap", 612.0f, 792.0f);
+    document.addPath(document.addLayer(), {{100, 100}, {200, 140}}, false, false, curvy::SketchDocument::PathLook());
+    auto result = runOn(document,
+                        "print(doc.snap(102, 101))\n"
+                        "print(doc.snap(152, 121)[2], doc.snap(102, 101, kinds=['midpoint'])[2])\n"
+                        "x, y, kind, lines = doc.snap(102, 250)\n"
+                        "print(x, y, kind, lines)\n"
+                        "o = curvy.SnapOptions()\n"
+                        "print(o.artwork, o.smart_guides, o.locked_artwork)\n"
+                        "o.smart_guides = False\n"
+                        "print(doc.snap(102, 250, options=o)[2], doc.snap(103, 97, options=o, zoom=8)[2])\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "(100.0, 100.0, 'anchor', [])\nmidpoint none\n100.0 250.0 align [(100.0, 140.0)]\nTrue True False\nnone none\n");
+    EXPECT_FALSE(runOn(document, "doc.snap(0, 0, kinds=['corners'])").ok) << "no such kind";
+}
+
 TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
     const std::filesystem::path folder = std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "scripts";
     int count = 0;

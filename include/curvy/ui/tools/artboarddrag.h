@@ -12,6 +12,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace curvy {
@@ -55,6 +56,7 @@ namespace curvy {
         ArtboardSession session_;
         Snapper snapper_;
         SnapResult lastSnap_;
+        std::optional<SnapHold> hold_;   // from the start of a drag to its end
         Phase phase_ = Phase::None;
         NodeRef artboard_;
         BoxHandle handle_;

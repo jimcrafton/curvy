@@ -2,6 +2,7 @@
 
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/document/snapper.h"
 
 #include <functional>
 #include <optional>
@@ -17,14 +18,15 @@ namespace curvy {
     // @reflect ignore=true
     class GuideDrag {
     public:
-        explicit GuideDrag(SketchDocument& document);
+        explicit GuideDrag(SketchDocument& document, const SnapOptions* snaps = nullptr, ArtworkSnaps* artwork = nullptr);
 
-        // True when this press starts a drag (the caller then does not give it to the tool).
-        bool begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting = true);
+        // True when this press starts a drag (the caller then does not give it to the tool). `snaps`, here and below: the guide goes onto the
+        // artwork, the artboards and the trace shapes near the pointer (never onto another guide).
+        bool begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting = true, bool snaps = true);
         // Follows the pointer; false when no drag is running.
-        bool move(CanvasView& canvas, const newui::Point& viewPoint);
+        bool move(CanvasView& canvas, const newui::Point& viewPoint, bool snaps = true);
         // Ends the drag and makes the edit; false when no drag was running.
-        bool end(CanvasView& canvas, const newui::Point& viewPoint);
+        bool end(CanvasView& canvas, const newui::Point& viewPoint, bool snaps = true);
         // Drops the drag without an edit.
         void cancel(CanvasView& canvas);
 
@@ -33,12 +35,15 @@ namespace curvy {
         newui::Delegate<GuideDrag> onCornerClick;
         // The guide as it would be dropped now (only while active).
         const Guide& guide() const { return guide_; }
+        const SnapResult& snapped() const { return snap_; }
 
     private:
         bool overOwnRuler(const CanvasView& canvas, const newui::Point& viewPoint) const;
-        void follow(CanvasView& canvas, const newui::Point& viewPoint);
+        void follow(CanvasView& canvas, const newui::Point& viewPoint, bool snaps);
 
         SketchDocument& document_;
+        Snapper snapper_;
+        SnapResult snap_;
         bool active_ = false;
         bool origin_ = false;                 // dragging the ruler origin out of the corner
         newui::Point pressedAt_;

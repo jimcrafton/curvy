@@ -9,18 +9,21 @@ namespace {
 
 namespace curvy {
 
-    GuideDrag::GuideDrag(SketchDocument& document) : document_(document) {
+    GuideDrag::GuideDrag(SketchDocument& document, const SnapOptions* snaps, ArtworkSnaps* artwork)
+        : document_(document), snapper_(document, snaps, artwork) {
+        snapper_.setKinds(~SnapResult::bit(SnapResult::Kind::Guide));
     }
 
-    bool GuideDrag::begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting) {
+    bool GuideDrag::begin(CanvasView& canvas, const newui::Point& viewPoint, bool grabExisting, bool snaps) {
         active_ = false;
+        snap_ = SnapResult();
         const rulers::Region region = canvas.rulerAt(viewPoint);
         origin_ = false;
         pressedAt_ = viewPoint;
         if (region == rulers::Region::Corner) {
             origin_ = true;
             active_ = true;
-            follow(canvas, viewPoint);
+            follow(canvas, viewPoint, snaps);
             return true;
         }
         if (region != rulers::Region::None) {
@@ -36,11 +39,11 @@ namespace curvy {
             index_ = hit;
         }
         active_ = true;
-        follow(canvas, viewPoint);
+        follow(canvas, viewPoint, snaps);
         return true;
     }
 
-    void GuideDrag::follow(CanvasView& canvas, const newui::Point& viewPoint) {
+    void GuideDrag::follow(CanvasView& canvas, const newui::Point& viewPoint, bool snaps) {
         const BLPoint at = canvas.toDocument(viewPoint);
         if (origin_) {
             if (std::abs(viewPoint.x - pressedAt_.x) + std::abs(viewPoint.y - pressedAt_.y) >= kClickSlop) {
@@ -48,18 +51,21 @@ namespace curvy {
             }
             return;
         }
-        guide_.position = guide_.vertical ? at.x : at.y;
+        // Over a ruler the guide is about to be dropped back, so nothing pulls it there.
+        snap_ = snaps && canvas.rulerAt(viewPoint) == rulers::Region::None ? snapper_.snapAxis(at, double(canvas.zoom()), guide_.vertical) : SnapResult();
+        const BLPoint to = snap_.snapped() ? snap_.point : at;
+        guide_.position = guide_.vertical ? to.x : to.y;
         CanvasView::GuidePreview preview;
         preview.replaces = index_;
         preview.guide = guide_;
         canvas.setGuidePreview(preview);
     }
 
-    bool GuideDrag::move(CanvasView& canvas, const newui::Point& viewPoint) {
+    bool GuideDrag::move(CanvasView& canvas, const newui::Point& viewPoint, bool snaps) {
         if (!active_) {
             return false;
         }
-        follow(canvas, viewPoint);
+        follow(canvas, viewPoint, snaps);
         return true;
     }
 
@@ -68,12 +74,13 @@ namespace curvy {
         return region == (guide_.vertical ? rulers::Region::Left : rulers::Region::Top);
     }
 
-    bool GuideDrag::end(CanvasView& canvas, const newui::Point& viewPoint) {
+    bool GuideDrag::end(CanvasView& canvas, const newui::Point& viewPoint, bool snaps) {
         if (!active_) {
             return false;
         }
-        follow(canvas, viewPoint);
+        follow(canvas, viewPoint, snaps);
         active_ = false;
+        snap_ = SnapResult();
         canvas.setGuidePreview(std::nullopt);
         if (origin_) {
             origin_ = false;
@@ -113,6 +120,7 @@ namespace curvy {
         if (active_) {
             active_ = false;
             origin_ = false;
+            snap_ = SnapResult();
             index_.reset();
             canvas.setGuidePreview(std::nullopt);
             canvas.setOriginPreview(std::nullopt);

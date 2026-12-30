@@ -1032,7 +1032,9 @@ namespace curvy {
                 commands_->menuEntry("view.toolbar", "Toolbox"), commands_->menuEntry("view.graph", "Graph"),
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
-                commands_->menuEntry("view.previousArtboard", "Previous artboard"), line, commands_->menuEntry("camera.view", "Camera view"),
+                commands_->menuEntry("view.previousArtboard", "Previous artboard"), line,
+                commands_->menuEntry("view.snapToArtwork", "Snap to artwork"), commands_->menuEntry("view.smartGuides", "Smart guides"), line,
+                commands_->menuEntry("camera.view", "Camera view"),
                 commands_->menuEntry("tool.focus", "Focus tool"),
                 commands_->menuEntry("view.cameraEffects", "Effects in Camera view"),
                 commands_->menuEntry("view.previewMotionBlur", "Preview motion blur"),
@@ -1575,7 +1577,7 @@ namespace curvy {
             // With the parallax shown only the Select tool has something to handle, the camera's frame.
             if (input_ && input_->tools().current() != nullptr &&
                 (!canvas_->isParallax() || input_->tools().current() == &input_->selectTool())) {
-                input_->tools().current()->paintOverlay(ctx);
+                input_->paintOverlay(ctx);
             }
             if (animLayers_ != nullptr) {
                 animLayers_->paintCanvasCue(ctx);

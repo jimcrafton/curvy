@@ -358,6 +358,12 @@ The operations on selected points (cut, join, simplify and the rest, PI-26) are 
 (`ToolContext::makePathFirst` for the tools; `SketchDocument::makePath` bakes it). A command that can say why it cannot run has a
 `CommandRegistry::Entry::refusal`: it is disabled while that returns a text, and `CommandsController::run`, the ring and the palette show it.
 
+Snapping (PI-28): each tool asks its own `Snapper` (`document/snapper.h`), which reads the trace layer, artboards, guides and, through an `ArtworkSnaps`
+(`document/artworksnaps.h`), the cooked artwork. The canvas controller owns one `CanvasSnaps`, an `ArtworkSnaps` of what is in view, shared as
+`ToolContext::snaps`; it keeps a grid index that is read again when asked after the artwork, the view or a lock changed. A drag holds it with a
+`SnapHold`, without the objects being moved. `paintSnap` (`ui/tools/snapmark.h`) draws the mark, the smart guides and the label.
+`PointDimensions` (`document/pointdimensions.h`) measures the selected points for `DimensionOverlay` and edits them through `PathEditSession`.
+
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
 no snapping, Esc, the drag threshold and the smallest size) and the snap mark for one of three `DragGesture`s: `box` (Shift square, Alt
 from the centre: `dragBox(span)`), `centre` (from the centre out) and `segment` (end to end, Shift on 45-degree steps). With Shift the pointer

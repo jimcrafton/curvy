@@ -34,6 +34,7 @@ namespace {
             window().newDocument("Points", 612.0f, 792.0f);
             frame_.rootView().updateLayout();
             canvas().zoomToFit(1.0f);
+            window().settings().snap.enabled = false;   // the points go where they are dragged
             layer_ = document().addLayer();
             curvy::SketchDocument::PathLook line;
             line.hasFill = false;

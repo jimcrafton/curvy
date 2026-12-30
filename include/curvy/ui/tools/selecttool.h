@@ -59,7 +59,7 @@ namespace curvy {
     public:
         explicit SelectTool(ToolContext context)
             : context_(std::move(context)), scrub_(context_), session_(context_.document), pivotEditor_(context_.document, context_.selection), artboardDrag_(context_), cameraDrag_(context_), lightDrag_(context_), kerningDrag_(context_), pathTextDrag_(context_),
-              snapper_(context_.document, &context_.settings.snap) {}
+              snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         std::string id() const override { return "select"; }
         std::string title() const override { return "Select"; }
@@ -135,6 +135,8 @@ namespace curvy {
         void cancelDrag();
         // The pointer's travel since the press, kept to 45 degree steps with Shift, otherwise snapped unless Ctrl is held.
         BLPoint moveDelta(const ToolEvent& event);
+        // Where the dragged handle goes: the pointer, snapped unless Ctrl is held.
+        BLPoint scalePoint(const ToolEvent& event, bool aboutCentre, bool proportional);
         BLPoint rotatePivot(bool aboutCentre) const;
         // DimensionEditor::pivots() of the transforms the selected items stand for (SketchDocument::transformItemOf), unlocked ones only.
         std::vector<DimensionEditor::PivotMark> selectedPivots() const;
@@ -174,6 +176,7 @@ namespace curvy {
         std::optional<DimensionEditor::PivotMark> pivotPress_;   // the mark pressed; none for any other press
         Snapper snapper_;
         SnapResult lastSnap_;
+        std::optional<SnapHold> hold_;                        // from the start of a drag to its end
         Drag drag_ = Drag::None;
         BoxHandle handle_;                                    // the handle pressed; none for a move
         BLBox gestureBox_ = BLBox(0.0, 0.0, 0.0, 0.0);        // the selection's box when the press came

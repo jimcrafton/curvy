@@ -163,20 +163,20 @@ class ShapeTools(KeyboardCase):
         self.assertEqual("Add Polygon", self.read("doc.undo_description"))
 
         self.choose("shift+y", "Star")
-        self.app.drag(self.screen(400, 200), self.screen(400, 150), steps=12)
+        self.app.drag(self.screen(400, 200), self.screen(400, 120), steps=12)   # clear of the polygon's corners, which it would line up with
         self.app.wait_idle()
         outer, rotation = self.params(1, "outer", "rotation")
-        self.assertAlmostEqual(50.0, outer, delta=1.5)
+        self.assertAlmostEqual(80.0, outer, delta=1.5)
         self.assertAlmostEqual(0.0, rotation, delta=2.0, msg="dragged straight up: a tip straight up")
         self.assertEqual("Add Star", self.read("doc.undo_description"))
 
         self.choose(VK_BACKSLASH, "Line")
-        self.app.drag(self.screen(100, 350), self.screen(220, 380), steps=12)
+        self.app.drag(self.screen(100, 350), self.screen(240, 380), steps=12)
         self.app.wait_idle()
         x1, y1, x2, y2 = self.params(2, "x1", "y1", "x2", "y2")
         self.assertAlmostEqual(100.0, x1, delta=1.5)
         self.assertAlmostEqual(350.0, y1, delta=1.5)
-        self.assertAlmostEqual(220.0, x2, delta=1.5)
+        self.assertAlmostEqual(240.0, x2, delta=1.5)
         self.assertAlmostEqual(380.0, y2, delta=1.5)
         self.assertEqual("Add Line", self.read("doc.undo_description"))
         self.assertEqual("True", self.read("doc.fill(doc.layers[0].items[2]) is None and doc.stroke(doc.layers[0].items[2]) is not None"),

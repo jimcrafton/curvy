@@ -19,7 +19,7 @@ namespace curvy {
     // @reflect ignore=true
     class TraceSelectTool : public Tool {
     public:
-        explicit TraceSelectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
+        explicit TraceSelectTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         // A selected shape set has handles on its bounding box: dragging a corner or an edge scales (about the opposite side, about the centre
         // with Alt, in proportion when "Keep proportions" is on, the other way round with Shift) and the knob above the box rotates about

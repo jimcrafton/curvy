@@ -3,6 +3,7 @@
 #include "curvy/base/utf8.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/boxhandles.h"
+#include "curvy/ui/tools/pathoverlay.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/services/settings.h"
 #include "curvy/document/sketchdocument.h"
@@ -39,33 +40,47 @@ namespace curvy {
     }
 
     DimensionOverlay::DimensionOverlay(ToolContext context)
-        : context_(std::move(context)), editor_(context_.document, context_.selection) {
+        : context_(std::move(context)), editor_(context_.document, context_.selection), points_(context_.document, context_.selection) {
     }
 
-    void DimensionOverlay::beginScrub(float x) {
-        if (!scrubKind_.has_value() || !editor_.begin(*scrubKind_)) {
-            if (scrubKind_.has_value()) {
-                context_.say(editor_.message());
-            }
+    Quantity DimensionOverlay::quantityOf(const Label& label) {
+        return label.point && label.point->kind == PointDimension::Kind::HandleAngle ? Quantity::Angle : Quantity::Length;
+    }
+
+    void DimensionOverlay::setAnimating() {
+        points_.setAnimating(context_.settings.workspaceKind == Settings::WorkspaceKind::Animate);
+    }
+
+    void DimensionOverlay::beginScrub(const Label& label, float x) {
+        setAnimating();
+        if (label.point ? !points_.begin(*label.point) : !editor_.begin(label.item.kind)) {
+            context_.say(label.point ? points_.message() : editor_.message());
             return;
         }
-        double value = 0.0;
-        for (const DimensionItem& item : editor_.compute()) {
-            if (item.kind == *scrubKind_) {
-                value = units::toDisplay(item.value, Quantity::Length, context_.document.units(), double(context_.document.ppi()));
-            }
+        scrubQuantity_ = quantityOf(label);
+        scrub_.start(x, units::toDisplay(label.point ? label.point->value : label.item.value, scrubQuantity_, context_.document.units(),
+                                         double(context_.document.ppi())));
+    }
+
+    bool DimensionOverlay::commitScrub() {
+        return points_.editing() ? points_.commit() : editor_.commit();
+    }
+
+    void DimensionOverlay::cancelScrub() {
+        if (points_.editing()) {
+            points_.cancel();
+        } else {
+            editor_.cancel();
         }
-        scrub_.start(x, value);
     }
 
     void DimensionOverlay::endScrub() {
         const bool changed = scrub_.stop();
         if (changed && !abandon_) {
-            editor_.commit();
+            commitScrub();
         } else {
-            editor_.cancel();
+            cancelScrub();
         }
-        scrubKind_.reset();
         context_.canvas.style().markDirty();
     }
 
@@ -87,9 +102,41 @@ namespace curvy {
         }
     }
 
+    void DimensionOverlay::addPointLabels() {
+        const DocumentUnits& units = context_.document.units();
+        const double ppi = double(context_.document.ppi()), zoom = double(context_.canvas.zoom());
+        const Font font = uiFont(11.0f);
+        for (const PointDimension& item : points_.compute()) {
+            const bool angle = item.kind == PointDimension::Kind::HandleAngle;
+            if (item.kind == PointDimension::Kind::SegmentLength && item.value * zoom < kMinBoxPixels) {
+                continue;
+            }
+            Label label;
+            label.point = item;
+            label.item.editable = true;
+            label.text = angle ? units::format(units::toDisplay(item.value, Quantity::Angle, units, ppi), units.angle, 1)
+                               : units::format(units::toDisplay(item.value, Quantity::Length, units, ppi), units.length, 2);
+            const float width = font.measureText(label.text).width + 2.0f * kPillPad;
+            const BLPoint at = context_.canvas.toView(item.anchor);
+            float x = float(at.x) + kGap, y = float(at.y);
+            if (item.kind == PointDimension::Kind::SegmentLength) {
+                x = float(at.x) - width * 0.5f;
+                y = float(at.y) + kGap;
+            } else if (angle) {
+                y = float(at.y) - kPillHeight - 1.0f;
+            }
+            label.rect = Rect(x, y, width, kPillHeight);
+            labels_.push_back(label);
+        }
+    }
+
     void DimensionOverlay::rebuild() {
         labels_.clear();
         if (!shown()) {
+            return;
+        }
+        if (!context_.selection.points().empty()) {
+            addPointLabels();
             return;
         }
         BLBox box;
@@ -152,8 +199,8 @@ namespace curvy {
 
     const std::vector<DimensionEditor::PivotMark>& DimensionOverlay::pivotMarks() {
         marks_.clear();
-        if (shown()) {
-            marks_ = editor_.pivots();   // read live, so a mark being dragged is drawn where the graph now has it
+        if (shown() && context_.selection.points().empty()) {
+            marks_ = editor_.pivots();  // read live, so a mark being dragged is drawn where the graph now has it
         }
         return marks_;
     }
@@ -176,10 +223,9 @@ namespace curvy {
             pivotDrag_ = true;
             return true;
         }
-        const Label& label = labels_[*hit];
+        const Label label = labels_[*hit];
         if (label.item.editable) {
-            scrubKind_ = label.item.kind;
-            beginScrub(view.x);
+            beginScrub(label, view.x);
         }
         return true;
     }
@@ -194,12 +240,16 @@ namespace curvy {
             return;
         }
         aboutPivot_ = (keys & kmAlt) != 0;
-        const double scale = units::displayScale(Quantity::Length, context_.document.units(), double(context_.document.ppi()));
-        const std::optional<double> value = scrub_.move(view.x, keys, scrubStep(scale), 1e-4, 1e9);
+        const double scale = units::displayScale(scrubQuantity_, context_.document.units(), double(context_.document.ppi()));
+        const std::optional<double> value = scrub_.move(view.x, keys, scrubStep(scale), scrubQuantity_ == Quantity::Angle ? -1e9 : 1e-4, 1e9);
         if (!value.has_value()) {
             return;
         }
-        if (!editor_.preview(*value * scale, aboutPivot_)) {
+        if (points_.editing()) {
+            if (!points_.preview(*value * scale)) {
+                context_.say(points_.message());
+            }
+        } else if (!editor_.preview(*value * scale, aboutPivot_)) {
             context_.say(editor_.message());
         }
         context_.canvas.style().markDirty();
@@ -244,26 +294,34 @@ namespace curvy {
             });
         }
         const DocumentUnits& units = context_.document.units();
-        const double shown = units::toDisplay(label.item.value, Quantity::Length, units, double(context_.document.ppi()));
-        editKind_ = label.item.kind;
+        const Quantity quantity = quantityOf(label);
+        const double shown = units::toDisplay(label.point ? label.point->value : label.item.value, quantity, units, double(context_.document.ppi()));
+        edited_ = label;
         editing_ = true;
-        field_->open(units::format(shown, units.length, 3), label.rect);
+        field_->open(quantity == Quantity::Angle ? units::format(shown, units.angle, 3) : units::format(shown, units.length, 3), label.rect);
         context_.canvas.style().markDirty();
         return true;
     }
 
     bool DimensionOverlay::commitEdit(const std::string& text) {
-        if (!editing_ || !editKind_.has_value()) {
+        if (!editing_ || !edited_.has_value()) {
             return false;
         }
-        const DimensionItem::Kind kind = *editKind_;
+        const Label label = *edited_;
+        const Quantity quantity = quantityOf(label);
         closeField();
-        double points = 0.0;
-        if (!units::parseQuantity(text, Quantity::Length, context_.document.units(), double(context_.document.ppi()), points)) {
-            context_.say("'" + text + "' is not a length");
+        double value = 0.0;
+        if (!units::parseQuantity(text, quantity, context_.document.units(), double(context_.document.ppi()), value)) {
+            context_.say("'" + text + (quantity == Quantity::Angle ? "' is not an angle" : "' is not a length"));
             return false;
         }
-        if (!editor_.apply(kind, points)) {
+        if (label.point) {
+            setAnimating();
+            if (!points_.apply(*label.point, value)) {
+                context_.say(points_.message().empty() ? "Nothing changed" : points_.message());
+                return false;
+            }
+        } else if (!editor_.apply(label.item.kind, value)) {
             context_.say(editor_.message().empty() ? "Nothing changed" : editor_.message());
             return false;
         }
@@ -273,7 +331,7 @@ namespace curvy {
 
     void DimensionOverlay::closeField() {
         editing_ = false;
-        editKind_.reset();
+        edited_.reset();
         if (field_ != nullptr) {
             field_->close();
         }
@@ -303,14 +361,34 @@ namespace curvy {
         boxhandles::paintPivots(ctx, pivotMarks(), context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
     }
 
+    void DimensionOverlay::paintPoints(BLContext& ctx) const {
+        for (const PointSelection& part : context_.selection.points()) {
+            const std::optional<PathShape> shape = pathShapeOf(context_.document, part.node);
+            if (!shape) {
+                continue;
+            }
+            std::vector<std::pair<PathPoints::Place, bool>> handles;
+            for (const Label& label : labels_) {
+                if (label.point && label.point->node == shape->node && label.point->kind == PointDimension::Kind::HandleAngle) {
+                    handles.emplace_back(label.point->place, label.point->out);
+                }
+            }
+            pathoverlay::paint(ctx, context_.canvas, *shape, handles, &part.anchors);
+        }
+    }
+
     void DimensionOverlay::paint(BLContext& ctx) {
         rebuild();
         paintPivots(ctx);
+        const bool points = shown() && !context_.selection.points().empty();
+        if (points) {
+            paintPoints(ctx);
+        }
         if (labels_.empty()) {
             return;
         }
         BLBox box;
-        if (editor_.bounds(box)) {
+        if (!points && editor_.bounds(box)) {
             const BLPoint a = context_.canvas.toView(BLPoint(box.x0, box.y0));
             const BLPoint b = context_.canvas.toView(BLPoint(box.x1, box.y1));
             ctx.set_stroke_width(1.0);

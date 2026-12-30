@@ -193,8 +193,9 @@ TEST_F(CameraToolTest, dragsPanZoomAndTurnEachAsOneStep) {
 
 TEST_F(CameraToolTest, aPanSnapsToTheArtboard) {
     const NodeRef camera = addCamera();
+    window().settings().snap.artwork = false;   // the circle's corners are in reach too
     document().setCameraFraming(camera, BLPoint(100.0, 50.0), 2.0, 0.0);
-    drag(at(50.0, 40.0), at(2.0, 40.0), 0);   // the left edge comes within reach of the artboard's
+    drag(at(50.0, 40.0), at(2.0, 40.0), 0);  // the left edge comes within reach of the artboard's
     expectFraming(camera, 50.0, 50.0, 2.0, 0.0);
 }
 

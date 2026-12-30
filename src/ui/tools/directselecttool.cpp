@@ -7,6 +7,7 @@
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/pathoverlay.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/ui/tools/selecttool.h"
 #include "curvy/ui/workspace/theme.h"
 
@@ -57,6 +58,8 @@ namespace curvy {
 
     void DirectSelectTool::cancel() {
         const bool stroke = session_.active() && !session_.baked().empty();
+        hold_.reset();
+        snap_ = SnapResult();
         session_.cancel();
         if (stroke) {
             choose(before_);
@@ -93,6 +96,8 @@ namespace curvy {
 
     void DirectSelectTool::finish(const char* step) {
         const bool stroke = !session_.baked().empty();
+        hold_.reset();
+        snap_ = SnapResult();
         if (session_.commit(step)) {
             context_.say(stroke ? std::string(step) + ": the stroke is a path now" : std::string(step));
         } else {
@@ -254,6 +259,7 @@ namespace curvy {
                 for (const PointSelection& part : context_.selection.points()) {
                     nodes.push_back(part);
                 }
+                holdSnaps();
             }
         }
         if (!begin(nodes)) {
@@ -273,12 +279,37 @@ namespace curvy {
         });
     }
 
+    void DirectSelectTool::holdSnaps() {
+        std::vector<ArtworkSnaps::Moving> paths;
+        for (const PointSelection& part : context_.selection.points()) {
+            if (const std::shared_ptr<const PathShape> shape = picker_.shape(part.node)) {
+                paths.push_back({*shape, part.anchors});
+            }
+        }
+        hold_.emplace(context_.snaps, std::vector<NodeRef>(), paths);
+    }
+
+    BLPoint DirectSelectTool::anchorTravel(const ToolEvent& event) {
+        const BLPoint free(event.document.x - pressAt_.x, event.document.y - pressAt_.y);
+        const bool shift = (event.keys & kmShift) != 0;
+        const BLPoint travel = shift ? boxhandles::steppedTravel(free) : free;
+        const BLPoint to(press_.at.x + travel.x, press_.at.y + travel.y);
+        const double zoom = double(context_.canvas.zoom()), length = std::hypot(travel.x, travel.y);
+        snap_ = SnapResult();
+        if ((event.keys & kmCtrl) != 0) {
+            return travel;
+        }
+        if (!shift) {
+            snap_ = snapper_.snapAligned(to, zoom);
+        } else if (length > 0.0) {
+            snap_ = snapper_.snapOnRay(press_.at, BLPoint(travel.x / length, travel.y / length), to, zoom);
+        }
+        return snap_.snapped() ? BLPoint(snap_.point.x - press_.at.x, snap_.point.y - press_.at.y) : travel;
+    }
+
     void DirectSelectTool::updateDrag(const ToolEvent& event) {
         const bool shift = (event.keys & kmShift) != 0;
         BLPoint travel(event.document.x - pressAt_.x, event.document.y - pressAt_.y);
-        if (shift && drag_ == Drag::Moving) {
-            travel = boxhandles::steppedTravel(travel);
-        }
         const PathPoints::Place place = press_.place;
         // Where a handle goes: Shift turns it in steps of 45 degrees about its anchor.
         const auto handleEnd = [&](const PathShape& shape) {
@@ -289,6 +320,9 @@ namespace curvy {
             }
             return shape.pointInside(BLPoint(anchor.x + reach.x, anchor.y + reach.y));
         };
+        if (drag_ == Drag::Moving) {
+            travel = anchorTravel(event);
+        }
         delta_ = travel;
         switch (drag_) {
             case Drag::Moving:
@@ -895,6 +929,7 @@ namespace curvy {
             ctx.fill_rect(box, BLRgba32((0x33u << 24) | (theme.accent & 0xFFFFFFu)));
             ctx.stroke_rect(box, accent);
         }
+        paintSnap(ctx, snap_, context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
         if (pointerSeen_) {
             boxhandles::paintReadout(ctx, badge(), BLPoint(double(pointer_.x), double(pointer_.y)));
         }

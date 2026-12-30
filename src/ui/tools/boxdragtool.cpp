@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/boxdragtool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 
 #include <newui/keyboard_constants.h>
 
@@ -188,7 +189,7 @@ namespace curvy {
         if (span_.has_value()) {
             paintDrag(ctx, *span_, origin, zoom);
         }
-        Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        paintSnap(ctx, lastSnap_, origin, zoom);
     }
 
 }

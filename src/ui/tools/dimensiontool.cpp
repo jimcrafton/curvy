@@ -22,6 +22,7 @@ namespace curvy {
         if (dimensions_.press(event.view)) {
             return true;
         }
+        context_.selection.clearPoints();
         return selectShapeAt(context_, event.view, (event.keys & kmShift) != 0, (event.keys & kmCtrl) != 0);
     }
 
@@ -51,6 +52,10 @@ namespace curvy {
         if (dimensions_.scrubbing()) {
             dimensions_.cancel();
             context_.say("Resize cancelled");
+            return true;
+        }
+        if (!context_.graphShown() && context_.selection.clearPoints()) {
+            context_.say("Points cleared");
             return true;
         }
         if (!context_.graphShown() && !context_.selection.empty()) {

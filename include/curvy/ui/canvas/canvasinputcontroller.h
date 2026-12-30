@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/ui/workspace/commandscontroller.h"
+#include "curvy/ui/canvas/canvassnaps.h"
 #include "curvy/ui/canvas/duplicatecontroller.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/tools/guidedrag.h"
@@ -45,6 +46,9 @@ namespace curvy {
         void bindViews();
         // The tools, the options card and the perspective picker; after bindViews, as the card and picker lie over the canvas's other views.
         void makeTools();
+
+        // Over the canvas: what the current tool draws, and where a guide being dragged snapped.
+        void paintOverlay(BLContext& ctx) const;
 
         // The command list keeps its order, so each block is registered by itself.
         void registerSelectAllCommand();   // edit.selectAll
@@ -190,6 +194,7 @@ namespace curvy {
         bool spaceDown_ = false, spaceUsed_ = false;
         std::chrono::steady_clock::time_point spaceStart_;
 
+        std::unique_ptr<CanvasSnaps> snaps_;   // before the tools, which snap to it
         ToolRegistry tools_;
         SelectTool* selectTool_ = nullptr;   // owned by tools_
         DirectSelectTool* directSelectTool_ = nullptr;

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/dimensions.h"
+#include "curvy/document/pointdimensions.h"
 #include "curvy/ui/canvas/dimensionfield.h"
 #include "curvy/ui/widgets/numberscrubber.h"
 #include "curvy/ui/tools/tool.h"
@@ -18,8 +19,9 @@ namespace curvy {
     // right, a circle's radius at its centre, a curve's length at its corner), in the document's units. Dragging a label sideways changes the
     // measurement live and ends as one undo step (the Transform panel's scrub: Shift and Ctrl+Shift give finer steps); a double-click on one
     // opens a field over it where a value is typed ("12", "3mm", "1 in"), Enter applies it and Esc leaves it. Owned by the Dimension tool, which
-    // offers it presses and moves first. Labels are hidden while the box is too small on screen to hold them. The measuring and editing is
-    // DimensionEditor's, so a script reaches the same numbers.
+    // offers it presses and moves first. While points of a path are selected (Direct Select) the labels are theirs instead (PointDimensions): a
+    // segment's length at its middle, a handle's angle and length at its end. Labels are hidden while the box, or the segment, is too small on
+    // screen to hold them. The measuring and editing is DimensionEditor's, so a script reaches the same numbers.
     // @reflect ignore=true
     // @ui role=tool: the Dimension tool's size labels: paints them, scrubs them and opens the canvas's DimensionField over the one being typed
     class DimensionOverlay {
@@ -30,7 +32,8 @@ namespace curvy {
 
         struct Label {
             DimensionItem item;
-            newui::Rect rect;   // in the canvas's own pixels
+            std::optional<PointDimension> point;   // the measurement of selected points this is; `item` is of no use then
+            newui::Rect rect;  // in the canvas's own pixels
             std::string text;
         };
 
@@ -68,23 +71,32 @@ namespace curvy {
     private:
         bool shown() const;
         void rebuild();
+        void addPointLabels();
         std::string textFor(const DimensionItem& item) const;
         void closeField();
-        void beginScrub(float x);
+        void beginScrub(const Label& label, float x);
+        static Quantity quantityOf(const Label& label);
+        void setAnimating();
+        // End the scrub's edit: of points, or of the box.
+        bool commitScrub();
+        void cancelScrub();
         void endScrub();
         void paintPivots(BLContext& ctx);
+        // The outlines of the paths with selected points, their anchors, and the handles that are measured.
+        void paintPoints(BLContext& ctx) const;
 
         ToolContext context_;
         DimensionEditor editor_;
+        PointDimensions points_;
         std::vector<Label> labels_;
         std::vector<DimensionEditor::PivotMark> marks_;
         bool pivotDrag_ = false;
         bool aboutPivot_ = false;
         ScrubDrag scrub_;
-        std::optional<DimensionItem::Kind> scrubKind_;
+        Quantity scrubQuantity_ = Quantity::Length;
         bool abandon_ = false;
         DimensionField* field_ = nullptr;   // a child of the canvas, made on first use and kept (hidden) for as long as the canvas lives
-        std::optional<DimensionItem::Kind> editKind_;
+        std::optional<Label> edited_;       // the label the field is open over
         bool editing_ = false;
         newui::ScopedConnection fieldCommit_;
         newui::ScopedConnection fieldClosed_;

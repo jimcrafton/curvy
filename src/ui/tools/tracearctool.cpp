@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/tracearctool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/document/sketchdocument.h"
 
 #include <newui/keyboard_constants.h>
@@ -126,7 +127,7 @@ namespace curvy {
                 TraceLayer::paintItem(ctx, TraceItem::line(points_[0].x, points_[0].y, hover_->x, hover_->y), origin, zoom);
             }
         }
-        Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        paintSnap(ctx, lastSnap_, origin, zoom);
     }
 
 }

@@ -257,7 +257,7 @@ as `circle` is:
   built 2026-12-19).
   The readout is W × H in document units (`boxhandles::paintReadout`, shared with ED-06), shown while `Settings::showDimensions` is on
   (`view.toggleDimensions`, View ring D; the owner's rule of 2026-12-10 in CQ-07: dimensions in shape tools follow that switch). Typing a size while dragging: TC-18.
-  The Snapper reaches trace shapes and guides, not the artwork, so "snap to an existing shape" means a trace shape for now (TC-19).
+  The Snapper reached only trace shapes and guides then; since PI-28 (TC-19) it snaps to the artwork too.
   R / E in the canvas context (decision 1). Tests: `tests/test_shapetool.cpp` (12), GUI `tests/gui/test_curvy_shapetools.py` (4).
 
 ### TC-15 Polygon, star, line

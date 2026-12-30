@@ -76,8 +76,7 @@ Guide shapes drawn over the artwork: reference outlines, and later the snap targ
   (square corner, diamond midpoint, ring centre, cross edge or guide). Hidden layers and hidden guides do not snap. `TraceItem::snapPoints()` and
   `segments()` are what a shape offers it; a new kind only has to provide those two. Python: `doc.snap_point(x, y, zoom=1.0)` returns `(x, y, kind)`.
   `TraceRectTool` snaps both corners (before the Shift or Alt constraint) and `TraceSelectTool` snaps a move, excluding the shapes being moved; Ctrl
-  turns snapping off in both. The old one-axis `CanvasView::snap` for ruler guides is untouched. Canvas drawing tools will call this class too, once
-  they exist.
+  turns snapping off in both. The canvas tools use it too, and since PI-28 it snaps to the artwork (`docs/pen-plan.md`, PI-28).
 - `CanvasView::paint` calls `TraceLayer::paint`; the tool paints its preview in `paintOverlay` with `TraceLayer::paintItem`.
 
 ## Perspective rig

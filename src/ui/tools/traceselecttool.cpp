@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/traceselecttool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/document/sizetext.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/workspace/theme.h"
@@ -120,10 +121,7 @@ namespace curvy {
             }
         }
         const double zoom = double(context_.canvas.zoom());
-        Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom, chosen);
-        if (!result.hit.snapped()) {
-            result = snapper_.alignMove(points, travel, zoom, chosen);
-        }
+        const Snapper::MoveResult result = snapper_.move(points, travel, zoom, chosen);
         lastSnap_ = result.hit;
         return result.delta;
     }
@@ -243,7 +241,7 @@ namespace curvy {
             const TraceItem& item = items[index];
             TraceLayer::paintItemAs(ctx, moving ? item.translated(delta_.x, delta_.y) : preview.apply(item), origin, zoom, accent, 2.0);
         }
-        Snapper::paintMarker(ctx, lastSnap_, origin, zoom);
+        paintSnap(ctx, lastSnap_, origin, zoom);
         if (!moving && mode_ != Mode::Marquee) {
             const std::optional<BLBox> box = selectionBox();
             if (box.has_value()) {

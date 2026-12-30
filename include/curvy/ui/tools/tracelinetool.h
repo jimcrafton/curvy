@@ -18,7 +18,7 @@ namespace curvy {
     // @reflect ignore=true
     class TraceLineTool : public Tool {
     public:
-        explicit TraceLineTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
+        explicit TraceLineTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         std::string id() const override { return "traceLine"; }
         std::string title() const override { return "Trace line"; }

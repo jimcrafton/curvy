@@ -564,8 +564,10 @@ Opened from `ring.view`, slot 2 (Rulers). Hub: "Back" -> `ring.view`.
 | 2 | Lock guides | L | `view.lockGuides` |  |
 | 3 | Clear guides | C | `view.clearGuides` |  |
 | 4 | Reset origin | O | `view.resetRulerOrigin` |  |
-| 5 | Kerning | K | `view.kerning` |  |
-| 6 | Type guides | T | `view.typographyGuides` |  |
+| 5 | Snap to artwork | A | `view.snapToArtwork` |  |
+| 6 | Smart guides | S | `view.smartGuides` |  |
+| 7 | Kerning | K | `view.kerning` |  |
+| 8 | Type guides | T | `view.typographyGuides` |  |
 
 ### New artboard (`ring.newArtboard`)
 

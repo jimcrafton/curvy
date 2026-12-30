@@ -306,6 +306,10 @@ add_library(curvy_core STATIC
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp
     src/document/snapper.cpp
+    src/document/artworksnaps.cpp
+    src/document/pointdimensions.cpp
+    src/ui/canvas/canvassnaps.cpp
+    src/ui/tools/snapmark.cpp
     src/document/perspectiverig.cpp
     src/document/perspectivegizmo.cpp
     src/ui/tools/perspectivepicker.cpp

@@ -14,6 +14,7 @@
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/pentool.h"
 #include "curvy/ui/tools/shapetool.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/ui/tools/snaptool.h"
 #include "curvy/ui/tools/tracearctool.h"
 #include "curvy/ui/tools/tracedimensiontool.h"
@@ -107,7 +108,8 @@ namespace curvy {
 
     void CanvasInputController::bindViews() {
         CanvasView& canvas = context_.canvas;
-        guideDrag_ = std::make_unique<GuideDrag>(context_.document);
+        snaps_ = std::make_unique<CanvasSnaps>(context_.document, canvas, context_.settings);
+        guideDrag_ = std::make_unique<GuideDrag>(context_.document, &context_.settings.snap, snaps_.get());
         connect(guideDrag_->onCornerClick, [this](GuideDrag&) {
             onRulerMenuRequested(*this, pointer_);
             return SyncReturn(SyncReturn::Handled);
@@ -189,6 +191,15 @@ namespace curvy {
         }
     }
 
+    void CanvasInputController::paintOverlay(BLContext& ctx) const {
+        if (tools_.current() != nullptr) {
+            tools_.current()->paintOverlay(ctx);
+        }
+        if (guideDrag_ && guideDrag_->active()) {
+            paintSnap(ctx, guideDrag_->snapped(), context_.canvas.toView(BLPoint(0.0, 0.0)), double(context_.canvas.zoom()));
+        }
+    }
+
     void CanvasInputController::makeTools() {
         ToolContext context{context_.document, graph_.selectionModel(), context_.canvas, context_.settings};
         context.say = [this](const std::string& text) { context_.model.say(text); };
@@ -217,6 +228,7 @@ namespace curvy {
                 }
             }
         };
+        context.snaps = snaps_.get();
         context.pickPerspective = [this]() {
             // Called from the Setup button of the options card, whose close deletes that button, so while the run loop is pumping the work
             // waits until the click handler has returned.
@@ -847,7 +859,17 @@ namespace curvy {
             settingsController_.save();
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
         }).checked = [this] { return context_.settings.snap.enabled; };
-        commands_.add(*this, "options.snap", "Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
+        const auto flag = [this](const char* id, const char* title, bool SnapOptions::*which) {
+            commands_.add(*this, id, std::string(title) + " on / off", "View", [this, title, which] {
+                SnapOptions& snap = context_.settings.snap;
+                snap.*which = !(snap.*which);
+                settingsController_.save();
+                context_.model.say(std::string(title) + (snap.*which ? ": on" : ": off") + (snap.enabled ? "" : " (all snapping is off)"));
+            }).checked = [this, which] { return context_.settings.snap.*which; };
+        };
+        flag("view.snapToArtwork", "Snap to artwork", &SnapOptions::artwork);
+        flag("view.smartGuides", "Smart guides", &SnapOptions::smartGuides);
+        commands_.add(*this, "options.snap","Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
     }
 
     void CanvasInputController::runGuideCommand(const std::string& command) {
@@ -1025,7 +1047,7 @@ namespace curvy {
             return false;
         }
         // A trace tool snaps to guides, so a press on one must start the tool's stroke, not move the guide.
-        if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(context_.canvas, pt, !traceToolCurrent())) {
+        if (!isGraphShown() && !isRingOpen() && guideDrag_->begin(context_.canvas, pt, !traceToolCurrent(), (keys & kmCtrl) == 0)) {
             return true;
         }
         if (context_.canvas.isParallax() && !isGraphShown()) {
@@ -1087,7 +1109,7 @@ namespace curvy {
         std::optional<CursorKind> toolCursor;
         if (guideDrag_->active()) {
             if ((buttons & mbmLeftButton) != 0) {
-                guideDrag_->move(canvas, pt);
+                guideDrag_->move(canvas, pt, (keys & kmCtrl) == 0);
             } else {
                 guideDrag_->cancel(canvas);
             }
@@ -1107,7 +1129,7 @@ namespace curvy {
     SyncReturn CanvasInputController::mouseReleased(const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         panning_ = false;
         zooming_ = false;
-        if (guideDrag_->end(context_.canvas, pt)) {
+        if (guideDrag_->end(context_.canvas, pt, (keys & kmCtrl) == 0)) {
             return SyncReturn::Handled;
         }
         if (toolTakesPointer()) {

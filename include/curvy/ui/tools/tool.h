@@ -20,6 +20,7 @@
 
 namespace curvy {
 
+    class ArtworkSnaps;
     class CanvasView;
     class SelectionModel;
     class SketchDocument;
@@ -89,6 +90,8 @@ namespace curvy {
         // Plain text to and from the clipboard; empty when it holds none.
         std::function<void(const std::u16string&)> copyText;
         std::function<std::u16string()> pasteText;
+        // The artwork the tools snap to (CanvasSnaps); null: they do not snap to it.
+        ArtworkSnaps* snaps = nullptr;
     };
 
     // A canvas tool: it owns its gesture state, turns input into document or selection changes and paints its own overlay. The controller

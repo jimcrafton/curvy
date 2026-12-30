@@ -21,7 +21,7 @@ namespace curvy {
     public:
         enum class Mode { ThreePoints, CentreStartEnd };
 
-        explicit TraceArcTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap) {}
+        explicit TraceArcTool(ToolContext context) : context_(std::move(context)), snapper_(context_.document, &context_.settings.snap, context_.snaps) {}
 
         std::string id() const override { return "traceArc"; }
         std::string title() const override { return "Trace arc"; }

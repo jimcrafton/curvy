@@ -204,6 +204,52 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
   TC-19, which this step builds for points and shapes alike); smart guides line up with other anchors; Ctrl turns snapping off.
 - Point dimensions (from CQ-07): the Dimension tool shows a selected segment's length and an anchor's angle, and typing changes them.
 
+**As built** (2026-12-29). It closes TC-19.
+
+**The Snapper before this step:**
+
+- *What it snaps to:* the trace layer's shapes (corners, edge midpoints, centres, crossings, then edges), the artboards' rectangles, the
+  perspective rig (vanishing points, fan, horizon) and the ruler guides. Never the artwork. There is no grid that snaps.
+- *Order:* the nearest point target wins outright; else the nearest edge, over which a guide sets its own axis. An axis left free can line up
+  with the x or y of a trace or artboard point (`align`).
+- *Tolerance:* 8 pixels on screen (`Snapper::kPixels`), so 8 / zoom points. Every query scans every target.
+- *What it draws:* a mark at the point by kind (square, diamond, ring, cross) and dotted lines to what it lines up with; no labels.
+- *Who asks:* each tool has its own `Snapper` that reads `Settings::snap`. The tools that drag out a shape (`BoxDragTool`), the Pen, Select (a move and a
+  pivot; its scale handles did not snap), the Artboard tool (move and resize), a camera's pan, and the trace tools (line, polyline, arc, rectangle, select,
+  perspective). Scripts have `Document.snap_point`. Direct Select and the drag of a guide did not snap at all.
+- *Off:* Ctrl held for a drag, the Trace ring's Snap (N) for all; its card (Shift+N) has a switch per kind.
+
+**What was built:**
+
+- **The targets** (`ArtworkSnaps`, `document/artworksnaps.h`), read from the cooked artwork, so through every transform: anchors, segment midpoints,
+  places on a segment, the corners, edge midpoints and centre of each shape's box (a picture's too), texts' baselines and their ends. A polyline of
+  more than 16 points is a curve drawn as lines (a live circle): only its real corners are anchors and it has no segment midpoints. Hidden objects are
+  not in the cooked artwork; locked ones count only with "Locked artwork too" (off).
+- **Order:** a guide as before; then the nearest anchor, corner, centre or baseline end; then the nearest midpoint; then an edge or a place on
+  a path, whichever is nearer. A trace or artboard point stays the winner unless an artwork point is nearer. A single point goes onto a path before it
+  lines up; a shape being moved lines up before it goes onto a path. **There is still no grid that snaps:** the settings `snapGrid` and `gridSize`
+  exist but nothing reads them.
+- **Smart guides:** on each axis the nearest anchor, corner or centre in line within reach, a solid line across both; their switch is their
+  own. The dotted lines of trace shapes and artboards are as before.
+- **Labels** at the point (`ui/tools/snapmark.h`): anchor, midpoint, on path, center, corner, baseline, aligned, and guide, edge, intersection.
+- **Who snaps now:** all that did, and Direct Select's anchors, Select's scale handles (one axis for a side, along the diagonal when proportional) and
+  the drag of a guide. The tools share one `CanvasSnaps` (`ToolContext::snaps`), which knows what is in view; none in Camera view or with
+  parallax on. Not snapped: the end of a handle (Pen and Direct Select), bending a segment, arrows.
+- **Nothing snaps to itself:** a drag holds the targets as they were at its start (`SnapHold`) without the moved objects; of a path being edited the anchors
+  that stay, and the segments between them, are targets.
+- **Off:** Ctrl for the drag; `view.snapToArtwork` and `view.smartGuides` (View menu, Rulers ring A and S), the Snap card, all saved.
+- **Point dimensions** (`document/pointdimensions.h`, drawn and typed through `DimensionOverlay`): with points selected the Dimension tool shows each selected
+  segment's length, and with one or two anchors selected the angle and length of their handles, in place of the box's sizes. A typed or scrubbed value is one
+  step ("Segment Length", "Handle Angle", "Handle Length") through `PathEditSession`, so an edit node on a live shape. Angles: 0 to the right,
+  90 up. A length moves the segment's second anchor along the line between the two; a curve's length is solved for, and refused when its handles
+  make it longer than that. Esc clears the points, then the selection.
+- **Python:** `Document.snap(x, y, kinds, zoom, options)`; `SnapOptions.artwork`, `smart_guides`, `locked_artwork`.
+- **Speed** (release build): 50,000 shapes with 675,000 targets and 125,000 segments: the index is built in 131 ms, when the document or the view changed
+  and a tool asks; a lookup takes 0.002 ms (median), 0.012 ms (99 of 100), 0.04 ms at the longest, of the 2 ms allowed. The OXI manual was not on the
+  machine, so its page was not measured.
+- Tests: `ArtworkSnapsTest` (the index against a scan of every target; the speed), `SnapToolsTest`, `PointDimensionsTest`, `PointDimensionToolTest`,
+  `ScriptModule.snapSaysWhatThePointerWouldSnapTo`, `tests/gui/test_curvy_snapping.py`.
+
 ## 5. Order
 
 PI-24 → PI-25 → PI-26 → PI-27 → PI-28. PI-27 can come before PI-26 if point animation matters sooner.

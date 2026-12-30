@@ -37,7 +37,7 @@ namespace {
         changed.scaleShapeSize = true;
         changed.pickThroughClear = true;
         changed.artboardsMoveArtwork = false;
-        changed.snap ={false, false, false, true, false, false, false, true};
+        changed.snap ={false, false, false, true, false, false, false, true, false, false, true};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
         changed.traceLook.guideColor = 0x445566;
@@ -131,6 +131,9 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_FALSE(back.snap.guides);
     EXPECT_FALSE(back.snap.artboards);
     EXPECT_FALSE(back.snap.lineUp);
+    EXPECT_FALSE(back.snap.artwork);
+    EXPECT_FALSE(back.snap.smartGuides);
+    EXPECT_TRUE(back.snap.lockedArtwork);
     EXPECT_TRUE(back.snap.perspective);
     EXPECT_EQ(0x112233u, back.traceLook.lineColor);
     EXPECT_EQ(0.5, back.traceLook.lineOpacity);

@@ -6,6 +6,7 @@
 #include "curvy/ui/tools/boxhandles.h"
 #include "curvy/ui/tools/pathoverlay.h"
 #include "curvy/ui/tools/shapetool.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/ui/workspace/theme.h"
 
 #include <newui/keyboard_constants.h>
@@ -144,7 +145,11 @@ namespace curvy {
         if (free) {
             return event.document;
         }
-        snap_ = snapper_.snapAligned(event.document, zoom, drawing() ? std::vector<BLPoint>{drawn_.back().at} : std::vector<BLPoint>());
+        std::vector<BLPoint> own;
+        for (const PathAnchor& anchor : drawn_) {
+            own.push_back(anchor.at);
+        }
+        snap_ = snapper_.snapAligned(event.document, zoom, own);
         return snap_.point;
     }
 
@@ -728,7 +733,7 @@ namespace curvy {
                 ctx.fill_circle(BLCircle(at.x, at.y, 2.5), BLRgba32(Theme::argb(Theme::current().highlight)));
             }
         }
-        Snapper::paintMarker(ctx, snap_, view(BLPoint(0.0, 0.0)), double(canvas.zoom()));
+        paintSnap(ctx, snap_, view(BLPoint(0.0, 0.0)), double(canvas.zoom()));
         boxhandles::paintReadout(ctx, badge(), BLPoint(double(seen_.view.x), double(seen_.view.y)));
     }
 

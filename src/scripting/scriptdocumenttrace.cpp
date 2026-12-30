@@ -41,7 +41,40 @@ namespace curvy {
                      "Pulls a point (document points) onto the visible trace shapes, the artboards and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' "
                      "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the "
                      "editor's `snap_options`, else has every snap on.")
-                .def_property("snap_options", [](const ScriptDocument& d) {
+                .def("snap", [](const ScriptDocument& d, double x, double y, const std::optional<std::vector<std::string>>& kinds, double zoom,
+                                const std::optional<SnapOptions>& options) {
+                         const SnapOptions* use = options.has_value() ? &*options : d.snap();
+                         ArtworkSnaps artwork(d.get());
+                         artwork.look(d.get().artwork(), std::nullopt, use != nullptr && use->lockedArtwork);
+                         Snapper snapper(d.get(), use, &artwork);
+                         if (kinds.has_value()) {
+                             unsigned mask = 0;
+                             for (const std::string& name : *kinds) {
+                                 const std::optional<SnapResult::Kind> kind = SnapResult::kindFromName(name);
+                                 if (!kind) {
+                                     throw std::invalid_argument("snap: there is no kind '" + name + "'");
+                                 }
+                                 mask |= SnapResult::bit(*kind);
+                             }
+                             snapper.setKinds(mask);
+                         }
+                         const SnapResult hit = snapper.snapAligned(BLPoint(x, y), zoom);
+                         std::vector<std::pair<double, double>> lines;
+                         if (hit.references > 0) {
+                             lines.emplace_back(hit.reference.x, hit.reference.y);
+                         }
+                         if (hit.references > 1) {
+                             lines.emplace_back(hit.reference2.x, hit.reference2.y);
+                         }
+                         return py::make_tuple(hit.point.x, hit.point.y, std::string(SnapResult::kindName(hit.kind)), lines);
+                     },
+                     py::arg("x"), py::arg("y"), py::arg("kinds") = py::none(), py::arg("zoom") = 1.0, py::arg("options") = py::none(),
+                     "What the pointer of a drawing tool would snap to at (x, y), in document points, within 8 screen pixels at `zoom`: the guides, the artwork, the "
+                     "artboards and the trace shapes, then what it lines up with. Returns (x, y, kind, lines): kind is 'none', 'corner', 'midpoint', 'center', "
+                     "'intersection', 'edge', 'guide', 'align', 'anchor', 'path' or 'baseline'; lines holds the one or two (x, y) points it lines up with. "
+                     "`kinds` is a list of these names to look for; None looks for all. Raises for another name. Follows `options` (a SnapOptions) when given, "
+                     "else the editor's `snap_options`, else has every snap on.")
+                .def_property("snap_options",[](const ScriptDocument& d) {
                                   if (d.snap() == nullptr) {
                                       throw std::runtime_error("snap_options: this run has no editor settings");
                                   }

@@ -12,7 +12,7 @@ namespace curvy {
             option.id = id;
             option.label = label;
             option.kind = ToolOption::Kind::Toggle;
-            option.reset = 1.0;
+            option.reset = SnapOptions().*flag ? 1.0 : 0.0;
             option.get = [&settings, flag] { return settings.snap.*flag ? 1.0 : 0.0; };
             option.set = [&settings, flag, save](double v) {
                 settings.snap.*flag = v >= 0.5;
@@ -24,7 +24,10 @@ namespace curvy {
             list.push_back(std::move(option));
         };
         add("snapEnabled", "Snapping", &SnapOptions::enabled);
-        add("snapPoints", "Points (corners, midpoints, centres)", &SnapOptions::points);
+        add("snapArtwork", "Artwork", &SnapOptions::artwork);
+        add("snapSmartGuides", "Smart guides", &SnapOptions::smartGuides);
+        add("snapLockedArtwork", "Locked artwork too", &SnapOptions::lockedArtwork);
+        add("snapPoints","Points (corners, midpoints, centres)", &SnapOptions::points);
         add("snapEdges", "Edges", &SnapOptions::edges);
         add("snapCrossings", "Crossings", &SnapOptions::crossings);
         add("snapGuides", "Guides", &SnapOptions::guides);

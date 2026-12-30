@@ -1,6 +1,7 @@
 #include "curvy/ui/tools/selecttool.h"
 
 #include "curvy/ui/canvas/canvasview.h"
+#include "curvy/ui/tools/snapmark.h"
 #include "curvy/ui/tools/texttool.h"
 #include "curvy/document/dimensions.h"
 #include "curvy/document/selectionmodel.h"
@@ -242,6 +243,7 @@ namespace curvy {
                 return;
             }
             drag_ = Drag::Pivot;
+            hold_.emplace(context_.snaps, std::vector<NodeRef>());
             updateDrag(event);
             return;
         }
@@ -296,6 +298,9 @@ namespace curvy {
         sx_ = sy_ = 1.0;
         radians_ = 0.0;
         drag_ = !handle_.valid ? Drag::Moving : handle_.rotate ? Drag::Rotating : Drag::Scaling;
+        if (drag_ != Drag::Rotating) {
+            hold_.emplace(context_.snaps, items);
+        }
         updateDrag(event);
     }
 
@@ -310,12 +315,40 @@ namespace curvy {
         }
         const std::vector<BLPoint> points = boxhandles::snapPoints(gestureBox_);
         const double zoom = double(context_.canvas.zoom());
-        Snapper::MoveResult result = snapper_.snapMove(points, travel, zoom);
-        if (!result.hit.snapped()) {
-            result = snapper_.alignMove(points, travel, zoom);
-        }
+        const Snapper::MoveResult result = snapper_.move(points, travel, zoom);
         lastSnap_ = result.hit;
         return result.delta;
+    }
+
+    BLPoint SelectTool::scalePoint(const ToolEvent& event, bool aboutCentre, bool proportional) {
+        lastSnap_ = SnapResult();
+        if ((event.keys & kmCtrl) != 0) {
+            return event.document;
+        }
+        const double zoom = double(context_.canvas.zoom());
+        const BLPoint held = boxhandles::point(gestureBox_, handle_, zoom);
+        if (proportional) {
+            const BLPoint pivot = boxhandles::scaleDrag(gestureBox_, handle_, event.document, aboutCentre, true, true).pivot;
+            const double length = std::hypot(held.x - pivot.x, held.y - pivot.y);
+            if (length <= 0.0) {
+                return event.document;
+            }
+            const BLPoint direction((held.x - pivot.x) / length, (held.y - pivot.y) / length);
+            const double along = (event.document.x - pivot.x) * direction.x + (event.document.y - pivot.y) * direction.y;
+            if (along <= 0.0) {
+                return event.document;
+            }
+            lastSnap_ = snapper_.snapOnRay(pivot, direction, BLPoint(pivot.x + direction.x * along, pivot.y + direction.y * along), zoom);
+            return lastSnap_.point;
+        }
+        if (handle_.hx != 0 && handle_.hy != 0) {
+            lastSnap_ = snapper_.snapAligned(event.document, zoom);
+        } else if (handle_.hx != 0) {
+            lastSnap_ = snapper_.snapAxis(BLPoint(event.document.x, held.y), zoom, true);
+        } else {
+            lastSnap_ = snapper_.snapAxis(BLPoint(held.x, event.document.y), zoom, false);
+        }
+        return lastSnap_.point;
     }
 
     BLPoint SelectTool::pivotPoint(const ToolEvent& event) {
@@ -371,7 +404,7 @@ namespace curvy {
             m = Matrix2D::translation(delta_.x, delta_.y);
         } else if (drag_ == Drag::Scaling) {
             const bool corner = handle_.hx != 0 && handle_.hy != 0;
-            const boxhandles::Scale scale = boxhandles::scaleDrag(gestureBox_, handle_, event.document, alt, shift && corner, true);
+            const boxhandles::Scale scale = boxhandles::scaleDrag(gestureBox_, handle_, scalePoint(event, alt, shift && corner), alt, shift && corner, true);
             sx_ = scale.sx;
             sy_ = scale.sy;
             m = Matrix2D::translation(-scale.pivot.x, -scale.pivot.y).then(Matrix2D::scaling(sx_, sy_)).then(Matrix2D::translation(scale.pivot.x, scale.pivot.y));
@@ -400,6 +433,7 @@ namespace curvy {
         const Drag drag = drag_;
         drag_ = Drag::None;
         lastSnap_ = SnapResult();
+        hold_.reset();
         if (drag == Drag::Pivot) {
             pivotPress_.reset();
             if (pivotEditor_.commit()) {
@@ -442,6 +476,7 @@ namespace curvy {
         const bool pivot = drag_ == Drag::Pivot, textBox = drag_ == Drag::TextBox;
         drag_ = Drag::None;
         lastSnap_ = SnapResult();
+        hold_.reset();
         pivotPress_.reset();
         if (!started) {
             return;
@@ -1065,7 +1100,7 @@ namespace curvy {
         boxhandles::paintPivots(ctx, pivotMarks(), documentOrigin, zoom);
         pathTextDrag_.paint(ctx);
         if (dragging()) {
-            Snapper::paintMarker(ctx, lastSnap_, documentOrigin, zoom);
+            paintSnap(ctx, lastSnap_, documentOrigin, zoom);
             boxhandles::paintReadout(ctx, readout(), BLPoint(double(pointerView_.x), double(pointerView_.y)));
         }
         if (!marquee_.active() || !(marquee_.moved() || marquee_.polygonOpen())) {
