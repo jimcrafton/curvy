@@ -99,10 +99,7 @@ namespace curvy {
                         values.layer = current.name();
                         layerFound = true;
                     }
-                    if (at.scope == 0) {
-                        break;
-                    }
-                    at = document.parentOfScope(at.scope);
+                    at = document.outerOf(at);
                     if (!at.valid()) {
                         break;
                     }

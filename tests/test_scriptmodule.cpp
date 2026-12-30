@@ -40,6 +40,36 @@ namespace {
 
 }
 
+TEST(ScriptModule, symbols) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Symbols", 300.0f, 300.0f);
+    const curvy::NodeRef layer = document.addLayer();
+    document.addCircle(layer, 50, 50, 10, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
+    document.addCircle(layer, 80, 50, 10, newui::Color(0.0f, 1.0f, 0.0f, 1.0f));
+    auto result = runOn(document, "layer = doc.layers[0]\n"
+                                  "star = doc.make_symbol(layer.items, name='Star')\n"
+                                  "s = star.symbol\n"
+                                  "print(star, s, doc.symbols == [s], len(s.items), len(layer.items), isinstance(star, curvy.Object))\n"
+                                  "b = layer.add_instance(s, 100, 200)\n"
+                                  "print(b, len(s.instances), b.symbol == s, b.params, b.overrides)");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "Instance('Star') Symbol('Star') True 2 1 True\nInstance('Star') 2 True {} {}\n");
+    result = runOn(document, "s = doc.symbols[0]\na, b = s.instances\n"
+                             "s.expose(s.items[0], 'fill', name='Dot')\n"
+                             "b.set('Dot', (0, 0, 1, 1))\n"
+                             "print(s.exposed, a.params, a.overrides, b.overrides)\n"
+                             "b.reset('Dot')\nprint(b.overrides)\n"
+                             "try:\n    b.set('Nope', 1)\nexcept KeyError as e:\n    print(e)\n"
+                             "try:\n    s.add_instance(s)\nexcept RuntimeError as e:\n    print(e)\n"
+                             "s.unexpose('Dot')\nprint(s.exposed)\n"
+                             "print(len(b.detach()), len(s.instances))\n"
+                             "s.delete()\nprint(doc.symbols, len(doc.layers[0].items))");
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "['Dot'] {'Dot': (1.0, 0.0, 0.0, 1.0)} {} {'Dot': (0.0, 0.0, 1.0, 1.0)}\n{}\n\"the symbol exposes no 'Nope'\"\n"
+                             "the symbol 'Star' cannot contain an instance of itself\n[]\n2 1\n[] 4\n");
+}
+
 TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {
     TestOwner owner;
     auto& document = *owner.make<curvy::SketchDocument>();

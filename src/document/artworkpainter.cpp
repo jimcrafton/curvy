@@ -36,7 +36,7 @@ namespace curvy {
                         out[effect.uid] = effect;
                     }
                 }
-                if (const jitnodes::Network* child = node.childNetwork()) {
+                if (const jitnodes::Network* child = contentsOf(node)) {
                     collectEffects(*child, only, out);
                 }
             }
@@ -126,12 +126,21 @@ namespace curvy {
             return effects;
         }
         for (std::size_t s = 0; s < shapes.size(); ++s) {
-            const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(shapes[s].key));
-            for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
-                const auto found = effectMap.find(uids[k]);
-                if (found != effectMap.end()) {
-                    effects[s].push_back(found->second);
-                }
+            effects[s] = effectsOfKey(std::string(shapes[s].key), effectMap);
+        }
+        return effects;
+    }
+
+    std::vector<ArtworkPainter::Effect> ArtworkPainter::effectsOfKey(const std::string& key, const EffectMap& effectMap) {
+        std::vector<Effect> effects;
+        const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(key);
+        std::uint64_t place = 14695981039346656037ull;   // FNV-1a over the uids so far
+        for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
+            place = (place ^ uids[k]) * 1099511628211ull;
+            const auto found = effectMap.find(uids[k]);
+            if (found != effectMap.end()) {
+                effects.push_back(found->second);
+                effects.back().place = place;
             }
         }
         return effects;
@@ -435,7 +444,7 @@ namespace curvy {
                     }
                     const Effect& effect = effects[s][depth];
                     std::size_t end = s + 1;
-                    while (end < last && effects[end].size() > depth && effects[end][depth].uid == effect.uid) {
+                    while (end < last && effects[end].size() > depth && effects[end][depth].place == effect.place) {
                         ++end;
                     }
                     BLBox box(1e30, 1e30, -1e30, -1e30);

@@ -491,6 +491,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | The keys of a float parameter as (frame, value, interpolation) tuples, in time order; interpolation is 'constant', 'linear', 'smooth' or 'bezier' (how the segment after the key goes; key_handles has a bezier key's handles). `layer` (an animation layer's id or name; None or 'Base' the base) picks the layer whose keys these are; a layer's keys hold its own values.
   curvy.Document.layers: property(get)
     | The layers, bottom first.
+  curvy.Document.make_symbol: instancemethod
+    | make_symbol(*args, **kwargs) -> object
+    | 
+    | make_symbol(self: curvy.Document, items: collections.abc.Iterable, name: str = '') -> object
+    | 
+    | Makes a symbol of shapes and groups of one layer: they become its definition, the middle of their box its origin, and an instance takes their place. One undo step; returns the Instance. RuntimeError with the reason (two layers, a layer, a text without its curve).
   curvy.Document.merge_anim_layer: instancemethod
     | merge_anim_layer(*args, **kwargs) -> object
     | 
@@ -1059,6 +1065,8 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | stroke_width(self: curvy.Document, node: object) -> object
     | 
     | The width of the shape's stroke node, or None when it has none.
+  curvy.Document.symbols: property(get)
+    | The document's symbols (Symbol objects), in the order they were made.
   curvy.Document.tie_swatch: instancemethod
     | tie_swatch(*args, **kwargs) -> object
     | 
@@ -1190,6 +1198,31 @@ class curvy.Image(curvy.Object)
     | The left side of the whole picture, in points, in the layer or group it is in.
   curvy.Image.y: property(get/set)
     | The top of the whole picture, in points, in the layer or group it is in.
+class curvy.Instance(curvy.Object)
+    | An instance of a symbol: an object drawn from the symbol's definition.
+  curvy.Instance.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Instance.__repr__: instancemethod
+    | __repr__(self: curvy.Instance) -> str
+  curvy.Instance._pybind11_conduit_v1_: instancemethod
+  curvy.Instance.detach: instancemethod
+    | detach(self: curvy.Instance) -> list
+    | 
+    | The instance becomes copies of the symbol's objects in its place; returns them (one group when it is faded or they cannot keep their place alone). One undo step.
+  curvy.Instance.overrides: property(get)
+    | Those of params that have a value of their own here.
+  curvy.Instance.params: property(get)
+    | What the symbol exposes, by name, with the value it has here: (r, g, b, a), a number or a string.
+  curvy.Instance.reset: instancemethod
+    | reset(self: curvy.Instance, name: str) -> None
+    | 
+    | Back to the symbol's value. One undo step.
+  curvy.Instance.set: instancemethod
+    | set(self: curvy.Instance, name: str, value: object) -> None
+    | 
+    | Gives an exposed parameter a value of its own. One undo step; KeyError for another name.
+  curvy.Instance.symbol: property(get)
+    | Its Symbol.
 class curvy.Light(curvy.Object)
     | A point of light in a layer or group, for lens flares; it draws nothing itself. depth is that of any object.
   curvy.Light.__init__: wrapper_descriptor
@@ -1316,6 +1349,12 @@ class curvy.Object(pybind11_builtins.pybind11_object)
     | add_image(self: curvy.Object, path: str, x: typing.SupportsFloat | typing.SupportsIndex = 0.0, y: typing.SupportsFloat | typing.SupportsIndex = 0.0, width: typing.SupportsFloat | typing.SupportsIndex | None = None, height: typing.SupportsFloat | typing.SupportsIndex | None = None, linked: bool = False, name: str = '') -> object
     | 
     | Adds a picture file (PNG, JPEG, WebP, TIFF, BMP) on top with its top left corner at (x, y) and returns it (an Image). Without a width or height a pixel is a point; with one of them the other keeps the proportions. Its bytes are embedded in the document; linked=True keeps only the path. name is its label (the file's name without one).
+  curvy.Object.add_instance: instancemethod
+    | add_instance(*args, **kwargs) -> object
+    | 
+    | add_instance(self: curvy.Object, symbol: object, x: typing.SupportsFloat | typing.SupportsIndex = 0.0, y: typing.SupportsFloat | typing.SupportsIndex = 0.0) -> object
+    | 
+    | Adds an instance of a symbol on top of a layer, a group or another symbol, the symbol's origin at (x, y), and returns it (an Instance). RuntimeError where the symbol would contain itself.
   curvy.Object.add_light: instancemethod
     | add_light(*args, **kwargs) -> object
     | 
@@ -1715,6 +1754,29 @@ class curvy.Swatch(pybind11_builtins.pybind11_object)
     | (self: curvy.Swatch) -> str
   curvy.Swatch.r: property(get/set)
     | (self: curvy.Swatch) -> float
+class curvy.Symbol(curvy.Object)
+    | A symbol's definition: it holds items as a group does, about its origin, and is drawn only by its instances.
+  curvy.Symbol.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Symbol.__repr__: instancemethod
+    | __repr__(self: curvy.Symbol) -> str
+  curvy.Symbol._pybind11_conduit_v1_: instancemethod
+  curvy.Symbol.delete: instancemethod
+    | delete(self: curvy.Symbol) -> None
+    | 
+    | Detaches every instance and deletes the symbol, as one undo step.
+  curvy.Symbol.expose: instancemethod
+    | expose(self: curvy.Symbol, shape: object, param: str, name: str = '') -> str
+    | 
+    | Shows a value of a shape in the symbol (or of one of its nodes) on every instance: 'fill' or 'stroke' for the colour, a size such as 'radius' or 'w', or a text's 'text'. Returns the name it got. One undo step; RuntimeError for another parameter.
+  curvy.Symbol.exposed: property(get)
+    | The names of the parameters its instances show.
+  curvy.Symbol.instances: property(get)
+    | Its instances, those inside other symbols included.
+  curvy.Symbol.unexpose: instancemethod
+    | unexpose(self: curvy.Symbol, name: str) -> None
+    | 
+    | Takes the parameter off the instances again; values of their own go. One undo step.
 class curvy.Task(pybind11_builtins.pybind11_object)
     | One background task of the editor, such as a render to disk (a snapshot).
   curvy.Task.__init__: wrapper_descriptor

@@ -15,6 +15,7 @@
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace curvy {
@@ -112,6 +113,11 @@ namespace curvy {
         bool isWire() const { return into != jitnodes::invalidNodeId; }
     };
 
+    // The network inside a node when its nodes are the document's own; null for a node without one, and for an instance, which holds copies of
+    // its definition's nodes.
+    jitnodes::Network* contentsOf(jitnodes::Node& node);
+    const jitnodes::Network* contentsOf(const jitnodes::Node& node);
+
     // What changed in the graph since a mark (GraphDocument::changesSince).
     // @reflect ignore=true
     struct GraphChanges {
@@ -176,12 +182,28 @@ namespace curvy {
         // Shapes are keyed by node uid (see docs/shape-structure.md). nodeOfUid finds a node anywhere in the document by its uid, nothing
         // (an invalid ref) when there is none. The index behind it is rebuilt when a lookup finds it stale, so it needs no upkeep.
         NodeRef nodeOfUid(std::uint32_t uid);
-        // The node that made the shapes with this key: the last uid in it, before any "#part" or "@copy". Invalid when the node is gone.
+        // The node that made the shapes with this key: the last of shownUids. Invalid when the node is gone.
         NodeRef nodeForShapeKey(const std::string& key);
         // What every key of the shapes a node makes starts with: the uids of the subnets around it, then its own.
         std::string shapeKeyOf(const NodeRef& ref) const;
         // The uids a key is made of, the outermost subnet first and the generator last; empty for a key that does not parse.
         static std::vector<std::uint32_t> uidsOfShapeKey(const std::string& key);
+
+        // Symbols (docs/architecture.md, "Symbols"). An instance is a shape object holding one InstanceNode; its definition is an object of the
+        // root network tagged symbolTag. The nodes of a definition are in the document once: no ref leads into an instance's copy of them.
+        // The InstanceNode in a shape object, or the node itself when it is one; kNoNode for anything else.
+        NodeRef instanceNodeOf(const NodeRef& node) const;
+        // The definition the instance shows; kNoNode when `node` is no instance or its definition is gone.
+        NodeRef definitionOf(const NodeRef& node) const;
+        // The instances being edited in place, outermost first: each but the first is in the definition of the one before. View state, not an
+        // edit. While an instance is edited, the shapes drawn in it stand for the nodes of its definition, and the definition's place is the
+        // instance's.
+        const std::vector<NodeRef>& editedInstances() const { return editedInstances_; }
+        void setEditedInstances(std::vector<NodeRef> objects) { editedInstances_ = std::move(objects); }
+        // What `node` is drawn in: the subnet around it, for a definition the instance being edited, kNoNode for another node of the root.
+        NodeRef outerOf(const NodeRef& node) const;
+        // uidsOfShapeKey as far as the canvas goes into the shape: up to the InstanceNode for a shape in an instance that is not being edited.
+        std::vector<std::uint32_t> shownUids(const std::string& key);
 
         // Each of these is one undo step. New nodes go into `scope`.
         NodeRef addGraphNode(const std::string& type, const std::string& name = {}, std::uint32_t scope = 0);
@@ -410,6 +432,8 @@ namespace curvy {
         // Fired after an edit's undo step when the edit (a group, an ungroup, a move into another layer or group, a paste) rewrote parameter
         // paths so they still read the same nodes. The message lists them; the editor logs it.
         newui::Delegate<GraphDocument, const std::string&> onPathsRewritten;
+        // Fired after an edit's undo step when settleGraphEdit had something to say (overrides that went); the editor shows it as a hint.
+        newui::Delegate<GraphDocument, const std::string&> onEditNote;
         // The same for a string parameter (a ramp being dragged in the ramp editor).
         void setGraphStringLive(const NodeRef& ref, const std::string& name, const std::string& value);
 
@@ -485,6 +509,12 @@ namespace curvy {
             (void)tags;
             return {};
         }
+        // An edit is about to be recorded: a derived document brings in line what follows from it, in the same step. `since` is the graph's
+        // touchRevision before the edit. Returns what a person should be told, usually nothing.
+        virtual std::string settleGraphEdit(std::uint64_t since) {
+            (void)since;
+            return {};
+        }
         // The graph changed (an edit, undo or redo); derived documents refresh what depends on it.
         virtual void graphChanged();
         // The time moved. `graphAffected`: some node depends on time, so the views are updated; derived documents refresh what else shows
@@ -513,6 +543,12 @@ namespace curvy {
         void indexUids(jitnodes::Network& net, std::vector<jitnodes::NodeId>& path);
         static bool findPath(const jitnodes::Network& from, const jitnodes::Network* target, std::vector<jitnodes::NodeId>& path);
         std::unordered_map<std::uint32_t, NodeRef> uidIndex_;
+        // The uids of the instance nodes; one that is gone may still be in it.
+        const std::unordered_set<std::uint32_t>& instanceUids();
+        void indexInstances(const jitnodes::Network& net);
+        std::unordered_set<std::uint32_t> instanceUids_;
+        std::uint64_t instancesMark_ = 0;
+        std::vector<NodeRef> editedInstances_;
         std::vector<jitnodes::NodeId> childPath(const NodeRef& subnet) const;
         // Mutable: interning a scope (scopeOf) changes no node and no NodeRef already handed out.
         mutable std::vector<std::vector<jitnodes::NodeId>> scopePaths_{std::vector<jitnodes::NodeId>{}};

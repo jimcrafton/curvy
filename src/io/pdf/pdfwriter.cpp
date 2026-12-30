@@ -333,13 +333,7 @@ namespace curvy {
                         continue;
                     }
                     if (!effects.empty()) {
-                        const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(ranges[s].key));
-                        for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
-                            const auto found = effects.find(uids[k]);
-                            if (found != effects.end()) {
-                                shape.effects.push_back(found->second);
-                            }
-                        }
+                        shape.effects = ArtworkPainter::effectsOfKey(std::string(ranges[s].key), effects);
                     }
                     shapes_.push_back(std::move(shape));
                 }
@@ -361,7 +355,7 @@ namespace curvy {
                     const Effect effect = onPage_[s]->effects[depth];
                     BLBox box = onPage_[s]->box;
                     std::size_t end = s;
-                    while (end < last && onPage_[end]->effects.size() > depth && onPage_[end]->effects[depth].uid == effect.uid) {
+                    while (end < last && onPage_[end]->effects.size() > depth && onPage_[end]->effects[depth].place == effect.place) {
                         const BLBox& one = onPage_[end]->box;
                         box = BLBox((std::min)(box.x0, one.x0), (std::min)(box.y0, one.y0), (std::max)(box.x1, one.x1), (std::max)(box.y1, one.y1));
                         ++end;

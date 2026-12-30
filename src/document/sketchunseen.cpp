@@ -23,6 +23,9 @@ namespace curvy {
         // Whether nothing between the outlines and the picture works on their points, so that a box for a letter only looks different.
         bool drawnAsMade(const SketchDocument& document, const NodeRef& glyphs) {
             for (NodeRef at = glyphs; at.valid() && document.hasNode(at); at = document.parentOfScope(at.scope)) {
+                if (at.scope == 0 && document.node(at).hasTag(symbolTag)) {
+                    return false;   // drawn in its instances, from copies
+                }
                 std::vector<jitnodes::NodeId> next{at.id};
                 const jitnodes::Network& network = document.networkOf(at.scope);
                 while (!next.empty()) {

@@ -587,6 +587,69 @@ namespace curvy {
         // layer's or group's node), bottom first.
         std::vector<NodeRef> moveItemsInto(const std::vector<NodeRef>& nodes, const NodeRef& parent);
 
+        // ---- Symbols (DG-55, docs/images-symbols-undo-plan.md; docs/architecture.md, "Symbols") ----
+        // A symbol's definition is an object of the root network tagged symbolTag that nothing is wired to; it holds items as a group does, and
+        // its origin is what an instance's transform places. An instance is a shape object whose chain is one jitnodes InstanceNode. Each change
+        // is one undo step and throws std::runtime_error, changing nothing, when refused.
+        std::vector<NodeRef> symbols() const;   // in the order they were made
+        bool isSymbol(const NodeRef& node) const;
+        bool isInstance(const NodeRef& object) const { return definitionOf(object).valid(); }
+        // Every instance, those inside other symbols included, as its shape object (a loose instance node as itself).
+        std::vector<NodeRef> instancesOf(const NodeRef& symbol) const;
+        // How many instances each symbol has; one without any is not in it.
+        std::map<NodeRef, std::size_t> instanceCounts() const;
+        // The instances that lead from the drawing into the symbol, outermost first (SelectionModel::enterSymbol); empty when it is not drawn.
+        std::vector<NodeRef> wayInto(const NodeRef& symbol) const;
+        // The items the nodes stand for (locked ones left out) become the contents of a new symbol, the middle of their box its origin, and an
+        // instance takes the place of the topmost one. An empty name gives "Symbol <n>"; one that is taken gets a number. Refused for items in
+        // different layers, a layer, and a text without the curve it follows. Returns the instance.
+        NodeRef makeSymbol(const std::vector<NodeRef>& nodes, const std::string& name = std::string());
+        // An instance on top of a layer, a group or a symbol, its origin at (x, y) of what that holds. Refused where the symbol would contain
+        // itself.
+        NodeRef addInstance(const NodeRef& symbol, const NodeRef& parent, float x, float y);
+        void renameSymbol(const NodeRef& symbol, const std::string& name);
+        // The instance becomes copies of the symbol's objects, in its place, with its own values; an instance that has an opacity, blend mode,
+        // depth or brightness, or whose objects could not keep their place alone, becomes a group of them. Returns what stands there now.
+        std::vector<NodeRef> detachInstance(const NodeRef& instance);
+        // Detaches every instance first (locked ones too).
+        void deleteSymbol(const NodeRef& symbol);
+
+        // A parameter of an object in a symbol that its instances show and may give a value of their own: a colour (its channels together), a
+        // size of a shape or a text's string. It is a tag on the node (jitnodes::exposeTag); each instance node has a spare parameter for it,
+        // which reads the definition until it is set.
+        struct ExposedParam {
+            std::string name;                                             // what the instances call it
+            NodeRef node;                                                 // in the definition
+            std::vector<std::pair<std::string, std::string>> params;      // the instances' parameter, the node's; the channels of a colour in order
+            bool text = false;
+            bool colour = false;
+        };
+        struct InstanceParam {
+            std::string name;
+            NodeRef node;                       // the instance node, whose parameters these are: set as any other's
+            std::vector<std::string> params;
+            bool text = false;
+            bool colour = false;
+            bool own = false;                   // it has a value of its own
+        };
+        struct ExposableParam {
+            NodeRef node;
+            std::string param;      // a colour's first channel
+            std::string caption;    // "Fill colour", "Radius", "Text"
+        };
+        bool canExpose(const NodeRef& node, const std::string& param) const;
+        // What can be exposed of the shape object `node` is or is in; empty outside a symbol, and for a group.
+        std::vector<ExposableParam> exposableParams(const NodeRef& node) const;
+        // The name it is exposed as; empty when it is not.
+        std::string exposedAs(const NodeRef& node, const std::string& param) const;
+        // An empty name is made of the object's label and the parameter. Returns the name. Taking it off drops the instances' own values, which
+        // onEditNote says.
+        std::string setExposed(const NodeRef& node, const std::string& param, bool exposed, const std::string& name = std::string());
+        std::vector<ExposedParam> exposedParams(const NodeRef& symbol) const;
+        std::vector<InstanceParam> instanceParams(const NodeRef& instance) const;
+        // Back to the definition's value.
+        void resetInstanceParam(const NodeRef& instance, const std::string& name);
+
         // ---- Animation layers (AN-18; the table and its edits are GraphDocument's) ----
         struct MergeResult {
             std::uint32_t into = 0;          // the layer it went into (0: the base)
@@ -1096,6 +1159,8 @@ namespace curvy {
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
         void mendBeforeRemoval(const NodeRef& node) override;
+        // The parameters of the instances of every symbol the edit touched.
+        std::string settleGraphEdit(std::uint64_t since) override;
         // The kerning overrides of a text go along with its letters when it says something else.
         void mendAfterString(const NodeRef& node, const std::string& name, const std::string& before) override;
         void writeTextOnPath(const NodeRef& object, const TextOnPath& path);
@@ -1107,6 +1172,21 @@ namespace curvy {
         bool writeToFile(const std::string& path) override;
 
     private:
+        void requireSymbol(const NodeRef& symbol) const;
+        // `symbol` contains an instance of `other`, however deep.
+        bool symbolHolds(const NodeRef& symbol, const NodeRef& other) const;
+        // Throws when an instance of `symbol` at `place` would put the symbol inside itself.
+        void refuseNesting(const NodeRef& symbol, const NodeRef& place) const;
+        // The same for the instances in these items, and for one whose symbol this document does not have.
+        void checkInstances(const std::vector<NodeRef>& items) const;
+        std::string freeSymbolLabel(const std::string& wanted, const NodeRef& except = kNoNode) const;
+        // Gives an empty shape object the instance node that shows `definition`.
+        void showInstance(class ObjectNode& holder, const jitnodes::Node& definition);
+        std::vector<NodeRef> detachLive(const NodeRef& object);
+        // Makes the instance's parameter read the definition's.
+        void follow(const NodeRef& instanceNode, const std::string& spare, const NodeRef& target, const std::string& param, bool text);
+        // Gives every instance of the symbol the parameters it exposes and takes off the others; the names of those that had a value of their own.
+        std::vector<std::string> settleInstances(const NodeRef& symbol);
         std::vector<std::string> pendingRewrites_;
         bool movingItems_ = false;   // what is being deleted comes back elsewhere, so texts stay on it
         // mergeAnimLayer's work without its undo step; throws (leaving the graph part-changed: the caller restores it) when refused.

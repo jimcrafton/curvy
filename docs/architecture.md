@@ -182,6 +182,24 @@ saved; `native-format.md` has the file. `ImagesController` has the commands on s
 the worker and adds on the UI thread, `ImageSection` is the Node panel's part. An asset published to a library does not take embedded
 pictures along yet.
 
+**Symbols** (DG-55, `sketchsymbols.cpp`). A symbol's definition is a `curvyObject` in the root network tagged `symbol` and wired to nothing, with
+its items inside as a group has them, about its origin. An instance is a shape object holding one jitnodes `instance` node
+(`3rdparty/jitnodes/docs/instances.md`) whose `source` is the definition's path, so its transform, opacity, blend mode, depth and place in the
+stack are those of any object. The instance node follows the definition's snapshot when it cooks and its contents are neither saved nor kept by
+undo, so an undo step holds what changed in the definition once, whatever the number of instances.
+- *Exposed parameters:* the tag `expose:<name>=<param>` on a node in the definition; a colour is three or four of them. Each instance node has a
+  spare parameter per name. One that follows holds `ch("<the definition's parameter>")` (a string: `followString`); one with anything else is
+  an override. `settleGraphEdit`, which runs inside every step before it is recorded, adds and removes the spares, and says through
+  `onEditNote` when an override went with its parameter.
+- *Refused:* a symbol inside itself, making one of items of two parents, removing a definition that has instances in the graph view
+  (`deleteSymbol` detaches them first), copying a definition as a node, and pasting an instance where its symbol is not.
+- *Editing in place* is the selection's isolation (`SelectionModel::editedSymbol`) with a way in: which instance was entered. The canvas places the
+  definition's items at that instance (`placedAs`), so hit testing, handles and snapping work on the definition's own nodes.
+- *Views:* `SymbolsPanel` (the dock), `SymbolBar` (over the canvas, while one is edited), `SymbolSection` (the Node panel: values and Reset on an
+  instance, "Expose on instances" on an object of a symbol), driven by `SymbolsController`.
+- *Limits:* a relative expression in a definition that points out of it is resolved from the instance; while a symbol is edited, a nested group
+  entered in it stays undimmed in the other instances too.
+
 ## 4. Undo and change events
 
 - Every `GraphDocument` edit call is one undo step. A drag edits the network live (`setGraphFloatLive`) and records one step at the end
@@ -473,6 +491,7 @@ is owned by the root view:
 | 11 | `TimelineController` | the playhead, playback, the document's time |
 | 12 | `DocumentsController` | new, open, save, the load and save tasks, the window title |
 | | `ImagesController` | replace, relink and embed for the images selected |
+| | `SymbolsController` | the `symbol.*` commands, the Symbols panel and the bar shown while a symbol is edited |
 | 13 | `LibraryController` | the input asset library document |
 | 14 | `ScriptingController` | the console and editor panels, the Scripts menu, script commands |
 | 15 | `SwatchesController` | made by `createPanels()` after the commands, actions and menus are wired |

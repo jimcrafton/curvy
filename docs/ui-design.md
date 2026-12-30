@@ -560,6 +560,17 @@ property boxes.
   node graph (layers and groups are subnets). One tree model with a density setting serves all three.
 - Open: whether a shape row shows its node chain inline; whether layers and groups get different icons (a place to draw vs a unit that moves).
 
+### Symbols (implemented, DG-55; mockups `symbolsPanel.html`, `symbolBar.html`, `nodePanelSymbol.html`)
+- **Make:** select objects of one layer, then the Object ring's Symbol (S), Make (M), or the Symbols panel's Make symbol. The instance that takes
+  their place is selected.
+- **Symbols panel** (its own dock panel, collapsed at first): a row per symbol with preview, name and number of instances. Drag a row onto the canvas
+  for an instance; double-click its name to rename; Edit; Delete asks when the symbol is used, then detaches every instance.
+- **Edit in place:** double-click an instance (or the ring's Edit). The rest of the drawing is dimmed and cannot be hit, and a bar at the top says
+  "Editing symbol <name>" with Done. Every instance follows while it is edited. Done, Esc or a click beside the artwork leaves.
+- **Node panel:** an object inside a symbol has "Expose on instances" switches for its colours, sizes and text. An instance lists what is exposed,
+  with its own value and Reset.
+- The Outline shows an instance with the symbol mark and the symbol's name.
+
 ### No Classic mode
 An earlier idea kept a **Classic** workspace (menu bar, toolbar, palette, sidebar) behind a switch. It is dropped: two front ends double the work. The workspace is the
 program; everything it does is a command id in `SketchCommandController`, so a menu bar or toolbar can still be added as one more view of the same commands. The old

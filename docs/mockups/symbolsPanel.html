@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy Symbols panel (static layout for conversion)</title>
+<!-- DG-55. SymbolsPanel (src/ui/panels/symbolspanel.cpp) places the parts and fills symbolRows with one row per symbol: a preview, the name and
+     how many instances there are. A row is dragged onto the canvas for an instance; a double-click on the name renames.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/symbolsPanel.html -o Resources/symbolsPanel.newui --name symbolsPanel --fragment -->
+<style>
+  body { margin: 0; width: 300px; background: #121212; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #symbolsBox { display: flex; flex-direction: column; }
+  #symbolsNote { height: 36px; color: #9A9A9A; }
+  #symbolRows { height: 144px; overflow: auto; }
+  #symbolsButtons { display: flex; flex-direction: row; gap: 6px; height: 28px; padding: 0 6px; align-items: center; }
+</style>
+</head>
+<body>
+  <div id="symbolsBox">
+    <span id="symbolsNote">No symbols: select objects and press Make symbol.</span>
+    <div id="symbolRows"></div>
+    <div id="symbolsButtons">
+      <button id="symbolsMake">Make symbol</button>
+      <button id="symbolsEdit">Edit</button>
+      <button id="symbolsDelete">Delete</button>
+    </div>
+  </div>
+</body>
+</html>

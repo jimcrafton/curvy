@@ -180,7 +180,7 @@ namespace curvy {
         PathShape shape;
         shape.node = shapeOf(document, node);
         shape.item = shape.node.valid() ? document.itemOf(shape.node) : kNoNode;
-        if (!shape.item.valid() || document.isImage(shape.item) || document.isLight(shape.item)) {
+        if (!shape.item.valid() || document.isImage(shape.item) || document.isLight(shape.item) || document.isInstance(shape.item)) {
             return std::nullopt;
         }
         const double time = document.network().time();

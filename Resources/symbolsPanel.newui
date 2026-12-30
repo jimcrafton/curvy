@@ -1,0 +1,119 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-30",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 208 }
+  },
+  visible: true,
+  name: "symbolsPanel",
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#121212" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 208 }
+      },
+      visible: true,
+      name: "symbolsBox",
+      layout: { type: "FlexLayout", orientation: "Vertical" },
+      childViews: [
+        {
+          type: "Label",
+          text: "No symbols: select objects and press Make symbol.",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 300, height: 36 }
+          },
+          name: "symbolsNote",
+          style: {
+            type: "LabelStyle",
+            text: "No symbols: select objects and press Make symbol.",
+            wordWrap: true,
+            textColor: "#9a9a9a",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 300, height: 36 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "ScrollView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 36 },
+            size: { type: "Size", width: 300, height: 144 }
+          },
+          name: "symbolRows",
+          contentSize: { type: "Size", width: 300, height: 144 },
+          desiredSize: { type: "Size", width: 300, height: 144 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 180 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolsButtons",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 3
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Button",
+              text: "Make symbol",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 3, y: 1 },
+                size: { type: "Size", width: 104, height: 26 }
+              },
+              name: "symbolsMake"
+            },
+            {
+              type: "Button",
+              text: "Edit",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 113, y: 1 },
+                size: { type: "Size", width: 75, height: 26 }
+              },
+              name: "symbolsEdit"
+            },
+            {
+              type: "Button",
+              text: "Delete",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 194, y: 1 },
+                size: { type: "Size", width: 75, height: 26 }
+              },
+              name: "symbolsDelete"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

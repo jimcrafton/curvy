@@ -1,5 +1,6 @@
 #include "curvy/ui/workspace/topbarmiddlecontroller.h"
 
+#include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/ui/graph/graphcontroller.h"
 #include "curvy/ui/graph/graphview.h"
@@ -92,7 +93,7 @@ namespace curvy {
         }
         std::vector<std::string> names{context_.model.documentName()};
         for (const NodeRef& level : graph_.selectionModel().isolationPath()) {
-            names.push_back(context_.document.node(level).name());
+            names.push_back(context_.document.isSymbol(level) ? objectLabel(context_.document.node(level)) : context_.document.node(level).name());
         }
         return names;
     }

@@ -82,8 +82,19 @@ namespace curvy {
         bool enterGroupAt(const std::string& key);
         // Enters a group directly (scripts); the selection is left as it is. False for a layer, a non-group or the group already entered.
         bool enterGroup(const NodeRef& group);
-        // Goes up one level and selects the group that was left. False at the top level.
+        // Goes up one level and selects the group that was left (from a symbol: the instance it was edited at). False at the top level.
         bool exitGroup();
+        // DG-55, editing a symbol in place: isolates the definition the instance shows, at that instance (GraphDocument::editedInstances), and
+        // selects nothing. `instances` leads there from the drawing: each but the first is in the definition of the one before. The second
+        // form takes an instance in the drawing, or in the symbol being edited. False (nothing changes) for what is no such instance.
+        bool enterSymbol(const std::vector<NodeRef>& instances);
+        bool enterSymbol(const NodeRef& instance);
+        // Leaves the innermost symbol, whatever group in it is isolated, and selects the instance. False when none is edited.
+        bool leaveSymbol();
+        // The definition of the innermost symbol in edit; kNoNode when there is none.
+        NodeRef editedSymbol() const;
+        // What stands for an entry of isolationPath() in the drawing: the instance for a definition in edit, else the object itself.
+        NodeRef placedAs(const NodeRef& container) const;
         // The objects around the isolated group, outermost (its layer) first, ending with the isolated group; empty at the top level.
         std::vector<NodeRef> isolationPath() const;
         // Goes up to `level`, one of isolationPath() above the isolated group (a layer or kNoNode: the top level), and selects the group that
@@ -149,6 +160,7 @@ namespace curvy {
 
     private:
         bool deselect();
+        void isolate(const NodeRef& container);
         void prunePoints();
         bool known(const NodeRef& node) const;
         void changed();

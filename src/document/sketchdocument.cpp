@@ -1141,7 +1141,7 @@ namespace curvy {
         const std::function<void(jitnodes::Network&)> walk = [&](jitnodes::Network& net) {
             for (const jitnodes::NodeId id : net.nodeIds()) {
                 visit(net, id);
-                if (jitnodes::Network* inner = net.node(id).childNetwork()) {
+                if (jitnodes::Network* inner = contentsOf(net.node(id))) {
                     walk(*inner);
                 }
             }
@@ -1308,7 +1308,7 @@ namespace curvy {
                     }
                     rows.push_back(row);
                 }
-                if (jitnodes::Network* inner = node.childNetwork()) {
+                if (jitnodes::Network* inner = contentsOf(node)) {
                     path.push_back(id);
                     walk(*inner);
                     path.pop_back();

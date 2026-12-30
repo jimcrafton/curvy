@@ -20,6 +20,12 @@ namespace curvy {
         }
 
         py::object wrapObject(const std::shared_ptr<DocumentGuard>& guard, const NodeRef& ref) {
+            if (guard->get().isSymbol(ref)) {
+                return py::cast(ScriptSymbol(guard, ref));
+            }
+            if (guard->get().isInstance(ref)) {
+                return py::cast(ScriptInstance(guard, ref));
+            }
             if (guard->get().isLight(ref)) {
                 return py::cast(ScriptLight(guard, ref));
             }

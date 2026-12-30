@@ -36,7 +36,7 @@ namespace {
 TEST(RingSet, theShippedFileLoadsWithoutProblems) {
     const curvy::RingSet set = shipped();
     EXPECT_TRUE(set.problems().empty()) << set.problems().front().message;
-    EXPECT_EQ(set.rings().size(), 35u);
+    EXPECT_EQ(set.rings().size(), 36u);
     for (const curvy::RadialRing& ring : set.rings()) {
         EXPECT_EQ(ring.slots.empty(), !ring.dynamic.empty()) << ring.id << ": only a ring the editor fills ships empty";
         const bool timeline = ring.id.rfind("ring.timeline", 0) == 0;

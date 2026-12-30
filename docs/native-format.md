@@ -158,6 +158,13 @@ crossed box. Autosaves are always packages. Items on the clipboard carry their p
 
 A curvy from before DG-53 cannot read a package.
 
+## Symbols (DG-55, 2026-12-30)
+
+A symbol's definition is saved as what it is, a `curvyObject` in the root network with the tag `symbol`, its items inside; pictures in it are in the
+package like any others. An instance is an object with an `instance` node: its `source` (the definition's path), a spare parameter per exposed one,
+and `follows`, the names of the texts that follow the definition. What an instance draws is not saved. A curvy from before DG-55 does not know the
+`instance` node.
+
 ## Open: what lives outside the graph
 
 The graph is the storage model for an object's outline, placement and paint, for layers and groups (subnets), and for live shape parameters. `SketchDocument` still holds, outside

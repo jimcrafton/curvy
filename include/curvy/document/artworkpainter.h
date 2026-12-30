@@ -28,6 +28,8 @@ namespace curvy {
             std::uint32_t uid = 0;
             float opacity = 1.0f;
             int blend = 0;
+            // In effectsOfKey: the same for shapes that lie in the same drawing of the object. An object of a symbol is drawn in each instance.
+            std::uint64_t place = 0;
         };
         // By the object node's uid. A shape's key holds the uids of the objects around it, so the cooked geometry needs nothing stamped.
         using EffectMap = std::map<std::uint32_t, Effect>;
@@ -58,6 +60,7 @@ namespace curvy {
                                              double originY, double scale);
         // The effects each of the shapes lies in, outermost first.
         static std::vector<std::vector<Effect>> effectsAround(const std::vector<jitnodes::ShapeRange>& shapes, const EffectMap& effects);
+        static std::vector<Effect> effectsOfKey(const std::string& key, const EffectMap& effects);
     };
 
 }

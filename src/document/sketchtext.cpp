@@ -90,6 +90,9 @@ namespace curvy {
         for (const NodeRef& layer : childrenOf()) {
             walk(layer);
         }
+        for (const NodeRef& symbol : symbols()) {
+            walk(symbol);
+        }
         return found;
     }
 
@@ -125,8 +128,8 @@ namespace curvy {
     }
 
     bool SketchDocument::shownWithin(const NodeRef& object) const {
-        for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
-            if (!objectVisible(up)) {
+        for (NodeRef up = object; up.valid() && hasNode(up); up = outerOf(up)) {
+            if (!objectVisible(up) || (up.scope == 0 && node(up).hasTag(symbolTag) && !outerOf(up).valid())) {
                 return false;
             }
         }
@@ -462,8 +465,8 @@ namespace curvy {
                 if (each.typeName() == textNodeType) {
                     visit(NodeRef(scope, id), inAsset);
                 }
-                if (each.childNetwork() != nullptr) {
-                    walk(*each.childNetwork(), scopeOfSubnet(NodeRef(scope, id)), inAsset || each.isAssetInstance());
+                if (const jitnodes::Network* inner = contentsOf(each)) {
+                    walk(*inner, scopeOfSubnet(NodeRef(scope, id)), inAsset || each.isAssetInstance());
                 }
             }
         };

@@ -130,6 +130,7 @@ namespace curvy {
         buildTextSection();
         buildImageSection();
         buildPointsSection();
+        buildSymbolSection();
         makePicker();
         scroll_ =dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));
         viewport_ = dynamic_cast<SubView*>(root_.findView("graphParamViewport"));
@@ -204,6 +205,19 @@ namespace curvy {
         });
     }
 
+    void NodePanel::buildSymbolSection() {
+        symbolSection_ = new SymbolSection(document_);
+        placeAfterData(symbolSection_);
+        connect(symbolSection_->onEdited, [this](SymbolSection&) {
+            onEdited(*this);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(symbolSection_->onRefused, [this](SymbolSection&, const std::string& why) {
+            onRefused(*this, why);
+            return SyncReturn(SyncReturn::Handled);
+        });
+    }
+
     void NodePanel::buildImageSection() {
         imageSection_ = new ImageSection(document_);
         placeAfterData(imageSection_);
@@ -229,18 +243,21 @@ namespace curvy {
         const bool pointsShown = pointsSection_->isVisible();
         const float pointsHeight = pointsSection_->desiredSize().height;
         pointsSection_->show(graph_ == nullptr ? node : kNoNode);
-        if (pointsShown != pointsSection_->isVisible() || pointsHeight != pointsSection_->desiredSize().height || wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
+        const bool symbolShown = symbolSection_->isVisible();
+        const float symbolHeight = symbolSection_->desiredSize().height;
+        symbolSection_->show(graph_ == nullptr ? node : kNoNode);
+        if (symbolShown != symbolSection_->isVisible() || symbolHeight != symbolSection_->desiredSize().height || pointsShown != pointsSection_->isVisible() || pointsHeight != pointsSection_->desiredSize().height || wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
             imageHeight != imageSection_->desiredSize().height) {
             layoutContent();
         }
     }
 
     void NodePanel::followTextEdit() {
-        if ((!textSection_->isVisible() && !imageSection_->isVisible() && !pointsSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+        if ((!textSection_->isVisible() && !imageSection_->isVisible() && !pointsSection_->isVisible() && !symbolSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
             return;
         }
         updateText(node_);
-        if (!textSection_->isVisible() && !imageSection_->isVisible()) {
+        if (!textSection_->isVisible() && !imageSection_->isVisible() && !symbolSection_->isVisible()) {
             return;
         }
         for (std::size_t row = 0; row < rows_.size() && row < entries_.size(); ++row) {

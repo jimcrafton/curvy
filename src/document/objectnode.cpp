@@ -5,6 +5,7 @@
 #include "curvy/document/imagechain.h"
 #include "curvy/document/rendernode.h"
 
+#include <jitnodes/graph/instanceNode.h>
 #include <jitnodes/graph/network.h>
 
 #include <memory>
@@ -17,7 +18,18 @@ namespace curvy {
 
     std::string objectLabel(const jitnodes::Node& node) {
         const std::optional<std::string> label = node.tagValue(labelTagKey);
-        return label.has_value() && !label->empty() ? *label : node.name();
+        if (label.has_value() && !label->empty()) {
+            return *label;
+        }
+        if (const ObjectNode* shape = objecttree::asShapeObject(node)) {
+            for (const jitnodes::NodeId id : shape->network().nodeIds()) {
+                if (const auto* instance = dynamic_cast<const jitnodes::InstanceNode*>(&shape->network().node(id))) {
+                    const auto [network, definition] = instance->definition();
+                    return network != nullptr ? objectLabel(network->node(definition)) : node.name();
+                }
+            }
+        }
+        return node.name();
     }
 
     std::string trimmedLabel(const std::string& label) {

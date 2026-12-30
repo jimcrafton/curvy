@@ -172,6 +172,22 @@ namespace {
 
 }
 
+TEST_F(PdfExport, InstancesOfASymbolAreWrittenAsTheArtworkTheyDraw) {
+    TestOwner owner;
+    SketchDocument& document = *owner.make<SketchDocument>();
+    document.newBlank("Symbols", 300.0f, 200.0f);
+    const NodeRef layer = document.addLayer();
+    SketchDocument::PathLook look;
+    look.fill = newui::Color(0.2f, 0.4f, 0.8f, 1.0f);
+    const NodeRef first = document.addShape(layer, "rect", {}, look, "box");
+    const NodeRef second = document.addCircle(layer, 60, 90, 20, look.fill);
+    document.makeSymbol({first, second});
+    const NodeRef placed = document.addInstance(document.symbols().at(0), layer, 200, 100);
+    document.setObjectTransform(placed, {{"rot", 30.0f}});
+    document.setGraphParam(placed, "opacity", 0.5f);
+    roundTrip(document, "symbols");
+}
+
 TEST_F(PdfExport, TheFormatOffersItsOptions) {
     Lines keys;
     for (const curvy::FormatOption& option : format_.exportOptions()) {

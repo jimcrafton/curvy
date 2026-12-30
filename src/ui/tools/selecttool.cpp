@@ -120,6 +120,12 @@ namespace curvy {
         const std::optional<ShapeHit> hit = hitAt(pt);
         if (hit.has_value() && !hit->key.empty()) {
             if (!selection.enterGroupAt(hit->key)) {
+                const NodeRef instance = context_.document.itemOf(selection.pickShapeKey(hit->key));
+                if (context_.document.isInstance(instance) && selection.enterSymbol(instance)) {
+                    context_.say("Editing " + context_.document.itemLabel(instance) + ", Esc leaves it");
+                    context_.showSelection();
+                    return true;
+                }
                 const NodeRef text = context_.document.itemOf(context_.document.nodeForShapeKey(hit->key));
                 if (!context_.document.isText(text) || !context_.editText) {
                     return false;
@@ -844,6 +850,8 @@ namespace curvy {
         cancel();
         if (ring) {
             context_.openRing();
+        } else if ((pressKeys_ & (kmShift | kmCtrl | kmAlt)) == 0 && context_.selection.leaveSymbol()) {   // a click beside what is edited
+            context_.say("Left the symbol");
         } else if ((pressKeys_ & (kmShift | kmCtrl | kmAlt)) == 0 && context_.selection.transformMode() == TransformMode::Object &&
                    !context_.selection.isolation().valid()) {
             if (const std::optional<NodeRef> artboard = context_.document.artboardAt(event.document)) {

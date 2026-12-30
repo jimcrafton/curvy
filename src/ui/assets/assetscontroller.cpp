@@ -474,6 +474,9 @@ namespace curvy {
         }
         try {
             jitnodes::Network& network = context_.document.networkOf(selected.scope);
+            if (context_.document.instanceNodeOf(selected) == selected) {
+                return "That is an instance of a symbol: detach it (symbol.detach)";
+            }
             if (!network.node(selected.id).isAssetInstance()) {
                 return "The selected node is not an asset instance";
             }

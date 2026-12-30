@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>curvy symbol editing bar (static layout for conversion)</title>
+<!-- DG-55. SymbolBar (src/ui/canvas/symbolbar.cpp) lies at the top middle of the canvas while a symbol is edited in place.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/symbolBar.html -o Resources/symbolBar.newui --name symbolBar --fragment -->
+<style>
+  body { margin: 0; width: 320px; height: 34px; background: #1e1e1e; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; }
+  #symbolBarBox { display: flex; flex-direction: row; align-items: center; gap: 8px; padding: 4px 10px; height: 34px; }
+  #symbolBarText { flex-grow: 1; }
+  #symbolBarDone { width: 60px; }
+</style>
+</head>
+<body>
+  <div id="symbolBarBox"><span id="symbolBarText">Editing symbol Star</span><button id="symbolBarDone">Done</button></div>
+</body>
+</html>

@@ -27,6 +27,7 @@ namespace {
             layout().setUserHidden("outline", true);
             layout().setUserHidden("animLayers", true);
             layout().setUserHidden("effects", true);
+            layout().setUserHidden("symbols", true);
             window().panels().setDockCollapsed(DockSide::Right, false);   // the dock must have a size for "outside it" to mean something
             frame_.rootView().updateLayout();
         }

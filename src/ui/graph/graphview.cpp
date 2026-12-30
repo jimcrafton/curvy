@@ -99,7 +99,14 @@ namespace curvy {
         if (sn == nullptr) {
             return false;
         }
-        scope_ = document_->scopeOfSubnet(subnet);
+        NodeRef into = subnet;
+        if (document_->instanceNodeOf(subnet) == subnet) {   // an instance has no nodes of its own: its symbol's are shown
+            into = document_->definitionOf(subnet);
+            if (!into.valid()) {
+                return false;
+            }
+        }
+        scope_ = document_->scopeOfSubnet(into);
         fitted_ = false;
         if (model_->empty()) {
             selectionChanged();   // the level changed even when nothing was selected

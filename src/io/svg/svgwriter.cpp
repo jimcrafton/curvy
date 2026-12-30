@@ -112,7 +112,8 @@ namespace curvy {
                 PageCopy copy(document_);
                 const CookedPage page = copy.cookAt(frame);
                 progress_.check();
-                indexNodes(copy.network());
+                root_ = &copy.network();
+                indexNodes(*root_);
                 leaveOutOutside_ = page.artboards.size() > 1;
 
                 const std::vector<Artboard> written = each ? page.artboards : std::vector<Artboard>{page.artboard};
@@ -154,7 +155,7 @@ namespace curvy {
 
         private:
             struct OpenGroup {
-                std::uint32_t uid;
+                const jitnodes::Node* node;
             };
 
             std::string textOf(const CookedPage& page, const Artboard& artboard) {
@@ -202,14 +203,29 @@ namespace curvy {
             void indexNodes(jitnodes::Network& network) {
                 for (const jitnodes::NodeId id : network.nodeIds()) {
                     jitnodes::Node& node = network.node(id);
-                    byUid_[node.uid()] = &node;
-                    if (liveText_ && node.typeName() == glyphsNodeType) {
-                        glyphs_[node.uid()] = {&network, id};
-                    }
+                    byUid_[&network][node.uid()] = &node;
                     if (jitnodes::Network* child = node.childNetwork()) {
                         indexNodes(*child);
                     }
                 }
+            }
+
+            // The nodes a key names, found from the root down: an instance has nodes of its own with the uids of its definition's. Null from the
+            // first one that is not there.
+            std::vector<jitnodes::Node*> nodesOf(const std::string& key) const {
+                std::vector<jitnodes::Node*> nodes;
+                const jitnodes::Network* network = root_;
+                for (const std::uint32_t uid : GraphDocument::uidsOfShapeKey(key)) {
+                    const auto inside = network != nullptr ? byUid_.find(network) : byUid_.end();
+                    jitnodes::Node* node = nullptr;
+                    if (inside != byUid_.end()) {
+                        const auto found = inside->second.find(uid);
+                        node = found != inside->second.end() ? found->second : nullptr;
+                    }
+                    nodes.push_back(node);
+                    network = node != nullptr ? node->childNetwork() : nullptr;
+                }
+                return nodes;
             }
 
             static Matrix2D matrixOf(const jitnodes::Node* node) {
@@ -255,14 +271,14 @@ namespace curvy {
             std::optional<svg::LiveText> liveText(const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, std::size_t s,
                                                   jitnodes::Network*& network) {
                 const std::string key(shapes[s].key);
-                const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
-                const auto found = uids.empty() ? glyphs_.end() : glyphs_.find(uids.back());
+                const std::vector<jitnodes::Node*> nodes = nodesOf(key);
+                jitnodes::Node* const glyphs = nodes.empty() ? nullptr : nodes.back();
                 const std::string whole = key.substr(0, key.find('#'));
-                if (found == glyphs_.end() || outlinedTexts_.count(whole) != 0) {
+                if (glyphs == nullptr || glyphs->typeName() != glyphsNodeType || outlinedTexts_.count(whole) != 0) {
                     return std::nullopt;
                 }
-                network = found->second.first;
-                std::optional<svg::LiveText> live = svg::liveTextAt(*network, found->second.second, geo, shapes, s);
+                network = nodes.size() > 1 ? nodes[nodes.size() - 2]->childNetwork() : root_;
+                std::optional<svg::LiveText> live = svg::liveTextAt(*network, glyphs->id(), geo, shapes, s);
                 if (!live) {
                     outlinedTexts_.insert(whole);
                 }
@@ -302,10 +318,9 @@ namespace curvy {
                     std::vector<const jitnodes::Node*> chain;
                     bool hidden = false;
                     if (!shape.key.empty()) {
-                        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(std::string(shape.key));
-                        for (std::size_t k = 0; k + 1 < uids.size(); ++k) {
-                            const auto found = byUid_.find(uids[k]);
-                            const jitnodes::Node* node = found != byUid_.end() ? found->second : nullptr;
+                        const std::vector<jitnodes::Node*> nodes = nodesOf(std::string(shape.key));
+                        for (std::size_t k = 0; k + 1 < nodes.size(); ++k) {
+                            const jitnodes::Node* node = nodes[k];
                             if (node != nullptr && node->bypassed()) {
                                 hidden = true;
                             }
@@ -372,7 +387,7 @@ namespace curvy {
                             continue;
                         }
                         // Keep the groups already open that this shape lies in, close the rest, open its own.
-                        while (depth < open_.size() && depth < containers.size() && chain[containers[depth]]->uid() == open_[depth].uid) {
+                        while (depth < open_.size() && depth < containers.size() && chain[containers[depth]] == open_[depth].node) {
                             ++depth;
                         }
                         closeGroups(depth, text);
@@ -397,7 +412,7 @@ namespace curvy {
                                 text += effectAttributes(effect->opacity, effect->blend);
                             }
                             text += ">\n";
-                            open_.push_back(OpenGroup{node.uid()});
+                            open_.push_back(OpenGroup{&node});
                         }
                         for (std::size_t k = chain.size(); k > pathFrom; --k) {
                             pathMatrix = pathMatrix.then(matrixOf(chain[k - 1]));
@@ -669,8 +684,8 @@ namespace curvy {
             bool leaveOutOutside_ = false;       // several artboards: a file has only the shapes that reach its own
             float progressStart_ = 0.1f;
             float progressShare_ = 0.8f;
-            std::unordered_map<std::uint32_t, const jitnodes::Node*> byUid_;
-            std::unordered_map<std::uint32_t, std::pair<jitnodes::Network*, jitnodes::NodeId>> glyphs_;   // the Glyphs nodes, for live text
+            jitnodes::Network* root_ = nullptr;
+            std::unordered_map<const jitnodes::Network*, std::unordered_map<std::uint32_t, jitnodes::Node*>> byUid_;
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;

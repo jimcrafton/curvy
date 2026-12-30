@@ -73,6 +73,7 @@ namespace curvy {
 
         const char* const shapeObjectIcon = "icons/node-object.svg";
         const char* const lightIcon = "icons/node-light.svg";
+        const char* const symbolIcon = "icons/node-symbol.svg";
 
         // A layer or group; a shape object is listed as a shape (its row stands for the object, the rows under it for its chain).
         const ObjectNode* objectOf(SketchDocument& document, const NodeRef& ref) {
@@ -230,7 +231,7 @@ namespace curvy {
         const bool shapeObject = objecttree::asShapeObject(document.node(item)) != nullptr;
         row.node = shapeObject || !shape.valid() ? item : shape;
         row.text = objectLabel(document.node(row.node));
-        row.icon = document.isLight(item) ? lightIcon : document.isImage(item) ? iconForType(imageNodeType) : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
+        row.icon = document.isInstance(item) ? symbolIcon : document.isLight(item) ? lightIcon : document.isImage(item) ? iconForType(imageNodeType) : shapeObject ? shapeObjectIcon : iconForType(document.node(shape.valid() ? shape : item).typeName());
         row.hidden = document.node(item).bypassed();
         addChip(document, item, row);
         row.missing = !document.missingFontOf(item).empty() || !document.missingPictureOf(item).empty() ||

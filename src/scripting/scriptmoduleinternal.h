@@ -128,7 +128,7 @@ namespace curvy {
                 const NodeRef ref = refOf(doc, node);
                 jitnodes::python::EventRestriction::checkNode(node.cast<const jitnodes::python::PyNode&>().network(), ref.id, "unlock");
                 jitnodes::Network& network = doc.networkOf(ref.scope);
-                if (!doc.hasNode(ref) || !network.node(ref.id).isAssetInstance()) {
+                if (!doc.hasNode(ref) || !network.node(ref.id).isAssetInstance() || doc.instanceNodeOf(ref) == ref) {
                     throw std::runtime_error("the node is not an asset instance");
                 }
                 const jitnodes::GraphSnapshot before = doc.snapshotGraph();
@@ -253,6 +253,17 @@ namespace curvy {
         private:
             NodeRef inner() const;
         };
+
+        // A symbol's definition (SketchDocument::isSymbol), and an object that is an instance of one.
+        class ScriptSymbol : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+        };
+        class ScriptInstance : public ScriptObject {
+        public:
+            using ScriptObject::ScriptObject;
+        };
+        void bindSymbols(py::module_& module);
 
         // An object that is a stored path (storedPathOf).
         class ScriptPath : public ScriptObject {

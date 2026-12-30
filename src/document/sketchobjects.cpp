@@ -259,7 +259,7 @@ namespace curvy {
     }
 
     NodeRef SketchDocument::itemOf(const NodeRef& ref) {
-        if (!ref.valid() || !hasNode(ref) || isArtboard(ref) || isCamera(ref)) {
+        if (!ref.valid() || !hasNode(ref) || isArtboard(ref) || isCamera(ref) || isSymbol(ref)) {
             return kNoNode;
         }
         if (dynamic_cast<const ObjectNode*>(&node(ref)) != nullptr) {
@@ -1352,6 +1352,9 @@ namespace curvy {
         if (!hasNode(start)) {
             return std::string();
         }
+        if (instanceNodeOf(start).valid()) {
+            return std::string();
+        }
         const Network& net = networkOf(start.scope);
         NodeId current = start.id;
         while (current != jitnodes::invalidNodeId) {
@@ -1607,7 +1610,7 @@ namespace curvy {
                 tags.push_back(tag);
             }
         }
-        if (text != newName) {
+        if (text != newName || isInstance(object)) {   // an instance without a label shows its symbol's
             tags.push_back(std::string(labelTagKey) + ":" + text);
         }
         if (newName == oldName && tags == subnet.tags()) {

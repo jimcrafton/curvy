@@ -163,6 +163,10 @@ namespace curvy {
                                                                              quoted(document, instance) + ": its transform is changed"
                                                                        : std::string());
         }
+        const NodeRef holder = objecttree::asShapeObject(document.node(picked)) != nullptr ? picked : document.parentOfScope(picked.scope);
+        if (holder.valid() && document.instanceNodeOf(holder).valid()) {
+            return objectTarget(holder);   // an instance of a symbol has no shape of its own
+        }
         const jitnodes::Node& node = document.node(picked);
         if (mode == TransformMode::Local) {
             if (const ObjectNode* container = objecttree::asContainer(node)) {

@@ -65,6 +65,9 @@ namespace curvy {
     class FontsController;
     class FontCard;
     class ImagesController;
+    class SymbolsController;
+    class SymbolsPanel;
+    class SymbolBar;
     class MotionBlurController;
     class TopBarMiddleController;
     class RecentDocumentsController;
@@ -211,6 +214,12 @@ namespace curvy {
         // @reflect ignore=true
         SideViewPanel& sideViewPanel() { return *sideViewPanel_; }
         EffectsPanel& effectsPanel() { return *effectsPanel_; }
+        // @reflect ignore=true
+        SymbolsPanel& symbolsPanel() { return *symbolsPanel_; }
+        // @reflect ignore=true
+        SymbolsController& symbols() { return *symbols_; }
+        // @reflect ignore=true
+        SymbolBar& symbolBar() { return *symbolBar_; }
         // @reflect ignore=true
         XsheetPanel& xsheetPanel() { return *xsheetPanel_; }
         // @reflect ignore=true
@@ -516,6 +525,7 @@ namespace curvy {
         PreviewPanel* previewPanel_ = nullptr;
         SideViewPanel* sideViewPanel_ = nullptr;
         EffectsPanel* effectsPanel_ = nullptr;
+        SymbolsPanel* symbolsPanel_ = nullptr;
         XsheetPanel* xsheetPanel_ = nullptr;
         AnimLayersPanel* animLayersPanel_ = nullptr;
         AnimLayersCard* animLayersCard_ = nullptr;   // owned by the canvas
@@ -547,6 +557,8 @@ namespace curvy {
         FontsController* fonts_ = nullptr;
         MotionBlurController* motionBlur_ = nullptr;
         ImagesController* images_ = nullptr;
+        SymbolsController* symbols_ = nullptr;
+        SymbolBar* symbolBar_ = nullptr;   // owned by the canvas
         ScrubsController* scrubs_ = nullptr;
         TopBarMiddleController* topBarMiddle_ = nullptr;
         RecentDocumentsController* recentDocuments_ = nullptr;

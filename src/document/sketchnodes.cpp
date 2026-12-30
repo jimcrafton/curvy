@@ -70,6 +70,19 @@ namespace curvy {
                 return objectLabel(node(camera)) + " looks at " + objectLabel(node(target)) + ": point it at another artboard or remove it first";
             }
         }
+        for (const NodeRef& symbol : nodes) {
+            if (!isSymbol(symbol)) {
+                continue;
+            }
+            std::size_t staying = 0;
+            for (const NodeRef& instance : instancesOf(symbol)) {
+                staying += isWithin(instance, nodes) ? 0 : 1;
+            }
+            if (staying > 0) {
+                return "the symbol '" + objectLabel(node(symbol)) + "' has " + std::to_string(staying) + (staying == 1 ? " instance" : " instances") +
+                       ": delete it in the Symbols panel, which detaches them";
+            }
+        }
         return GraphDocument::refuseGraphRemoval(nodes);
     }
 
@@ -91,14 +104,14 @@ namespace curvy {
 
     std::string SketchDocument::refuseGraphCopy(const NodeRef& ref) const {
         const jitnodes::Node& target = node(ref);
-        if (NodeUsers::isStructural(target) || target.hasTag(layerTag) || target.hasTag(groupTag)) {
-            return "layers, groups and the document's own nodes cannot be copied";
+        if (NodeUsers::isStructural(target) || target.hasTag(layerTag) || target.hasTag(groupTag) || target.hasTag(symbolTag)) {
+            return "layers, groups, symbols and the document's own nodes cannot be copied";
         }
         return {};
     }
 
     std::string SketchDocument::refuseTagEdit(const NodeRef& ref, const std::vector<std::string>& tags) const {
-        const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, rootMergeTag, rootRenderTag, imageDisplayTag};
+        const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, symbolTag, rootMergeTag, rootRenderTag, imageDisplayTag};
         const auto reservedOf = [&](const std::vector<std::string>& all) {
             std::set<std::string> found;
             for (const std::string& tag : all) {
@@ -109,7 +122,7 @@ namespace curvy {
             return found;
         };
         return reservedOf(node(ref).tags()) == reservedOf(tags)
-            ? std::string() : "the tags layer, group, shape, object:merge, document:merge, document:render and document:image mark what the document relies on";
+            ? std::string() : "the tags layer, group, shape, symbol, object:merge, document:merge, document:render and document:image mark what the document relies on";
     }
 
     void SketchDocument::setNodeBypassed(const NodeRef& ref, bool bypassed) {

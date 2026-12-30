@@ -10,6 +10,9 @@
 #include "curvy/ui/panels/fontcard.h"
 #include "curvy/ui/workspace/fontscontroller.h"
 #include "curvy/ui/workspace/imagescontroller.h"
+#include "curvy/ui/workspace/symbolscontroller.h"
+#include "curvy/ui/canvas/symbolbar.h"
+#include "curvy/ui/panels/symbolspanel.h"
 #include "curvy/ui/workspace/motionblurcontroller.h"
 #include "curvy/ui/swatches/colorcontroller.h"
 #include "curvy/ui/tools/toolbox.h"
@@ -156,6 +159,7 @@ namespace curvy {
         animLayersPanel_ = makePanel<AnimLayersPanel>(document_);
         sideViewPanel_ = makePanel<SideViewPanel>(document_, graphView_->selectionModel());
         effectsPanel_ = makePanel<EffectsPanel>(document_, graphView_->selectionModel());
+        symbolsPanel_ = makePanel<SymbolsPanel>(document_, graphView_->selectionModel());
         auto* bottom = dynamic_cast<SubView*>(frame_.rootView().findView("bottomAreaBody"));
         if (bottom == nullptr) {
             throw std::runtime_error("WorkspaceController: the window has no view named \"bottomAreaBody\"");
@@ -197,6 +201,9 @@ namespace curvy {
         animLayersPanel_ = nullptr;
         sideViewPanel_ = nullptr;
         effectsPanel_ = nullptr;
+        symbolsPanel_ = nullptr;
+        symbols_ = nullptr;
+        symbolBar_ = nullptr;
         animLayersCard_ = nullptr;
         timeline_ = nullptr;
         animLayers_ = nullptr;
@@ -345,6 +352,15 @@ namespace curvy {
         listen(nodePanel_->imageSection().onReplaceRequested, [this]() { commands_->run("image.replace"); });
         listen(nodePanel_->imageSection().onRelinkRequested, [this]() { commands_->run("image.relink"); });
         listen(nodePanel_->imageSection().onEmbedRequested, [this]() { commands_->run("image.embed"); });
+        symbolBar_ = new SymbolBar();
+        canvas_->addChild(symbolBar_);
+        symbols_ = frame_.rootView().createOwned<SymbolsController>(*context_, graphView_->selectionModel(), *commands_, *symbolsPanel_, *symbolBar_);
+        listen(symbols_->confirm, [this](const std::string& title, const std::string& question, bool& yes) { yes = confirm(title, question); });
+        listen(symbols_->graphShown, [this](bool& shown) { shown = graphShown(); });
+        listen(symbols_->onFocusReleased, [this]() { focusSurface(); });
+        listen(graph_->onShown, [this]() { symbols_->refresh(); });
+        listen(graph_->onFocusReleased, [this]() { symbols_->refresh(); });   // the graph was hidden
+        listen(nodePanel_->symbolSection().onEditRequested, [this]() { commands_->run("symbol.edit"); });
         texts_ = frame_.rootView().createOwned<TextController>(*context_, graphView_->selectionModel(), *commands_, *input_, *settingsController_);
         paths_ = frame_.rootView().createOwned<PathController>(*context_, graphView_->selectionModel(), *commands_, *input_);
         listen(paths_->confirm, [this](const std::string& title, const std::string& question, bool& yes) { yes = confirm(title, question); });
@@ -666,6 +682,8 @@ namespace curvy {
         panels_->layout().setContextVisible("sideView", false);
         // EX-27, last for the same reason.
         panels_->add({"effects", "Effects", DockSide::Right, true, effectsPanel_});
+        // DG-55, last for the same reason.
+        panels_->add({"symbols", "Symbols", DockSide::Right, true, symbolsPanel_});
     }
 
     void WorkspaceController::createPanels() {
@@ -782,7 +800,7 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(canvas_->isolatedUid, [this](CanvasView&, std::uint32_t& uid) {
-            const NodeRef& isolated = graphView_->selectionModel().isolation();
+            const NodeRef isolated = graphView_->selectionModel().placedAs(graphView_->selectionModel().isolation());
             uid = isolated.valid() && document_.hasNode(isolated) ? document_.node(isolated).uid() : 0u;
             return SyncReturn(SyncReturn::Handled);
         });
@@ -1244,6 +1262,7 @@ namespace curvy {
         paths_->registerCommands();
         motionBlur_->registerCommands();
         images_->registerCommands();
+        symbols_->registerCommands();
         commands_->add(*this, "view.toolbar", "Show / hide the left dock", "View", [this] { panels_->toggle(DockSide::Left); }).checked = [this] {
             return panels_ != nullptr && !panels_->dockCollapsed(DockSide::Left);
         };

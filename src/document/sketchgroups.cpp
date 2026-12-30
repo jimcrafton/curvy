@@ -42,7 +42,7 @@ namespace curvy {
     Matrix2D SketchDocument::contentToDocumentAt(const NodeRef& object, double t, double* rotation) {
         Matrix2D m;
         double turned = 0.0;
-        for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
+        for (NodeRef up = object; up.valid() && hasNode(up); up = outerOf(up)) {
             const NodeRef xform = ownTransformOf(up);
             if (xform.valid() && hasNode(xform)) {
                 m = m.then(transformMatrixAt(xform, t));
@@ -61,7 +61,7 @@ namespace curvy {
 
     bool SketchDocument::chainAnimation(const NodeRef& object, std::set<double>& keyTimes) {
         bool animated = false;
-        for (NodeRef up = object; up.valid() && hasNode(up); up = parentOfScope(up.scope)) {
+        for (NodeRef up = object; up.valid() && hasNode(up); up = outerOf(up)) {
             const NodeRef xform = ownTransformOf(up);
             if (xform.valid() && hasNode(xform)) {
                 animated = transformAnimation(xform, keyTimes) || animated;
@@ -185,6 +185,9 @@ namespace curvy {
                 }
             };
             collect(kNoNode);
+            for (const NodeRef& symbol : document.symbols()) {
+                collect(symbol);
+            }
             return ordered;
         }
 

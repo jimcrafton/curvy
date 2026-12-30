@@ -106,6 +106,30 @@ TEST(UndoMemory, addGroupCostsAboutTheSameWhateverTheNumberOfGroups) {
     EXPECT_LT(costs[1], 2.0 * costs[0]);
 }
 
+TEST(UndoMemory, aSymbolCostsWhatChangedWhateverTheNumberOfItsInstances) {
+    std::vector<double> edits;
+    for (const int count : {1, 400}) {
+        Drawing drawing;
+        SketchDocument& document = drawing.document;
+        const NodeRef star = document.makeSymbol(drawing.addCircles(200), "Star");
+        const NodeRef symbol = document.definitionOf(star);
+        for (int i = 1; i < count; ++i) {
+            document.addInstance(symbol, drawing.layer, float(i), 0.0f);
+        }
+        document.artwork();
+        document.undoStack().clear();
+        // A step on an instance shares the definition.
+        const jitnodes::GraphSnapshot before = document.snapshotGraph();
+        drawing.move(star);
+        const jitnodes::GraphSnapshot after = document.snapshotGraph();
+        EXPECT_EQ(before.nodes.at(symbol.id).child, after.nodes.at(symbol.id).child);
+        const NodeRef fill = curvy::findInShape(document, curvy::SelectionModel::Role::Fill, document.itemsOf(symbol)[100]);
+        document.undoStack().clear();
+        edits.push_back(heapPerStep(document, [&](int i) { document.setGraphParam(fill, "r", 0.1f + 0.01f * float(i)); }));
+    }
+    EXPECT_LT(edits[1], 1.5 * edits[0] + 2000.0) << edits[0] << ", " << edits[1];
+}
+
 TEST(UndoMemory, theStacksFigureIsCloseToTheHeapItHolds) {
     Drawing drawing;
     drawing.addGroups(1000);

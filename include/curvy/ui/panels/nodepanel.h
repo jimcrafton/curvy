@@ -5,6 +5,7 @@
 #include "curvy/ui/widgets/keydiamond.h"
 #include "curvy/document/noderef.h"
 #include "curvy/ui/panels/imagesection.h"
+#include "curvy/ui/panels/symbolsection.h"
 #include "curvy/ui/panels/pointssection.h"
 #include "curvy/ui/panels/textsection.h"
 #include "curvy/ui/widgets/numberscrubber.h"
@@ -174,6 +175,7 @@ namespace curvy {
         TextSection& textSection() { return *textSection_; }
         ImageSection& imageSection() { return *imageSection_; }
         PointsSection& pointsSection() { return *pointsSection_; }
+        SymbolSection& symbolSection() { return *symbolSection_; }
 
         // The colour card a colour row's swatch opens (a floating box in the node area: wheel, RGB / HSB / CMYK / Gray sliders, alpha when the colour has
         // one, hex); clicking the swatch again closes it. It edits the row's r, g, b (and alpha) live and makes each gesture one undo step. Closed when
@@ -242,6 +244,7 @@ namespace curvy {
         void buildTextSection();
         void buildImageSection();
         void buildPointsSection();
+        void buildSymbolSection();
         float preferredHeight() const;
         void placeAfterData(newui::SubView* section);
         // Shows the section for `node`, laying the content out again when its height changed.
@@ -251,6 +254,7 @@ namespace curvy {
         TextSection* textSection_ = nullptr;
         ImageSection* imageSection_ = nullptr;
         PointsSection* pointsSection_ = nullptr;
+        SymbolSection* symbolSection_ = nullptr;
         void layoutCode();
         void updateCode(const jitnodes::Node* shown, bool nodeChanged);
         std::string committedCode() const;

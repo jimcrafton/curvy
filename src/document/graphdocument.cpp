@@ -16,6 +16,7 @@
 
 #include <jitnodes/graph/animation.h>
 #include <jitnodes/graph/editNode.h>
+#include <jitnodes/graph/instanceNode.h>
 
 #include <algorithm>
 #include <cmath>
@@ -77,7 +78,7 @@ namespace curvy {
             return true;
         }
         for (const jitnodes::NodeId id : from.nodeIds()) {
-            if (const jitnodes::Network* child = from.node(id).childNetwork()) {
+            if (const jitnodes::Network* child = contentsOf(from.node(id))) {
                 path.push_back(id);
                 if (findPath(*child, target, path)) {
                     return true;
@@ -201,7 +202,7 @@ namespace curvy {
         for (const jitnodes::NodeId id : net.nodeIds()) {
             jitnodes::Node& node = net.node(id);
             uidIndex_[node.uid()] = NodeRef(scope, id);
-            if (jitnodes::Network* child = node.childNetwork()) {
+            if (jitnodes::Network* child = contentsOf(node)) {
                 path.push_back(id);
                 indexUids(*child, path);
                 path.pop_back();
@@ -228,8 +229,102 @@ namespace curvy {
     }
 
     NodeRef GraphDocument::nodeForShapeKey(const std::string& key) {
-        const std::vector<std::uint32_t> uids = uidsOfShapeKey(key);
+        const std::vector<std::uint32_t> uids = shownUids(key);
         return uids.empty() ? kNoNode : nodeOfUid(uids.back());
+    }
+
+    jitnodes::Network* contentsOf(jitnodes::Node& node) {
+        jitnodes::Network* child = node.childNetwork();
+        return child != nullptr && !child->isMirrorEdge() ? child : nullptr;
+    }
+
+    const jitnodes::Network* contentsOf(const jitnodes::Node& node) {
+        const jitnodes::Network* child = node.childNetwork();
+        return child != nullptr && !child->isMirrorEdge() ? child : nullptr;
+    }
+
+    NodeRef GraphDocument::instanceNodeOf(const NodeRef& ref) const {
+        if (!ref.valid() || !hasNode(ref)) {
+            return kNoNode;
+        }
+        if (dynamic_cast<const jitnodes::InstanceNode*>(&node(ref)) != nullptr) {
+            return ref;
+        }
+        if (const ObjectNode* shape = objecttree::asShapeObject(node(ref))) {
+            for (const jitnodes::NodeId id : shape->network().nodeIds()) {
+                if (dynamic_cast<const jitnodes::InstanceNode*>(&shape->network().node(id)) != nullptr) {
+                    return NodeRef(scopeOfSubnet(ref), id);
+                }
+            }
+        }
+        return kNoNode;
+    }
+
+    NodeRef GraphDocument::definitionOf(const NodeRef& ref) const {
+        const NodeRef instance = instanceNodeOf(ref);
+        if (!instance.valid()) {
+            return kNoNode;
+        }
+        const auto [network, id] = static_cast<const jitnodes::InstanceNode&>(node(instance)).definition();
+        return network == network_.get() && network->node(id).hasTag(symbolTag) ? NodeRef(id) : kNoNode;
+    }
+
+    NodeRef GraphDocument::outerOf(const NodeRef& ref) const {
+        if (ref.scope != 0) {
+            return parentOfScope(ref.scope);
+        }
+        for (const NodeRef& object : editedInstances_) {
+            if (definitionOf(object) == ref) {
+                return object;
+            }
+        }
+        return kNoNode;
+    }
+
+    void GraphDocument::indexInstances(const jitnodes::Network& net) {
+        for (const jitnodes::NodeId id : net.nodeIds()) {
+            const jitnodes::Node& node = net.node(id);
+            if (node.typeName() == jitnodes::instanceNodeType) {
+                instanceUids_.insert(node.uid());
+            } else if (const jitnodes::Network* child = contentsOf(node)) {
+                indexInstances(*child);
+            }
+        }
+    }
+
+    const std::unordered_set<std::uint32_t>& GraphDocument::instanceUids() {
+        const GraphChanges changes = changesSince(instancesMark_);
+        instancesMark_ = changes.mark;
+        if (changes.everything) {
+            instanceUids_.clear();
+            indexInstances(*network_);
+        }
+        for (const NodeRef& ref : changes.nodes) {
+            if (hasNode(ref) && node(ref).typeName() == jitnodes::instanceNodeType) {
+                instanceUids_.insert(node(ref).uid());
+            }
+        }
+        return instanceUids_;
+    }
+
+    std::vector<std::uint32_t> GraphDocument::shownUids(const std::string& key) {
+        std::vector<std::uint32_t> uids = uidsOfShapeKey(key);
+        const std::unordered_set<std::uint32_t>& instances = instanceUids();
+        if (instances.empty()) {
+            return uids;
+        }
+        for (std::size_t i = 0; i < uids.size(); ++i) {
+            if (instances.count(uids[i]) == 0) {
+                continue;
+            }
+            const NodeRef instance = nodeOfUid(uids[i]);
+            const NodeRef object = instance.valid() ? parentOfScope(instance.scope) : kNoNode;
+            if (std::find(editedInstances_.begin(), editedInstances_.end(), object) == editedInstances_.end()) {
+                uids.resize(i + 1);
+                break;
+            }
+        }
+        return uids;
     }
 
     std::string GraphDocument::shapeKeyOf(const NodeRef& ref) const {
@@ -269,7 +364,7 @@ namespace curvy {
         for (const jitnodes::NodeId id : touched) {
             const NodeRef ref(scope, id);
             changes.nodes.insert(ref);
-            const jitnodes::Network* child = net.hasNode(id) ? net.node(id).childNetwork() : nullptr;
+            const jitnodes::Network* child = net.hasNode(id) ? contentsOf(net.node(id)) : nullptr;
             if (child != nullptr) {
                 collectChanges(*child, scopeOfSubnet(ref), mark, changes);
             }
@@ -283,10 +378,14 @@ namespace curvy {
         network_->clear();
         lastSnapshot_.reset();
         uidIndex_.clear();
+        instancesMark_ = 0;
+        editedInstances_.clear();
     }
 
     void GraphDocument::takeGraph(GraphDocument& from) {
         network_->takeContents(*from.network_);
+        instancesMark_ = 0;
+        editedInstances_.clear();
         lastSnapshot_ = std::move(from.lastSnapshot_);
         from.lastSnapshot_.reset();
     }
@@ -358,6 +457,7 @@ namespace curvy {
     }
 
     void GraphDocument::commitGraphEdit(const jitnodes::GraphSnapshot& before, const std::string& description) {
+        const std::string note = settleGraphEdit(before.touchMark);
         jitnodes::GraphSnapshot after = jitnodes::snapshotNetwork(*network_, &before);
         if (jitnodes::sameGraph(before, after)) {
             return;
@@ -387,6 +487,9 @@ namespace curvy {
         afterEdit(*this, description);
         if (!untied.empty()) {
             onSwatchUntied(*this, untiedMessage(untied));
+        }
+        if (!note.empty()) {
+            onEditNote(*this, note);
         }
     }
 

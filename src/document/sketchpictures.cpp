@@ -55,6 +55,9 @@ namespace curvy {
         for (const NodeRef& layer : childrenOf()) {
             walk(layer);
         }
+        for (const NodeRef& symbol : symbols()) {
+            walk(symbol);
+        }
         return found;
     }
 
@@ -275,8 +278,8 @@ namespace curvy {
                 if (each.typeName() == imageNodeType) {
                     visit(NodeRef(scope, id));
                 }
-                if (each.childNetwork() != nullptr) {
-                    walk(*each.childNetwork(), scopeOfSubnet(NodeRef(scope, id)));
+                if (const jitnodes::Network* inner = contentsOf(each)) {
+                    walk(*inner, scopeOfSubnet(NodeRef(scope, id)));
                 }
             }
         };

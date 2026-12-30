@@ -260,7 +260,7 @@ namespace curvy {
             std::size_t endOfObject(std::size_t first, std::size_t last, std::size_t level) const {
                 std::size_t end = first + 1;
                 if (around_[first].size() > level) {
-                    while (end < last && around_[end].size() > level && around_[end][level].uid == around_[first][level].uid) {
+                    while (end < last && around_[end].size() > level && around_[end][level].place == around_[first][level].place) {
                         ++end;
                     }
                 }

@@ -1,0 +1,88 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-30",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 200 }
+  },
+  visible: true,
+  name: "nodePanelSymbol",
+  layout: { type: "FlexLayout", orientation: "Vertical" },
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "symbolTitleRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Instance of Star",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 216, height: 17 }
+          },
+          name: "symbolTitle",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "Instance of Star",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Edit",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 224, y: 1 },
+            size: { type: "Size", width: 74, height: 26 }
+          },
+          name: "symbolEdit",
+          desiredSize: { type: "Size", width: 74, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 28 },
+        size: { type: "Size", width: 300, height: 56 }
+      },
+      visible: true,
+      name: "symbolParams",
+      desiredSize: { type: "Size", width: 300, height: 56 },
+      desiredSizeOverride: true,
+      childViews: []
+    }
+  ]
+}

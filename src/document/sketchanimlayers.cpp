@@ -113,7 +113,7 @@ namespace curvy {
                 if (n.usesAnimLayer(id)) {
                     users.emplace_back(&net, nodeId);
                 }
-                if (jitnodes::Network* child = n.childNetwork()) {
+                if (jitnodes::Network* child = contentsOf(n)) {
                     collect(*child);
                 }
             }

@@ -86,6 +86,18 @@ namespace curvy {
                      "Groups shapes (any node of one stands for it) and groups as Ctrl+G does: a new group in the topmost item's layer or group, "
                      "where that item was; items from elsewhere move there and keep what they draw. One undo step; returns the group. "
                      "RuntimeError with the reason (layers, nothing to group, an expression would break, an item cannot keep its place).")
+                .def_property_readonly("symbols", [](const ScriptDocument& d) { return wrapObjects(d.guard(), d.get().symbols()); },
+                     "The document's symbols (Symbol objects), in the order they were made.")
+                .def("make_symbol", [](const ScriptDocument& d, const py::iterable& items, const std::string& name) {
+                         SketchDocument& doc = d.get();
+                         std::vector<NodeRef> refs;
+                         for (const py::handle item : items) {
+                             refs.push_back(refOf(doc, py::reinterpret_borrow<py::object>(item)));
+                         }
+                         return wrapObject(d.guard(), doc.makeSymbol(refs, name));
+                     }, py::arg("items"), py::arg("name") = "",
+                     "Makes a symbol of shapes and groups of one layer: they become its definition, the middle of their box its origin, and an instance "
+                     "takes their place. One undo step; returns the Instance. RuntimeError with the reason (two layers, a layer, a text without its curve).")
                 .def("move_items_into", [](const ScriptDocument& d, const py::iterable& items, const py::object& parent) {
                          SketchDocument& doc = d.get();
                          std::vector<NodeRef> refs;

@@ -78,7 +78,7 @@ namespace curvy {
         if (!document_) {
             return false;
         }
-        for (const std::uint32_t uid : GraphDocument::uidsOfShapeKey(key)) {
+        for (const std::uint32_t uid : document_->shownUids(key)) {
             const NodeRef ref = document_->nodeOfUid(uid);
             if (known(ref) && dynamic_cast<const ObjectNode*>(&document_->node(ref)) != nullptr && document_->node(ref).getFloat("locked") >= 0.5f) {
                 return true;
@@ -158,7 +158,7 @@ namespace curvy {
     }
 
     NodeRef SelectionModel::pickShapeKey(const std::string& key) const {
-        const std::vector<std::uint32_t> uids = document_ ? GraphDocument::uidsOfShapeKey(key) : std::vector<std::uint32_t>();
+        const std::vector<std::uint32_t> uids = document_ ? document_->shownUids(key) : std::vector<std::uint32_t>();
         if (uids.empty() || isShapeKeyLocked(key)) {
             return kNoNode;
         }
@@ -191,7 +191,7 @@ namespace curvy {
         if (!known(group) || objecttree::asContainer(document_->node(group)) == nullptr) {
             return false;
         }
-        isolation_ = group;
+        isolate(group);
         if (!set(pickShapeKey(key))) {
             changed();   // the dimming around the group still has to repaint
         }
@@ -203,18 +203,98 @@ namespace curvy {
             document_->node(group).hasTag(layerTag)) {
             return false;
         }
-        isolation_ = group;
+        isolate(group);
         changed();
         return true;
+    }
+
+    void SelectionModel::isolate(const NodeRef& container) {
+        // The instances that are still around it stay in edit.
+        std::vector<NodeRef> edited;
+        for (NodeRef up = container; known(up); up = document_->outerOf(up)) {
+            if (document_->definitionOf(up).valid() && objecttree::asShapeObject(document_->node(up)) != nullptr) {
+                edited.insert(edited.begin(), up);
+            }
+        }
+        isolation_ = container;
+        if (document_ != nullptr) {
+            document_->setEditedInstances(std::move(edited));
+        }
+    }
+
+    NodeRef SelectionModel::placedAs(const NodeRef& container) const {
+        const NodeRef outer = known(container) && container.scope == 0 ? document_->outerOf(container) : kNoNode;
+        return outer.valid() ? outer : container;
+    }
+
+    bool SelectionModel::enterSymbol(const std::vector<NodeRef>& instances) {
+        if (document_ == nullptr || instances.empty()) {
+            return false;
+        }
+        NodeRef inside;
+        for (const NodeRef& object : instances) {
+            if (!known(object) || objecttree::asShapeObject(document_->node(object)) == nullptr || !document_->definitionOf(object).valid()) {
+                return false;
+            }
+            NodeRef root = object;
+            while (root.scope != 0) {
+                root = document_->parentOfScope(root.scope);
+            }
+            if (inside.valid() ? root != inside : document_->node(root).hasTag(symbolTag)) {
+                return false;
+            }
+            inside = document_->definitionOf(object);
+        }
+        if (isolation_ == inside && document_->editedInstances() == instances) {
+            return false;
+        }
+        document_->setEditedInstances(instances);
+        isolation_ = inside;
+        if (!deselect()) {
+            changed();
+        }
+        return true;
+    }
+
+    bool SelectionModel::enterSymbol(const NodeRef& instance) {
+        const NodeRef object = known(instance) && objecttree::asShapeObject(document_->node(instance)) == nullptr
+                                   ? document_->parentOfScope(instance.scope) : instance;
+        if (!known(object)) {
+            return false;
+        }
+        std::vector<NodeRef> instances;
+        for (NodeRef up = object; known(up); up = document_->outerOf(up)) {
+            if (objecttree::asShapeObject(document_->node(up)) != nullptr && document_->definitionOf(up).valid()) {
+                instances.insert(instances.begin(), up);
+            }
+        }
+        return enterSymbol(instances);
+    }
+
+    bool SelectionModel::leaveSymbol() {
+        if (document_ == nullptr || document_->editedInstances().empty()) {
+            return false;
+        }
+        const NodeRef object = document_->editedInstances().back();
+        const NodeRef up = enclosing(object);
+        isolate(known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef());
+        if (!set(object)) {
+            changed();
+        }
+        return true;
+    }
+
+    NodeRef SelectionModel::editedSymbol() const {
+        return document_ != nullptr && !document_->editedInstances().empty() ? document_->definitionOf(document_->editedInstances().back()) : kNoNode;
     }
 
     bool SelectionModel::exitGroup() {
         if (!isolation_.valid()) {
             return false;
         }
-        const NodeRef left = isolation_;
-        const NodeRef up = known(left) ? enclosing(left) : kNoNode;
-        isolation_ = known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef();
+        const NodeRef up = known(isolation_) ? enclosing(isolation_) : kNoNode;
+        const NodeRef left = placedAs(isolation_);
+        isolate(known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef());
         if (!set(left)) {
             changed();
         }
@@ -248,8 +328,9 @@ namespace curvy {
         } else {
             below = std::size_t(at - path.begin()) + 1;
         }
-        isolation_ = top ? NodeRef() : level;
-        if (below >= path.size() || !set(path[below])) {
+        const NodeRef left = below < path.size() ? placedAs(path[below]) : kNoNode;
+        isolate(top ? NodeRef() : level);
+        if (!left.valid() || !set(left)) {
             changed();
         }
         return true;
@@ -262,7 +343,7 @@ namespace curvy {
         const NodeRef up = enclosing(node);
         const NodeRef isolation = known(up) && !document_->node(up).hasTag(layerTag) ? up : NodeRef();
         const bool isolationChanged = isolation != isolation_;
-        isolation_ = isolation;
+        isolate(isolation);
         if (!set(node) && isolationChanged) {
             changed();
         }
@@ -273,7 +354,7 @@ namespace curvy {
         if (!known(isolation_)) {
             return false;
         }
-        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+        const std::vector<std::uint32_t> uids = document_->shownUids(key);
         return std::find(uids.begin(), uids.end(), document_->node(isolation_).uid()) == uids.end();
     }
 
@@ -281,7 +362,7 @@ namespace curvy {
         if (!document_ || items_.empty()) {
             return false;
         }
-        const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(key);
+        const std::vector<std::uint32_t> uids = document_->shownUids(key);
         for (const NodeRef& item : items_) {
             if (document_->hasNode(item) && std::find(uids.begin(), uids.end(), document_->node(item).uid()) != uids.end()) {
                 return true;
@@ -406,9 +487,14 @@ namespace curvy {
 
     bool SelectionModel::prune() {
         prunePoints();
-        const bool isolationLost = isolation_.valid() && !known(isolation_);
+        // An instance in edit may go while its definition stays.
+        NodeRef root = isolation_;
+        while (known(root) && document_->outerOf(root).valid()) {
+            root = document_->outerOf(root);
+        }
+        const bool isolationLost = isolation_.valid() && (!known(root) || document_->node(root).hasTag(symbolTag));
         if (isolationLost) {
-            isolation_ = NodeRef();
+            isolate(NodeRef());
         }
         if (activeLayer_.valid() && !known(activeLayer_)) {
             activeLayer_ = NodeRef();   // whoever shows it refreshes on the same onGraphChanged
@@ -430,8 +516,8 @@ namespace curvy {
 
     NodeRef SelectionModel::enclosing(const NodeRef& node) const {
         NodeRef current = node;
-        while (document_ && current.scope != 0) {
-            const NodeRef owner = document_->parentOfScope(current.scope);
+        while (document_) {
+            const NodeRef owner = known(current) ? document_->outerOf(current) : kNoNode;
             if (!known(owner)) {
                 return kNoNode;
             }

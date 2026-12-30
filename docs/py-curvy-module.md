@@ -1006,6 +1006,17 @@ images it changed) and `pictures_in_folder` (where `save()` puts embedded pictur
 read or a wrong parent, ValueError for a crop that leaves nothing or a side of 0. Keys go on the `curvyImage` node inside the object. C++:
 `sketchpictures.cpp`, `ScriptImage`. Test: `ScriptModule.images`.
 
+**Symbols (2026-12-30, DG-55).** `doc.make_symbol(items, name='')` makes a symbol of shapes and groups of one layer and returns the `Instance` that
+takes their place; `doc.symbols` lists the definitions (`Symbol`); `layer.add_instance(symbol, x=0, y=0)` (a group and another symbol have it too)
+places one. Both are subclasses of `Object`, and `wrapObject` returns them wherever one is met; editing `symbol.items` changes every instance.
+- `Symbol`: `instances`, `exposed` (names), `expose(shape, param, name='')` with `'fill'`, `'stroke'`, a size or `'text'` (returns the name),
+  `unexpose(name)`, `delete()` (detaches every instance).
+- `Instance`: `symbol`, `params` (every exposed value by name: an `(r, g, b, a)` tuple, a number or a string), `overrides` (those of its own),
+  `set(name, value)`, `reset(name)`, `detach()` (returns the plain objects).
+
+Each call is one undo step. RuntimeError with the reason for items of two layers, a symbol inside itself or a parameter that cannot be exposed,
+KeyError for a name that is not exposed. C++: `sketchsymbols.cpp`, `scriptsymbols.cpp`. Test: `ScriptModule.symbols`.
+
 **Key edits (2026-12-01).** A key is named by a `(node, param, frame)` tuple (node: a node handle or an Object; frames at the document's
 frame rate). `doc.keys(node, param)` lists a float parameter's keys as `(frame, value, interpolation)` tuples, interpolation `'constant'`
 (holds), `'linear'` or `'smooth'`. `doc.retime_keys(keys, offset=0, factor=1, pivot=0)` moves and scales keys (new frame = pivot + (frame -

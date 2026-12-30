@@ -1,0 +1,74 @@
+{
+  meta: {
+    author: "",
+    date: "2026-12-30",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 320, height: 34 }
+  },
+  visible: true,
+  name: "symbolBar",
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 320, height: 34 }
+      },
+      visible: true,
+      name: "symbolBarBox",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 8,
+        padding: 7
+      },
+      desiredSize: { type: "Size", width: 320, height: 34 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Editing symbol Star",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 7, y: 8 },
+            size: { type: "Size", width: 238, height: 17 }
+          },
+          name: "symbolBarText",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          style: {
+            type: "LabelStyle",
+            text: "Editing symbol Star",
+            wordWrap: true,
+            textColor: "#f0f0f0",
+            textAlignment: "Left"
+          }
+        },
+        {
+          type: "Button",
+          text: "Done",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 253, y: 4 },
+            size: { type: "Size", width: 60, height: 26 }
+          },
+          name: "symbolBarDone",
+          desiredSize: { type: "Size", width: 60, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    }
+  ]
+}

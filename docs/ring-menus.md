@@ -419,6 +419,7 @@ Opened by the context `overShape`. Opened from `ring.points`, the hub. Hub: "Pro
 | 5 | Delete | X | `edit.delete` |  |
 | 6 | Flip | F | `object.flipHorizontal` |  |
 | 7 | Lock | K | `object.lock` |  |
+| 8 | Symbol | S | `ring.symbol` |  |
 
 ### Arrange (`ring.arrange`)
 
@@ -430,6 +431,17 @@ Opened from `ring.object`, slot 0 (Arrange). Hub: "Back" -> `ring.object`.
 | 1 | Forward | W | `arrange.bringForward` |  |
 | 2 | Backward | B | `arrange.sendBackward` |  |
 | 3 | To back | K | `arrange.sendToBack` |  |
+
+### Symbol (`ring.symbol`)
+
+Opened from `ring.object`, slot 8 (Symbol). Hub: "Back" -> `ring.object`.
+
+| # | Slot | Key | Command | Option box |
+|---|---|---|---|---|
+| 0 | Make | M | `symbol.make` |  |
+| 1 | Edit | E | `symbol.edit` |  |
+| 2 | Detach | D | `symbol.detach` |  |
+| 3 | Done | X | `symbol.done` |  |
 
 ### Text (`ring.text`)
 

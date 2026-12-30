@@ -14,10 +14,13 @@ namespace curvy {
     inline const char* const layerTag = "layer";
     inline const char* const groupTag = "group";
     inline const char* const shapeTag = "shape";
+    // The definition of a symbol: an object of the root network that nothing is wired to, holding items as a group does.
+    inline const char* const symbolTag = "symbol";
     // TC-16: an object's display label, as the tag "label:<text>" on its subnet, kept only while it differs from the node name.
     inline const char* const labelTagKey = "label";
 
-    // The label a node shows (Outline, graph view, timeline, hints): its label tag, else its name. Expressions use the name.
+    // The label a node shows (Outline, graph view, timeline, hints): its label tag, else for an instance of a symbol the symbol's label, else
+    // its name. Expressions use the name.
     std::string objectLabel(const jitnodes::Node& node);
     // `label` without the spaces around it; std::runtime_error when nothing is left.
     std::string trimmedLabel(const std::string& label);

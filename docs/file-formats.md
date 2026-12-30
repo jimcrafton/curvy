@@ -186,6 +186,12 @@ PNG, JPEG, WebP, TIFF and BMP are placed as Image objects (Place, dropping files
 `decodeImage` reads them with the system's decoder, converts an embedded colour profile to sRGB and turns the picture as its EXIF orientation
 says. PNG and EXR renders draw them like any object. How the `.curvy` file keeps them: `native-format.md`, "Pictures".
 
+## Symbols in v2 (DG-55, 2026-12-30)
+
+A `.curvy` document keeps its symbols: each definition once, each instance as its symbol's name, its own values and its transform
+(`native-format.md`, "Symbols"). SVG, PDF, PNG and EXR get every instance as the artwork it draws. SVG `<symbol>` / `<use>` and PDF form
+XObjects are DG-56; an SVG with `<use>` still opens as plain copies.
+
 ## Pictures in PDF and SVG (DG-54, 2026-12-28)
 
 Source: `src/io/imageobject.cpp` (an Image object from what a file says), `src/io/pdf/pdfimage.cpp`, `src/io/svg/svgimage.cpp`, and the two

@@ -194,7 +194,7 @@ namespace curvy {
             if (!outline || (area_ && (box.x1 < area_->x || box.x0 > area_->x + area_->w || box.y1 < area_->y || box.y0 > area_->y + area_->h))) {
                 continue;
             }
-            const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(std::string(shapes[first].key));
+            const std::vector<std::uint32_t> uids = document_.shownUids(std::string(shapes[first].key));
             const bool left = std::any_of(uids.begin(), uids.end(), [&](std::uint32_t uid) { return without.count(uid) != 0; });
             if (left || (!withLocked_ && std::any_of(uids.begin(), uids.end(), [this](std::uint32_t uid) { return objectLocked(uid); }))) {
                 continue;

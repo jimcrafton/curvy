@@ -33,7 +33,7 @@ class NodeBrowser(addnode.AddNodeRings):
 
     def wait_search(self, text, what):
         try:
-            self.app.wait_until(lambda: self.search_text() == text, what)
+            self.app.wait_until(lambda: self.search_text().lower() == text, what)   # "W" while Caps Lock is on
         except newui_guitest.GuiTestError:
             self.fail("{}: the field holds {!r}, the focus is on {!r}".format(what, self.search_text(), self.app.focused_name()))
 

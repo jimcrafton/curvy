@@ -496,6 +496,12 @@ namespace curvy {
                      py::arg("name") = "",
                      "Adds a light on top of a layer or group and returns it (a Light). It draws nothing itself: a lens flare (the image node "
                      "'curvyFlare') shows it. name is its label ('Light 1' and so on without one).")
+                .def("add_instance", [](const ScriptObject& o, const py::object& symbol, float x, float y) {
+                         SketchDocument& doc = o.document();
+                         return wrapObject(o.guard(), doc.addInstance(refOf(doc, symbol), o.liveRef(), x, y));
+                     }, py::arg("symbol"), py::arg("x") = 0.0f, py::arg("y") = 0.0f,
+                     "Adds an instance of a symbol on top of a layer, a group or another symbol, the symbol's origin at (x, y), and returns it (an "
+                     "Instance). RuntimeError where the symbol would contain itself.")
                 .def("add_image", [](const ScriptObject& o, const std::string& path, float x, float y, const std::optional<float>& width,
                                      const std::optional<float>& height, bool linked, const std::string& name) {
                          const NodeRef parent = o.liveRef();
@@ -696,6 +702,7 @@ namespace curvy {
             bindText(module);
             bindImage(module);
             bindPath(module);
+            bindSymbols(module);
         }
 
     }

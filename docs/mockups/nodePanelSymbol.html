@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Node panel symbol section (converter input)</title>
+<!-- DG-55: what the Node panel shows for an instance (the parameters its symbol exposes, each with Reset once it has a value of its own) and for
+     an object in a symbol (which of its parameters are exposed). SymbolSection (src/ui/panels/symbolsection.cpp) makes the rows in symbolParams:
+     an instance's are name, field, Reset; a definition's are a switch and the name.
+     Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelSymbol.html -o Resources/nodePanelSymbol.newui --name nodePanelSymbol --fragment -->
+<style>
+  body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px; height: 28px; }
+  .grow { flex-grow: 1; }
+  .wide { width: 74px; }
+  #symbolParams { height: 56px; }
+</style>
+</head>
+<body>
+  <div class="row" id="symbolTitleRow"><span id="symbolTitle" class="grow">Instance of Star</span><button id="symbolEdit" class="wide">Edit</button></div>
+  <div id="symbolParams"></div>
+</body>
+</html>

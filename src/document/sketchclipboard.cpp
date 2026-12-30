@@ -249,7 +249,7 @@ namespace curvy {
                 continue;
             }
             std::set<std::size_t> in;
-            for (const std::uint32_t uid : uidsOfShapeKey(std::string(shape.key))) {
+            for (const std::uint32_t uid : shownUids(std::string(shape.key))) {
                 const auto [first, last] = itemOfUid.equal_range(uid);
                 for (auto it = first; it != last; ++it) {
                     in.insert(it->second);
@@ -291,6 +291,9 @@ namespace curvy {
             }
         };
         collect(kNoNode);
+        for (const NodeRef& symbol : symbols()) {
+            collect(symbol);
+        }
 
         json5::document out;
         json5::builder b(out);
@@ -460,6 +463,7 @@ namespace curvy {
                 }
             }
             reportRewrites(jitnodes::relinkPaths(network(), kept, moves));
+            checkInstances(pasted);
             for (const NodeRef& text : texts()) {
                 if (isPathText(text) && !textCurveOf(text).valid() && isWithin(text, pasted)) {
                     writeDetached(text);

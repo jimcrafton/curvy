@@ -122,6 +122,16 @@
         { label: "Delete", key: "X", command: "edit.delete" },
         { label: "Flip", key: "F", command: "object.flipHorizontal" },
         { label: "Lock", key: "K", command: "object.lock" },
+        { label: "Symbol", key: "S", command: "ring.symbol" },
+      ],
+    },
+    {
+      id: "ring.symbol", title: "Symbol", caption: "Back", hub: "ring.object",
+      slots: [
+        { label: "Make", key: "M", command: "symbol.make" },
+        { label: "Edit", key: "E", command: "symbol.edit" },
+        { label: "Detach", key: "D", command: "symbol.detach" },
+        { label: "Done", key: "X", command: "symbol.done" },
       ],
     },
     {

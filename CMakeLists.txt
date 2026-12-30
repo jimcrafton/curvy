@@ -154,6 +154,10 @@ add_library(curvy_core STATIC
     src/ui/panels/fontcard.cpp
     src/ui/panels/fontstab.cpp
     src/ui/panels/imagesection.cpp
+    src/ui/panels/symbolsection.cpp
+    src/ui/panels/symbolspanel.cpp
+    src/ui/canvas/symbolbar.cpp
+    src/ui/workspace/symbolscontroller.cpp
     src/ui/panels/pointssection.cpp
     src/ui/panels/textsection.cpp
     src/ui/timeline/xsheetpanel.cpp
@@ -230,6 +234,7 @@ add_library(curvy_core STATIC
     src/document/sketchoffsets.cpp
     src/document/sketchanimlayers.cpp
     src/document/sketchgroups.cpp
+    src/document/sketchsymbols.cpp
     src/document/sketchreferences.cpp
     src/document/itemtransformsession.cpp
     src/document/transformtarget.cpp
@@ -255,6 +260,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptselection.cpp
     src/scripting/scriptobject.cpp
     src/scripting/scriptpath.cpp
+    src/scripting/scriptsymbols.cpp
     src/scripting/scriptdocument.cpp
     src/scripting/scriptartboards.cpp
     src/scripting/scriptcameras.cpp

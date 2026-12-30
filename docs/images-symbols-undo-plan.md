@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28.** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55 built 2026-12-30.** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
@@ -154,7 +154,24 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
 - Undo (from DG-52): instances hold their definition by handle only; a test in `tests/test_undomemory.cpp` that a step on an instance leaves
   the definition shared, and that an edit of the definition costs what changed in it, whatever the number of instances.
 
-**As built: not built yet.** Looked into on 2026-12-30; the design below waits for the owner.
+**As built (2026-12-30).** The owner chose A below: the definition is part of the document's graph. How it works: `architecture.md`, "Symbols", and
+jitnodes' `docs/instances.md`. Where it differs from A as proposed, and what else was settled:
+
+- *Overrides are written onto the instance's copy of the exposed node*, instead of the contents reading `parent.<name>`. The definition then keeps plain
+  values and stays editable as any artwork; exposing only adds the tag `expose:<name>=<param>` to its node.
+- *Exposed strings* are spare strings of the instance node in jitnodes; one can follow the definition's text (`followString`).
+- *A definition in use* can be deleted only through the Symbols panel, `Symbol.delete()` or after its instances are gone; the graph view refuses.
+- *Detach* gives plain objects. It gives one group when the instance has an opacity, blend mode, depth, brightness, lock or bypass of its own, or when an item
+  could not keep its place alone.
+- *The Symbols panel* is a dock panel of its own, collapsed at first, not a part of the Assets panel, which lists the process-wide library.
+- *The commands* are in a Symbol ring that opens from the Object ring (S): Make, Edit, Detach, Done.
+- *Python* has more than planned: `Symbol.expose` / `unexpose` / `delete`, `Instance.params` / `set` / `reset`.
+- *Known limits:* a relative expression in a definition that points out of it is resolved from the instance's copy; an instance cannot be pasted
+  into a document without its symbol (DG-56); while a symbol is edited, a nested group entered in it stays undimmed in the other instances too.
+- *Tests:* `test_symbols.cpp`, `test_symbolspanel.cpp`, `ScriptModule.symbols`, a round trip each in the SVG and PDF export tests, one in
+  `test_undomemory.cpp`, `instances*` in jitnodesTests, `tests/gui/test_curvy_symbols.py`.
+
+What was found before building, and the two proposals:
 
 **How assets work today:**
 
