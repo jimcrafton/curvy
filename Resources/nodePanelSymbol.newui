@@ -9,7 +9,7 @@
   bounds: {
     type: "Rect",
     pos: { type: "Point", x: 0, y: 0 },
-    size: { type: "Size", width: 300, height: 200 }
+    size: { type: "Size", width: 300, height: 248 }
   },
   visible: true,
   name: "nodePanelSymbol",
@@ -66,6 +66,9 @@
             size: { type: "Size", width: 74, height: 26 }
           },
           name: "symbolEdit",
+          style: {
+            type: "ThemedButtonStyle"
+          },
           desiredSize: { type: "Size", width: 74, height: 26 },
           desiredSizeOverride: true
         }
@@ -76,6 +79,294 @@
       bounds: {
         type: "Rect",
         pos: { type: "Point", x: 0, y: 28 },
+        size: { type: "Size", width: 300, height: 164 }
+      },
+      visible: true,
+      name: "symbolTime",
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 0 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolModeRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 2
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Time",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 5 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "symbolModeName",
+              style: {
+                type: "LabelStyle",
+                text: "Time",
+                wordWrap: true,
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 96, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "DropDownList",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 104, y: 2 },
+                size: { type: "Size", width: 194, height: 24 }
+              },
+              name: "symbolMode",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 34 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolOffsetRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 2
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Offset",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 5 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "symbolOffsetName",
+              style: {
+                type: "LabelStyle",
+                text: "Offset",
+                wordWrap: true,
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 96, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "0 fr",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 104, y: 2 },
+                size: { type: "Size", width: 194, height: 24 }
+              },
+              name: "symbolOffset",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 68 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolSpeedRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 2
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Speed",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 5 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "symbolSpeedName",
+              style: {
+                type: "LabelStyle",
+                text: "Speed",
+                wordWrap: true,
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 96, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "1",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 104, y: 2 },
+                size: { type: "Size", width: 194, height: 24 }
+              },
+              name: "symbolSpeed",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 102 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolFrameRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 2
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Frame",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 5 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "symbolFrameName",
+              style: {
+                type: "LabelStyle",
+                text: "Frame",
+                wordWrap: true,
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 96, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "0",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 104, y: 2 },
+                size: { type: "Size", width: 194, height: 24 }
+              },
+              name: "symbolFrame",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            }
+          ]
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 0, y: 136 },
+            size: { type: "Size", width: 300, height: 28 }
+          },
+          visible: true,
+          name: "symbolLengthRow",
+          layout: {
+            type: "FlexLayout",
+            orientation: "Horizontal",
+            crossAxisAlignment: "Center",
+            spacing: 6,
+            padding: 2
+          },
+          desiredSize: { type: "Size", width: 300, height: 28 },
+          desiredSizeOverride: true,
+          childViews: [
+            {
+              type: "Label",
+              text: "Symbol length",
+              textAlignment: "Left",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 2, y: 5 },
+                size: { type: "Size", width: 96, height: 17 }
+              },
+              name: "symbolLengthName",
+              style: {
+                type: "LabelStyle",
+                text: "Symbol length",
+                wordWrap: true,
+                textColor: "#f0f0f0",
+                textAlignment: "Left"
+              },
+              desiredSize: { type: "Size", width: 96, height: 17 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "TextField",
+              text: "24 fr",
+              textColor: "#f0f0f0",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 104, y: 2 },
+                size: { type: "Size", width: 104, height: 24 }
+              },
+              name: "symbolLength",
+              layoutParams: { type: "FlexLayoutParams", weight: 1 }
+            },
+            {
+              type: "Button",
+              text: "Last key",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 214, y: 1 },
+                size: { type: "Size", width: 84, height: 26 }
+              },
+              name: "symbolLengthReset",
+              style: {
+                type: "ThemedButtonStyle"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 192 },
         size: { type: "Size", width: 300, height: 56 }
       },
       visible: true,

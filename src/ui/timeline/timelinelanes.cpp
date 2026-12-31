@@ -180,7 +180,7 @@ namespace curvy {
                 ctx.set_fill_style(colour(row.colour));
                 ctx.fill_round_rect(BLRoundRect(x, cy - 5.0, 10.0, 10.0, 2.0));
                 x += 16.0;
-            } else if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight) {
+            } else if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight || row.kind == TimelineRowKind::Instance) {
                 x += 16.0;
                 ctx.set_fill_style(colour(row.colour, row.muted ? 0x60 : 0xFF));
                 ctx.fill_round_rect(BLRoundRect(x, cy - 5.0, 10.0, 10.0, 2.0));
@@ -710,6 +710,45 @@ namespace curvy {
         }
     }
 
+    void TimelineLanes::paintCycle(BLContext& ctx, const TimelineRow& row, double top) {
+        const Theme& theme = Theme::current();
+        const TimelineScale at = scale();
+        const double left = at.x(shown_->state.range.first), right = at.x(shown_->state.range.last), cy = top + kRowHeight * 0.5;
+        const auto block = [&](double from, double to) {
+            const double x0 = (std::max)(from, left), x1 = (std::min)(to, right);
+            if (x1 > x0) {
+                const double gap = x1 - x0 > 4.0 ? 0.75 : 0.0;
+                ctx.set_fill_style(colour(row.colour, 0x70));
+                ctx.fill_round_rect(BLRoundRect(x0 + gap, top + 5.0, x1 - x0 - 2.0 * gap, kRowHeight - 10.0, 3.0));
+            }
+        };
+        if (row.loops) {
+            double from = left;
+            for (const double start : row.starts) {
+                block(from, at.x(start));
+                from = at.x(start);
+            }
+            block(from, right);
+            ctx.set_fill_style(colour(theme.textPrimary));
+            for (const double start : row.starts) {
+                ctx.fill_rect(BLRect(at.x(start) - 0.75, top + 5.0, 1.5, kRowHeight - 10.0));
+            }
+            return;
+        }
+        if (!row.begins) {
+            return;
+        }
+        const double to = row.ends ? double(at.x(*row.ends)) : right;
+        block(at.x(*row.begins), to);
+        if (row.ends && *row.ends <= double(shown_->state.range.last)) {
+            const double held = (std::max)(to, left);
+            ctx.set_fill_style(colour(row.colour, 0x70));
+            ctx.fill_rect(BLRect(held, cy - 0.75, right - held, 1.5));
+            ctx.set_fill_style(colour(theme.textPrimary));
+            ctx.fill_rect(BLRect(held - 1.0, top + 3.0, 2.0, kRowHeight - 6.0));
+        }
+    }
+
     void TimelineLanes::paint(BLContext& ctx) {
         const Rect bounds = getClientBounds();
         const Theme& theme = Theme::current();
@@ -765,6 +804,10 @@ namespace curvy {
                 for (const TimelineKey& key : row.keys) {
                     ctx.fill_circle(BLCircle(at.x(key.frame), yOfWeight(key.value), 3.0));
                 }
+                continue;
+            }
+            if (row.kind == TimelineRowKind::Instance) {
+                paintCycle(ctx, row, top);
                 continue;
             }
             if (row.kind != TimelineRowKind::Param) {

@@ -8,6 +8,7 @@
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
+#include "curvy/io/instanceshapes.h"
 #include "curvy/io/pdf/pdfimage.h"
 #include "curvy/io/pdf/pdfobjects.h"
 #include "curvy/io/svg/svgsyntax.h"
@@ -22,6 +23,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <deque>
 #include <map>
 #include <optional>
 #include <set>
@@ -35,12 +37,12 @@ namespace curvy {
 
         using Effect = ArtworkPainter::Effect;
 
-        std::string num(double value) {
+        std::string num(double value, int decimals = 4) {
             if (!std::isfinite(value)) {
                 return "0";
             }
             char buffer[400];
-            const std::to_chars_result end = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed, 4);
+            const std::to_chars_result end = std::to_chars(buffer, buffer + sizeof(buffer), value, std::chars_format::fixed, decimals);
             std::string text(buffer, end.ptr);
             text.erase(text.find_last_not_of('0') + 1);
             if (!text.empty() && text.back() == '.') {
@@ -108,6 +110,7 @@ namespace curvy {
                 pageColor_ = options.get<bool>("pageColor", true);
                 metadata_ = options.get<bool>("metadata", true);
                 location_ = options.get<bool>("includeLocation", false);
+                shareSymbols_ = options.get<std::string>("symbols", "once") != "expand";
                 chosen_ = options.get<std::vector<int>>("artboards", {});
             }
 
@@ -141,6 +144,11 @@ namespace curvy {
                 resources_ = reserve();
                 if (cooked.geometry) {
                     collectShapes(*cooked.geometry, cooked.effects, cooked.artboards);
+                    if (shareSymbols_) {
+                        InstanceShapes instances(copy.network(), *cooked.geometry);
+                        findUses(instances, cooked.effects, 0, instances.shapes().size(), 0, double(cooked.frame), 0);
+                    }
+                    leaveOutOutside();
                 }
 
                 std::string kids;
@@ -186,6 +194,7 @@ namespace curvy {
             }
 
         private:
+            struct Use;
             struct Shape {
                 BLPath path;
                 BLBox box{0.0, 0.0, 0.0, 0.0};   // with its stroke
@@ -201,6 +210,24 @@ namespace curvy {
                 bool cropped = false;
                 bool smooth = true;
                 std::vector<Effect> effects;   // of the objects it lies in, outermost first
+                std::size_t range = 0;         // which of the geometry's shapes it is
+                bool outside = false;          // of every artboard
+                std::vector<const Use*> uses;  // the instances it lies in that are drawn from a form, outermost first
+            };
+
+            // What several instances draw alike: a form, made of the first one's shapes.
+            struct Drawing {
+                std::size_t uses = 0;
+                std::size_t first = 0, last = 0;   // the first one's ranges
+                std::size_t effects = 0, level = 0;   // around the first one
+                jitnodes::Matrix2D toPage;
+                std::string form;                  // its name once written
+            };
+            struct Use {
+                std::size_t drawing = 0;
+                std::size_t effects = 0;   // how many of its shapes' effects are around it
+                std::size_t level = 0;     // how many uses are around it
+                jitnodes::Matrix2D toPage;
             };
 
             // One artboard's page object, its bleed included; the trim box is then the artboard itself.
@@ -214,12 +241,12 @@ namespace curvy {
                 if (geometry != nullptr) {
                     onPage_.clear();
                     for (const Shape& shape : shapes_) {
-                        if (touches(shape.box, box)) {
+                        if (!shape.outside && touches(shape.box, box)) {
                             onPage_.push_back(&shape);
                         }
                     }
                     written_ = 0;
-                    writeRange(0, onPage_.size(), 0, content);
+                    writeRange(onPage_, 0, onPage_.size(), 0, 0, content);
                     writeSplats(*geometry, content);
                 }
                 const std::string whole = "[0 0 " + num(box.w) + " " + num(box.h) + "]";
@@ -328,10 +355,9 @@ namespace curvy {
                         continue;
                     }
                     shape.box = grown(shape.box, shape.width * 2.0);   // as far as a miter reaches
-                    if (std::none_of(artboards.begin(), artboards.end(), [&](const Artboard& one) { return touches(shape.box, one.withBleed()); })) {
-                        ++outside_;
-                        continue;
-                    }
+                    shape.range = s;
+                    shape.outside = std::none_of(artboards.begin(), artboards.end(), [&](const Artboard& one) { return touches(shape.box, one.withBleed()); });
+                    outside_ += shape.outside ? 1 : 0;
                     if (!effects.empty()) {
                         shape.effects = ArtworkPainter::effectsOfKey(std::string(ranges[s].key), effects);
                     }
@@ -339,12 +365,112 @@ namespace curvy {
                 }
             }
 
-            // Shapes [first, last) at `depth`: a run of shapes in one object with an opacity or blend is a transparency group of its own.
-            void writeRange(std::size_t first, std::size_t last, std::size_t depth, std::string& text) {
+            // The shapes of ranges [first, last).
+            std::pair<std::size_t, std::size_t> shapesOf(std::size_t first, std::size_t last) const {
+                const auto before = [](const Shape& shape, std::size_t range) { return shape.range < range; };
+                const auto from = std::lower_bound(shapes_.begin(), shapes_.end(), first, before);
+                return {std::size_t(from - shapes_.begin()), std::size_t(std::lower_bound(from, shapes_.end(), last, before) - shapes_.begin())};
+            }
+
+            // Notes the instances among ranges [first, last), those inside a symbol once, in its first instance.
+            void findUses(InstanceShapes& instances, const ArtworkPainter::EffectMap& effects, std::size_t first, std::size_t last, std::size_t depth, double frame,
+                          std::size_t level) {
+                for (std::size_t s = first; s < last;) {
+                    const std::optional<InstanceShapes::Place> place = instances.placeAt(s, last, depth, frame);
+                    if (!place) {
+                        ++s;
+                        continue;
+                    }
+                    s = place->last;
+                    if (place->ownValues) {
+                        findUses(instances, effects, place->first, place->last, place->depth + 1, place->frame, level);
+                        continue;
+                    }
+                    Drawing& drawing = drawings_[place->drawing];
+                    ++drawing.uses;
+                    Use use;
+                    use.drawing = place->drawing;
+                    use.level = level;
+                    use.toPage = place->toPage;
+                    std::uint64_t at = ArtworkPainter::kRootPlace;
+                    const std::vector<std::uint32_t> uids = GraphDocument::uidsOfShapeKey(std::string(instances.shapes()[place->first].key));
+                    for (std::size_t k = 0; k <= place->depth; ++k) {
+                        at = ArtworkPainter::placeIn(at, uids[k]);
+                        use.effects += effects.count(at);
+                    }
+                    uses_.push_back(use);
+                    const auto [from, to] = shapesOf(place->first, place->last);
+                    for (std::size_t i = from; i < to; ++i) {
+                        shapes_[i].uses.push_back(&uses_.back());
+                    }
+                    if (place->newDrawing) {
+                        drawing.first = place->first;
+                        drawing.last = place->last;
+                        drawing.toPage = place->toPage;
+                        drawing.effects = use.effects;
+                        drawing.level = level;
+                        findUses(instances, effects, place->first, place->last, place->depth + 1, place->frame, level + 1);
+                    }
+                }
+            }
+
+            // Shapes outside every artboard are only kept in the instances forms are made of.
+            void leaveOutOutside() {
+                shapes_.erase(std::remove_if(shapes_.begin(), shapes_.end(), [](const Shape& shape) { return shape.outside && shape.uses.empty(); }), shapes_.end());
+            }
+
+            // The form several instances draw with; empty when nothing is in it.
+            std::string formOf(Drawing& drawing) {
+                if (!drawing.form.empty()) {
+                    return drawing.form;
+                }
+                const auto [from, to] = shapesOf(drawing.first, drawing.last);
+                if (from == to) {
+                    return std::string();
+                }
+                std::vector<const Shape*> inside;
+                BLBox box = shapes_[from].box;
+                for (std::size_t i = from; i < to; ++i) {
+                    inside.push_back(&shapes_[i]);
+                    box = around(box, shapes_[i].box);
+                }
+                std::string text;
+                writeRange(inside, 0, inside.size(), drawing.effects, drawing.level + 1, text);
+                const int form = addStream("/Type /XObject /Subtype /Form /BBox " + boxText(box) + " /Resources " + reference(resources_), text);
+                drawing.form = addXObject(form);
+                return drawing.form;
+            }
+
+            static BLBox around(const BLBox& a, const BLBox& b) {
+                return BLBox((std::min)(a.x0, b.x0), (std::min)(a.y0, b.y0), (std::max)(a.x1, b.x1), (std::max)(a.y1, b.y1));
+            }
+
+            static std::string boxText(const BLBox& box) { return "[" + num(box.x0) + " " + num(box.y0) + " " + num(box.x1) + " " + num(box.y1) + "]"; }
+
+            // `list`'s shapes [first, last) inside `depth` effects and `level` uses: a run of shapes in one object with an opacity or blend is a
+            // transparency group of its own, and an instance that draws as others do is their form, put in its place.
+            void writeRange(const std::vector<const Shape*>& list, std::size_t first, std::size_t last, std::size_t depth, std::size_t level, std::string& text) {
                 std::size_t s = first;
                 while (s < last) {
-                    if (onPage_[s]->effects.size() <= depth) {
-                        writeShape(*onPage_[s], text);
+                    const Use* use = level < list[s]->uses.size() ? list[s]->uses[level] : nullptr;
+                    if (use != nullptr && use->effects == depth) {
+                        std::size_t end = s;
+                        while (end < last && level < list[end]->uses.size() && list[end]->uses[level] == use) {
+                            ++end;
+                        }
+                        Drawing& drawing = drawings_[use->drawing];
+                        if (drawing.uses == 1) {
+                            writeRange(list, s, end, depth, level + 1, text);
+                        } else {
+                            const std::string form = formOf(drawing);
+                            const jitnodes::Matrix2D m = drawing.toPage.inverse().then(use->toPage);
+                            text += form.empty() ? std::string() : "q\n" + num(m.a, 8) + " " + num(m.b, 8) + " " + num(m.c, 8) + " " + num(m.d, 8) + " " + num(m.e) + " " + num(m.f) + " cm\n/" + form + " Do\nQ\n";
+                        }
+                        s = end;
+                        continue;
+                    }
+                    if (list[s]->effects.size() <= depth) {
+                        writeShape(*list[s], text);
                         ++s;
                         if (++written_ % 256 == 0) {
                             progress_.check();
@@ -352,19 +478,17 @@ namespace curvy {
                         }
                         continue;
                     }
-                    const Effect effect = onPage_[s]->effects[depth];
-                    BLBox box = onPage_[s]->box;
+                    const Effect effect = list[s]->effects[depth];
+                    BLBox box = list[s]->box;
                     std::size_t end = s;
-                    while (end < last && onPage_[end]->effects.size() > depth && onPage_[end]->effects[depth].place == effect.place) {
-                        const BLBox& one = onPage_[end]->box;
-                        box = BLBox((std::min)(box.x0, one.x0), (std::min)(box.y0, one.y0), (std::max)(box.x1, one.x1), (std::max)(box.y1, one.y1));
+                    while (end < last && list[end]->effects.size() > depth && list[end]->effects[depth].place == effect.place) {
+                        box = around(box, list[end]->box);
                         ++end;
                     }
                     if (effect.opacity > 0.0f) {
                         std::string inside;
-                        writeRange(s, end, depth + 1, inside);
-                        const int form = addStream("/Type /XObject /Subtype /Form /BBox [" + num(box.x0) + " " + num(box.y0) + " " + num(box.x1) + " " +
-                                                       num(box.y1) + "] /Group << /S /Transparency /I true >> /Resources " + reference(resources_),
+                        writeRange(list, s, end, depth + 1, level, inside);
+                        const int form = addStream("/Type /XObject /Subtype /Form /BBox " + boxText(box) + " /Group << /S /Transparency /I true >> /Resources " + reference(resources_),
                                                    inside);
                         text += "q\n/" + stateOf(effect.opacity, effect.opacity, effect.blend) + " gs\n/" + addXObject(form) + " Do\nQ\n";
                     }
@@ -743,6 +867,9 @@ namespace curvy {
             Artboard page_;                      // the one being written
             std::vector<Shape> shapes_;          // of every artboard
             std::vector<const Shape*> onPage_;   // those of page_, in drawing order
+            std::deque<Use> uses_;
+            std::map<std::size_t, Drawing> drawings_;   // by InstanceShapes::Place::drawing
+            bool shareSymbols_ = true;
             float progressStart_ = 0.5f;
             float progressShare_ = 0.4f;
             std::vector<std::string> objects_;   // by number, from 1
@@ -767,6 +894,8 @@ namespace curvy {
             {"artboards", "Artboards", "The artboards to write, a page each, such as 1,3-5 (by page order). Empty: every artboard.", std::vector<int>(), {}, {}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {"symbols", "Symbols", "once: what instances of a symbol draw alike is in the file once; expand: every instance has its own copy.",
+             OptionValue(std::string("once")), {"once", "expand"}, {"Write each symbol once", "Copy each instance's shapes"}},
             {"pageColor", "Page colour", "Fill each page with its artboard's background, unless that is white or see-through.", OptionValue(true), {}},
             {"metadata", "Metadata", "Write the title, authors, description, keywords, rights and dates.", OptionValue(true), {}},
             {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},

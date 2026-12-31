@@ -79,6 +79,9 @@ namespace curvy {
                     {"flat", "element whose transform flattens it", "elements whose transform flattens them", "skipped"},
                     {"use", "<use> whose target is missing or refers back to itself", "<use> elements whose target is missing or refers back to itself",
                      "skipped"},
+                    {"useout", "<use> of something in another file", "<use> elements of something in another file", "skipped"},
+                    {"usescale", "<use> at another size than the first", "<use> elements at another size than the first",
+                     "given a symbol of its own, so its strokes keep their width"},
                     {"css", "CSS selector curvy does not read", "CSS selectors curvy does not read", "skipped"},
                     {"unknown", "unknown element", "unknown elements", "skipped"},
                 };
@@ -538,6 +541,7 @@ namespace curvy {
                 Network* net = nullptr;
                 NodeId merge = jitnodes::invalidNodeId;
                 Matrix2D ctm;   // the content's matrix to the page, in points
+                NodeId symbol = jitnodes::invalidNodeId;   // the symbol it is in
             };
 
             void collectIds(const XmlNode& node) {
@@ -743,6 +747,7 @@ namespace curvy {
                 inner.net = &object.network();
                 inner.merge = object.mergeId();
                 inner.ctm = own.then(into.ctm);
+                inner.symbol = into.symbol;
                 return inner;
             }
 
@@ -820,20 +825,110 @@ namespace curvy {
                 tally_.add("unknown");
             }
 
-            // <use>: what it names, placed at (x, y) under the use's transform; a <symbol> or <svg> in a viewport of the use's size.
+            // What <use>s show, made a symbol once for every look it inherits.
+            struct Symbol {
+                NodeId id = jitnodes::invalidNodeId;
+                const XmlNode* shown = nullptr;
+                std::string inherited;   // the style from outside
+                double scale = 1.0;      // to the page
+                bool stroked = false;    // a stroke's width is the page's: another scale needs a symbol of its own
+                bool reading = false;
+            };
+
+            static std::string inheritedText(const Style& style) {
+                std::string text;
+                for (const auto& [name, value] : style.props) {
+                    if (std::find(std::begin(notInherited), std::end(notInherited), name) == std::end(notInherited)) {
+                        text += name + ":" + value + ";";
+                    }
+                }
+                return text;
+            }
+
+            static bool hasStroke(const Network& net) {
+                for (const NodeId id : net.nodeIds()) {
+                    const jitnodes::Node& node = net.node(id);
+                    if (node.typeName() == strokeNodeType || (node.childNetwork() != nullptr && hasStroke(*node.childNetwork()))) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            std::string symbolLabel(const XmlNode& shown) {
+                std::string wanted = labelOf(shown);
+                if (const std::string* id = shown.attr("id"); wanted.empty() && id != nullptr) {
+                    wanted = svg::trim(*id);
+                }
+                std::string label = wanted;
+                for (int number = 2; !symbolLabels_.insert(label).second; ++number) {
+                    label = wanted + " " + std::to_string(number);
+                }
+                return label;
+            }
+
+            // The symbol for `shown`, made on its first use; `ctm` is the first use's. invalidNodeId when it is being read: it shows itself.
+            NodeId symbolFor(const XmlNode& shown, const Style& style, const Matrix2D& ctm) {
+                const std::string inherited = inheritedText(style);
+                const double scale = uniformScale(ctm);
+                bool atOtherScale = false;
+                const auto [from, to] = symbolsOf_.equal_range(&shown);
+                for (auto each = from; each != to; ++each) {
+                    const Symbol& known = symbols_[each->second];
+                    if (known.reading) {
+                        return jitnodes::invalidNodeId;
+                    }
+                    if (known.inherited != inherited) {
+                        continue;
+                    }
+                    if (!known.stroked || std::fabs(known.scale - scale) <= 1e-4 * (std::max)(known.scale, scale)) {
+                        return known.id;
+                    }
+                    atOtherScale = true;
+                }
+                if (atOtherScale) {
+                    tally_.add("usescale");
+                }
+                const std::string label = symbolLabel(shown);
+                const NodeId id = objecttree::makeObject(document_.network(), symbolTag, identifierOf(label));
+                ObjectNode& definition = static_cast<ObjectNode&>(document_.network().node(id));
+                if (label != definition.name()) {
+                    definition.addTag(std::string(labelTagKey) + ":" + label);
+                }
+                const std::size_t index = symbols_.size();
+                symbols_.push_back({id, &shown, inherited, scale, false, true});
+                symbolsOf_.emplace(&shown, index);
+                Target inside;
+                inside.net = &definition.network();
+                inside.merge = definition.mergeId();
+                inside.ctm = ctm;
+                inside.symbol = id;
+                if (shown.name == "symbol" || shown.name == "svg") {
+                    readChildren(shown, inside, styleFor(shown, style));
+                } else {
+                    readElement(shown, inside, style, Matrix2D());
+                }
+                symbols_[index].stroked = hasStroke(definition.network());
+                symbols_[index].reading = false;
+                return id;
+            }
+
+            // <use>: an instance of a symbol made of what it names, placed at (x, y) under the use's transform; a <symbol> or <svg> in a
+            // viewport of the use's size.
             void readUse(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
                 const std::string* href = hrefOf(node);
                 const auto found = href != nullptr && href->size() > 1 && (*href)[0] == '#' ? byId_.find(href->substr(1)) : byId_.end();
-                if (found == byId_.end() || useDepth_ >= 16) {
-                    tally_.add("use");
+                if (found == byId_.end()) {
+                    tally_.add(href != nullptr && !href->empty() && (*href)[0] != '#' ? "useout" : "use");
                     return;
                 }
                 const XmlNode& shown = *found->second;
                 double x = 0.0, y = 0.0;
                 svg::parseLength(ownProperty(node, "x"), x, viewportWidth_);
                 svg::parseLength(ownProperty(node, "y"), y, viewportHeight_);
-                const Matrix2D at = Matrix2D::translation(x, y).then(own);
-                ++useDepth_;
+                Matrix2D placed = Matrix2D::translation(x, y).then(own);
+                Style look = style;
+                noteOwnEffects(style);
                 if (shown.name == "symbol" || shown.name == "svg") {
                     double w = 0.0, h = 0.0;
                     if (!svg::parseLength(ownProperty(node, "width"), w, viewportWidth_) && !svg::parseLength(ownProperty(shown, "width"), w)) {
@@ -849,16 +944,34 @@ namespace curvy {
                     if (h <= 0.0 && box.size() == 4) {
                         h = box[3];
                     }
+                    placed = viewportMatrix(shown, w, h).then(placed);
+                    // A symbol has no opacity or blend of its own here: each instance gets it.
                     const Style inner = styleFor(shown, style);
-                    noteOwnEffects(style);
-                    if (std::optional<Target> group = addContainer(target, node, groupTag, viewportMatrix(shown, w, h).then(at), inner)) {
-                        readChildren(shown, *group, inner);
+                    noteOwnEffects(inner);
+                    if (inner.given("opacity")) {
+                        look.props["opacity"] = svg::formatNumber(unitNumber(style.get("opacity"), 1.0) * unitNumber(inner.get("opacity"), 1.0), 6);
                     }
-                } else {
-                    noteOwnEffects(style);
-                    readElement(shown, target, style, at);
+                    if (inner.given("mix-blend-mode") && !style.given("mix-blend-mode")) {
+                        look.props["mix-blend-mode"] = *inner.get("mix-blend-mode");
+                    }
                 }
-                --useDepth_;
+                jitnodes::TransformValues values;
+                if (!jitnodes::decomposeTransform(objectMatrix(placed), 0.0, 0.0, 0.0, values)) {
+                    tally_.add("flat");
+                    return;
+                }
+                Target& into = open(target);
+                const NodeId symbol = symbolFor(shown, style, placed.then(into.ctm));
+                if (symbol == jitnodes::invalidNodeId) {
+                    tally_.add("use");
+                    return;
+                }
+                const jitnodes::Node& definition = document_.network().node(symbol);
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, nameOf(node, definition.name()));
+                queueWire(*into.net, into.merge, holder.id());
+                SketchDocument::showInstance(holder, definition);
+                writeTransform(holder, values);
+                applyObjectSettings(holder, node, look);
             }
 
             // A paint ("none", a colour, currentColor, url(#gradient) with an optional fallback); nothing for none.
@@ -1118,6 +1231,7 @@ namespace curvy {
                 Network* net = nullptr;   // null when it draws nothing
                 NodeId object = jitnodes::invalidNodeId;
                 Matrix2D ctm;
+                NodeId symbol = jitnodes::invalidNodeId;
             };
 
             Made readShape(const XmlNode& node, Target& target, const Style& style, const Matrix2D& own) {
@@ -1133,6 +1247,7 @@ namespace curvy {
                 }
                 Target& into = open(target);
                 made.ctm = own.then(into.ctm);
+                made.symbol = into.symbol;
                 const std::string fallback = spec->type.empty() ? node.name : (node.name == "circle" ? std::string("circle") : spec->type);
                 ObjectNode& holder = objecttree::makeShapeObject(*into.net, nameOf(node, fallback));
                 queueWire(*into.net, into.merge, holder.id());
@@ -1466,7 +1581,9 @@ namespace curvy {
                     const Matrix2D turned = curve.attr("transform") ? svg::parseTransform(*curve.attr("transform")) : Matrix2D();
                     const Matrix2D wanted = turned.then(follower.own).then(follower.target.ctm);
                     const auto [from, to] = made_.equal_range(&curve);
-                    const auto drawn = std::find_if(from, to, [&wanted](const auto& each) { return sameMatrix(each.second.ctm, wanted); });
+                    const auto drawn = std::find_if(from, to, [&](const auto& each) {
+                        return each.second.symbol == follower.target.symbol && sameMatrix(each.second.ctm, wanted);
+                    });
                     Made made;
                     if (drawn != to) {
                         made = drawn->second;
@@ -1529,8 +1646,10 @@ namespace curvy {
             double viewportHeight_ = 1056.0;
             NodeId rootMerge_ = jitnodes::invalidNodeId;
             std::map<std::pair<Network*, NodeId>, std::vector<NodeId>> wires_;
-            int useDepth_ = 0;
-            std::multimap<const XmlNode*, Made> made_;   // the shapes, by their elements; a <use> makes more than one
+            std::vector<Symbol> symbols_;
+            std::multimap<const XmlNode*, std::size_t> symbolsOf_;   // indices in symbols_, by what they show
+            std::set<std::string> symbolLabels_;
+            std::multimap<const XmlNode*, Made> made_;   // the shapes, by their elements; one shown by <use>s may be made more than once
             std::vector<std::unique_ptr<XmlNode>> curves_;
             std::vector<Follower> followers_;
         };

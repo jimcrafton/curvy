@@ -63,11 +63,16 @@ TEST(ScriptModule, symbols) {
                              "try:\n    b.set('Nope', 1)\nexcept KeyError as e:\n    print(e)\n"
                              "try:\n    s.add_instance(s)\nexcept RuntimeError as e:\n    print(e)\n"
                              "s.unexpose('Dot')\nprint(s.exposed)\n"
+                             "print(b.time_mode, b.offset, b.speed, b.frame, s.length)\n"
+                             "b.time_mode = 'frame'\nb.offset = -3\nb.speed = 0.5\nb.frame = 7\ns.length = 12\n"
+                             "print(b.time_mode, b.offset, b.speed, b.frame, s.length)\n"
+                             "try:\n    b.time_mode = 'backwards'\nexcept ValueError as e:\n    print(e)\n"
                              "print(len(b.detach()), len(s.instances))\n"
                              "s.delete()\nprint(doc.symbols, len(doc.layers[0].items))");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "['Dot'] {'Dot': (1.0, 0.0, 0.0, 1.0)} {} {'Dot': (0.0, 0.0, 1.0, 1.0)}\n{}\n\"the symbol exposes no 'Nope'\"\n"
-                             "the symbol 'Star' cannot contain an instance of itself\n[]\n2 1\n[] 4\n");
+                             "the symbol 'Star' cannot contain an instance of itself\n[]\n"
+                             "loop 0.0 1.0 0.0 0.0\nframe -3.0 0.5 7.0 12.0\ntime_mode is 'loop', 'once' or 'frame'\n2 1\n[] 4\n");
 }
 
 TEST(ScriptModule, theSnapFlagsAreSharedWithTheEditorAndSnapPointFollowsThem) {

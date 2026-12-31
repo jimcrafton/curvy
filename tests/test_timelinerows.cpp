@@ -254,3 +254,52 @@ TEST_F(TimelineRowsTest, theValuesFollowThePlayhead) {
     EXPECT_EQ(moveX().keyState, 2);
     EXPECT_EQ(view.lanes().scale().range, (curvy::FrameRange{0, 48}));
 }
+
+TEST_F(TimelineRowsTest, anInstancesRowShowsItsCycle) {
+    const curvy::NodeRef layer = document().addLayer("Layer");
+    const curvy::NodeRef star = document().makeSymbol({document().addCircle(layer, 50, 50, 10, newui::Color(1.0f, 0.0f, 0.0f, 1.0f))}, "Star");
+    const curvy::NodeRef symbol = document().definitionOf(star);
+    rows().rebuild();
+    EXPECT_EQ(find("Star"), nullptr) << "nothing moves in it";
+    const curvy::NodeRef dot = document().itemsOf(symbol).at(0);
+    document().node(dot).setKeyframes("tx", {jitnodes::Keyframe{0.0, 0.0f, jitnodes::KeyInterp::linear}, jitnodes::Keyframe{1.0, 24.0f, jitnodes::KeyInterp::linear}});
+    rows().rebuild();
+    const TimelineRow* row = find("Star");
+    ASSERT_NE(row, nullptr);
+    EXPECT_EQ(row->kind, TimelineRowKind::Instance);
+    EXPECT_TRUE(row->loops);
+    ASSERT_GE(row->starts.size(), 2u);
+    EXPECT_DOUBLE_EQ(row->starts[1] - row->starts[0], 24.0);
+    EXPECT_TRUE(rows().keysOf(*row).empty());
+    const curvy::NodeRef inner = document().instanceNodeOf(star);
+    document().setGraphParam(inner, "timeMode", 1.0f);
+    document().setGraphParam(inner, "timeOffset", 6.0f);
+    rows().rebuild();
+    row = find("Star");
+    ASSERT_NE(row, nullptr);
+    EXPECT_FALSE(row->loops);
+    EXPECT_EQ(row->begins, 6.0);
+    EXPECT_EQ(row->ends, 30.0);
+    document().setGraphKey(inner, "timeSpeed", 1.0f);
+    rows().rebuild();
+    EXPECT_NE(find("Star Speed"), nullptr);
+    const curvy::NodeRef circle = curvy::shapeOf(document(), dot);
+    document().setExposed(circle, "radius", true, "Size");
+    const auto sizeRows = [&] {
+        return std::count_if(rows().rows().begin(), rows().rows().end(), [](const TimelineRow& each) { return each.param == "Size"; });
+    };
+    rows().rebuild();
+    EXPECT_EQ(sizeRows(), 0) << "it only follows the symbol";
+    document().setGraphKey(inner, "Size", 12.0f);
+    rows().rebuild();
+    EXPECT_EQ(sizeRows(), 1);
+    document().setGraphParam(inner, "timeMode", 2.0f);
+    rows().rebuild();
+    EXPECT_EQ(find("Star"), nullptr) << "one frame has no cycle";
+
+    selection().selectNodes({star}, curvy::SelectionModel::Combine::Replace);
+    ASSERT_TRUE(selection().enterSymbol(star));
+    rows().rebuild();
+    EXPECT_NE(find("Star"), nullptr) << "the symbol being edited";
+    EXPECT_EQ(rows().rows()[1].object, symbol);
+}

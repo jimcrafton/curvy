@@ -110,6 +110,17 @@ namespace curvy {
         return {};
     }
 
+    bool SketchDocument::isInternalTag(const NodeRef& ref, const std::string& tag, const std::string& param) const {
+        const auto startsAs = [&tag](const std::vector<std::string>& starts) {
+            return std::any_of(starts.begin(), starts.end(), [&tag](const std::string& start) { return tag.compare(0, start.size(), start) == 0; });
+        };
+        if (param.empty()) {
+            return tag == layerTag || tag == groupTag || tag == shapeTag || tag == symbolTag || startsAs({"object:", "document:", "label:", "swatch:", "expose:"});
+        }
+        return startsAs({"kind:", "group:", "channel:", "combine:", "choices:", "quantity:", "keys:"}) ||
+               (hasNode(ref) && node(ref).typeName() == jitnodes::instanceNodeType && startsAs({"unit:", "min:", "max:"}));
+    }
+
     std::string SketchDocument::refuseTagEdit(const NodeRef& ref, const std::vector<std::string>& tags) const {
         const std::set<std::string> reserved = {objectMergeTag, layerTag, groupTag, shapeTag, symbolTag, rootMergeTag, rootRenderTag, imageDisplayTag};
         const auto reservedOf = [&](const std::vector<std::string>& all) {

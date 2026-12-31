@@ -61,7 +61,7 @@ Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportP
 - **Images:** see "Pictures in PDF and SVG" below.
 - **Metadata:** title, authors, description, keywords and dates in the document information, and those plus copyright, licence and
   (only when asked) the location as XMP. Custom fields are not written.
-- **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `pageColor`, `metadata`, `includeLocation`. White and see-through
+- **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `symbols` (`once` / `expand`), `pageColor`, `metadata`, `includeLocation`. White and see-through
   page colours are never written.
 - **Not written:** object and layer names (no optional content), live text, colour profiles, PDF/A or PDF/X conformance.
 
@@ -186,11 +186,24 @@ PNG, JPEG, WebP, TIFF and BMP are placed as Image objects (Place, dropping files
 `decodeImage` reads them with the system's decoder, converts an embedded colour profile to sRGB and turns the picture as its EXIF orientation
 says. PNG and EXR renders draw them like any object. How the `.curvy` file keeps them: `native-format.md`, "Pictures".
 
-## Symbols in v2 (DG-55, 2026-12-30)
+## Symbols in v2 (DG-55, DG-56, 2026-12-30)
 
 A `.curvy` document keeps its symbols: each definition once, each instance as its symbol's name, its own values and its transform
-(`native-format.md`, "Symbols"). SVG, PDF, PNG and EXR get every instance as the artwork it draws. SVG `<symbol>` / `<use>` and PDF form
-XObjects are DG-56; an SVG with `<use>` still opens as plain copies.
+(`native-format.md`, "Symbols"). PNG and EXR get every instance as the artwork it draws, at the instance's own time.
+
+**SVG, read** (DG-56). A `<use>` is an instance, and what it names a symbol, whether a `<symbol>` or any element with an id; uses in it are instances
+in that symbol. `x`, `y`, `width`, `height`, the `viewBox` with `preserveAspectRatio`, the use's transform and opacity are the instance's. A second
+symbol of the same element ("ring 2") is made for a use that hands down another look (`fill` and the like), and for one at another size when the
+element has strokes, because an instance's strokes keep their width. The warnings count those, uses of something in another file, and uses inside themselves.
+A `<symbol>` is not clipped to its viewBox.
+
+**SVG, written:** option `symbols`: `expand` (default: every instance as a copy) or `use` (with `structure=layers`): each symbol once in `<defs>`, a
+`<use>` for each instance, uses in symbols too. Instances at another time, or at another size with strokes, get a symbol of their own. An
+instance with values of its own is written as a copy, with a warning.
+
+**PDF, written:** option `symbols`: `once` (default) or `expand`. What several instances draw alike is one form XObject, used by each; an instance at
+another time or with values of its own is drawn separately. The page looks the same either way. Both writers find the instances with
+`InstanceShapes` (`include/curvy/io/instanceshapes.h`).
 
 ## Pictures in PDF and SVG (DG-54, 2026-12-28)
 

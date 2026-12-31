@@ -484,7 +484,7 @@ TEST(Symbols, copiesOfAnInstanceStayInstances) {
     SketchDocument other;
     other.newBlank("Other", 300.0f, 300.0f);
     const NodeRef layer = other.addLayer();
-    EXPECT_NE(refusal([&] { other.pasteItems(rig.document.copyItems({rig.star}), layer, 0, 0); }).find("not in this document"), std::string::npos);
+    EXPECT_NE(refusal([&] { other.pasteItems(rig.document.copyItems({rig.star}, false), layer, 0, 0); }).find("without its symbol"), std::string::npos);
 }
 
 TEST(Symbols, savedAndLoadedInBothWaysOfKeepingPictures) {

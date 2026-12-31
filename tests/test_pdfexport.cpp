@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <string>
@@ -91,7 +92,7 @@ namespace {
             return format_.read(pdf, document, FormatOptions(), progress);
         }
 
-        void roundTrip(SketchDocument& source, const std::string& what, long long frame = 0) {
+        void roundTrip(SketchDocument& source, const std::string& what, long long frame = 0, int tolerance = 3) {
             FormatOptions options;
             options.set("frame", int(frame));
             std::string pdf;
@@ -113,7 +114,7 @@ namespace {
             ctx.fill_all(paper);
             ctx.end();
             EXPECT_GT(differentPixels(expected, blank, 3), 100) << what << ": something is drawn";
-            EXPECT_EQ(0, differentPixels(expected, painted(back, 0, paper), 3)) << what;
+            EXPECT_EQ(0, differentPixels(expected, painted(back, 0, paper), tolerance)) << what;
         }
 
         // Every decoded stream of `pdf` whose dictionary has `key` as the name `value` (every one with an empty `key`).
@@ -188,12 +189,71 @@ TEST_F(PdfExport, InstancesOfASymbolAreWrittenAsTheArtworkTheyDraw) {
     roundTrip(document, "symbols");
 }
 
+TEST_F(PdfExport, InstancesAtOneTimeShareOneFormAndTheFileIsSmaller) {
+    SketchDocument& document = document_;
+    document.newBlank("Symbols", 400.0f, 300.0f);
+    const NodeRef layer = document.addLayer();
+    SketchDocument::PathLook look;
+    look.fill = newui::Color(0.2f, 0.4f, 0.8f, 1.0f);
+    look.hasStroke = true;
+    look.stroke = newui::Color(0.9f, 0.1f, 0.1f, 0.6f);
+    look.strokeWidth = 2.0f;
+    std::vector<NodeRef> parts;
+    for (int i = 0; i < 6; ++i) {
+        parts.push_back(document.itemOf(document.addShape(layer, "star", {}, look, "spark")));
+        document.setGraphFloats(parts.back(), {{"tx", 30.0f + 3.0f * float(i)}, {"ty", 40.0f}, {"rot", 11.0f * float(i)}, {"sx", 0.2f}, {"sy", 0.2f}}, "Place");
+    }
+    const NodeRef first = document.makeSymbol(parts, "Sparks");
+    const NodeRef symbol = document.definitionOf(first);
+    document.setGraphParam(document.itemsOf(symbol).at(5), "opacity", 0.5f);
+    const NodeRef mover = document.itemsOf(symbol).at(0);
+    const float at = document.node(mover).getFloat("tx");
+    document.node(mover).setKeyframes("tx", {jitnodes::Keyframe{0.0, at, jitnodes::KeyInterp::linear}, jitnodes::Keyframe{1.0, at + 24.0f, jitnodes::KeyInterp::linear}});
+    document.networkOf(mover.scope).markDirty(mover.id);
+    for (int i = 1; i < 12; ++i) {
+        const NodeRef made = document.addInstance(symbol, layer, 40.0f + 90.0f * float(i % 4), 50.0f + 90.0f * float(i / 4));
+        document.setObjectTransform(made, {{"rot", 25.0f * float(i)}});
+    }
+    const int rounded = 20;   // the small stars' tips, with coordinates of a few decimals
+    roundTrip(document, "one time", 0, rounded);
+    const auto formsOf = [this](const std::string& pdf) {
+        std::size_t forms = 0;
+        for (const std::string& stream : streamsOf(pdf, "Subtype", "Form")) {
+            forms += stream.find(" c\n") != std::string::npos || stream.find(" l\n") != std::string::npos ? 1 : 0;
+        }
+        return forms;
+    };
+    std::string shared, expanded;
+    FormatOptions copies;
+    copies.set("symbols", std::string("expand"));
+    ASSERT_TRUE(exportOf(document, shared).ok);
+    ASSERT_TRUE(exportOf(document, expanded, copies).ok);
+    EXPECT_EQ(2u, formsOf(shared)) << "the symbol, and the faded star in it";
+    EXPECT_EQ(12u, formsOf(expanded));
+    EXPECT_LT(shared.size() * 2, expanded.size());
+    TestOwner owner;
+    SketchDocument& fromForms = *owner.make<SketchDocument>();
+    SketchDocument& fromCopies = *owner.make<SketchDocument>();
+    ASSERT_TRUE(importInto(fromForms, shared).ok);
+    ASSERT_TRUE(importInto(fromCopies, expanded).ok);
+    const BLRgba32 paper(0xFFFFFFFFu);
+    EXPECT_EQ(0, differentPixels(painted(fromForms, 0, paper), painted(fromCopies, 0, paper), 3)) << "the two files look the same";
+    std::printf("12 instances: %zu bytes with one form, %zu as copies\n", shared.size(), expanded.size());
+
+    const std::vector<NodeRef> instances = document.instancesOf(symbol);
+    document.setGraphParam(document.instanceNodeOf(instances.at(3)), "timeOffset", -6.0f);
+    document.setGraphParam(document.instanceNodeOf(instances.at(4)), "timeOffset", -6.0f);
+    roundTrip(document, "two times", 0, rounded);
+    ASSERT_TRUE(exportOf(document, shared).ok);
+    EXPECT_EQ(4u, formsOf(shared));
+}
+
 TEST_F(PdfExport, TheFormatOffersItsOptions) {
     Lines keys;
     for (const curvy::FormatOption& option : format_.exportOptions()) {
         keys.push_back(option.key + "=" + curvy::optionValueText(option.defaultValue));
     }
-    EXPECT_EQ((Lines{"frame=-1", "artboards=", "effects=image", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
+    EXPECT_EQ((Lines{"frame=-1", "artboards=", "effects=image", "symbols=once", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
 }
 
 TEST_F(PdfExport, ThePageLooksTheSameReadBackAtEveryFrame) {

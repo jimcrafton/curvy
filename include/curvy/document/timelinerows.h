@@ -20,8 +20,9 @@ namespace curvy {
     class SelectionModel;
 
     // @reflect ignore=true
+    // Instance is an instance of a symbol with a length, showing where it loops or ends (shown only).
     // Weights is the "Layer weights" group, Weight one animation layer's keyed weight in it (shown only; its keys are not picked).
-    enum class TimelineRowKind { Document, Layer, Group, Camera, Artboard, Param, Weights, Weight };
+    enum class TimelineRowKind { Document, Layer, Group, Camera, Artboard, Param, Weights, Weight, Instance };
 
     // A row that opens and closes over its parameters.
     inline bool opensOverParams(TimelineRowKind kind) {
@@ -65,6 +66,9 @@ namespace curvy {
         std::string expression;          // a parameter driven by an expression (no keys then)
         std::vector<std::pair<double, float>> samples;   // an expression's value at frames of the range, (frame, value), for Curves
         bool poses = false;             // the poses of an edit node: the keys' values count them from 1, and there is no curve
+        bool loops = false;              // an instance row: it runs over and over, else once
+        std::vector<double> starts;      // the frames of the range where a loop starts
+        std::optional<double> begins, ends;   // of playing once; the last frame is held after it
         bool stepped = false;           // every key holds its value (constant interpolation): drawn as exposure cells
     };
 
@@ -126,6 +130,8 @@ namespace curvy {
         const std::vector<NodeRef>& childrenOf(const NodeRef& parent);
         void groupAnimated();
         void addObject(const NodeRef& object, int depth, const std::set<NodeRef>& shown);
+        // An instance row for each instance directly in `object`; in the Selected scope only for the selected ones when there are any.
+        void addInstanceRows(const NodeRef& object, int depth, std::uint32_t colour);
         std::vector<TimelineRow> paramRowsOf(const NodeRef& object, int depth, bool sample = false);
         std::vector<std::pair<double, float>> sampleExpression(const NodeRef& node, const std::string& param);
         std::vector<double> keyFramesUnder(const NodeRef& object);
@@ -142,6 +148,8 @@ namespace curvy {
         std::set<NodeRef> closed_;
         std::vector<TimelineRow> rows_;
         std::uint64_t mark_ = 0;                            // GraphDocument::changesSince
+        std::set<NodeRef> instances_;                       // every instance node
+        std::map<NodeRef, std::vector<NodeRef>> instancesIn_;  // the instances directly in each layer, group and symbol
         std::set<NodeRef> animated_;                        // every node with an animated float parameter
         std::map<NodeRef, std::vector<NodeRef>> animatedIn_;   // those of each layer and group (not in the groups inside it), as they are listed
         std::map<NodeRef, std::vector<NodeRef>> children_;  // childrenOf, as far as asked since the wiring last changed

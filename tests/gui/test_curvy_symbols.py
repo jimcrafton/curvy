@@ -1,10 +1,13 @@
-r"""GUI check of symbols (docs/images-symbols-undo-plan.md, DG-55), with the real keyboard and mouse: made from the Object ring, a second
-instance dragged from the Symbols panel, edited in place with a double-click, and undo; the Node panel's value of one instance.
+r"""GUI check of symbols (docs/images-symbols-undo-plan.md, DG-55 and DG-56), with the real keyboard and mouse: made from the Object ring, a second
+instance dragged from the Symbols panel, edited in place with a double-click, and undo; the Node panel's value of one instance; an instance looping
+with an offset while the timeline plays; an instance pasted into a new document.
 
     python tests\gui\test_curvy_symbols.py --exe out\build\x64-release\curvy.exe
 """
+import ctypes
 import os
 import sys
+import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -30,6 +33,15 @@ class Symbols(CanvasSelectBase):
         self.run_line("layer = doc.add_layer('L')")
         self.run_line("a = layer.add_ellipse(150, 200, 40, 40, fill=(1, 0, 0, 1))")
         self.run_line("b = layer.add_ellipse(250, 200, 40, 40, fill=(0, 1, 0, 1))")
+
+    def run_line(self, text):
+        """Checks what was typed and that the script ran: a lost character would otherwise show up as something else, much later."""
+        self.app.click("pyConsoleInput")
+        self.app.type(text)
+        self.assertEqual(text, self.app.text_of("pyConsoleInput"), "what was typed in the console")
+        self.app.key("enter")
+        self.wait_script_done()
+        self.assertNotIn("Error", self.transcript().rsplit(">>> ", 1)[-1])
 
     def expect_hint(self, text):
         self.app.wait_until(lambda: self.hint_keys().startswith(text), "the hint " + text)
@@ -117,6 +129,76 @@ class Symbols(CanvasSelectBase):
         self.expect_pixel(150, 200, BLUE, "the instance's own colour")
         self.app.click("symbolReset0")
         self.expect_pixel(150, 200, RED, "the symbol's colour again")
+
+    def test_an_instance_with_an_offset_plays_out_of_step(self):
+        """The red ellipse goes 10 to the right each frame, 24 frames long: twelve frames apart, the two instances show it 120 apart."""
+        self.run_line("s = doc.make_symbol([a], name='Walk').symbol")
+        self.run_line("it = s.items[0]")
+        self.run_line("x = it.node['tx']")
+        self.run_line("import jitnodes; k = [jitnodes.Keyframe(), jitnodes.Keyframe()]")
+        self.run_line("k[0].value = x; k[1].time = 1; k[1].value = x + 240")
+        self.run_line("it.node.set_keyframes('tx', k)")
+        self.run_line("layer.add_instance(s, 150, 500)")
+        self.run_line("doc.remove_items([b])")
+        self.run_line("curvy.commands.run('view.timeline')")
+        self.run_line("curvy.commands.run('panels.node')")
+        self.run_line("curvy.commands.run('panels.node')")
+        self.click_shape(150, 500)
+        self.app.wait_until(lambda: self.app.text_of("symbolOffset") == "0", "the instance's offset")
+        self.app.wait_idle()
+        self.app.click("symbolOffset")
+        self.assertEqual("symbolOffset", self.app.focused_name())
+        self.app.key("ctrl+a")
+        self.app.type("12")
+        self.assertEqual("12", self.app.text_of("symbolOffset"), "what was typed")
+        self.app.key("enter")
+        self.app.wait_idle()
+        self.expect_pixel(150, 200, RED, "the first instance at its start")
+        self.expect_pixel(270, 500, RED, "the second one half a cycle away")
+
+        self.app.click("timelinePlay")
+        self.app.wait_until(lambda: self.app.prop("timelinePlay", "text") == "Stop", "playback")
+        self.app.wait_until(lambda: int(self.app.prop("timelineFrame", "text")) > 26, "the second time round")
+        self.app.click("timelinePlay")
+        self.app.wait_until(lambda: self.app.prop("timelinePlay", "text") == "Play", "playback to stop")
+        self.app.wait_idle()
+        frame = int(self.app.prop("timelineFrame", "text"))
+        first, second = 150 + 10 * (frame % 24), 150 + 10 * ((frame + 12) % 24)
+        self.expect_pixel(first, 200, RED, "the first instance at frame %d" % frame)
+        self.expect_pixel(second, 500, RED, "the second instance at frame %d" % frame)
+        shot = self.app.screenshot()
+        self.assertTrue(newui_guitest.screenshot.differs(shot.pixel(*self.screen(second, 200)), RED), "the two are out of step")
+
+    def front_title(self):
+        text = ctypes.create_unicode_buffer(256)
+        ctypes.windll.user32.GetWindowTextW(ctypes.windll.user32.GetForegroundWindow(), text, 256)
+        return text.value
+
+    def test_an_instance_pasted_into_a_new_document_brings_its_symbol(self):
+        self.make()
+        self.click_shape(150, 200)
+        self.app.key("ctrl+c")
+        self.app.wait_until(lambda: self.hint_keys().startswith("Copied"), "Ctrl+C to copy")
+        self.app.click_at(self.pasteboard_point())
+        self.tap_space()
+        self.app.key("n")
+        self.app.wait_until(lambda: self.hint_keys() == "Ring: New", "the New ring")
+        self.app.key_raw("2")                                   # not key: the question holds the app until it is answered
+        self.app.wait_until(lambda: self.front_title() == "Unsaved changes", "the question about the first document")
+        time.sleep(1.0)
+        self.app.key_raw("n")
+        self.app.wait_until(lambda: self.front_title() != "Unsaved changes", "the question to go")
+        self.app.wait_idle()
+        self.run_line("print('SYMBOLS', len(doc.symbols), len(doc.layers))")
+        self.assertIn("SYMBOLS 0 0", self.transcript())
+        self.app.click_at(self.screen(300, 600))
+        self.app.key("ctrl+shift+v")
+        self.app.wait_until(lambda: self.hint_keys().startswith("Pasted 1 item"), "the paste")
+        self.expect_pixel(150, 200, RED, "the pasted instance")
+        self.expect_pixel(250, 200, GREEN, "the rest of it")
+        self.show_panel()
+        self.assertEqual("Symbol 1", self.app.prop("symbolName0", "text"))
+        self.assertEqual("1 instance", self.app.prop("symbolCount0", "text"))
 
 
 if __name__ == "__main__":

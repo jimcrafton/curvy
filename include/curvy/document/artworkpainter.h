@@ -28,11 +28,16 @@ namespace curvy {
             std::uint32_t uid = 0;
             float opacity = 1.0f;
             int blend = 0;
-            // In effectsOfKey: the same for shapes that lie in the same drawing of the object. An object of a symbol is drawn in each instance.
+            // The uids from the root to the object, as one number: the same for shapes that lie in the same drawing of it. An object of a symbol
+            // is drawn in each instance, at that one's time.
             std::uint64_t place = 0;
         };
-        // By the object node's uid. A shape's key holds the uids of the objects around it, so the cooked geometry needs nothing stamped.
-        using EffectMap = std::map<std::uint32_t, Effect>;
+        // By place. A shape's key holds the uids of the objects around it, so the cooked geometry needs nothing stamped.
+        using EffectMap = std::map<std::uint64_t, Effect>;
+
+        // The place of what is in the root network's node `uid`, or in the node `uid` of what is at `around`.
+        static constexpr std::uint64_t kRootPlace = 14695981039346656037ull;
+        static std::uint64_t placeIn(std::uint64_t around, std::uint32_t uid) { return (around ^ uid) * 1099511628211ull; }   // FNV-1a
 
         // The effects of every object in `root` and the subnets inside it.
         static EffectMap effectsOf(const jitnodes::Network& root);

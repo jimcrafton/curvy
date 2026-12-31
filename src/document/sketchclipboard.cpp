@@ -9,6 +9,7 @@
 #include "curvy/document/swatchpalettes.h"
 
 #include <jitnodes/geo/geometry.h>
+#include <jitnodes/graph/instanceNode.h>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
 #include <jitnodes/core/tidyJson.h>
@@ -34,7 +35,14 @@ namespace curvy {
             jitnodes::NodeChain from;   // the names of the layers and groups the item was copied from
         };
 
+        struct CopiedSymbol {
+            jitnodes::NodeClip clip;
+            std::uint32_t uid = 0;
+        };
+
         struct CopiedItems {
+            std::vector<CopiedSymbol> symbols;
+            std::string document;   // the graphToken of the document they were copied from
             bool hasBounds = false;
             double bounds[4] = {0.0, 0.0, 0.0, 0.0};
             std::vector<CopiedItem> items;
@@ -125,6 +133,23 @@ namespace curvy {
                 }
                 out.items.push_back(std::move(item));
             }
+            if (member(root, "document", part) && part.is_string()) {
+                out.document = part.get_c_str();
+            }
+            if (withClips && member(root, "symbols", part) && part.is_array()) {
+                for (const json5::value& entry : json5::array_view(part)) {
+                    json5::value nodes, uid;
+                    if (!member(entry, "nodes", nodes) || !nodes.is_string()) {
+                        throw std::runtime_error("a copied symbol is damaged");
+                    }
+                    std::vector<jitnodes::NodeClip> clips = jitnodes::clipsFromText(nodes.get_c_str());
+                    if (clips.size() != 1) {
+                        throw std::runtime_error("a copied symbol is damaged");
+                    }
+                    const bool numbered = member(entry, "uid", uid) && uid.is_number() && uid.get<double>() >= 0.0 && uid.get<double>() < 4294967296.0;
+                    out.symbols.push_back({std::move(clips.front()), numbered ? std::uint32_t(uid.get<double>()) : 0u});
+                }
+            }
             if (withClips && member(root, "pictures", part) && part.is_array()) {
                 for (const json5::value& entry : json5::array_view(part)) {
                     json5::value name, bytes, width, height;
@@ -184,6 +209,147 @@ namespace curvy {
                     checkSwatchTies(palettes, inner->node(id));
                 }
             }
+        }
+    }
+
+    namespace {
+
+        // A copy of `node` without what differs between two copies of one node: the uid, the place in the graph view, swatch ties, and in
+        // paths the name of the symbol it is in.
+        std::unique_ptr<jitnodes::Node> plainCopy(const jitnodes::Node& node, const std::string& symbol, bool top) {
+            std::unique_ptr<jitnodes::Node> copy = node.clone();
+            copy->setUid(1);
+            copy->setPosition(0.0f, 0.0f);
+            std::vector<std::string> tags;
+            for (const std::string& tag : copy->tags()) {
+                if (tag.compare(0, 7, "swatch:") != 0 && !(top && tag.compare(0, 6, "label:") == 0)) {
+                    tags.push_back(tag);
+                }
+            }
+            copy->setTags(tags);
+            copy->rewriteExpressions([&symbol](const std::string& expression) {
+                const std::string start = "\"/" + symbol;
+                std::string plain;
+                for (std::size_t at = 0; at < expression.size();) {
+                    const std::size_t end = at + start.size();
+                    if (expression.compare(at, start.size(), start) == 0 && end < expression.size() && (expression[end] == '/' || expression[end] == '"')) {
+                        plain += "\"/symbol";
+                        at = end;
+                    } else {
+                        plain += expression[at++];
+                    }
+                }
+                return plain;
+            });
+            return copy;
+        }
+
+        // Whether two networks hold the same nodes by name, wired the same.
+        bool sameContents(const jitnodes::Network& a, const std::string& symbolA, const jitnodes::Network& b, const std::string& symbolB) {
+            const auto nameOf = [](const jitnodes::Network& net, jitnodes::NodeId id) { return id != jitnodes::invalidNodeId && net.hasNode(id) ? net.node(id).name() : std::string(); };
+            if (a.nodeCount() != b.nodeCount() || nameOf(a, a.displayNode()) != nameOf(b, b.displayNode())) {
+                return false;
+            }
+            for (const jitnodes::NodeId id : a.nodeIds()) {
+                const jitnodes::NodeId other = b.findNode(a.node(id).name());
+                if (other == jitnodes::invalidNodeId || a.node(id).typeName() != b.node(other).typeName() || a.node(id).inputCount() != b.node(other).inputCount() ||
+                    !plainCopy(a.node(id), symbolA, false)->hasSameStateAs(*plainCopy(b.node(other), symbolB, false))) {
+                    return false;
+                }
+                for (int input = 0; input < int(a.node(id).inputCount()); ++input) {
+                    if (nameOf(a, a.inputOf(id, input)) != nameOf(b, b.inputOf(other, input))) {
+                        return false;
+                    }
+                }
+                const jitnodes::Network* inA = contentsOf(a.node(id));
+                const jitnodes::Network* inB = contentsOf(b.node(other));
+                if ((inA == nullptr) != (inB == nullptr) || (inA != nullptr && !sameContents(*inA, symbolA, *inB, symbolB))) {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        // "Star" and "Star 3" for "Star".
+        bool isNumbered(const std::string& label, const std::string& of) {
+            return label == of || (label.size() > of.size() + 1 && label.compare(0, of.size() + 1, of + " ") == 0 &&
+                                   label.find_first_not_of("0123456789", of.size() + 1) == std::string::npos);
+        }
+
+    }
+
+    std::vector<NodeRef> SketchDocument::symbolsWithin(const std::vector<NodeRef>& items) const {
+        std::vector<NodeRef> found;
+        std::set<NodeRef> seen;
+        std::function<void(const NodeRef&)> visit;
+        const std::function<void(const jitnodes::Network&, std::uint32_t)> walk = [&](const jitnodes::Network& net, std::uint32_t scope) {
+            for (const jitnodes::NodeId id : net.nodeIds()) {
+                visit(NodeRef(scope, id));
+            }
+        };
+        visit = [&](const NodeRef& ref) {
+            const NodeRef symbol = node(ref).typeName() == jitnodes::instanceNodeType ? definitionOf(ref) : kNoNode;
+            if (symbol.valid() && seen.insert(symbol).second) {
+                walk(*contentsOf(node(symbol)), scopeOfSubnet(symbol));
+                found.push_back(symbol);
+            } else if (const jitnodes::Network* inner = contentsOf(node(ref))) {
+                walk(*inner, scopeOfSubnet(ref));
+            }
+        };
+        for (const NodeRef& item : items) {
+            visit(item);
+        }
+        return found;
+    }
+
+    void SketchDocument::pasteSymbol(const jitnodes::NodeClip& clip, std::uint32_t uid, bool sameDocument, jitnodes::ChainMoves& moves) {
+        const jitnodes::NodeChain was{clip.name};
+        if (sameDocument) {
+            for (const NodeRef& symbol : symbols()) {
+                if (uid != 0 && node(symbol).uid() == uid) {
+                    moves[was] = {node(symbol).name()};
+                    return;
+                }
+            }
+        }
+        const NodeRef added(0, jitnodes::pasteNodes(network(), {clip}).front());
+        requireSymbol(added);
+        moves[was] = {node(added).name()};
+        std::vector<jitnodes::PathLink> links;
+        for (jitnodes::PathLink& link : jitnodes::pathLinksOf(network(), added.id, was)) {
+            if (!link.target.empty() && jitnodes::findChain(network(), jitnodes::movedChain(link.target, moves)).first != nullptr) {
+                links.push_back(std::move(link));
+            }
+        }
+        reportRewrites(jitnodes::relinkPaths(network(), links, moves));
+
+        const std::string label = objectLabel(node(added));
+        const std::string wanted = node(added).tagValue(labelTagKey).value_or(clip.name);
+        for (const NodeRef& symbol : symbols()) {
+            if (symbol == added || !isNumbered(objectLabel(node(symbol)), wanted)) {
+                continue;
+            }
+            if (plainCopy(node(added), node(added).name(), true)->hasSameStateAs(*plainCopy(node(symbol), node(symbol).name(), true)) &&
+                sameContents(*contentsOf(node(added)), node(added).name(), *contentsOf(node(symbol)), node(symbol).name())) {
+                network().removeNode(added.id);
+                moves[was] = {node(symbol).name()};
+                return;
+            }
+        }
+        jitnodes::Node& kept = node(added);
+        checkSwatchTies(palettes_, kept);
+        const std::string free = freeSymbolLabel(wanted, added);
+        if (free != label) {
+            std::vector<std::string> tags;
+            for (const std::string& tag : kept.tags()) {
+                if (tag.compare(0, 6, "label:") != 0) {
+                    tags.push_back(tag);
+                }
+            }
+            if (free != kept.name()) {
+                tags.push_back(std::string(labelTagKey) + ":" + free);
+            }
+            kept.setTags(tags);
         }
     }
 
@@ -274,7 +440,7 @@ namespace curvy {
         return boxes;
     }
 
-    std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes, bool withPictures) {
+    std::string SketchDocument::copyItems(const std::vector<NodeRef>& nodes, bool complete) {
         const std::set<NodeRef> wanted = topItems(nodes, false);
         if (wanted.empty()) {
             return std::string();
@@ -337,8 +503,21 @@ namespace curvy {
         }
         b["items"] = b.pop();
         std::map<std::string, PictureHandle> held;
-        if (withPictures) {
-            held = embeddedPictures([&](const NodeRef& image) { return isWithin(image, ordered); });
+        if (complete) {
+            std::vector<NodeRef> all = symbolsWithin(ordered);
+            if (!all.empty()) {
+                b["document"] = b.new_string(std::to_string(graphToken()));
+                b.push_array();
+                for (const NodeRef& symbol : all) {
+                    b.push_object();
+                    b["uid"] = json5::value(double(node(symbol).uid()));
+                    b["nodes"] = b.new_string(jitnodes::clipsToText({jitnodes::copyNode(network(), symbol.id)}));
+                    b += b.pop();
+                }
+                b["symbols"] = b.pop();
+            }
+            all.insert(all.end(), ordered.begin(), ordered.end());
+            held = embeddedPictures([&](const NodeRef& image) { return isWithin(image, all); });
         }
         if (!held.empty()) {
             b.push_array();
@@ -387,15 +566,17 @@ namespace curvy {
         return pasteCopiedItems(text, parent, dx, dy, true, nullptr, description);
     }
 
-    std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
+    std::vector<NodeRef> SketchDocument::pasteCopiedItems(const std::string& text, const NodeRef& into, float dx, float dy, bool place,
                                                           jitnodes::ChainMoves* movesOut, const std::string& description) {
         CopiedItems copied;
         if (!readCopiedItems(text, copied, true) || copied.items.empty()) {
             return {};
         }
         const bool intoParent = std::any_of(copied.items.begin(), copied.items.end(), [](const CopiedItem& item) { return item.kind != "layer"; });
+        NodeRef parent = into;
         ObjectNode* owner = nullptr;
-        if (intoParent) {
+        const bool intoNewLayer = intoParent && !parent.valid() && childrenOf().empty();
+        if (intoParent && !intoNewLayer) {
             owner = hasNode(parent) ? objecttree::asContainer(node(parent)) : nullptr;
             if (owner == nullptr) {
                 throw std::runtime_error("shapes and groups are pasted into a layer or group");
@@ -415,6 +596,13 @@ namespace curvy {
         jitnodes::ChainMoves moves;
         std::vector<jitnodes::PathLink> links;   // of the pasted nodes, read from where they were copied
         try {
+            if (intoNewLayer) {
+                parent = NodeRef(0, objecttree::addObject(network(), objecttree::ensureRootMerge(network()), layerTag, std::string()));
+                owner = objecttree::asContainer(node(parent));
+            }
+            for (const CopiedSymbol& symbol : copied.symbols) {
+                pasteSymbol(symbol.clip, symbol.uid, copied.document == std::to_string(graphToken()), moves);
+            }
             for (const CopiedItem& item : copied.items) {
                 const bool layer = item.kind == "layer";
                 jitnodes::Network& net = layer ? network() : owner->network();

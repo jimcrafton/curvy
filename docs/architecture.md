@@ -182,7 +182,7 @@ saved; `native-format.md` has the file. `ImagesController` has the commands on s
 the worker and adds on the UI thread, `ImageSection` is the Node panel's part. An asset published to a library does not take embedded
 pictures along yet.
 
-**Symbols** (DG-55, `sketchsymbols.cpp`). A symbol's definition is a `curvyObject` in the root network tagged `symbol` and wired to nothing, with
+**Symbols** (DG-55, DG-56, `sketchsymbols.cpp`). A symbol's definition is a `curvyObject` in the root network tagged `symbol` and wired to nothing, with
 its items inside as a group has them, about its origin. An instance is a shape object holding one jitnodes `instance` node
 (`3rdparty/jitnodes/docs/instances.md`) whose `source` is the definition's path, so its transform, opacity, blend mode, depth and place in the
 stack are those of any object. The instance node follows the definition's snapshot when it cooks and its contents are neither saved nor kept by
@@ -192,7 +192,14 @@ undo, so an undo step holds what changed in the definition once, whatever the nu
   an override. `settleGraphEdit`, which runs inside every step before it is recorded, adds and removes the spares, and says through
   `onEditNote` when an override went with its parameter.
 - *Refused:* a symbol inside itself, making one of items of two parents, removing a definition that has instances in the graph view
-  (`deleteSymbol` detaches them first), copying a definition as a node, and pasting an instance where its symbol is not.
+  (`deleteSymbol` detaches them first), and copying a definition as a node.
+- *Time:* the instance node's `timeMode`, `timeOffset`, `timeSpeed` and `timeFrame`; the definition's own length is its spare `cycleLength`
+  (`setSymbolLength`). `instanceCycle` says where an instance loops or ends, for the timeline's rows. While a symbol is edited its instances are
+  "plain" (`setEditedInstances`): at the document's time, without values of their own. Instances alike share one cook (jitnodes' `InstanceCooks`).
+- *Effects by place:* an opacity or blend mode inside a symbol can differ from instance to instance, so `ArtworkPainter::EffectMap` is keyed by the way
+  into the graph (`placeIn`), not by the uid that all instances of a symbol share.
+- *Copies* (`copyItems`) carry the symbols they need. Pasting looks for the symbol itself when it is the same document (`graphToken`), then for one with
+  that name and equal contents, and else adds it under a free name.
 - *Editing in place* is the selection's isolation (`SelectionModel::editedSymbol`) with a way in: which instance was entered. The canvas places the
   definition's items at that instance (`placedAs`), so hit testing, handles and snapping work on the definition's own nodes.
 - *Views:* `SymbolsPanel` (the dock), `SymbolBar` (over the canvas, while one is edited), `SymbolSection` (the Node panel: values and Reset on an

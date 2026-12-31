@@ -1,5 +1,6 @@
 #include "curvy/ui/panels/nodepanel.h"
 
+#include <jitnodes/graph/instanceNode.h>
 #include <jitnodes/graph/network.h>
 
 #include <pyPythonNode.h>
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 
@@ -214,6 +216,17 @@ namespace curvy {
         });
         connect(symbolSection_->onRefused, [this](SymbolSection&, const std::string& why) {
             onRefused(*this, why);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(symbolSection_->onColourRequested, [this](SymbolSection&, const SketchDocument::InstanceParam& param) {
+            Entry entry;
+            entry.name = param.name;
+            entry.kind = jitnodes::ParamKind::color;
+            entry.r = param.params.at(0);
+            entry.g = param.params.at(1);
+            entry.b = param.params.at(2);
+            entry.a = param.params.size() > 3 ? param.params[3] : std::string();
+            openColorPicker(param.node, entry);
             return SyncReturn(SyncReturn::Handled);
         });
     }
@@ -580,11 +593,15 @@ namespace curvy {
             std::string text;
             if (shown != nullptr) {
                 for (const std::string& tag : shown->tags()) {
-                    text += (text.empty() ? "" : " ") + tag;
+                    if (!graph().isInternalTag(node, tag)) {
+                        text += (text.empty() ? "" : " ") + tag;
+                    }
                 }
                 for (const std::string& param : shown->floatNames()) {
                     for (const std::string& tag : shown->userParamTags(param)) {
-                        text += (text.empty() ? "" : " ") + param + "." + tag;
+                        if (!graph().isInternalTag(node, tag, param)) {
+                            text += (text.empty() ? "" : " ") + param + "." + tag;
+                        }
                     }
                 }
             }
@@ -609,6 +626,13 @@ namespace curvy {
         entries_.clear();
         if (shown != nullptr) {
             std::vector<std::string> names = shown->floatNames();
+            if (graph_ == nullptr && shown->typeName() == jitnodes::instanceNodeType) {   // the symbol section shows these
+                std::set<std::string> there{"timeMode", "timeOffset", "timeSpeed", "timeFrame"};
+                for (const SketchDocument::InstanceParam& param : document_.instanceParams(node)) {
+                    there.insert(param.params.begin(), param.params.end());
+                }
+                names.erase(std::remove_if(names.begin(), names.end(), [&there](const std::string& name) { return there.count(name) != 0; }), names.end());
+            }
             std::sort(names.begin(), names.end());
             for (const std::string& n : shown->rampNames()) {
                 Entry ramp;
@@ -738,6 +762,7 @@ namespace curvy {
         if (!node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
             return;
         }
+        symbolSection_->followTime();
         jitnodes::Network& net = graph().networkOf(node_.scope);
         const jitnodes::Node& shown = net.node(node_.id);
         bool followed = false;
@@ -827,6 +852,42 @@ namespace curvy {
             for (std::string part; std::getline(parts, part, ',');) {
                 keep(words, part);
             }
+        }
+        // The program's own tags are not in the field: they stay, before the others, and are not to be typed.
+        const auto withHidden = [&](const std::vector<std::string>& now, std::vector<std::string>& typed, const std::string& param) {
+            std::vector<std::string> all;
+            for (const std::string& tag : now) {
+                if (graph().isInternalTag(node_, tag, param) || std::find(typed.begin(), typed.end(), tag) != typed.end()) {
+                    all.push_back(tag);
+                }
+            }
+            for (const std::string& tag : typed) {
+                if (std::find(all.begin(), all.end(), tag) != all.end()) {
+                    continue;
+                }
+                if (graph().isInternalTag(node_, tag, param)) {
+                    return (param.empty() ? std::string() : param + ".") + tag;
+                }
+                all.push_back(tag);
+            }
+            typed = std::move(all);
+            return std::string();
+        };
+        std::string refused = withHidden(shown.tags(), words, std::string());
+        for (const std::string& param : shown.floatNames()) {
+            const std::vector<std::string> now = shown.userParamTags(param);
+            if (!now.empty() || paramTags.count(param) != 0) {
+                std::vector<std::string>& typed = paramTags[param];
+                refused = refused.empty() ? withHidden(now, typed, param) : refused;
+                if (typed.empty()) {
+                    paramTags.erase(param);
+                }
+            }
+        }
+        if (!refused.empty()) {
+            onRefused(*this, "'" + refused + "' is a tag the program keeps for itself");
+            show(node_);
+            return;
         }
         try {
             graph().setGraphTags(node_, words, paramTags);
@@ -1322,8 +1383,8 @@ namespace curvy {
             return SyncReturn::Handled;
         });
         connect(picker_->onDragFinished, [this](ColorPickerCard&) {
-            if (pickerBefore_ && pickerRow_ < entries_.size()) {
-                graph().commitGraphEdit(*pickerBefore_, "Change " + entries_[pickerRow_].name);
+            if (pickerBefore_) {
+                graph().commitGraphEdit(*pickerBefore_, "Change " + pickerEntry_.name);
             }
             pickerBefore_.reset();
             document_.noteRecentColor(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
@@ -1371,14 +1432,39 @@ namespace curvy {
     }
 
     void NodePanel::toggleColorPicker(std::size_t row) {
-        if (picker_ == nullptr || row >= entries_.size() || !entries_[row].isColor() ||!node_.valid() || !graph().hasNode(node_)) {
+        if (row < entries_.size() && entries_[row].isColor()) {
+            openColorPicker(node_, entries_[row]);
+        }
+    }
+
+    bool NodePanel::pickerValid() const {
+        if (!pickerNode_.valid() || !graph().hasNode(pickerNode_)) {
+            return false;
+        }
+        const jitnodes::Node& shown = graph().node(pickerNode_);
+        return shown.hasFloat(pickerEntry_.r) && shown.hasFloat(pickerEntry_.g) && shown.hasFloat(pickerEntry_.b);
+    }
+
+    void NodePanel::showPicked() {
+        for (std::size_t row = 0; pickerNode_ == node_ && row < entries_.size(); ++row) {
+            if (entries_[row].isColor() && entries_[row].name == pickerEntry_.name) {
+                fillRow(row);
+                return;
+            }
+        }
+        symbolSection_->show(graph_ == nullptr ? node_ : kNoNode);
+    }
+
+    void NodePanel::openColorPicker(const NodeRef& node, const Entry& entry) {
+        if (picker_ == nullptr || !node.valid() || !graph().hasNode(node)) {
             return;
         }
-        if (colorPickerOpen() && pickerRow_ == row) {
+        if (colorPickerOpen() && pickerNode_ == node && pickerEntry_.name == entry.name) {
             closeColorPicker();
             return;
         }
-        pickerRow_ = row;
+        pickerNode_ = node;
+        pickerEntry_ = entry;
         if (View* parent = picker_->parent()) {
             const Rect bounds = picker_->bounds();
             picker_->setBounds(Rect((std::max)(10.0f, parent->bounds().width() - bounds.width() - 10.0f), 10.0f, bounds.width(), bounds.height()));
@@ -1393,12 +1479,12 @@ namespace curvy {
         if (!colorPickerOpen()) {
             return;
         }
-        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].isColor() || !node_.valid() || !graph().hasNode(node_)) {
+        if (!pickerValid()) {
             closeColorPicker();
             return;
         }
-        const Entry& entry = entries_[pickerRow_];
-        const jitnodes::Node& shown = graph().node(node_);
+        const Entry& entry = pickerEntry_;
+        const jitnodes::Node& shown = graph().node(pickerNode_);
         const bool hasAlpha = !entry.a.empty();
         picker_->setColor(shown.getFloat(entry.r), shown.getFloat(entry.g), shown.getFloat(entry.b), hasAlpha ? shown.getFloat(entry.a) : 1.0, hasAlpha);
         swatches_->setCurrent(Swatch{float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha()), ""});
@@ -1544,28 +1630,28 @@ namespace curvy {
     }
 
     void NodePanel::applyPicker() {
-        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].isColor() || !node_.valid() || !graph().hasNode(node_)) {
+        if (!pickerValid()) {
             return;
         }
-        const Entry& entry = entries_[pickerRow_];
-        swatchlinks::untie(graph().node(node_), entry.name);   // a linked swatch's use ties the colour again when the gesture ends
-        graph().setGraphFloatLive(node_, entry.r, float(picker_->red()));
-        graph().setGraphFloatLive(node_, entry.g, float(picker_->green()));
-        graph().setGraphFloatLive(node_, entry.b, float(picker_->blue()));
+        const Entry& entry = pickerEntry_;
+        swatchlinks::untie(graph().node(pickerNode_), entry.name);   // a linked swatch's use ties the colour again when the gesture ends
+        graph().setGraphFloatLive(pickerNode_, entry.r, float(picker_->red()));
+        graph().setGraphFloatLive(pickerNode_, entry.g, float(picker_->green()));
+        graph().setGraphFloatLive(pickerNode_, entry.b, float(picker_->blue()));
         if (!entry.a.empty()) {
-            graph().setGraphFloatLive(node_, entry.a, float(picker_->alpha()));
+            graph().setGraphFloatLive(pickerNode_, entry.a, float(picker_->alpha()));
         }
-        fillRow(pickerRow_);
+        showPicked();
         onEdited(*this);
     }
 
     // A linked swatch ties the row as plain values (SketchDocument::tieSwatch), never as keys; an animated row asks first.
     void NodePanel::useLinkedSwatch(const Swatch& swatch) {
-        if (pickerRow_ >= entries_.size() || !entries_[pickerRow_].isColor() || !node_.valid() || !document_.hasNode(node_)) {
+        if (!pickerValid()) {
             return;
         }
-        const Entry& entry = entries_[pickerRow_];
-        const jitnodes::Node& target = document_.node(node_);
+        const Entry& entry = pickerEntry_;
+        const jitnodes::Node& target = document_.node(pickerNode_);
         const bool animated = swatchlinks::animated(target, entry.name);
         if (animated) {
             bool clear = false;
@@ -1578,7 +1664,7 @@ namespace curvy {
             }
         }
         try {
-            document_.tieSwatch(node_, entry.name, swatch.link, animated);
+            document_.tieSwatch(pickerNode_, entry.name, swatch.link, animated);
         } catch (const std::exception& error) {
             onRefused(*this, error.what());
             return;
@@ -1586,7 +1672,7 @@ namespace curvy {
         picker_->setColor(swatch.r, swatch.g, swatch.b, swatch.a, !entry.a.empty());
         swatches_->setCurrent(swatch);
         document_.noteRecentColor(Swatch{swatch.r, swatch.g, swatch.b, swatch.a, ""});
-        fillRow(pickerRow_);
+        showPicked();
         onEdited(*this);
     }
 

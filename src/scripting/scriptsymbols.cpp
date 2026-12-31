@@ -2,13 +2,31 @@
 
 #include "curvy/document/objectnode.h"
 
+#include <algorithm>
 #include <cmath>
+#include <iterator>
 
 namespace curvy {
 
     namespace scripting::detail {
 
         namespace {
+
+            const char* const kModes[] = {"loop", "once", "frame"};
+
+            float timeOf(const ScriptInstance& instance, const char* param) {
+                SketchDocument& doc = instance.document();
+                const NodeRef inner = doc.instanceNodeOf(instance.liveRef());
+                return doc.networkOf(inner.scope).paramValueQuiet(inner.id, param);
+            }
+
+            void setTime(const ScriptInstance& instance, const char* param, double value) {
+                if (!std::isfinite(value)) {
+                    throw std::invalid_argument("the value is not a finite number");
+                }
+                SketchDocument& doc = instance.document();
+                doc.setGraphParam(doc.instanceNodeOf(instance.liveRef()), param, float(value));
+            }
 
             const SketchDocument::InstanceParam paramOf(const ScriptInstance& instance, const std::string& name) {
                 for (const SketchDocument::InstanceParam& param : instance.document().instanceParams(instance.liveRef())) {
@@ -96,6 +114,9 @@ namespace curvy {
                          }
                          throw py::key_error("the symbol exposes no '" + name + "'");
                      }, py::arg("name"), "Takes the parameter off the instances again; values of their own go. One undo step.")
+                .def_property("length", [](const ScriptSymbol& s) { return s.document().symbolLength(s.liveRef()); },
+                              [](const ScriptSymbol& s, double frames) { s.document().setSymbolLength(s.liveRef(), frames); },
+                              "How many frames it is long: its last key, or the length it was given. Setting it is one undo step; 0 goes back to the last key.")
                 .def("delete", [](const ScriptSymbol& s) { s.document().deleteSymbol(s.liveRef()); },
                      "Detaches every instance and deletes the symbol, as one undo step.")
                 .def("__repr__", [](const ScriptSymbol& s) {
@@ -124,6 +145,22 @@ namespace curvy {
                                            return values;
                                        },
                                        "Those of params that have a value of their own here.")
+                .def_property("time_mode", [](const ScriptInstance& i) { return std::string(kModes[std::size_t(timeOf(i, "timeMode"))]); },
+                              [](const ScriptInstance& i, const std::string& mode) {
+                                  const auto found = std::find(std::begin(kModes), std::end(kModes), mode);
+                                  if (found == std::end(kModes)) {
+                                      throw std::invalid_argument("time_mode is 'loop', 'once' or 'frame'");
+                                  }
+                                  setTime(i, "timeMode", double(found - std::begin(kModes)));
+                              },
+                              "How it runs through the symbol: 'loop' (over and over), 'once' (its last frame held after it) or 'frame' (the frame `frame`). "
+                              "ValueError for another word.")
+                .def_property("offset", [](const ScriptInstance& i) { return timeOf(i, "timeOffset"); }, [](const ScriptInstance& i, double v) { setTime(i, "timeOffset", v); },
+                              "The frame its symbol starts at; may be negative.")
+                .def_property("speed", [](const ScriptInstance& i) { return timeOf(i, "timeSpeed"); }, [](const ScriptInstance& i, double v) { setTime(i, "timeSpeed", v); },
+                              "How fast it runs, 1 by default, at the current time when keyed (keys: the 'timeSpeed' parameter of its instance node).")
+                .def_property("frame", [](const ScriptInstance& i) { return timeOf(i, "timeFrame"); }, [](const ScriptInstance& i, double v) { setTime(i, "timeFrame", v); },
+                              "The symbol's frame shown with time_mode 'frame', at the current time when keyed ('timeFrame'); new keys hold their value.")
                 .def("set", &setValue, py::arg("name"), py::arg("value"), "Gives an exposed parameter a value of its own. One undo step; KeyError for another name.")
                 .def("reset", [](const ScriptInstance& i, const std::string& name) {
                          paramOf(i, name);

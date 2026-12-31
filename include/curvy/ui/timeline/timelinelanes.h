@@ -209,6 +209,7 @@ namespace curvy {
         void dragCurves(const newui::Point& pt, std::uint32_t keys);
         TimelineCurveBox curveBox() const;
         void paintCurves(BLContext& ctx);
+        void paintCycle(BLContext& ctx, const TimelineRow& row, double top);
         void say(const newui::Point& at);
 
         Gesture gesture_ = Gesture::None;

@@ -57,6 +57,11 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
 - Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step, artboard, camera, motion_blur, samples)`, `doc.render_source` (see
   `docs/py-curvy-module.md`).
 
+## Symbols
+
+An instance is drawn at its own time in every frame rendered (loop, once or one frame: `images-symbols-undo-plan.md`, DG-56). With motion blur it is
+cooked at each moment of the open shutter, as anything that moves; instances alike share those cooks too.
+
 ## Tests
 
 `tests/test_renderjob.cpp` (three frames read back and compared with the renderer's own picture of the same frames, cancel, refusals,

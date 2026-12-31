@@ -1,6 +1,7 @@
 #include "curvy/base/base64.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
+#include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/fileformat.h"
 #include "curvy/io/svg/svgformat.h"
@@ -261,7 +262,7 @@ TEST_F(SvgExport, TheFormatOffersItsOptionsWithThePlannedDefaults) {
     for (const curvy::FormatOption& option : options) {
         keys.push_back(option.key);
     }
-    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "images", "text", "metadata", "includeLocation", "precision"}), keys);
+    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "images", "text", "symbols", "metadata", "includeLocation", "precision"}), keys);
     EXPECT_EQ(-1, std::get<int>(options[0].defaultValue));
     EXPECT_EQ("active", std::get<std::string>(options[1].defaultValue));
     EXPECT_EQ("{doc}-{artboard}", std::get<std::string>(options[2].defaultValue));
@@ -269,9 +270,10 @@ TEST_F(SvgExport, TheFormatOffersItsOptionsWithThePlannedDefaults) {
     EXPECT_EQ("image", std::get<std::string>(options[4].defaultValue));
     EXPECT_EQ("embed", std::get<std::string>(options[5].defaultValue));
     EXPECT_EQ("outlines", std::get<std::string>(options[6].defaultValue));
-    EXPECT_TRUE(std::get<bool>(options[7].defaultValue));
-    EXPECT_FALSE(std::get<bool>(options[8].defaultValue));
-    EXPECT_EQ(3, std::get<int>(options[9].defaultValue));
+    EXPECT_EQ("expand", std::get<std::string>(options[7].defaultValue));
+    EXPECT_TRUE(std::get<bool>(options[8].defaultValue));
+    EXPECT_FALSE(std::get<bool>(options[9].defaultValue));
+    EXPECT_EQ(3, std::get<int>(options[10].defaultValue));
     EXPECT_NE(nullptr, format_.exporter());
 }
 
@@ -355,7 +357,107 @@ TEST_F(SvgExport, InstancesOfASymbolAreWrittenAsTheArtworkTheyDraw) {
     const NodeRef placed = document.addInstance(document.symbols().at(0), layer, 200, 100);
     document.setObjectTransform(placed, {{"rot", 30.0f}});
     document.setGraphParam(placed, "opacity", 0.5f);
+    document.setGraphParam(placed, "blend", 1.0f);
     roundTrip(document, "symbols", 0.02);
+    std::string text;
+    ASSERT_TRUE(exportOf(document, text).ok);
+    const std::size_t faded = text.find("opacity=\"0.5\" style=\"mix-blend-mode:multiply\"");
+    ASSERT_NE(std::string::npos, faded);
+    EXPECT_EQ(text.rfind("<g ", faded), text.rfind('<', faded)) << "the whole instance fades, not each shape in it";
+    EXPECT_EQ(std::string::npos, text.find("opacity=\"0.5\"", faded + 1));
+}
+
+TEST_F(SvgExport, SymbolsAndUsesAreWrittenAndReadBackAsInstances) {
+    TestOwner owner;
+    SketchDocument& document = *owner.make<SketchDocument>();
+    document.newBlank("Symbols", 300.0f, 200.0f);
+    const NodeRef layer = document.addLayer("Art");
+    const newui::Color blue(0.2f, 0.4f, 0.8f, 1.0f);
+    const NodeRef inner = document.makeSymbol({document.addCircle(layer, 60, 90, 20, blue)}, "Dot");
+    const NodeRef outer = document.makeSymbol({inner, document.addCircle(layer, 90, 90, 5, blue)}, "Pair");
+    const NodeRef dot = document.symbols().at(0), pair = document.definitionOf(outer);
+    const NodeRef turned = document.addInstance(pair, layer, 200, 100);
+    document.setObjectTransform(turned, {{"rot", 30.0f}});
+    document.setGraphParam(turned, "opacity", 0.5f);
+    document.setExposed(curvy::findInShape(document, curvy::SelectionModel::Role::Fill, document.itemsOf(dot).at(0)), "r", true, "Colour");
+    const NodeRef own = document.addInstance(dot, layer, 250, 150);
+    FormatOptions options;
+    options.set("symbols", std::string("use"));
+    std::string text;
+    const IoResult plain = exportOf(document, text, options);
+    ASSERT_TRUE(plain.ok);
+    EXPECT_TRUE(plain.warnings.empty()) << plain.warnings.front();
+    const auto count = [&text](const std::string& what) {
+        std::size_t found = 0;
+        for (std::size_t at = text.find(what); at != std::string::npos; at = text.find(what, at + 1)) {
+            ++found;
+        }
+        return found;
+    };
+    EXPECT_EQ(2u, count("<symbol "));
+    EXPECT_EQ(4u, count("<use ")) << "two of Pair, one of Dot in it, one of Dot";
+    EXPECT_EQ(2u, count("<path "));
+
+    TestOwner backOwner;
+    SketchDocument& back = *backOwner.make<SketchDocument>();
+    const IoResult read = importInto(back, text);
+    ASSERT_TRUE(read.ok) << read.problem;
+    EXPECT_TRUE(read.warnings.empty()) << read.warnings.front();
+    expectSameDrawing(drawnShapes(document.artwork()), drawnShapes(back.artwork()), 0.02, "symbols=use");
+    ASSERT_EQ(2u, back.symbols().size());
+    std::vector<std::size_t> instances;
+    for (const NodeRef& symbol : back.symbols()) {
+        instances.push_back(back.instancesOf(symbol).size());
+    }
+    EXPECT_EQ((std::vector<std::size_t>{2, 2}), instances);
+
+    // One with a colour of its own is a copy, and says so.
+    document.setGraphFloats(document.instanceNodeOf(own), {{"Colour_r", 1.0f}}, "Colour");
+    const IoResult changed = exportOf(document, text, options);
+    ASSERT_TRUE(changed.ok);
+    EXPECT_EQ((std::vector<std::string>{"1 instance with values of its own written as a copy"}), changed.warnings);
+    EXPECT_EQ(3u, count("<use "));
+    TestOwner again;
+    SketchDocument& copy = *again.make<SketchDocument>();
+    ASSERT_TRUE(importInto(copy, text).ok);
+    expectSameDrawing(drawnShapes(document.artwork()), drawnShapes(copy.artwork()), 0.02, "an instance with a colour of its own");
+
+    ASSERT_TRUE(exportOf(document, text).ok);
+    EXPECT_EQ(0u, count("<use ")) << "copies are the default";
+}
+
+TEST_F(SvgExport, InstancesAtOtherTimesOrWithStrokesAtOtherSizesHaveSymbolsOfTheirOwn) {
+    TestOwner owner;
+    SketchDocument& document = *owner.make<SketchDocument>();
+    document.newBlank("Symbols", 400.0f, 200.0f);
+    const NodeRef layer = document.addLayer("Art");
+    SketchDocument::PathLook look;
+    look.fill = newui::Color(0.2f, 0.4f, 0.8f, 1.0f);
+    look.hasStroke = true;
+    look.strokeWidth = 4.0f;
+    const NodeRef first = document.makeSymbol({document.addShape(layer, "rect", {}, look, "box")}, "Box");
+    const NodeRef symbol = document.definitionOf(first);
+    const NodeRef box = document.itemsOf(symbol).at(0);
+    document.node(box).setKeyframes("tx", {jitnodes::Keyframe{0.0, 0.0f, jitnodes::KeyInterp::linear}, jitnodes::Keyframe{1.0, 24.0f, jitnodes::KeyInterp::linear}});
+    document.networkOf(box.scope).markDirty(box.id);
+    document.addInstance(symbol, layer, 200, 60);
+    const NodeRef later = document.addInstance(symbol, layer, 300, 60);
+    document.setGraphParam(document.instanceNodeOf(later), "timeOffset", -6.0f);
+    const NodeRef large = document.addInstance(symbol, layer, 200, 140);
+    document.setObjectTransform(large, {{"sx", 1.5f}, {"sy", 1.5f}});
+    FormatOptions options;
+    options.set("symbols", std::string("use"));
+    std::string text;
+    ASSERT_TRUE(exportOf(document, text, options).ok);
+    std::size_t symbols = 0;
+    for (std::size_t at = text.find("<symbol "); at != std::string::npos; at = text.find("<symbol ", at + 1)) {
+        ++symbols;
+    }
+    EXPECT_EQ(3u, symbols) << "at the time, six frames on, and at half as large again";
+    TestOwner backOwner;
+    SketchDocument& back = *backOwner.make<SketchDocument>();
+    ASSERT_TRUE(importInto(back, text).ok);
+    expectSameDrawing(drawnShapes(document.artwork()), drawnShapes(back.artwork()), 0.02, "times and sizes");
 }
 
 TEST_F(SvgExport, AnAnimatedDocumentIsWrittenAsDrawnAtTheFrameAsked) {

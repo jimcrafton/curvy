@@ -714,9 +714,14 @@ namespace curvy {
             dy = float(target.y - (y0 + y1) * 0.5);
         }
         SelectionModel& selection = graph_.selectionModel();
+        NodeRef into = selection.activeLayer();
+        if (!into.valid()) {
+            const std::vector<NodeRef> layers = context_.document.childrenOf();
+            into = layers.empty() ? NodeRef() : layers.back();
+        }
         std::vector<NodeRef> pasted;
         try {
-            pasted = context_.document.pasteItems(text, selection.activeLayer(), dx, dy);
+            pasted = context_.document.pasteItems(text, into, dx, dy);
         } catch (const std::exception& problem) {
             context_.model.say(std::string("Could not paste: ") + problem.what());
             return;

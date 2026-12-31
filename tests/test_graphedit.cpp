@@ -266,11 +266,19 @@ TEST_F(GraphEditTest, theTagsThatMarkTheDocumentsOwnNodesCannotBeEditedFromThePa
     const std::vector<std::string> before = document_->node(layer).tags();
     ASSERT_NE(std::find(before.begin(), before.end(), "layer"), before.end());
 
-    panel.retag("mine");                 // takes the layer tag off
+    EXPECT_EQ(panel.tagsText().find("layer"), std::string::npos) << "a tag of the program's own is not shown";
+    panel.retag("group mine");           // adds the group tag
     EXPECT_EQ(document_->node(layer).tags(), before);
-    panel.retag("layer group mine");     // adds the group tag
+    panel.retag("label:Sky mine");
     EXPECT_EQ(document_->node(layer).tags(), before);
     EXPECT_EQ(refusals.size(), 2u);
+    panel.retag("mine");                 // what is not shown stays
+    std::vector<std::string> with = before;
+    with.push_back("mine");
+    EXPECT_EQ(document_->node(layer).tags(), with);
+    EXPECT_EQ(panel.tagsText(), "mine");
+    panel.retag("");
+    EXPECT_EQ(document_->node(layer).tags(), before);
 
     std::string text;
     for (const std::string& tag : before) {

@@ -114,6 +114,8 @@ namespace curvy {
         // A keyed number's field is in the accent colour, one an expression drives in the theme's expression colour, showing the expression.
         void themeChanged() override;
         void rename(const std::string& text);
+        // The Tags field leaves out the tags the program keeps for itself (GraphDocument::isInternalTag); they stay on the node, and typing one is
+        // refused.
         // Sets the node's tags from words separated by spaces, as one undo step; the panel shows the node as it is afterwards (a refused edit
         // goes to onRefused and the field goes back). A word `<parameter>.<tag>` (width.scrub:W) is a tag of that number parameter instead,
         // and keeps its commas (width.snaps:1,2,4); the field shows the tags a person added to parameters the same way.
@@ -313,7 +315,12 @@ namespace curvy {
         newui::SubView& pickerHost_;
         ColorPickerCard* picker_ = nullptr;
         SwatchPaletteController* swatches_ = nullptr;   // owned by picker_
-        std::size_t pickerRow_ = 0;
+        NodeRef pickerNode_;      // the colour the card edits: a row here, or one the symbol section shows
+        Entry pickerEntry_;
+        bool pickerValid() const;
+        void openColorPicker(const NodeRef& node, const Entry& entry);
+        // Shows the colour in its row after the card changed it.
+        void showPicked();
         std::optional<jitnodes::GraphSnapshot> pickerBefore_;
         RampEditorCard* rampCard_ = nullptr;   // a child of the picker host, which outlives the panel
         std::size_t rampRow_ = 0;

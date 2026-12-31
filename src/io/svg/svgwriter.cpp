@@ -13,6 +13,7 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textnode.h"
+#include "curvy/io/instanceshapes.h"
 #include "curvy/io/svg/svgimage.h"
 #include "curvy/io/svg/svgsyntax.h"
 #include "curvy/io/svg/svgtext.h"
@@ -26,7 +27,6 @@
 #include <map>
 #include <optional>
 #include <set>
-#include <unordered_map>
 #include <utility>
 
 namespace curvy {
@@ -97,6 +97,7 @@ namespace curvy {
                 metadata_ = options.get<bool>("metadata", true);
                 location_ = options.get<bool>("includeLocation", false);
                 liveText_ = options.get<std::string>("text", "outlines") == "live";
+                useSymbols_ = layers_ && options.get<std::string>("symbols", "expand") == "use";
                 linkPictures_ = options.get<std::string>("images", "embed") == "link";
                 folder_ = options.folder();
                 decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
@@ -113,9 +114,9 @@ namespace curvy {
                 const CookedPage page = copy.cookAt(frame);
                 progress_.check();
                 root_ = &copy.network();
-                indexNodes(*root_);
                 leaveOutOutside_ = page.artboards.size() > 1;
 
+                symbolFrame_ = double(page.frame);
                 const std::vector<Artboard> written = each ? page.artboards : std::vector<Artboard>{page.artboard};
                 std::vector<std::string> texts;
                 for (std::size_t i = 0; i < written.size(); ++i) {
@@ -130,6 +131,10 @@ namespace curvy {
                 if (stretchedStrokes_ > 0) {
                     result.warnings.push_back(std::to_string(stretchedStrokes_) +
                                               " strokes on stretched objects written at their average width");
+                }
+                if (!expanded_.empty()) {
+                    result.warnings.push_back(std::to_string(expanded_.size()) +
+                                              (expanded_.size() == 1 ? " instance with values of its own written as a copy" : " instances with values of their own written as copies"));
                 }
                 if (flattenedEffects_) {
                     result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
@@ -182,8 +187,16 @@ namespace curvy {
                 text += metadataText;
 
                 if (page.geometry) {
-                    writeShapes(*page.geometry, page.effects, text);
-                    closeGroups(0, text);
+                    instances_.emplace(*root_, *page.geometry);
+                    symbolIds_.clear();
+                    symbols_.clear();
+                    std::string shapes;
+                    writeShapes(*page.geometry, page.effects, 0, instances_->shapes().size(), 0, symbolFrame_, shapes);
+                    closeGroups(0, shapes);
+                    if (!symbols_.empty()) {
+                        text += "  <defs>\n" + symbols_ + "  </defs>\n";
+                    }
+                    text += shapes;
                     writeSplats(*page.geometry, sheet, text);
                 }
                 text += "</svg>\n";
@@ -198,34 +211,6 @@ namespace curvy {
                 }
                 const double by = strokeWidth * 2.0;   // as far as a miter reaches
                 return box.x1 + by >= sheet_.x && box.x0 - by <= sheet_.x + sheet_.w && box.y1 + by >= sheet_.y && box.y0 - by <= sheet_.y + sheet_.h;
-            }
-
-            void indexNodes(jitnodes::Network& network) {
-                for (const jitnodes::NodeId id : network.nodeIds()) {
-                    jitnodes::Node& node = network.node(id);
-                    byUid_[&network][node.uid()] = &node;
-                    if (jitnodes::Network* child = node.childNetwork()) {
-                        indexNodes(*child);
-                    }
-                }
-            }
-
-            // The nodes a key names, found from the root down: an instance has nodes of its own with the uids of its definition's. Null from the
-            // first one that is not there.
-            std::vector<jitnodes::Node*> nodesOf(const std::string& key) const {
-                std::vector<jitnodes::Node*> nodes;
-                const jitnodes::Network* network = root_;
-                for (const std::uint32_t uid : GraphDocument::uidsOfShapeKey(key)) {
-                    const auto inside = network != nullptr ? byUid_.find(network) : byUid_.end();
-                    jitnodes::Node* node = nullptr;
-                    if (inside != byUid_.end()) {
-                        const auto found = inside->second.find(uid);
-                        node = found != inside->second.end() ? found->second : nullptr;
-                    }
-                    nodes.push_back(node);
-                    network = node != nullptr ? node->childNetwork() : nullptr;
-                }
-                return nodes;
             }
 
             static Matrix2D matrixOf(const jitnodes::Node* node) {
@@ -271,7 +256,7 @@ namespace curvy {
             std::optional<svg::LiveText> liveText(const jitnodes::Geometry& geo, const std::vector<jitnodes::ShapeRange>& shapes, std::size_t s,
                                                   jitnodes::Network*& network) {
                 const std::string key(shapes[s].key);
-                const std::vector<jitnodes::Node*> nodes = nodesOf(key);
+                const std::vector<jitnodes::Node*> nodes = instances_->nodesOf(key);
                 jitnodes::Node* const glyphs = nodes.empty() ? nullptr : nodes.back();
                 const std::string whole = key.substr(0, key.find('#'));
                 if (glyphs == nullptr || glyphs->typeName() != glyphsNodeType || outlinedTexts_.count(whole) != 0) {
@@ -285,7 +270,42 @@ namespace curvy {
                 return live;
             }
 
-            void writeShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects, std::string& text) {
+            // The <symbol> of an instance's picture, written when it is the first with it; its id.
+            std::string symbolOf(const InstanceShapes::Place& place, const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects) {
+                const auto known = symbolIds_.find(place.drawing);
+                if (known != symbolIds_.end()) {
+                    return known->second;
+                }
+                const std::string id = uniqueId(place.symbol->name());
+                symbolIds_[place.drawing] = id;
+                std::vector<OpenGroup> around;
+                around.swap(open_);
+                const bool leaveOut = std::exchange(leaveOutOutside_, false);
+                open_.push_back(OpenGroup{place.symbol});
+                std::string inside;
+                writeShapes(geo, effects, place.first, place.last, place.depth + 1, place.frame, inside);
+                closeGroups(1, inside);
+                open_.swap(around);
+                leaveOutOutside_ = leaveOut;
+                const std::string label = objectLabel(*place.symbol);
+                symbols_ += "    <symbol id=\"" + svg::escapeXml(id) + "\"" +
+                            (label != id ? " inkscape:label=\"" + svg::escapeXml(label) + "\"" : std::string()) + " overflow=\"visible\">\n" + inside + "    </symbol>\n";
+                return id;
+            }
+
+            bool reachesSheet(const InstanceShapes::Place& place, const ShapeGeometry& paths, const float* strokeWidth) const {
+                for (std::size_t s = place.first; s < place.last; ++s) {
+                    const jitnodes::ShapeRange& shape = instances_->shapes()[s];
+                    if (onSheet(paths.path(shape, 0.0, 0.0, 1.0), strokeWidth != nullptr ? double(strokeWidth[shape.first]) : 0.0)) {
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            // Shapes [begin, end); those of a symbol are in the space inside node `base` of their keys, and `frame` is the symbol's.
+            void writeShapes(const jitnodes::Geometry& geo, const ArtworkPainter::EffectMap& effects, std::size_t begin, std::size_t end, std::size_t base,
+                             double frame, std::string& text) {
                 if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
                     return;
                 }
@@ -304,10 +324,11 @@ namespace curvy {
                 const float* strokeW = column("stroke.width");
                 const float* evenOdd = column("fill.evenOdd");
 
-                const std::vector<jitnodes::ShapeRange> shapes = geo.shapes();
+                const std::vector<jitnodes::ShapeRange>& shapes = instances_->shapes();
                 const ShapeGeometry shapeGeometry(geo);
                 const PictureColumns pictures(geo);
-                for (std::size_t s = 0; s < shapes.size(); ++s) {
+                const std::size_t outerGroups = open_.size();   // the symbol being written, which no shape opened
+                for (std::size_t s = begin; s < end; ++s) {
                     if (s % 256 == 0) {
                         progress_.check();
                         progress_.set(progressStart_ + progressShare_ * float(s) / float(shapes.size()));
@@ -318,7 +339,7 @@ namespace curvy {
                     std::vector<const jitnodes::Node*> chain;
                     bool hidden = false;
                     if (!shape.key.empty()) {
-                        const std::vector<jitnodes::Node*> nodes = nodesOf(std::string(shape.key));
+                        const std::vector<jitnodes::Node*> nodes = instances_->nodesOf(std::string(shape.key));
                         for (std::size_t k = 0; k + 1 < nodes.size(); ++k) {
                             const jitnodes::Node* node = nodes[k];
                             if (node != nullptr && node->bypassed()) {
@@ -333,22 +354,34 @@ namespace curvy {
                     if (lights::isLight(geo, shape)) {
                         continue;
                     }
-                    BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+                    std::optional<InstanceShapes::Place> place = useSymbols_ ? instances_->placeAt(s, end, base, frame) : std::nullopt;
+                    while (place && place->ownValues) {
+                        expanded_.insert(place->instance);
+                        place = instances_->placeAt(s, end, place->depth + 1, place->frame);   // an instance inside it may be one of a symbol as it is
+                    }
+                    if (place) {
+                        chain.resize(place->depth + 1);
+                        s = place->last - 1;
+                        if (leaveOutOutside_ && !reachesSheet(*place, shapeGeometry, strokeW)) {
+                            continue;
+                        }
+                    }
+                    BLPath path = place ? BLPath() : shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                     jitnodes::Network* textNetwork = nullptr;
-                    const std::optional<svg::LiveText> live = liveText_ ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
+                    const std::optional<svg::LiveText> live = liveText_ && !place ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
                     if (live) {
                         for (std::size_t glyph = s + 1; glyph < s + live->shapes; ++glyph) {
                             path.add_path(shapeGeometry.path(shapes[glyph], 0.0, 0.0, 1.0));
                         }
                         s += live->shapes - 1;
                     }
-                    if (leaveOutOutside_ && !onSheet(path, strokeW != nullptr ? double(strokeW[i]) : 0.0)) {
+                    if (!place && leaveOutOutside_ && !onSheet(path, strokeW != nullptr ? double(strokeW[i]) : 0.0)) {
                         continue;
                     }
 
                     // The containers (layers and groups) of the chain, each with the matrices of the subnets between it and the one around it.
                     std::vector<std::size_t> containers;
-                    for (std::size_t k = 0; k < chain.size(); ++k) {
+                    for (std::size_t k = base; k < chain.size(); ++k) {
                         if (chain[k] != nullptr && objecttree::asContainer(*chain[k]) != nullptr) {
                             containers.push_back(k);
                         }
@@ -360,16 +393,17 @@ namespace curvy {
 
                     float opacity = 1.0f;
                     int blend = 0;
-                    const std::size_t pathFrom = layers_ && !containers.empty() ? containers.back() + 1 : 0;
-                    const auto effectOf = [&](const jitnodes::Node* node) -> const ArtworkPainter::Effect* {
-                        if (node == nullptr) {
-                            return nullptr;
-                        }
-                        const auto found = effects.find(node->uid());
+                    const std::size_t pathFrom = layers_ && !containers.empty() ? containers.back() + 1 : base;
+                    std::vector<std::uint64_t> places;
+                    for (const jitnodes::Node* node : chain) {
+                        places.push_back(ArtworkPainter::placeIn(places.empty() ? ArtworkPainter::kRootPlace : places.back(), node != nullptr ? node->uid() : 0));
+                    }
+                    const auto effectOf = [&](std::size_t k) -> const ArtworkPainter::Effect* {
+                        const auto found = effects.find(places[k]);
                         return found != effects.end() ? &found->second : nullptr;
                     };
                     for (std::size_t k = pathFrom; k < chain.size(); ++k) {
-                        if (const ArtworkPainter::Effect* effect = effectOf(chain[k])) {
+                        if (const ArtworkPainter::Effect* effect = effectOf(k)) {
                             opacity *= effect->opacity;
                             if (effect->blend != 0) {
                                 blend = effect->blend;
@@ -381,19 +415,19 @@ namespace curvy {
                     }
 
                     Matrix2D pathMatrix;
-                    std::size_t depth = 0;
+                    std::size_t depth = 0;   // how many of its containers are open
                     if (layers_) {
                         if (!total.invertible()) {
                             continue;
                         }
                         // Keep the groups already open that this shape lies in, close the rest, open its own.
-                        while (depth < open_.size() && depth < containers.size() && chain[containers[depth]] == open_[depth].node) {
+                        while (depth + outerGroups < open_.size() && depth < containers.size() && chain[containers[depth]] == open_[depth + outerGroups].node) {
                             ++depth;
                         }
-                        closeGroups(depth, text);
+                        closeGroups(depth + outerGroups, text);
                         for (std::size_t g = depth; g < containers.size(); ++g) {
                             const std::size_t at = containers[g];
-                            const std::size_t from = g == 0 ? 0 : containers[g - 1] + 1;
+                            const std::size_t from = g == 0 ? base : containers[g - 1] + 1;
                             Matrix2D own;
                             for (std::size_t k = at + 1; k > from; --k) {
                                 own = own.then(matrixOf(chain[k - 1]));
@@ -408,9 +442,15 @@ namespace curvy {
                             if (!transform.empty()) {
                                 text += " transform=\"" + transform + "\"";
                             }
-                            if (const ArtworkPainter::Effect* effect = effectOf(&node)) {
-                                text += effectAttributes(effect->opacity, effect->blend);
+                            float groupOpacity = 1.0f;
+                            int groupBlend = 0;
+                            for (std::size_t k = from; k <= at; ++k) {   // an instance's are above its symbol's group
+                                if (const ArtworkPainter::Effect* effect = effectOf(k)) {
+                                    groupOpacity *= effect->opacity;
+                                    groupBlend = effect->blend != 0 ? effect->blend : groupBlend;
+                                }
                             }
+                            text += effectAttributes(groupOpacity, groupBlend);
                             text += ">\n";
                             open_.push_back(OpenGroup{&node});
                         }
@@ -419,6 +459,14 @@ namespace curvy {
                         }
                     }
 
+                    if (place) {
+                        const std::string transform = svg::transformText(pathMatrix, decimals_);
+                        const jitnodes::Node* object = place->depth > 0 ? chain[place->depth - 1] : nullptr;
+                        const std::string id = symbolOf(*place, geo, effects);
+                        text += std::string(open_.size() * 2 + 2, ' ') + "<use" + identityOf(object) + (transform.empty() ? std::string() : " transform=\"" + transform + "\"") +
+                                effectAttributes(opacity, blend) + " xlink:href=\"#" + svg::escapeXml(id) + "\"/>\n";
+                        continue;
+                    }
                     if (path.is_empty()) {
                         continue;
                     }
@@ -685,7 +733,12 @@ namespace curvy {
             float progressStart_ = 0.1f;
             float progressShare_ = 0.8f;
             jitnodes::Network* root_ = nullptr;
-            std::unordered_map<const jitnodes::Network*, std::unordered_map<std::uint32_t, jitnodes::Node*>> byUid_;
+            std::optional<InstanceShapes> instances_;   // of the page being written
+            bool useSymbols_ = false;
+            double symbolFrame_ = 0.0;
+            std::map<std::size_t, std::string> symbolIds_;   // by InstanceShapes::Place::drawing
+            std::string symbols_;                            // the <symbol>s written so far
+            std::set<const jitnodes::Node*> expanded_;       // the instances with values of their own
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;
             std::vector<OpenGroup> open_;
@@ -715,6 +768,8 @@ namespace curvy {
              {"embed", "link"}, {"Put pictures in the file", "Keep links to picture files"}},
             {"text", "Text", "outlines: the letters as paths, the same everywhere; live: <text>, drawn in the viewer's own copy of the font.",
              OptionValue(std::string("outlines")), {"outlines", "live"}, {"Convert text to outlines", "Keep text as text"}},
+            {"symbols", "Symbols", "expand: every instance as a copy of its shapes; use: <symbol> and <use>, with an instance that has values of its own as a copy "
+             "(with structure=layers).", OptionValue(std::string("expand")), {"expand", "use"}, {"Copy each instance's shapes", "Write symbols and uses"}},
             {"metadata", "Metadata", "Write the title, description and Dublin Core metadata.", OptionValue(true), {}},
             {"includeLocation", "Include location", "Write the document's location with the metadata.", OptionValue(false), {}},
             {"precision", "Precision", "Decimals of the coordinates (0 to 8).", OptionValue(3), {}},

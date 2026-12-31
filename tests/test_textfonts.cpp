@@ -345,6 +345,7 @@ TEST_F(FontCardTest, hoveringPreviewsAndAClickKeepsWhileTheStarOnlyMarks) {
     };
     card().setSearch("a");
     ASSERT_GT(list.items().size(), 3u);
+    list.onRequestScrollIntoView(list, Rect(0.0f, 0.0f, 10.0f, 10.0f));   // it shows the text's own font, wherever the fonts installed put that
     const Point third = rowPoint(2, 80.0f);
     ASSERT_GE(third.y, 0.0f);
     list.onMouseMove(list, third, 0, 0);

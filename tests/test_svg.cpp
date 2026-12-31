@@ -381,10 +381,55 @@ TEST_F(SvgImport, UseIsFollowedAndPlaced) {
     ASSERT_NE(nullptr, dot);
     EXPECT_FLOAT_EQ(7.5f, dot->getFloat("tx"));
     EXPECT_FLOAT_EQ(15.0f, dot->getFloat("ty"));
-    ObjectNode* symbol = object("Group1", &layer);
+    ObjectNode* shown = object("sym", &layer);
+    ASSERT_NE(nullptr, shown);
+    EXPECT_FLOAT_EQ(2.0f, shown->getFloat("sx")) << "the symbol's viewBox is fitted to the use's size";
+    ASSERT_EQ(2u, doc_.symbols().size()) << "the unused loop makes none";
+    ObjectNode* symbol = object("sym", &doc_.network());
     ASSERT_NE(nullptr, symbol);
-    EXPECT_FLOAT_EQ(2.0f, symbol->getFloat("sx")) << "the symbol's viewBox is fitted to the use's size";
     EXPECT_NE(nullptr, object("c", &symbol->network()));
+    EXPECT_EQ(1u, doc_.instancesOf(curvy::NodeRef(symbol->id())).size());
+}
+
+TEST_F(SvgImport, UsesOfOneElementAreInstancesOfOneSymbol) {
+    const IoResult imported = import(svgOf(R"~(<symbol id="sym" viewBox="0 0 10 10"><circle id="c" cx="5" cy="5" r="5" fill="red"/><use href="#bit" x="1"/></symbol>
+        <rect id="bit" width="2" height="2" fill="blue"/>
+        <use href="#sym" width="20" height="20"/><use id="big" href="#sym" x="40" width="40" height="40" opacity="0.5" transform="translate(0 10)"/>
+        <use href="#bit" x="50"/><use href="other.svg#x"/>)~"));
+    ASSERT_TRUE(imported.ok) << imported.problem;
+    EXPECT_EQ((std::vector<std::string>{"1 <use> of something in another file skipped"}), imported.warnings);
+    ASSERT_EQ(2u, doc_.symbols().size());
+    ObjectNode* sym = object("sym");
+    ObjectNode* bit = object("bit");
+    ASSERT_NE(nullptr, sym);
+    ASSERT_NE(nullptr, bit);
+    EXPECT_EQ(2u, doc_.instancesOf(curvy::NodeRef(sym->id())).size());
+    EXPECT_EQ(2u, doc_.instancesOf(curvy::NodeRef(bit->id())).size()) << "one of them in the other symbol";
+    ObjectNode* big = object("big", &object("Layer1")->network());
+    ASSERT_NE(nullptr, big);
+    EXPECT_FLOAT_EQ(4.0f, big->getFloat("sx"));
+    EXPECT_FLOAT_EQ(30.0f, big->getFloat("tx"));
+    EXPECT_FLOAT_EQ(7.5f, big->getFloat("ty"));
+    EXPECT_FLOAT_EQ(0.5f, big->getFloat("opacity"));
+    double x0 = 0, y0 = 0, x1 = 0, y1 = 0;
+    ASSERT_TRUE(artworkBox(x0, y0, x1, y1));
+    EXPECT_NEAR(60.0, x1, 0.01);
+    EXPECT_NEAR(37.5, y1, 0.01);
+}
+
+TEST_F(SvgImport, UsesWithAnotherLookOrAnotherStrokeSizeGetASymbolOfTheirOwn) {
+    const IoResult imported = import(svgOf(R"~(<defs><circle id="c" r="5"/><circle id="ring" r="5" stroke="black" stroke-width="2"/></defs>
+        <use href="#c" fill="red"/><use href="#c" fill="blue"/><use href="#c" fill="red" x="20"/>
+        <use href="#ring" x="50"/><use href="#ring" transform="translate(50 50) scale(2)"/>)~"));
+    ASSERT_TRUE(imported.ok) << imported.problem;
+    std::vector<std::string> labels;
+    for (const curvy::NodeRef& symbol : doc_.symbols()) {
+        labels.push_back(curvy::objectLabel(doc_.node(symbol)));
+    }
+    std::sort(labels.begin(), labels.end());
+    EXPECT_EQ((std::vector<std::string>{"c", "c 2", "ring", "ring 2"}), labels);
+    ASSERT_EQ(1u, imported.warnings.size());
+    EXPECT_EQ(0u, imported.warnings[0].find("1 <use> at another size"));
 }
 
 TEST_F(SvgImport, WhatCurvyCannotDrawIsCountedOnceForEachKind) {

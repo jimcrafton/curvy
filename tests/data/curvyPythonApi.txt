@@ -1209,6 +1209,10 @@ class curvy.Instance(curvy.Object)
     | detach(self: curvy.Instance) -> list
     | 
     | The instance becomes copies of the symbol's objects in its place; returns them (one group when it is faded or they cannot keep their place alone). One undo step.
+  curvy.Instance.frame: property(get/set)
+    | The symbol's frame shown with time_mode 'frame', at the current time when keyed ('timeFrame'); new keys hold their value.
+  curvy.Instance.offset: property(get/set)
+    | The frame its symbol starts at; may be negative.
   curvy.Instance.overrides: property(get)
     | Those of params that have a value of their own here.
   curvy.Instance.params: property(get)
@@ -1221,8 +1225,12 @@ class curvy.Instance(curvy.Object)
     | set(self: curvy.Instance, name: str, value: object) -> None
     | 
     | Gives an exposed parameter a value of its own. One undo step; KeyError for another name.
+  curvy.Instance.speed: property(get/set)
+    | How fast it runs, 1 by default, at the current time when keyed (keys: the 'timeSpeed' parameter of its instance node).
   curvy.Instance.symbol: property(get)
     | Its Symbol.
+  curvy.Instance.time_mode: property(get/set)
+    | How it runs through the symbol: 'loop' (over and over), 'once' (its last frame held after it) or 'frame' (the frame `frame`). ValueError for another word.
 class curvy.Light(curvy.Object)
     | A point of light in a layer or group, for lens flares; it draws nothing itself. depth is that of any object.
   curvy.Light.__init__: wrapper_descriptor
@@ -1773,6 +1781,8 @@ class curvy.Symbol(curvy.Object)
     | The names of the parameters its instances show.
   curvy.Symbol.instances: property(get)
     | Its instances, those inside other symbols included.
+  curvy.Symbol.length: property(get/set)
+    | How many frames it is long: its last key, or the length it was given. Setting it is one undo step; 0 goes back to the last key.
   curvy.Symbol.unexpose: instancemethod
     | unexpose(self: curvy.Symbol, name: str) -> None
     | 

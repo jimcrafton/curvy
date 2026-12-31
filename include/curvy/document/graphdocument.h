@@ -197,9 +197,9 @@ namespace curvy {
         NodeRef definitionOf(const NodeRef& node) const;
         // The instances being edited in place, outermost first: each but the first is in the definition of the one before. View state, not an
         // edit. While an instance is edited, the shapes drawn in it stand for the nodes of its definition, and the definition's place is the
-        // instance's.
+        // instance's; it shows them at the document's time, whatever its own time settings say, so its keys are where the playhead is.
         const std::vector<NodeRef>& editedInstances() const { return editedInstances_; }
-        void setEditedInstances(std::vector<NodeRef> objects) { editedInstances_ = std::move(objects); }
+        void setEditedInstances(std::vector<NodeRef> objects);
         // What `node` is drawn in: the subnet around it, for a definition the instance being edited, kNoNode for another node of the root.
         NodeRef outerOf(const NodeRef& node) const;
         // uidsOfShapeKey as far as the canvas goes into the shape: up to the InstanceNode for a shape in an instance that is not being edited.
@@ -456,6 +456,9 @@ namespace curvy {
     protected:
         // Empties the graph and lets go of what was kept of it, but for the undo steps. Fires nothing.
         void clearGraph();
+        // Says which graph this is among all that are open anywhere: another number after clearGraph and takeGraph.
+        std::uint64_t graphToken() const { return graphToken_; }
+        void renewGraphToken();
         // Replaces the graph with that of `from`, which is left empty, and takes over its last snapshot. Fires nothing.
         void takeGraph(GraphDocument& from);
         // Why the document will not delete `node` (`removing`) or change what feeds it (not `removing`); empty when it is allowed. A derived
@@ -509,6 +512,12 @@ namespace curvy {
             (void)tags;
             return {};
         }
+    public:
+        // Whether `tag` is one the program keeps on a node for itself, which an editor leaves out of what it lets a person type; with `param`,
+        // a tag of that parameter.
+        virtual bool isInternalTag(const NodeRef& node, const std::string& tag, const std::string& param = std::string()) const;
+
+    protected:
         // An edit is about to be recorded: a derived document brings in line what follows from it, in the same step. `since` is the graph's
         // touchRevision before the edit. Returns what a person should be told, usually nothing.
         virtual std::string settleGraphEdit(std::uint64_t since) {
@@ -549,6 +558,7 @@ namespace curvy {
         std::unordered_set<std::uint32_t> instanceUids_;
         std::uint64_t instancesMark_ = 0;
         std::vector<NodeRef> editedInstances_;
+        std::uint64_t graphToken_ = 0;
         std::vector<jitnodes::NodeId> childPath(const NodeRef& subnet) const;
         // Mutable: interning a scope (scopeOf) changes no node and no NodeRef already handed out.
         mutable std::vector<std::vector<jitnodes::NodeId>> scopePaths_{std::vector<jitnodes::NodeId>{}};

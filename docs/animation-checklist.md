@@ -36,6 +36,7 @@ Surveyed 2026-11-27 from `jimcrafton/curvy` branch `v2` and `jimcrafton/jitnodes
 - [x] Python console / `PythonNode` access to `set_keyframes`, `set_expression`, `is_animated`
 - [x] Documents save `time` and `fps` inside `graph` (`.curvy`)
 - [x] Design done on paper: `docs/ui-design.md` (timeline, dopesheet/xsheet, onion skin, rigs, gestures), mockups `docs/mockups/animation.html`, `timelineBar.html`, `rig.html`, `flow.html`
+- [x] Symbols in time (2026-12-30, DG-56): an instance loops, plays once or holds one frame, with an offset and a keyable speed or frame; its cycle is a row of the timeline
 - [x] Timeline bar: `TimelineBar` (view) and `TimelineController` in v2, shown with `view.timeline` (M); see `design.md`, "WorkspaceController restructure", stage 2
 
 ## 2b. newui animation: can it be leveraged?

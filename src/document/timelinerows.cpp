@@ -57,7 +57,8 @@ namespace curvy {
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
                                                   {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
-                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"pose", "Poses"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
+                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"pose", "Poses"}, {"timeMode", "Time"},
+                                                  {"timeOffset", "Offset"}, {"timeSpeed", "Speed"}, {"timeFrame", "Frame"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
                 return caption[1];
@@ -143,6 +144,10 @@ namespace curvy {
         document.label = "Document";
         std::vector<NodeRef> layers = childrenOf(kNoNode);
         std::reverse(layers.begin(), layers.end());
+        const NodeRef edited = selection_.editedSymbol();
+        if (edited.valid() && document_.hasNode(edited)) {
+            layers.insert(layers.begin(), edited);
+        }
         for (const NodeRef& layer : layers) {
             addFrames(document.keyFrames, keyFramesUnder(layer));
         }
@@ -182,6 +187,7 @@ namespace curvy {
                     param.colour = colour;
                     model.rows_.push_back(std::move(param));
                 }
+                model.addInstanceRows(object, depth + 1, colour);
                 std::vector<NodeRef> groups = model.childrenOf(object);
                 std::reverse(groups.begin(), groups.end());
                 for (const NodeRef& group : groups) {
@@ -195,6 +201,41 @@ namespace curvy {
         }
         addWeightRows();
         onChanged(*this);
+    }
+
+    void TimelineRowModel::addInstanceRows(const NodeRef& object, int depth, std::uint32_t colour) {
+        const auto found = instancesIn_.find(object);
+        if (found == instancesIn_.end()) {
+            return;
+        }
+        std::set<NodeRef> selected;
+        if (scope_ == TimelineScope::Selected && !pinned_) {
+            for (const NodeRef& item : selection_.items()) {
+                selected.insert(document_.hasNode(item) ? document_.itemOf(item) : item);
+            }
+        }
+        const bool some = std::any_of(found->second.begin(), found->second.end(), [&selected](const NodeRef& ref) { return selected.count(ref) != 0; });
+        const FrameRange range = document_.frameRange();
+        for (const NodeRef& instance : found->second) {
+            if (some && selected.count(instance) == 0) {
+                continue;
+            }
+            const SketchDocument::InstanceCycle cycle = document_.instanceCycle(instance, range);
+            if (cycle.length <= 0.0 || cycle.mode == jitnodes::InstanceTime::frame) {
+                continue;
+            }
+            TimelineRow row;
+            row.kind = TimelineRowKind::Instance;
+            row.depth = depth;
+            row.label = objectLabel(document_.node(instance));
+            row.object = instance;
+            row.colour = colour;
+            row.loops = cycle.mode == jitnodes::InstanceTime::loop;
+            row.starts = cycle.starts;
+            row.begins = cycle.begins;
+            row.ends = cycle.ends;
+            rows_.push_back(std::move(row));
+        }
     }
 
     bool TimelineRowModel::isSheet(const NodeRef& node) const {
@@ -306,16 +347,29 @@ namespace curvy {
         const auto addNode = [&](const NodeRef& ref, bool captionOnly) {
             const jitnodes::Node& node = document_.node(ref);
             const jitnodes::Network& net = document_.networkOf(ref.scope);
+            std::set<std::string> following;   // an instance's values that are the symbol's: they show in the symbol
+            if (node.typeName() == jitnodes::instanceNodeType) {
+                for (const SketchDocument::InstanceParam& param : document_.instanceParams(ref)) {
+                    if (!param.own) {
+                        following.insert(param.params.begin(), param.params.end());
+                    }
+                }
+            }
             for (const std::string& name : node.floatNames()) {
                 if (!node.isAnimated(name)) {
                     continue;
                 }
                 for (const std::uint32_t layer : animatedLayersOf(net, node, name)) {
+                    if (layer == 0 && following.count(name) != 0) {
+                        continue;
+                    }
                     TimelineRow row;
                     row.kind = TimelineRowKind::Param;
                     row.depth = depth;
                     row.label = isSheet(ref) ? sheetCaptionOf(name, document_.isCamera(ref))
-                                             : captionOnly ? captionOf(name) : objectLabel(node) + " " + captionOf(name);
+                                             : captionOnly ? captionOf(name)
+                                             : objectLabel(node.typeName() == jitnodes::instanceNodeType ? document_.node(document_.parentOfScope(ref.scope)) : node) +
+                                                   " " + captionOf(name);
                     if (layer != 0) {
                         row.label += " [" + document_.animLayerName(layer) + "]";
                         row.layerColour = document_.animLayerColour(layer);
@@ -364,6 +418,11 @@ namespace curvy {
 
     void TimelineRowModel::readAnimated(const NodeRef& ref) {
         const jitnodes::Node& node = document_.node(ref);
+        if (node.typeName() == jitnodes::instanceNodeType) {
+            instances_.insert(ref);
+        } else {
+            instances_.erase(ref);
+        }
         const std::vector<std::string> names = node.floatNames();
         if (std::any_of(names.begin(), names.end(), [&node](const std::string& name) { return node.isAnimated(name); })) {
             animated_.insert(ref);
@@ -387,6 +446,7 @@ namespace curvy {
         mark_ = changes.mark;
         if (changes.everything) {
             animated_.clear();
+            instances_.clear();
             children_.clear();
             readAllAnimated(document_.network(), 0);
             groupAnimated();
@@ -397,8 +457,10 @@ namespace curvy {
         }
         if (!changes.rewired.empty()) {
             children_.clear();
-            for (auto at = animated_.begin(); at != animated_.end();) {
-                at = document_.hasNode(*at) ? std::next(at) : animated_.erase(at);
+            for (std::set<NodeRef>* kept : {&animated_, &instances_}) {
+                for (auto at = kept->begin(); at != kept->end();) {
+                    at = document_.hasNode(*at) ? std::next(at) : kept->erase(at);
+                }
             }
         }
         for (const NodeRef& ref : changes.nodes) {
@@ -438,6 +500,13 @@ namespace curvy {
         for (const auto& [object, refs] : found) {
             for (const auto& entry : refs) {
                 animatedIn_[object].push_back(entry.second);
+            }
+        }
+        instancesIn_.clear();
+        for (const NodeRef& ref : instances_) {
+            const NodeRef holder = document_.parentOfScope(ref.scope);
+            if (holder.valid() && objecttree::asShapeObject(document_.node(holder)) != nullptr) {
+                instancesIn_[document_.parentOfScope(holder.scope)].push_back(holder);
             }
         }
     }
@@ -491,7 +560,7 @@ namespace curvy {
             addRow(row);
             return keys;
         }
-        if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight) {
+        if (row.kind == TimelineRowKind::Weights || row.kind == TimelineRowKind::Weight || row.kind == TimelineRowKind::Instance) {
             return keys;
         }
         std::vector<NodeRef> objects;

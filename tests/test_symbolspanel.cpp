@@ -174,6 +174,116 @@ TEST_F(SymbolsPanelTest, theNodePanelExposesAndTheInstanceSetsAndResets) {
     EXPECT_EQ(section.valueOf(0).substr(0, 7), "#FF0000");
 }
 
+TEST_F(SymbolsPanelTest, anExposedValueIsShownOnceAndTheTagsFieldHidesTheProgramsOwn) {
+    make();
+    const NodeRef instance = document().itemsOf(layer_)[0];
+    const NodeRef inner = document().instanceNodeOf(instance);
+    const NodeRef circle = curvy::shapeOf(document(), document().itemsOf(symbol_)[0]);
+    document().setExposed(circle, "radius", true, "Size");
+    document().setExposed(curvy::findInShape(document(), curvy::SelectionModel::Role::Fill, document().itemsOf(symbol_)[0]), "r", true, "Dot");
+    curvy::NodePanel& node = window().nodePanel();
+    node.show(inner);
+    ASSERT_TRUE(node.symbolSection().isVisible());
+    EXPECT_EQ(node.symbolSection().count(), 2u);
+    for (std::size_t row = 0; row < node.paramCount(); ++row) {
+        const std::string name = node.paramCaption(row);
+        EXPECT_TRUE(name != "Size" && name.compare(0, 3, "Dot") != 0 && name.compare(0, 4, "time") != 0) << name << " is in the symbol section";
+    }
+    const std::vector<std::string> kept = document().node(inner).userParamTags("Dot_a");
+    ASSERT_FALSE(kept.empty());
+    EXPECT_EQ(node.tagsText(), "");
+    node.retag("mine timeOffset.scrub:O");
+    EXPECT_EQ(node.tagsText(), "mine timeOffset.scrub:O");
+    EXPECT_EQ(document().node(inner).userParamTags("Dot_a"), kept);
+    node.retag("yours");
+    EXPECT_EQ(document().node(inner).tags(), std::vector<std::string>{"yours"});
+    EXPECT_EQ(document().node(inner).userParamTags("Dot_a"), kept) << "what is not shown stays";
+    EXPECT_EQ(node.tagsText(), "yours");
+    std::string refused;
+    node.onRefused.add([&refused](curvy::NodePanel&, const std::string& why) {
+        refused = why;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    node.retag("yours Dot_a.kind:other");
+    EXPECT_NE(refused.find("Dot_a.kind:other"), std::string::npos) << refused;
+    EXPECT_EQ(document().node(inner).userParamTags("Dot_a"), kept);
+}
+
+TEST_F(SymbolsPanelTest, theSectionSetsAnInstancesTime) {
+    using Time = curvy::SymbolSection::Time;
+    make();
+    const NodeRef instance = document().itemsOf(layer_)[0];
+    const NodeRef inner = document().instanceNodeOf(instance);
+    const NodeRef dot = document().itemsOf(symbol_)[0];
+    document().node(dot).setKeyframes("tx", {jitnodes::Keyframe{0.0, 0.0f, jitnodes::KeyInterp::linear}, jitnodes::Keyframe{1.0, 24.0f, jitnodes::KeyInterp::linear}});
+    document().networkOf(dot.scope).markDirty(dot.id);
+    curvy::SymbolSection& section = window().nodePanel().symbolSection();
+    window().nodePanel().show(inner);
+    EXPECT_EQ(section.mode(), jitnodes::InstanceTime::loop);
+    EXPECT_TRUE(section.timeShown(Time::Offset));
+    EXPECT_TRUE(section.timeShown(Time::Speed));
+    EXPECT_FALSE(section.timeShown(Time::Frame));
+    EXPECT_EQ(section.timeText(Time::Length), "24");
+    section.setTime(Time::Offset, "-6");
+    EXPECT_FLOAT_EQ(document().node(inner).getFloat("timeOffset"), -6.0f);
+    section.setTime(Time::Speed, "0.5");
+    EXPECT_FLOAT_EQ(document().node(inner).getFloat("timeSpeed"), 0.5f);
+    section.toggleTimeKey(Time::Speed);
+    EXPECT_EQ(document().node(inner).keyframes("timeSpeed").size(), 1u);
+    EXPECT_EQ(section.timeKey(Time::Speed)->state(), curvy::KeyState::OnKey);
+    section.setTime(Time::Length, "12");
+    EXPECT_DOUBLE_EQ(document().symbolLength(symbol_), 12.0);
+    section.setTime(Time::Length, "0");
+    EXPECT_EQ(section.timeText(Time::Length), "24");
+    section.setMode(jitnodes::InstanceTime::frame);
+    EXPECT_FALSE(section.timeShown(Time::Speed));
+    ASSERT_TRUE(section.timeShown(Time::Frame));
+    section.setTime(Time::Frame, "-3");
+    EXPECT_FLOAT_EQ(document().node(inner).getFloat("timeFrame"), 0.0f);
+    section.setTime(Time::Frame, "7");
+    EXPECT_EQ(section.timeText(Time::Frame), "7");
+    window().undo();
+    EXPECT_FLOAT_EQ(document().node(inner).getFloat("timeFrame"), 0.0f);
+}
+
+TEST_F(SymbolsPanelTest, selectingAMovingInstanceWithTheTimelineShown) {
+    // Not through the command: the section has never been shown when the first instance is selected.
+    symbol_ = document().definitionOf(document().makeSymbol({document().itemOf(a_), document().itemOf(b_)}));
+    const NodeRef dot = document().itemsOf(symbol_)[0];
+    ASSERT_FALSE(window().nodePanel().symbolSection().isVisible());
+    document().setExposed(curvy::findInShape(document(), curvy::SelectionModel::Role::Fill, dot), "r", true, "Dot");
+    document().node(dot).setKeyframes("tx", {jitnodes::Keyframe{0.0, 0.0f, jitnodes::KeyInterp::linear}, jitnodes::Keyframe{1.0, 24.0f, jitnodes::KeyInterp::linear}});
+    document().networkOf(dot.scope).markDirty(dot.id);
+    const NodeRef second = document().addInstance(symbol_, layer_, 100, 200);
+    const NodeRef third = document().addInstance(symbol_, layer_, 100, 300);
+    document().setGraphParam(document().instanceNodeOf(second), "timeOffset", 12.0f);
+    document().setGraphParam(document().instanceNodeOf(third), "timeMode", 1.0f);
+    window().runCommand("view.timeline");
+    frame_.rootView().updateLayout();
+    curvy::SelectionModel& selection = window().graph().selectionModel();
+    for (const NodeRef& one : {second, third, document().itemsOf(layer_)[0], second}) {
+        selection.selectNodes({one}, curvy::SelectionModel::Combine::Replace);
+        frame_.rootView().updateLayout();
+        window().timeline().setFrame(5);
+        EXPECT_EQ(window().nodePanel().symbolSection().count(), 1u);
+    }
+}
+
+TEST_F(SymbolsPanelTest, theSwatchOfAnExposedColourOpensTheColourCard) {
+    make();
+    const NodeRef instance = document().itemsOf(layer_)[0];
+    const NodeRef inner = document().instanceNodeOf(instance);
+    document().setExposed(curvy::findInShape(document(), curvy::SelectionModel::Role::Fill, document().itemsOf(symbol_)[0]), "r", true, "Dot");
+    curvy::NodePanel& node = window().nodePanel();
+    node.show(inner);
+    node.symbolSection().onColourRequested(node.symbolSection(), document().instanceParams(instance).at(0));
+    ASSERT_TRUE(node.colorPickerOpen());
+    node.colorPicker()->applyColor(0.0, 0.0, 1.0, 1.0);
+    EXPECT_FLOAT_EQ(document().node(inner).getFloat("Dot_b"), 1.0f);
+    EXPECT_EQ(node.symbolSection().valueOf(0).substr(0, 7), "#0000FF");
+    EXPECT_TRUE(document().instanceParams(instance).at(0).own);
+}
+
 TEST_F(SymbolsPanelTest, theOutlineMarksAnInstanceAndTheGraphEntersItsSymbol) {
     make();
     const NodeRef instance = document().itemsOf(layer_)[0];

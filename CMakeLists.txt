@@ -224,6 +224,7 @@ add_library(curvy_core STATIC
     src/io/svg/svgtext.cpp
     src/io/svg/svgtextwriter.cpp
     src/io/svg/svgwriter.cpp
+    src/io/instanceshapes.cpp
     src/io/svg/svgxml.cpp
     src/ui/dialogs/settingsdialog.cpp
     src/document/graphdocument.cpp

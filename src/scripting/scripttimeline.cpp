@@ -45,6 +45,8 @@ namespace curvy {
                     return "artboard";
                 case TimelineRowKind::Weights:
                     return "weights";
+                case TimelineRowKind::Instance:
+                    return "instance";
                 case TimelineRowKind::Weight:
                     return "weight";
                 case TimelineRowKind::Param:

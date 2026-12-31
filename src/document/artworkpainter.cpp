@@ -20,24 +20,27 @@ namespace curvy {
 
     namespace {
 
-        // Of every object, or only of those with these uids and what is around them.
-        void collectEffects(const jitnodes::Network& network, const std::unordered_set<std::uint32_t>* only, ArtworkPainter::EffectMap& out) {
+        // Of every object, or only of those with these uids and what is around them; `around` is the place of what holds the network.
+        void collectEffects(const jitnodes::Network& network, std::uint64_t around, const std::unordered_set<std::uint32_t>* only,
+                            ArtworkPainter::EffectMap& out) {
             for (const jitnodes::NodeId id : network.nodeIds()) {
                 const jitnodes::Node& node = network.node(id);
                 if (only != nullptr && only->count(node.uid()) == 0) {
                     continue;
                 }
+                const std::uint64_t place = ArtworkPainter::placeIn(around, node.uid());
                 if (node.typeName() == objectNodeType) {
                     ArtworkPainter::Effect effect;
                     effect.uid = node.uid();
+                    effect.place = place;
                     effect.opacity = std::clamp(node.getFloat("opacity"), 0.0f, 1.0f);
                     effect.blend = int(node.getFloat("blend") + 0.5f);
                     if (effect.opacity < 1.0f || effect.blend != 0) {
-                        out[effect.uid] = effect;
+                        out[place] = effect;
                     }
                 }
-                if (const jitnodes::Network* child = contentsOf(node)) {
-                    collectEffects(*child, only, out);
+                if (const jitnodes::Network* child = node.childNetwork()) {
+                    collectEffects(*child, place, only, out);
                 }
             }
         }
@@ -70,7 +73,7 @@ namespace curvy {
 
     ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
         EffectMap effects;
-        collectEffects(root, nullptr, effects);
+        collectEffects(root, ArtworkPainter::kRootPlace, nullptr, effects);
         return effects;
     }
 
@@ -80,7 +83,7 @@ namespace curvy {
         EffectMap effects;
         if (root != nullptr && !shapes.empty()) {
             const std::unordered_set<std::uint32_t> uids = uidsAround(shapes);
-            collectEffects(*root, &uids, effects);
+            collectEffects(*root, ArtworkPainter::kRootPlace, &uids, effects);
         }
         drawShapes(ctx, geo, shapes, page, originX, originY, scale, effects, dimmed, nullptr);
         drawSplats(ctx, geo, page, originX, originY, scale);
@@ -134,13 +137,12 @@ namespace curvy {
     std::vector<ArtworkPainter::Effect> ArtworkPainter::effectsOfKey(const std::string& key, const EffectMap& effectMap) {
         std::vector<Effect> effects;
         const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(key);
-        std::uint64_t place = 14695981039346656037ull;   // FNV-1a over the uids so far
+        std::uint64_t place = ArtworkPainter::kRootPlace;
         for (std::size_t k = 0; k + 1 < uids.size(); ++k) {   // the last uid is the generator itself
-            place = (place ^ uids[k]) * 1099511628211ull;
-            const auto found = effectMap.find(uids[k]);
+            place = ArtworkPainter::placeIn(place, uids[k]);
+            const auto found = effectMap.find(place);
             if (found != effectMap.end()) {
                 effects.push_back(found->second);
-                effects.back().place = place;
             }
         }
         return effects;

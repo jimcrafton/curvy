@@ -337,6 +337,12 @@ namespace curvy {
             const Object* pattern = nullptr;
         };
 
+        // The box of a form drawn turned, and the way back from the page into it.
+        struct TurnedBox {
+            Matrix2D back;
+            BLBox box;
+        };
+
         struct State {
             Matrix2D ctm;
             std::shared_ptr<Container> container;
@@ -353,6 +359,8 @@ namespace curvy {
             bool clipIsBox = true;      // the clip is exactly clipBox; else clipPath, within clipBox
             BLBox clipBox{0.0, 0.0, 0.0, 0.0};
             BLPath clipPath;
+            bool clipIsBoxes = true;    // the clip is clipBox and `turned` together
+            std::vector<TurnedBox> turned;
             pdf::Font* font = nullptr;
             double fontSize = 0.0;
             double charSpace = 0.0;
@@ -544,11 +552,22 @@ namespace curvy {
                     if (apart(box, state_.clipBox)) {
                         return false;
                     }
-                    if (!state_.clipIsBox || !contains(state_.clipBox, overlap(box, pageBox_), 0.5)) {
+                    if (!state_.clipIsBoxes || !contains(state_.clipBox, overlap(box, pageBox_), 0.5) || !withinTurned(path, reach)) {
                         tally_.add("clip");
                     }
                 }
                 return true;
+            }
+
+            bool withinTurned(const BLPath& path, double reach) const {
+                return std::all_of(state_.turned.begin(), state_.turned.end(), [&](const TurnedBox& turned) {
+                    const Matrix2D& m = turned.back;
+                    BLPath inside = path;
+                    inside.transform(BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f));
+                    const double scale = std::sqrt(std::fabs(m.a * m.d - m.b * m.c));
+                    BLBox box;
+                    return !boxOf(inside, box) || contains(turned.box, box, (0.5 - reach) * scale);
+                });
             }
 
             void addPath(const BLPath& path, const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke, bool evenOdd,
@@ -683,7 +702,8 @@ namespace curvy {
                 path_.reset();
             }
 
-            void clipTo(const BLPath& path) {
+            // `turned`: what `path` is when it is the box of a form.
+            void clipTo(const BLPath& path, const TurnedBox* turned = nullptr) {
                 BLBox box;
                 if (path.is_empty() || !boxOf(path, box) || !(box.x1 - box.x0 > 1e-6) || !(box.y1 - box.y0 > 1e-6)) {
                     return;
@@ -697,6 +717,11 @@ namespace curvy {
                 state_.clipped = true;
                 if (!rectangular) {
                     state_.clipPath = path;
+                    if (turned != nullptr) {
+                        state_.turned.push_back(*turned);
+                    } else {
+                        state_.clipIsBoxes = false;
+                    }
                 }
             }
 
@@ -989,7 +1014,8 @@ namespace curvy {
                         v[i] = pdf::numberOf(&file_.resolve(box[i]), 0.0);
                     }
                     rectangle(v[0], v[1], v[2] - v[0], v[3] - v[1]);
-                    clipTo(path_);
+                    const TurnedBox turned{state_.ctm.inverse(), BLBox((std::min)(v[0], v[2]), (std::min)(v[1], v[3]), (std::max)(v[0], v[2]), (std::max)(v[1], v[3]))};
+                    clipTo(path_, state_.ctm.invertible() ? &turned : nullptr);
                     path_.reset();
                 }
                 // The opacity and blend mode a transparency group is drawn with are the whole group's; inside they start over.

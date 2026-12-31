@@ -1006,13 +1006,16 @@ images it changed) and `pictures_in_folder` (where `save()` puts embedded pictur
 read or a wrong parent, ValueError for a crop that leaves nothing or a side of 0. Keys go on the `curvyImage` node inside the object. C++:
 `sketchpictures.cpp`, `ScriptImage`. Test: `ScriptModule.images`.
 
-**Symbols (2026-12-30, DG-55).** `doc.make_symbol(items, name='')` makes a symbol of shapes and groups of one layer and returns the `Instance` that
+**Symbols (2026-12-30, DG-55, DG-56).** `doc.make_symbol(items, name='')` makes a symbol of shapes and groups of one layer and returns the `Instance` that
 takes their place; `doc.symbols` lists the definitions (`Symbol`); `layer.add_instance(symbol, x=0, y=0)` (a group and another symbol have it too)
 places one. Both are subclasses of `Object`, and `wrapObject` returns them wherever one is met; editing `symbol.items` changes every instance.
 - `Symbol`: `instances`, `exposed` (names), `expose(shape, param, name='')` with `'fill'`, `'stroke'`, a size or `'text'` (returns the name),
-  `unexpose(name)`, `delete()` (detaches every instance).
+  `unexpose(name)`, `delete()` (detaches every instance), `length` (frames; 0 when nothing moves; set it to give it one, 0 for its last key's again).
 - `Instance`: `symbol`, `params` (every exposed value by name: an `(r, g, b, a)` tuple, a number or a string), `overrides` (those of its own),
-  `set(name, value)`, `reset(name)`, `detach()` (returns the plain objects).
+  `set(name, value)`, `reset(name)`, `detach()` (returns the plain objects), `time_mode` (`'loop'`, `'once'`,
+  `'frame'`; ValueError for another), `offset`, `speed`, `frame` (at the playhead's frame when keyed). To key them use the node:
+  `doc.set_key(instance, 'timeFrame', 3)`; also `timeSpeed`.
+- Files: `doc.export_file(path, symbols='use')` for SVG, `symbols='expand'` for a PDF without shared forms.
 
 Each call is one undo step. RuntimeError with the reason for items of two layers, a symbol inside itself or a parameter that cannot be exposed,
 KeyError for a name that is not exposed. C++: `sketchsymbols.cpp`, `scriptsymbols.cpp`. Test: `ScriptModule.symbols`.
@@ -1050,7 +1053,7 @@ whether anything changed; `ValueError` for `last < first` or an unknown paramete
 an interface in `scriptmodule.h` with exactly the calls the submodule makes; `TimelineController` implements it, so `scripttimeline.cpp`
 does not include the controller (2026-12-07, `docs/reorganize-plan.md` R4). A call the submodule needs from the timeline goes on that
 interface first. Test with a stand-in timeline: `ScriptModule.theTimelineModuleWorksThroughTheScriptTimelineInterface`. Every call runs on the main thread
-(`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'camera' / 'artboard' (one with keys) / 'param', `depth`, `label`, `object` and
+(`guarded`). `rows()` gives `curvy.timeline.Row` snapshots (`kind` 'document' / 'layer' / 'group' / 'camera' / 'artboard' (one with keys) / 'instance' (of a symbol in which something moves) / 'param', `depth`, `label`, `object` and
 `node` as node handles or None, `param`, `open`, `frames`, `expression`, `stepped`); `scope()` / `set_scope('selected' | 'all')`;
 `set_open(object, bool)`; `selected_keys()` and `select_keys(keys)` read and set the keys picked in the timeline (keys that do not exist are
 left out). C++: `TimelineRowModel`, `TimelineController::selectedKeys` / `setSelectedKeys`. Test: `TimelineKeysTest.scriptsReadTheRowsAndPickKeys`.

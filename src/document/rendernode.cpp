@@ -170,7 +170,7 @@ namespace curvy {
             ArtworkPainter::EffectMap effectsInside(std::size_t shape, std::size_t level) const {
                 ArtworkPainter::EffectMap inner = effects_;
                 for (std::size_t outer = 0; outer < level; ++outer) {
-                    inner.erase(around_[shape][outer].uid);
+                    inner.erase(around_[shape][outer].place);
                 }
                 return inner;
             }

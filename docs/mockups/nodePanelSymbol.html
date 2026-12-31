@@ -5,18 +5,28 @@
 <title>Node panel symbol section (converter input)</title>
 <!-- DG-55: what the Node panel shows for an instance (the parameters its symbol exposes, each with Reset once it has a value of its own) and for
      an object in a symbol (which of its parameters are exposed). SymbolSection (src/ui/panels/symbolsection.cpp) makes the rows in symbolParams:
-     an instance's are name, field, Reset; a definition's are a switch and the name.
+     an instance's are a key diamond, name, field, Reset; a definition's are a switch and the name.
+     DG-56: symbolTime is how the instance runs through its symbol. Loop and Play once show Offset and Speed, One frame shows Frame; Length is the
+     symbol's own (its last key until one is typed). SymbolSection adds the key diamonds before Offset, Speed and Frame and stacks the rows on show.
      Convert: python .claude/skills/html-mockup-to-newui/scripts/html2newui.py docs/mockups/nodePanelSymbol.html -o Resources/nodePanelSymbol.newui --name nodePanelSymbol --fragment -->
 <style>
   body { margin: 0; width: 300px; background: #1e1e1e; color: #f0f0f0; font: 12px "Segoe UI", sans-serif; display: flex; flex-direction: column; }
   .row { display: flex; flex-direction: row; align-items: center; gap: 6px; padding: 0 4px; height: 28px; }
   .grow { flex-grow: 1; }
   .wide { width: 74px; }
+  .name { width: 96px; }
   #symbolParams { height: 56px; }
 </style>
 </head>
 <body>
   <div class="row" id="symbolTitleRow"><span id="symbolTitle" class="grow">Instance of Star</span><button id="symbolEdit" class="wide">Edit</button></div>
+  <div id="symbolTime">
+    <div class="row" id="symbolModeRow"><span id="symbolModeName" class="name">Time</span><select id="symbolMode" class="grow"><option>Loop</option></select></div>
+    <div class="row" id="symbolOffsetRow"><span id="symbolOffsetName" class="name">Offset</span><input id="symbolOffset" class="grow" value="0 fr"></div>
+    <div class="row" id="symbolSpeedRow"><span id="symbolSpeedName" class="name">Speed</span><input id="symbolSpeed" class="grow" value="1"></div>
+    <div class="row" id="symbolFrameRow"><span id="symbolFrameName" class="name">Frame</span><input id="symbolFrame" class="grow" value="0"></div>
+    <div class="row" id="symbolLengthRow"><span id="symbolLengthName" class="name">Symbol length</span><input id="symbolLength" class="grow" value="24 fr"><button id="symbolLengthReset">Last key</button></div>
+  </div>
   <div id="symbolParams"></div>
 </body>
 </html>

@@ -61,7 +61,9 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
 - reflectgen scans every header in `include/curvy/` and fails the build or the startup on a class it cannot register (a class whose base
   class is not reflected, such as a jitnodes `Node` or `SubnetNode`, or a helper class). Mark such a class with `// @reflect ignore=true` on
   the line directly above it (as `SketchDocument` does); a nested-namespace helper struct needs the marker too.
-- GUI tests (real mouse and keyboard through the automation pipe) are Python, in `tests/gui/`, run by hand; ask before running them.
+- GUI tests (real mouse and keyboard through the automation pipe) are Python, in `tests/gui/`, run by hand; ask before running them: the
+  owner cannot use the computer meanwhile. A step runs only the files its change touches. The whole suite (30 minutes or more) runs at the
+  end of a block of work (a finished plan, or about five steps) and before a release, at a time the owner picks; never start it otherwise.
   They are the only tests of real input routing: after a UI change, ask to run the feature's scripts, one file at a time
   (`python tests/gui/test_curvy_<feature>.py --exe out/build/x64-release/curvy.exe`), and read each file's `OK` / `FAILED` line:
   a script exits with code 0 even when its tests fail.
@@ -71,7 +73,8 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
   It runs the other checks and lists what is left: missing headers, `.newui` files and CMake sources, untracked files, submodules not
   committed or pushed, a row that is not Done with "built" and today's test counts, a plan without its "As built". The user commits, so
   untracked files and submodules are reported until then: say so, and do not work around it.
-- `--verified` says the date, `curvyTests N pass` and `whole GUI suite OK (N files, N tests)`.
+- `--verified` says the date, `curvyTests N pass` and the GUI files run: `GUI OK: symbols, clipboard (2 files, 6 tests)`, or `GUI: none touched`
+  when the change reaches no GUI test. The step that ends a block says `whole GUI suite OK (N files, N tests)`.
 - A test that passes only when it is run again goes into T-15's notes in the same step (the test, what it said, what was going on), never
   only into the row's verified.
 - What only a person can check goes into `docs/hand-tests.md`.

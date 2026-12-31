@@ -12,6 +12,7 @@
 #include <jitnodes/graph/serialize.h>
 
 #include <algorithm>
+#include <cmath>
 #include <functional>
 #include <map>
 #include <memory>
@@ -220,7 +221,7 @@ namespace curvy {
                 if (net.node(id).typeName() == jitnodes::instanceNodeType) {
                     const NodeRef symbol = definitionOf(ref);
                     if (!symbol.valid()) {
-                        throw std::runtime_error("the symbol of an instance is not in this document: detach the instance before copying it");
+                        throw std::runtime_error("the copied text has an instance without its symbol, and this document has no symbol of that name");
                     }
                     refuseNesting(symbol, ref);
                 } else if (const Network* inner = contentsOf(net.node(id))) {
@@ -439,6 +440,7 @@ namespace curvy {
             for (const NodeId id : contents) {
                 clips.push_back(jitnodes::copyNode(definition.network(), id));
             }
+            const InstanceTiming timing = timingOf(instanceAt(*this, inner));
             into.removeNode(inner.id);
             const std::vector<NodeId> pasted = jitnodes::pasteNodes(into, clips);
             holder.setTags(withoutLabel(holder.tags()));
@@ -458,6 +460,7 @@ namespace curvy {
                 paths.insert(paths.end(), found.begin(), found.end());
             }
             jitnodes::relinkPaths(network(), paths, moves);
+            retimeCopies(into, timing);
 
             visitInside(into, [&](Network& net, NodeId id) {
                 jitnodes::Node& each = net.node(id);
@@ -722,6 +725,154 @@ namespace curvy {
             return;
         }
         throw std::runtime_error("the symbol exposes no '" + name + "'");
+    }
+
+    double SketchDocument::symbolLength(const NodeRef& symbol) const {
+        requireSymbol(symbol);
+        if (hasOwnLength(symbol)) {
+            return double(node(symbol).baseFloat(jitnodes::definitionLengthParam));
+        }
+        return std::round(static_cast<const jitnodes::SubnetNode&>(node(symbol)).lastKeyTime() * frameRate() * 1000.0) / 1000.0;
+    }
+
+    bool SketchDocument::hasOwnLength(const NodeRef& symbol) const {
+        return isSymbol(symbol) && node(symbol).isSpare(jitnodes::definitionLengthParam) && node(symbol).baseFloat(jitnodes::definitionLengthParam) > 0.0f;
+    }
+
+    void SketchDocument::setSymbolLength(const NodeRef& symbol, double frames) {
+        requireUnlocked();
+        requireSymbol(symbol);
+        if (!std::isfinite(frames) || frames < 0.0 || frames > double(FrameRange::kMostFrames)) {
+            throw std::runtime_error("a symbol's length is a number of frames, or 0 for its last key");
+        }
+        if (frames == 0.0 ? !hasOwnLength(symbol) : hasOwnLength(symbol) && symbolLength(symbol) == double(float(frames))) {
+            return;
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        jitnodes::Node& definition = node(symbol);
+        if (frames == 0.0) {
+            definition.removeSpareFloat(jitnodes::definitionLengthParam);
+        } else if (definition.isSpare(jitnodes::definitionLengthParam)) {
+            definition.setFloat(jitnodes::definitionLengthParam, float(frames));
+        } else {
+            definition.addSpareFloat(jitnodes::definitionLengthParam, float(frames));
+        }
+        network().markDirty(symbol.id);
+        commitGraphEdit(before, "Change Symbol Length");
+    }
+
+    double SketchDocument::instanceFrameAt(const NodeRef& instance, double frame) const {
+        const NodeRef inner = instanceNodeOf(instance);
+        return inner.valid() ? static_cast<const InstanceNode&>(node(inner)).frameAt(frame) : frame;
+    }
+
+    SketchDocument::InstanceCycle SketchDocument::instanceCycle(const NodeRef& instance, const FrameRange& range) const {
+        InstanceCycle cycle;
+        const NodeRef inner = instanceNodeOf(instance);
+        if (!inner.valid()) {
+            return cycle;
+        }
+        const auto& own = static_cast<const InstanceNode&>(node(inner));
+        cycle.mode = own.timeMode();
+        cycle.length = own.lengthInFrames();
+        if (cycle.length <= 0.0 || cycle.mode == jitnodes::InstanceTime::frame) {
+            return cycle;
+        }
+        const bool once = cycle.mode == jitnodes::InstanceTime::once;
+        if (!own.isAnimated("timeSpeed") && !own.isAnimated("timeOffset")) {
+            const double speed = double(own.baseFloat("timeSpeed")), offset = double(own.baseFloat("timeOffset"));
+            if (speed == 0.0) {
+                return cycle;
+            }
+            const double lasts = cycle.length / std::abs(speed);
+            if (once) {
+                cycle.begins = speed > 0.0 ? offset : offset - lasts;
+                cycle.ends = *cycle.begins + lasts;
+            } else if (lasts >= 1.0) {
+                for (double k = std::ceil((double(range.first) - offset) / lasts - 1e-6); offset + k * lasts <= double(range.last) + 1e-6; ++k) {
+                    cycle.starts.push_back(offset + k * lasts);
+                }
+            }
+            return cycle;
+        }
+        double before = own.positionAt(double(range.first) - 1.0);
+        for (int frame = range.first; frame <= range.last; ++frame) {
+            const double at = own.positionAt(double(frame));
+            if (!once && std::floor(at / cycle.length) != std::floor(before / cycle.length)) {
+                cycle.starts.push_back(double(frame));
+            }
+            if (once && !cycle.begins && at >= 0.0 && at < cycle.length) {
+                cycle.begins = double(frame);
+            }
+            if (once && !cycle.ends && at >= cycle.length) {
+                cycle.ends = double(frame);
+            }
+            before = at;
+        }
+        return cycle;
+    }
+
+    SketchDocument::InstanceTiming SketchDocument::timingOf(const InstanceNode& instance) const {
+        InstanceTiming timing;
+        timing.still = instance.timeMode() == jitnodes::InstanceTime::frame;
+        timing.speed = double(instance.baseFloat("timeSpeed"));
+        timing.offset = double(instance.baseFloat("timeOffset"));
+        timing.plain = !instance.isAnimated("timeSpeed") && !instance.isAnimated("timeOffset") && timing.speed > 0.0;
+        timing.heldFrame = instance.frameAt(time() * frameRate());
+        return timing;
+    }
+
+    void SketchDocument::retimeCopies(Network& copies, const InstanceTiming& timing) {
+        const double fps = frameRate();
+        const bool still = timing.still;
+        const double speed = timing.speed, offset = timing.offset;
+        if (!still && (!timing.plain || (speed == 1.0 && offset == 0.0))) {
+            return;
+        }
+        const double held = timing.heldFrame / fps;
+        const auto retimed = [&](std::vector<jitnodes::Keyframe> keys) {
+            for (jitnodes::Keyframe& key : keys) {
+                key.time = offset / fps + key.time / speed;
+                key.inSlope = float(double(key.inSlope) * speed);
+                key.outSlope = float(double(key.outSlope) * speed);
+            }
+            return keys;
+        };
+        visitInside(copies, [&](Network& net, NodeId id) {
+            jitnodes::Node& each = net.node(id);
+            if (auto* inner = dynamic_cast<InstanceNode*>(&each)) {
+                if (still) {
+                    const double shown = inner->frameAt(held * fps);
+                    inner->clearAnimation("timeFrame");
+                    inner->setFloat("timeMode", 2.0f);
+                    inner->setFloat("timeFrame", float(shown));
+                } else if (!inner->isAnimated("timeSpeed") && !inner->isAnimated("timeOffset")) {
+                    inner->setFloat("timeOffset", float(offset + double(inner->baseFloat("timeOffset")) / speed));
+                    inner->setFloat("timeSpeed", float(double(inner->baseFloat("timeSpeed")) * speed));
+                }
+            }
+            for (const std::string& name : each.floatNames()) {
+                const std::vector<std::uint32_t> layers = each.animLayersOf(name);
+                if (each.keyframes(name).empty() && layers.empty()) {
+                    continue;
+                }
+                if (still) {
+                    const float value = net.paramValueQuiet(id, name, held);
+                    each.clearAnimation(name);
+                    each.setFloat(name, value);
+                    continue;
+                }
+                if (!each.keyframes(name).empty()) {
+                    each.setKeyframes(name, retimed(each.keyframes(name)));
+                }
+                for (const std::uint32_t layer : layers) {
+                    if (!each.layerKeyframes(name, layer).empty()) {
+                        each.setLayerKeyframes(name, layer, retimed(each.layerKeyframes(name, layer)));
+                    }
+                }
+            }
+            net.markDirty(id);
+        });
     }
 
     void SketchDocument::follow(const NodeRef& inner, const std::string& spare, const NodeRef& target, const std::string& param, bool text) {

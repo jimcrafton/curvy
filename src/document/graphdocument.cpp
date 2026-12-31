@@ -22,12 +22,14 @@
 #include <cmath>
 #include <map>
 #include <memory>
+#include <random>
 #include <stdexcept>
 #include <tuple>
 
 namespace curvy {
 
     GraphDocument::GraphDocument() {
+        renewGraphToken();
         network_->setStampAnonymousShapes(true);
         registerObjectNodes();
         registerAppearanceNodes();
@@ -281,6 +283,27 @@ namespace curvy {
         return kNoNode;
     }
 
+    void GraphDocument::setEditedInstances(std::vector<NodeRef> objects) {
+        if (objects == editedInstances_) {
+            return;
+        }
+        std::vector<NodeRef> touched = editedInstances_;
+        touched.insert(touched.end(), objects.begin(), objects.end());
+        editedInstances_ = std::move(objects);
+        std::set<std::uint32_t> uids;
+        for (const NodeRef& object : editedInstances_) {
+            if (const NodeRef inner = instanceNodeOf(object); inner.valid()) {
+                uids.insert(node(inner).uid());
+            }
+        }
+        network_->setPlainInstances(std::move(uids));
+        for (const NodeRef& object : touched) {
+            if (const NodeRef inner = instanceNodeOf(object); inner.valid()) {
+                networkOf(inner.scope).markDirty(inner.id, false);
+            }
+        }
+    }
+
     void GraphDocument::indexInstances(const jitnodes::Network& net) {
         for (const jitnodes::NodeId id : net.nodeIds()) {
             const jitnodes::Node& node = net.node(id);
@@ -374,7 +397,13 @@ namespace curvy {
         }
     }
 
+    void GraphDocument::renewGraphToken() {
+        std::random_device random;
+        graphToken_ = (std::uint64_t(random()) << 32) | std::uint64_t(random());
+    }
+
     void GraphDocument::clearGraph() {
+        renewGraphToken();
         network_->clear();
         lastSnapshot_.reset();
         uidIndex_.clear();
@@ -383,6 +412,7 @@ namespace curvy {
     }
 
     void GraphDocument::takeGraph(GraphDocument& from) {
+        renewGraphToken();
         network_->takeContents(*from.network_);
         instancesMark_ = 0;
         editedInstances_.clear();
@@ -556,7 +586,7 @@ namespace curvy {
                     return;
                 }
             }
-            keys.push_back({time, value, jitnodes::KeyInterp::linear});
+            keys.push_back({time, value, node.hasParamTag(name, "keys:hold") ? jitnodes::KeyInterp::constant : jitnodes::KeyInterp::linear});
             jitnodes::sortKeyframes(keys);
             setKeysOnLayer(node, name, layer, std::move(keys));
         }
@@ -1807,6 +1837,8 @@ namespace curvy {
         networkOf(ref.scope).markDirty(ref.id);
         commitGraphEdit(before, "Change Tags");
     }
+
+    bool GraphDocument::isInternalTag(const NodeRef&, const std::string&, const std::string&) const { return false; }
 
     void GraphDocument::setGraphParamTags(const NodeRef& ref, const std::string& param, const std::vector<std::string>& tags) {
         if (!hasNode(ref)) {

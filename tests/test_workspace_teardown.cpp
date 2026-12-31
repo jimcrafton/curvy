@@ -21,7 +21,7 @@ namespace {
     class WorkspaceTeardownTest : public curvytest::WorkspaceTest, public ::testing::WithParamInterface<bool> {
     protected:
         std::filesystem::path folder() const {
-            return std::filesystem::temp_directory_path() / "curvyTeardown";
+            return std::filesystem::temp_directory_path() / ("curvyTeardown-" + std::to_string(::GetCurrentProcessId()));
         }
 
         std::string settingsPath() const override {
@@ -162,8 +162,12 @@ TEST_P(WorkspaceTeardownTest, whileAScriptIsRunning) {
     loop.post([this, &loop, &script, &layersAtClose]() {
         window().runScriptFile(script.u8string(), {}, false);
         EXPECT_TRUE(curvytest::sharedConsole().running());
-        loop.postDelayed(std::chrono::milliseconds(300), [this, &loop, &layersAtClose]() {
+        const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(20);
+        loop.postDelayed(std::chrono::milliseconds(50), [this, &loop, &layersAtClose, giveUp]() {
             layersAtClose = window().document().childrenOf().size();
+            if (layersAtClose <= 1 && std::chrono::steady_clock::now() < giveUp) {
+                return false;   // again
+            }
             closeWindow(order());
             loop.quit();
             return true;

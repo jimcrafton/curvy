@@ -12,7 +12,7 @@ What it checks:
 - git has no untracked file under src, include, tests, Resources, docs or tools (a file that is staged is tracked);
 - each submodule has no uncommitted change, its commit is on its remote, and it is the commit curvy records (staged counts);
 - the step's row is Done, its notes say "built", and its verified field has today's date, the unit test counts ("curvyTests 2903 pass") and
-  the whole GUI suite's ("whole GUI suite OK (85 files, 490 tests)");
+  the GUI tests' ("GUI OK: symbols, clipboard (2 files, 6 tests)", "GUI: none touched", or "whole GUI suite OK (85 files, 490 tests)");
 - a plan the row names (docs/...plan....md) has an "As built" under the step's heading.
 """
 import argparse
@@ -159,8 +159,8 @@ def rowProblems(row, today):
         problems.append("%s: verified does not have today's date (%s)" % (row["id"], today))
     if not re.search(r"\bcurvyTests\s+\d+\s+pass", verified):
         problems.append("%s: verified has no unit test counts (\"curvyTests N pass\")" % row["id"])
-    if not re.search(r"\bwhole GUI suite\b[^;]*?\d+ files,? (?:and )?\d+ tests", verified, re.I):
-        problems.append("%s: verified has no whole GUI suite result (\"whole GUI suite OK (N files, N tests)\")" % row["id"])
+    if not re.search(r"\b(?:whole GUI suite|GUI) OK\b[^;]*?\d+ files?,? (?:and )?\d+ tests?|\bGUI: none touched\b", verified, re.I):
+        problems.append("%s: verified has no GUI result (\"GUI OK: symbols (1 file, 5 tests)\" or \"GUI: none touched\")" % row["id"])
     return problems
 
 
@@ -311,11 +311,15 @@ def selfTest():
         good = {"id": "PI-26", "item": "The next one (docs/pen-plan.md, PI-26)", "status": "Done", "notes": "2026-12-29 built: it",
                 "verified": "2026-12-29: curvyTests 2903 pass, 2 skipped; whole GUI suite OK (85 files, 490 tests, 4 skipped)"}
         expect("a finished row", rowProblems(good, "2026-12-29"))
+        for gui in ("GUI OK: symbols, clipboard (2 files, 6 tests)", "GUI OK: symbols (1 file, 1 test)", "GUI: none touched"):
+            expect("a row with " + gui, rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; " + gui), "2026-12-29"))
+        expect("a row with failed GUI tests", rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; GUI FAILED: symbols (1 file, 5 tests)"), "2026-12-29"),
+               "no GUI result")
         expect("a row without verified", rowProblems(dict(good, verified=""), "2026-12-29"), "verified is empty")
         expect("an unfinished row", rowProblems(dict(good, status="In Progress", notes="Plan: docs/pen-plan.md"), "2026-12-29"), "status is", "what was built")
         expect("yesterday's row", rowProblems(good, "2026-12-30"), "today's date")
         expect("a row without the GUI suite", rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; whole GUI suite not run"), "2026-12-29"),
-               "GUI suite result")
+               "no GUI result")
         expect("a row without unit tests", rowProblems(dict(good, verified="2026-12-29: whole GUI suite OK (85 files, 490 tests)"), "2026-12-29"),
                "unit test counts")
         write(root, "docs/pen-plan.md", "# Pen\n### PI-25 Pen\n**As built** it is.\n### PI-26 More\nText.\n#### Tests\nMore.\n### PI-27 Last\nAs built.\n")

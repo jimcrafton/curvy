@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55 built 2026-12-30.** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55 and DG-56 built 2026-12-30.** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
@@ -143,7 +143,7 @@ block of 64 node entries it is in (64 x 72 bytes, about 4.6 KB when full) and th
   same place, and leaves the trace layer, in one undo step.
 - SVG `images=link` links only pictures that are linked in the document. SVG import never fetches from the web or from other computers.
 - newui: `decodeInks`, the CMYK samples of a JPEG.
-- Limit: an SVG holds an embedded picture once for each place it is in; symbols (DG-56) could share it.
+- Limit: an SVG holds an embedded picture once for each place it is in; in a symbol written with `symbols=use` (DG-56) it is there once.
 
 ### DG-55 Symbols: definitions, instances, editing in place
 
@@ -166,8 +166,8 @@ jitnodes' `docs/instances.md`. Where it differs from A as proposed, and what els
 - *The Symbols panel* is a dock panel of its own, collapsed at first, not a part of the Assets panel, which lists the process-wide library.
 - *The commands* are in a Symbol ring that opens from the Object ring (S): Make, Edit, Detach, Done.
 - *Python* has more than planned: `Symbol.expose` / `unexpose` / `delete`, `Instance.params` / `set` / `reset`.
-- *Known limits:* a relative expression in a definition that points out of it is resolved from the instance's copy; an instance cannot be pasted
-  into a document without its symbol (DG-56); while a symbol is edited, a nested group entered in it stays undimmed in the other instances too.
+- *Known limits:* a relative expression in a definition that points out of it is resolved from the instance's copy; an instance could not be pasted
+  into a document without its symbol (DG-56 brings it along); while a symbol is edited, a nested group entered in it stays undimmed in the other instances too.
 - *Tests:* `test_symbols.cpp`, `test_symbolspanel.cpp`, `ScriptModule.symbols`, a round trip each in the SVG and PDF export tests, one in
   `test_undomemory.cpp`, `instances*` in jitnodesTests, `tests/gui/test_curvy_symbols.py`.
 
@@ -217,12 +217,49 @@ it keeps problem 3, has to turn a definition into a graph and back to edit it, a
 - SVG import of `<symbol>` / `<use>` as symbols and instances; SVG export option `symbols=use`; PDF export with form XObjects.
 - Copy and paste between documents carries definitions (section 3).
 
+**As built (2026-12-30).** Time and the shared cooks are in jitnodes (its `docs/instances.md`); how curvy uses them: `architecture.md`, "Symbols".
+
+- *Time:* an instance has a mode, Loop (the default), Once or Frame, an offset and a speed, or a frame. A symbol is as long as its last key, or as the
+  length set on it. Loop wraps, Once holds the last frame, Frame holds the chosen one. An offset of 5 starts the symbol 5 frames later, one of -5 starts
+  it 5 frames in. A keyed speed is added up from frame to frame. A symbol inside a symbol runs at the time of the instance around it.
+- *Keys on the frame hold* (parameter tag `keys:hold`), so a mouth or hand symbol is swapped without tweening through what is between.
+- *While a symbol is edited in place* its instances show it at the document's time, so the playhead is the symbol's frame and new keys land where they show.
+- *Detach* keeps the timing in the keys of the plain objects.
+- *Timeline:* an instance of a symbol in which something moves has a row that shows where each time round starts, or where it begins and ends.
+  Values that only follow the symbol have no row there.
+- *One cook for instances alike:* what an instance draws is kept by symbol, its revision and the symbol's time. Instances with values of their own cook
+  alone. 200 instances of a looping 24-frame symbol, playing: 1.5 ms a frame, and one cook for each
+  of the symbol's frames, however many instances show it (`SymbolTime.twoHundredLoopingInstancesShareTheirCooks`).
+- *SVG:* `<symbol>` and `<use>` are read as symbols and instances; the export option `symbols=use` writes them. *PDF:* each symbol is one form for all
+  its instances at one time (`symbols=once`, the default). Both: `file-formats.md`.
+- *Copy and paste* carries symbols with the symbols and pictures in them. In the same document an instance stays an instance of its symbol; in another,
+  a symbol of the same name and contents is used, and one with other contents comes in as "Star 2".
+  Pasting into a document without layers makes one.
+- *The Node panel* (the two leftovers of DG-55): an exposed value is shown once, in the symbol section, with its key diamond and colour swatch. The Tags
+  field hides the tags the program keeps for itself, keeps them in the file, and refuses them when typed. They are: on a node `layer`, `group`, `shape`,
+  `symbol` and those that begin with `object:`, `document:`, `label:`, `swatch:` or `expose:`; on a parameter those that begin with `kind:`, `group:`,
+  `channel:`, `combine:`, `choices:`, `quantity:` or `keys:`, and on an instance also `unit:`, `min:` and `max:`.
+- *Changed from DG-55:* a symbol with keys inside loops now, where it played with the document before.
+- *Fixed on the way:* an SVG written with copies lost the opacity and blend mode of an instance (since DG-55); pasting shapes or groups into a document
+  without layers was refused.
+- *Known limits:*
+  - Keys at 0 and 24 make a loop of 24 frames, so the last key's own frame shows only in Once and Frame.
+  - Looping, a symbol of held drawings needs a length set, or its last drawing never shows: the loop starts again at that key.
+  - The keys of a symbol inside a symbol do not count towards the outer one's length: without keys of its own the outer one runs on, and the inner one
+    loops in it as set there. Set a length for an outer one that should end.
+  - Detached, a loop plays once; with a speed that is keyed, zero or negative the plain objects keep the symbol's own keys.
+  - Strokes keep their width when an instance is scaled, as on any object. SVG scales them, so a `<use>` at another size gets a symbol of its own.
+  - A `<symbol>` read from an SVG is not clipped to its viewBox.
+- *Tests:* `test_symboltime.cpp`; cases in `test_symbolspanel.cpp`, `test_graphedit.cpp`, `test_timelinerows.cpp`, `test_svg.cpp`, `test_svgexport.cpp`,
+  `test_pdfexport.cpp` and `ScriptModule.symbols`; `instance*` in jitnodesTests; two cases in `tests/gui/test_curvy_symbols.py`.
+
 ### DG-57 Measure and close
 
 - A measuring test (as TX-19's): a document of 10,000 objects with 200 pictures and 50 symbols with 2,000 instances: memory, undo memory
   over 200 edits, save and load time and size, the first page time. Big-path point edits measured with the pen plan's tools, if built.
 - Record the table in this plan; fix what misses: undo memory under the budget, an edit under 100 ms, save of an unchanged picture costs
   nothing (not rewritten).
+- The whole GUI suite, once for the block, at a time the owner picks; DG-56's step ran only the GUI files it touches.
 
 ## 5. Order
 

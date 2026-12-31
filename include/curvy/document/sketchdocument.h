@@ -18,6 +18,7 @@
 #include "curvy/base/units.h"
 #include "curvy/document/viewstate.h"
 
+#include <jitnodes/graph/instanceNode.h>
 #include <jitnodes/graph/pathLinks.h>
 #include <newui/color.h>
 #include <newui/delegate.h>
@@ -485,8 +486,9 @@ namespace curvy {
         // `bounds` [x0, y0, x1, y1] (the box of the items' cooked paths in document units; left out when nothing of them draws) and `items`,
         // bottom first in the document's order, each { kind: "shape" | "group" | "layer", nodes: the jitnodes clip text of the shape's chain
         // or of the layer's or group's node with everything it holds (keys, expressions, tags, local transform) }. Empty when no item is found.
-        // Embedded pictures go along as `pictures`, each once; `withPictures` false leaves them out, for text pasted while they are in use here.
-        std::string copyItems(const std::vector<NodeRef>& nodes, bool withPictures = true);
+        // Embedded pictures go along as `pictures`, each once, and the symbols whose instances are among the items, or in those symbols, as
+        // `symbols`, a symbol after those it shows; `complete` false leaves both out, for text pasted while they are in use here.
+        std::string copyItems(const std::vector<NodeRef>& nodes, bool complete = true);
         struct CutResult {
             std::string text;          // copyItems of what was cut; empty when nothing was
             std::size_t cut = 0;       // items removed
@@ -505,8 +507,11 @@ namespace curvy {
         // - Names are made unique in their network. Expressions among the nodes of one pasted item refer to the pasted nodes; others stay.
         // - A swatch tie stays when this document has a swatch with that link whose colour is the colour row's; otherwise it is untied (the
         //   colour stays), so a paste from another document never ties to an unrelated swatch.
+        // - Symbols: the one the items were copied from when this is the same document, else one with the same name and contents, else the
+        //   copied one is added, under a free name ("Star 2") when another has its name.
         // - Text that is not copyItems text: nothing changes, empty result. Throws std::runtime_error, and changes nothing, when the text is
         //   damaged, when there are shapes or groups and `parent` is no layer or group, or when `parent` is locked (or inside a locked one).
+        //   With no `parent` (NodeRef()) in a document without layers they go into a new layer, in the same step.
         std::vector<NodeRef> pasteItems(const std::string& text, const NodeRef& parent, float dx, float dy,
                                         const std::string& description = std::string());
         // The `bounds` of copyItems text; false when it has none or is no such text.
@@ -649,6 +654,24 @@ namespace curvy {
         std::vector<InstanceParam> instanceParams(const NodeRef& instance) const;
         // Back to the definition's value.
         void resetInstanceParam(const NodeRef& instance, const std::string& name);
+
+        // Symbols in time (DG-56). How an instance runs is its node's timeMode, timeOffset, timeSpeed and timeFrame (jitnodes::InstanceNode), set
+        // and keyed as any parameters. A symbol is as long as its last key says, or as long as it was set to be; lengths are in frames.
+        double symbolLength(const NodeRef& symbol) const;
+        bool hasOwnLength(const NodeRef& symbol) const;
+        // 0 goes back to the last key. One undo step.
+        void setSymbolLength(const NodeRef& symbol, double frames);
+        // What an instance does in the frames of `range`, for the timeline.
+        struct InstanceCycle {
+            jitnodes::InstanceTime mode = jitnodes::InstanceTime::loop;
+            double length = 0.0;               // the symbol's; 0: nothing moves in it
+            std::vector<double> starts;        // the frames in the range where a loop starts
+            std::optional<double> begins;      // where playing once starts, in or out of the range
+            std::optional<double> ends;        // and is over
+        };
+        InstanceCycle instanceCycle(const NodeRef& instance, const FrameRange& range) const;
+        // The frame of its symbol an instance shows at a frame of what it is in.
+        double instanceFrameAt(const NodeRef& instance, double frame) const;
 
         // ---- Animation layers (AN-18; the table and its edits are GraphDocument's) ----
         struct MergeResult {
@@ -962,6 +985,8 @@ namespace curvy {
             // rest of the look and turns the raw stroke into the points the shape is made from. Empty: none.
             std::string inputAsset;
         };
+        // Makes the new, empty shape object `holder` an instance of the symbol `definition`.
+        static void showInstance(class ObjectNode& holder, const jitnodes::Node& definition);
         // Adds the nodes of `look` after `from` (the input asset instance, a nib or scatter, a fill, a stroke) in `net` and returns the last one.
         // Used by addPath and addStroke, and by the stroke session to build its preview chain.
         static jitnodes::NodeId appendLook(jitnodes::Network& net, jitnodes::NodeId from, const PathLook& look);
@@ -1158,6 +1183,12 @@ namespace curvy {
         std::string defaultNodeName(std::uint32_t scope, const std::string& type) const override;
         // The tags that mark layers, groups and the document's own nodes cannot be added to or taken off a node: the document finds them by tag.
         std::string refuseTagEdit(const NodeRef& node, const std::vector<std::string>& tags) const override;
+        // Those of refuseTagEdit and what starts with expose:, label:, swatch:, object: or document:. Of a parameter: kind:, group:, channel:,
+        // combine:, choices:, quantity: and keys:, and on an instance the limits copied with them, unit:, min: and max:.
+    public:
+        bool isInternalTag(const NodeRef& node, const std::string& tag, const std::string& param = std::string()) const override;
+
+    protected:
         void mendBeforeRemoval(const NodeRef& node) override;
         // The parameters of the instances of every symbol the edit touched.
         std::string settleGraphEdit(std::uint64_t since) override;
@@ -1181,7 +1212,16 @@ namespace curvy {
         void checkInstances(const std::vector<NodeRef>& items) const;
         std::string freeSymbolLabel(const std::string& wanted, const NodeRef& except = kNoNode) const;
         // Gives an empty shape object the instance node that shows `definition`.
-        void showInstance(class ObjectNode& holder, const jitnodes::Node& definition);
+        // How an instance runs through its symbol, read before the copies that take its place are made.
+        struct InstanceTiming {
+            bool still = false;      // holds `heldFrame`
+            bool plain = false;      // a constant speed, forwards: the keys can be moved to where the instance has them
+            double heldFrame = 0.0;
+            double speed = 1.0;
+            double offset = 0.0;
+        };
+        InstanceTiming timingOf(const jitnodes::InstanceNode& instance) const;
+        void retimeCopies(jitnodes::Network& copies, const InstanceTiming& timing);
         std::vector<NodeRef> detachLive(const NodeRef& object);
         // Makes the instance's parameter read the definition's.
         void follow(const NodeRef& instanceNode, const std::string& spare, const NodeRef& target, const std::string& param, bool text);
@@ -1282,6 +1322,10 @@ namespace curvy {
                                  const std::function<bool(const NodeRef& xform, std::string& why)>& edit);
         // pasteItems; with `place` false the items stay where their nodes put them (a move between parents, which carryItem made exact).
         // `moves`, when given, is set to where each copied node went (from where it was copied, as copyItems wrote it).
+        // Each symbol the items show, those inside symbols too, after the ones it shows itself.
+        std::vector<NodeRef> symbolsWithin(const std::vector<NodeRef>& items) const;
+        // Finds or adds the symbol `clip` for a paste and says in `moves` what it is called here.
+        void pasteSymbol(const jitnodes::NodeClip& clip, std::uint32_t uid, bool sameDocument, jitnodes::ChainMoves& moves);
         std::vector<NodeRef> pasteCopiedItems(const std::string& text, const NodeRef& parent, float dx, float dy, bool place,
                                               jitnodes::ChainMoves* moves = nullptr, const std::string& description = std::string());
         // The box of what the items (a shape's generator, a layer's or group's node) draw in the cooked artwork; false when nothing.
