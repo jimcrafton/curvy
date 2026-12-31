@@ -341,7 +341,8 @@ This step replaces stage 1 of the pipeline (section 2a) for renders; nothing aft
 - **Choosing:** the render node's `renderer` (Float by default, also in a document saved before); Settings > Appearance > **Camera view and
   Preview**: "8-bit" or Float when the view settles (`viewRenderer`), and the **default is Float when it settles**, not 8-bit: nothing is slower
   while drawing or scrubbing, and the settled view shows what a render gives. The views are never float when the render node says 8-bit.
-  `EffectsController` switches, 200 ms after the last change.
+  `EffectsController` switches, 200 ms after the last change. The owner agreed on 2026-12-31: float by default through the camera and in the
+  Preview, with 8-bit as the choice to step down to; 8-bit on the canvas without the camera.
 - **Scripts and threads:** the GUI tests showed that `Artboard`, `Camera`, `Text`, `Path`, `Image`, `Light`, `Symbol`, `Instance` and the metadata
   classes of the Python module edited the document on the script's own thread (they were missing from the `guardClass` list, so since they were
   made); the timer that settles the views refused that. They go through the main thread now, as `Document` and `Object` always did. After a script the
