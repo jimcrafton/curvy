@@ -66,7 +66,8 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
   end of a block of work (a finished plan, or about five steps) and before a release, at a time the owner picks; never start it otherwise.
   They are the only tests of real input routing: after a UI change, ask to run the feature's scripts, one file at a time
   (`python tests/gui/test_curvy_<feature>.py --exe out/build/x64-release/curvy.exe`), and read each file's `OK` / `FAILED` line:
-  a script exits with code 0 even when its tests fail.
+  a script exits with code 0 even when its tests fail. A failed test leaves a picture of the window and what the app said of itself in
+  `out/guiFailures/`: look there before running it again.
 
 ## Finishing a step
 - Run `python tools/stepCheck.py <row id>` (such as `PI-26`) at the end of every step, after the tracker row is set, and show its output.

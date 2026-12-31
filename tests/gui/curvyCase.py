@@ -10,6 +10,7 @@ import curvyPaths
 import newui_guitest
 from newui_guitest import AppTestCase
 
+FAILURES = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)))), "out", "guiFailures")
 WAIT_SECONDS = 10.0                                                # the harness default is 30; a stale test should fail fast
 
 
@@ -44,6 +45,27 @@ class CurvyCase(AppTestCase):
         self.addCleanup(setattr, newui_guitest.App, "wait_until", original)
         newui_guitest.App.wait_until = lambda app, cond, what="the condition", timeout=WAIT_SECONDS, **kw: original(app, cond, what, timeout, **kw)
         super().setUp()
+        self.addCleanup(self.keep_what_failed)                      # runs before the app is closed
+
+    def keep_what_failed(self):
+        """After a failure: a picture of the window, and a text file with what the app says of itself, in out/guiFailures."""
+        result = getattr(self._outcome, "result", None)             # unittest has no public way to ask a test whether it failed
+        if result is None or all(test is not self for test, _ in result.failures + result.errors):
+            return
+        os.makedirs(FAILURES, exist_ok=True)
+        path = os.path.join(FAILURES, "%s-%s" % (time.strftime("%m%d-%H%M%S"), self.id().split(".", 1)[-1]))
+        said = []
+        for what, ask in (("picture", lambda: self.app.ask("screenshot", timeout=5.0, name="rootview", path=path + ".bmp") and path + ".bmp"),
+                          ("tool", self.hint_tool), ("hint", self.hint_keys), ("focus", self.app.focused_name), ("pointer", self.app.pointer),
+                          ("console", lambda: self.app.text_of("pyConsoleOutput"))):
+            try:
+                said.append("%s: %s" % (what, ask()))
+            except Exception as error:                              # the app may be gone, or a native dialog may be up
+                said.append("%s: not known (%s)" % (what, error))
+                break                                               # the rest would wait as long
+        with open(path + ".txt", "w", encoding="utf-8") as f:
+            f.write("\n".join(said) + "\n")
+        print("kept: %s.txt" % path, flush=True)
 
     def wait_script_done(self, timeout=WAIT_SECONDS):
         """Scripts run in the background: the console shows 'running...' until the result arrives."""
