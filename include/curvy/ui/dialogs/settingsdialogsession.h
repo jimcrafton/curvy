@@ -235,7 +235,7 @@ namespace curvy::settingsdialog {
             toggle("rulersVisible", [this] { return working_.rulersVisible; }, [this](bool v) { working_.rulersVisible = v; });
             toggle("showDimensions", [this] { return working_.showDimensions; }, [this](bool v) { working_.showDimensions = v; });
             toggle("hintsFade",[this] { return working_.hintsFade; }, [this](bool v) { working_.hintsFade = v; });
-            toggle("snapGrid", [this] { return working_.snapGrid; }, [this](bool v) { working_.snapGrid = v; });
+            toggle("snapGrid", [this] { return working_.snap.grid; }, [this](bool v) { working_.snap.grid = v; });
             toggle("snapGuides", [this] { return working_.snap.guides; }, [this](bool v) { working_.snap.guides = v; });
             toggle("scaleShapeSize", [this] { return working_.scaleShapeSize; }, [this](bool v) { working_.scaleShapeSize = v; });
             toggle("pickThroughClear", [this] { return working_.pickThroughClear; }, [this](bool v) { working_.pickThroughClear = v; });
@@ -246,7 +246,7 @@ namespace curvy::settingsdialog {
 
             number("recentLength", 0, 50, [this](double v) { working_.recentLength = int(v); }, [this] { return double(working_.recentLength); });
             number("spaceTap", 100, 1000, [this](double v) { working_.spaceTapMs = int(v); }, [this] { return double(working_.spaceTapMs); });
-            number("gridSize", 0.1, 1000, [this](double v) { working_.gridSize = v; }, [this] { return working_.gridSize; });
+            number("gridSize", 0.1, 1000, [this](double v) { working_.snap.gridSize = v; }, [this] { return working_.snap.gridSize; });
             number("duplicateOffset", -1000, 1000, [this](double v) { working_.duplicateOffset = v; }, [this] { return working_.duplicateOffset; });
             number("nudgeDistance", 0.001, 1000, [this](double v) { working_.nudgeDistance = v; }, [this] { return working_.nudgeDistance; });
             number("autosaveMinutes", 1, 120, [this](double v) { working_.autosaveMinutes = int(v); }, [this] { return double(working_.autosaveMinutes); });

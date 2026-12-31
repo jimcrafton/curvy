@@ -194,6 +194,8 @@
         { label: "Smart guides", key: "S", command: "view.smartGuides" },
         { label: "Kerning", key: "K", command: "view.kerning" },
         { label: "Type guides", key: "T", command: "view.typographyGuides" },
+        { label: "Show grid", key: "D", command: "view.toggleGrid" },
+        { label: "Snap to grid", key: "N", command: "view.snapToGrid" },
       ],
     },
     {

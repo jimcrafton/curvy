@@ -3,6 +3,9 @@
 #include "curvy/document/snapper.h"
 #include "curvy/document/tracedimensions.h"
 
+#include <cmath>
+#include <stdexcept>
+
 namespace curvy {
 
     namespace scripting::detail {
@@ -29,7 +32,7 @@ namespace curvy {
                     return "Swatch(" + std::to_string(s.r) + ", " + std::to_string(s.g) + ", " + std::to_string(s.b) + ", " + std::to_string(s.a) + ", '" + s.name + "')";
                 });
 
-            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up, perspective, artwork (its anchors, midpoints, paths, boxes and baselines) and smart_guides (lining up with its anchors, corners and centres) switch one kind each. All default to True. locked_artwork, False at first, snaps to locked objects too.")
+            py::class_<SnapOptions>(module, "SnapOptions", "Which snaps are on (a copy: assign it back to `doc.snap_options`). `enabled` is the master switch; points (corners, midpoints, centres), edges, crossings, guides, artboards, line_up, perspective, artwork (its anchors, midpoints, paths, boxes and baselines) and smart_guides (lining up with its anchors, corners and centres) switch one kind each. All default to True. locked_artwork, False at first, snaps to locked objects too; grid, False at first, snaps to the grid's lines, grid_size points apart from the ruler origin on (10 at first, above 0).")
                 .def(py::init<>())
                 .def_readwrite("enabled", &SnapOptions::enabled)
                 .def_readwrite("points", &SnapOptions::points)
@@ -42,12 +45,21 @@ namespace curvy {
                 .def_readwrite("artwork", &SnapOptions::artwork)
                 .def_readwrite("smart_guides", &SnapOptions::smartGuides)
                 .def_readwrite("locked_artwork", &SnapOptions::lockedArtwork)
+                .def_readwrite("grid", &SnapOptions::grid)
+                .def_property("grid_size", [](const SnapOptions& o) { return o.gridSize; },
+                              [](SnapOptions& o, double size) {
+                                  if (!std::isfinite(size) || size <= 0.0) {
+                                      throw std::invalid_argument("grid_size: the size must be above 0");
+                                  }
+                                  o.gridSize = size;
+                              })
                 .def("__repr__", [](const SnapOptions& o) {
                     return std::string("SnapOptions(enabled=") + (o.enabled ? "True" : "False") + ", points=" + (o.points ? "True" : "False") + ", edges=" + (o.edges ? "True" : "False") +
                            ", crossings=" + (o.crossings ? "True" : "False") + ", guides=" + (o.guides ? "True" : "False") +
                            ", artboards=" + (o.artboards ? "True" : "False") + ", line_up=" + (o.lineUp ? "True" : "False") +
                            ", perspective=" + (o.perspective ? "True" : "False") + ", artwork=" + (o.artwork ? "True" : "False") +
-                           ", smart_guides=" + (o.smartGuides ? "True" : "False") + ", locked_artwork=" + (o.lockedArtwork ? "True" : "False") + ")";
+                           ", smart_guides=" + (o.smartGuides ? "True" : "False") + ", locked_artwork=" + (o.lockedArtwork ? "True" : "False") +
+                           ", grid=" + (o.grid ? "True" : "False") + ", grid_size=" + std::to_string(o.gridSize) + ")";
                 });
 
             py::class_<Guide>(module, "Guide", "A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.")

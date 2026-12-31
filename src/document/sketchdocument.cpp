@@ -439,6 +439,75 @@ namespace curvy {
         const char* const kPackageDrawing = "drawing.json5";
         const std::string kPackagePictures = "pictures/";
 
+        std::string packageName(const Picture& picture) { return kPackagePictures + picture.key() + "." + picture.extension(); }
+
+        // Brings the package at `path` up to date without writing again the pictures it has: what is new goes behind its end, and the old
+        // package stays whole until all of it is there. False, with the file as it was, when there is no package there, it holds a picture
+        // that is not in `held`, too much of it would be left over, or it cannot be written: then a whole new one is due.
+        bool updatePackage(const std::string& path, const std::string& drawing, const std::map<std::string, PictureHandle>& held, TaskProgress* progress) {
+            const std::filesystem::path target = std::filesystem::u8path(path);
+            std::fstream file(target, std::ios::binary | std::ios::in | std::ios::out);
+            if (!file) {
+                return false;
+            }
+            std::uint64_t before = 0;
+            const auto putBack = [&]() {
+                file.close();
+                std::error_code error;
+                std::filesystem::resize_file(target, before, error);
+            };
+            try {
+                char head[4] = {};
+                file.read(head, sizeof(head));
+                if (!ZipReader::recognises(std::string_view(head, std::size_t(file.gcount())))) {
+                    return false;
+                }
+                file.clear();
+                ZipReader old(file);
+                std::set<std::string> wanted;
+                std::uint64_t kept = 0, added = 0;
+                for (const auto& [key, picture] : held) {
+                    const std::string name = packageName(*picture);
+                    wanted.insert(name);
+                    kept += old.taken(name);
+                    added += old.has(name) ? 0 : picture->bytes().size();
+                }
+                const std::vector<std::string> names = old.names();
+                const bool dropped = std::any_of(names.begin(), names.end(), [&](const std::string& name) { return name != kPackageDrawing && wanted.count(name) == 0; });
+                constexpr std::uint64_t kLargest = 0xF0000000ull;   // a package cannot pass 4 GB
+                if (!old.whole() || dropped || old.length() - kept > kept / 4 || old.length() + added + drawing.size() > kLargest) {
+                    return false;
+                }
+                before = old.length();
+                ZipWriter package(file, old);
+                package.add(kPackageDrawing, drawing, true);
+                std::size_t done = 0;
+                for (const auto& [key, picture] : held) {
+                    const std::string name = packageName(*picture);
+                    if (!package.keep(name, picture->bytes().size())) {
+                        package.add(name, picture->bytes(), picture->extension() == "bmp");
+                    }
+                    step(progress, 0.6f + 0.35f * float(++done) / float(held.size()));
+                }
+                package.finish();
+                file.flush();
+                if (!file) {
+                    putBack();
+                    return false;
+                }
+                package.wipeDropped();
+                return true;
+            } catch (const TaskCancelled&) {
+                putBack();
+                throw;
+            } catch (const std::exception&) {
+                if (before > 0) {
+                    putBack();
+                }
+                return false;
+            }
+        }
+
         struct FilePictures {
             bool folder = false;
             std::vector<PictureHandle> held;            // until the graph's nodes hold them
@@ -1735,7 +1804,8 @@ namespace curvy {
             if (folder) {
                 writePictureFolder(path);
             }
-            const bool written = writeAtomically(path, [&](std::ostream& out) {
+            const bool updated = !held.empty() && updatePackage(path, text, held, taskProgress_);
+            const bool written = updated || writeAtomically(path, [&](std::ostream& out) {
                 if (held.empty()) {
                     out << text;
                     return;
@@ -1744,7 +1814,7 @@ namespace curvy {
                 package.add(kPackageDrawing, text, true);
                 std::size_t done = 0;
                 for (const auto& [key, picture] : held) {
-                    package.add(kPackagePictures + key + "." + picture->extension(), picture->bytes(), picture->extension() == "bmp");
+                    package.add(packageName(*picture), picture->bytes(), picture->extension() == "bmp");
                     step(taskProgress_, 0.6f + 0.35f * float(++done) / float(held.size()));
                 }
                 package.finish();

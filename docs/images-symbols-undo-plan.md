@@ -293,6 +293,7 @@ Dragging one point of a path (Direct Select, the pen plan's tools), not changed 
 - *The targets.* Undo memory: 200 edits hold about 2 MB of the 512 MB budget. An edit under 100 ms with its redraw: met, but for the first one after
   opening and for a path of 300,000 points. An unchanged picture is not written again: met with a folder. A **package** is one file, written whole beside
   the old one and then put in its place, so its pictures are written each time (about 0.3 s for these 166 MB).
+  Since CQ-14 (2026-12-31) a package keeps the pictures it has: saving it again takes 0.24 s in place of 0.54 s, as long as with a folder.
 - *What was done.*
   - Drawing: Blend2D paints a drawing of more than 1,000 primitives with up to 4 worker threads (`ArtworkPainter::contextFor`), and the painter reads the
     objects' opacity and blend modes and makes the paths on its thread pool. The pixels are the same (`ManyShapes.areDrawnTheSameOnSeveralThreads`).

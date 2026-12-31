@@ -1126,7 +1126,8 @@ Snapping to the artwork (PI-28, 2026-12-29): `SnapOptions` also has `artwork` an
 `doc.snap(x, y, kinds=None, zoom=1.0, options=None)` answers what a drawing tool's pointer would snap to, as `(x, y, kind, lines)`: `kind` adds `'anchor'`,
 `'path'`, `'baseline'` and `'align'` to those of `snap_point`, `lines` holds the points it lines up with, and `kinds` limits what is looked for (an unknown
 name raises). It reads the whole document, not only what is in view, with an `ArtworkSnaps` of its own. `snap_point` is unchanged: it never sees the
-artwork. Test: `ScriptModule.snapSaysWhatThePointerWouldSnapTo`.
+artwork. Since TC-20 (2026-12-31) `SnapOptions` has `grid` (False by default) and `grid_size` (points; not above 0 raises), and both answer `'grid'`.
+Test: `ScriptModule.snapSaysWhatThePointerWouldSnapTo`.
 
 ### Commands: `curvy.commands` (2026-11-22, AC-01 phase 7)
 

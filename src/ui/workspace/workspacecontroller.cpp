@@ -99,6 +99,7 @@ namespace curvy {
     void WorkspaceController::followSettings() {
         canvas_->setRulersVisible(settings_.rulersVisible);
         canvas_->setPickThroughClear(settings_.pickThroughClear);
+        canvas_->style().markDirty();   // the grid
         trimUndoSoon();
         if (scripting_) {
             scripting_->applySettings();
@@ -1051,7 +1052,8 @@ namespace curvy {
                 commands_->menuEntry("view.timeline", "Timeline"), line, commands_->menuEntry("view.fitPage", "Fit artboard"),
                 commands_->menuEntry("view.fitAll", "Fit all artboards"), commands_->menuEntry("view.nextArtboard", "Next artboard"),
                 commands_->menuEntry("view.previousArtboard", "Previous artboard"), line,
-                commands_->menuEntry("view.snapToArtwork", "Snap to artwork"), commands_->menuEntry("view.smartGuides", "Smart guides"), line,
+                commands_->menuEntry("view.snapToArtwork", "Snap to artwork"), commands_->menuEntry("view.smartGuides", "Smart guides"),
+                commands_->menuEntry("view.toggleGrid", "Show grid"), commands_->menuEntry("view.snapToGrid", "Snap to grid"), line,
                 commands_->menuEntry("camera.view", "Camera view"),
                 commands_->menuEntry("tool.focus", "Focus tool"),
                 commands_->menuEntry("view.cameraEffects", "Effects in Camera view"),

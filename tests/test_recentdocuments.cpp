@@ -500,3 +500,26 @@ TEST_F(RecentDocumentsTest, theDockMagnifiesBelowTheBarOverTheCanvasAndClosesAga
     EXPECT_FALSE(dock.isVisible());
     EXPECT_EQ(dock.hovered(), -1);
 }
+
+TEST_F(RecentDocumentsTest, theDockClosesWhenThePointerGoesBeforeItReachedTheDock) {
+    saved("curvyRecentA.curvy", 400.0f, 200.0f);
+    curvy::RecentDocumentsDock& dock = view().dock();
+    const Rect tile = view().tileRect(0);
+    const Point over(tile.left() + tile.width() / 2.0f, tile.top() + 4.0f);
+    runUntilIdle([this, &dock, over]() {
+        view().onMouseMove(view(), over, 0, 0);
+        view().onMouseLeft(view(), Point(over.x, 400.0f), 0, 0);
+        dock.finishAnimation();
+    });
+    EXPECT_FALSE(dock.isVisible());
+
+    // From the row onto the dock: the row is left first, and the dock stays open with its preview.
+    runUntilIdle([this, &dock, over]() {
+        view().onMouseMove(view(), over, 0, 0);
+        view().onMouseLeft(view(), over, 0, 0);
+        dock.onMouseEntered(dock, Point(over.x - dock.bounds().left(), over.y), 0, 0);
+        dock.finishAnimation();
+    });
+    EXPECT_TRUE(dock.isVisible());
+    EXPECT_FLOAT_EQ(dock.previewOpen(), 1.0f);
+}

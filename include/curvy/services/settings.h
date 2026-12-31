@@ -73,6 +73,9 @@ namespace curvy {
 
         // Workspace
         bool rulersVisible = false;
+        // The grid, snap.gridSize points apart (view.toggleGrid). It also shows while snap.grid is on: nothing hidden snaps.
+        bool gridVisible = false;
+        bool gridShown() const { return gridVisible || snap.grid; }
         // Tools that make shapes show and offer the new shape's dimensions while drawing (view.toggleDimensions). The Dimension tool shows
         // them whatever this says.
         bool showDimensions = false;
@@ -121,8 +124,6 @@ namespace curvy {
         ScrubHints scrubHints = ScrubHints::Full;
 
         // Drawing
-        bool snapGrid = false;
-        double gridSize = 10.0;
         double duplicateOffset = 10.0;   // edit.duplicate moves each copy this far right and down (document units, as the grid)
         double nudgeDistance = 1.0;      // an arrow key moves the selection this far with the Select tool (points; Shift ten times)
         // TC-16 (Drawing page, "Scaling a live shape changes its size"): a handle scale of a rect, ellipse, polygon or star in Local mode
@@ -130,7 +131,7 @@ namespace curvy {
         bool scaleShapeSize = false;
         bool pickThroughClear = false;   // a click on a transparent part of an image reaches what is behind it (DG-53)
         bool artboardsMoveArtwork = true;   // moving or duplicating an artboard takes the artwork whose middle is on it (EX-22)
-        SnapOptions snap;   // the trace snaps: master switch and the individual ones (snap.guides is the Drawing page's "snap to guides")
+        SnapOptions snap;   // the trace snaps: master switch and the individual ones (snap.guides, snap.grid and snap.gridSize are on the Drawing page)
         TraceLook traceLook;   // trace outline, perspective guide and snap marker colours, opacity and size
         bool toolDefaultsInDocument = false;
         int polygonSides = 5;   // the tool defaults kept per user (in the document instead when toolDefaultsInDocument)

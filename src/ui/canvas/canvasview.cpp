@@ -775,6 +775,31 @@ namespace curvy {
         ctx.restore();
     }
 
+    void CanvasView::paintGrid(BLContext& ctx, const Rect& client) {
+        double step = 0.0;
+        gridStep.syncCallFirst(*this, step);
+        const double zoom = double(zoom_);
+        if (!std::isfinite(step) || !(step > 0.0) || !(zoom > 0.0)) {
+            return;
+        }
+        // Lines too close to tell apart: every 5th, 10th, 50th ... of them.
+        constexpr double kClosest = 8.0;
+        for (bool five = true; step * zoom < kClosest; five = !five) {
+            step *= five ? 5.0 : 2.0;
+        }
+        const double left = double(client.left()), top = double(client.top());
+        const double width = double(client.width()), height = double(client.height());
+        const BLPoint zero = toView(document_->rulerZero());
+        const double apart = step * zoom;
+        const BLRgba32 colour(Theme::argb(Theme::current().textMuted, 80));
+        for (double x = zero.x + std::ceil((left - zero.x) / apart) * apart; x < left + width; x += apart) {
+            ctx.fill_rect(BLRect(std::floor(x), top, 1.0, height), colour);
+        }
+        for (double y = zero.y + std::ceil((top - zero.y) / apart) * apart; y < top + height; y += apart) {
+            ctx.fill_rect(BLRect(left, std::floor(y), width, 1.0), colour);
+        }
+    }
+
     void CanvasView::updateRulers() {
         const bool show = rulersVisible_ && !isCameraView() && document_ != nullptr;
         const Size size = bounds().size();
@@ -829,6 +854,7 @@ namespace curvy {
         bool rigByTool = false;
         traceRigByTool.syncCallFirst(*this, rigByTool);
         trace.paint(ctx, toView(BLPoint(0.0, 0.0)), double(zoom_), !rigByTool);
+        paintGrid(ctx, client);
         paintGuides(ctx, client);
     }
 

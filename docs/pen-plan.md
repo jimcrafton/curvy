@@ -227,14 +227,15 @@ Claude. **The owner makes all commits: Claude never commits or pushes.** One ste
   not in the cooked artwork; locked ones count only with "Locked artwork too" (off).
 - **Order:** a guide as before; then the nearest anchor, corner, centre or baseline end; then the nearest midpoint; then an edge or a place on
   a path, whichever is nearer. A trace or artboard point stays the winner unless an artwork point is nearer. A single point goes onto a path before it
-  lines up; a shape being moved lines up before it goes onto a path. **There is still no grid that snaps:** the settings `snapGrid` and `gridSize`
-  exist but nothing reads them.
+  lines up; a shape being moved lines up before it goes onto a path. The grid (TC-20, 2026-12-31; off by default, its distance in Settings) counts
+  as a guide does, on an axis no guide in reach sets. It starts at the rulers' zero, and stays put while an artboard is dragged.
 - **Smart guides:** on each axis the nearest anchor, corner or centre in line within reach, a solid line across both; their switch is their
   own. The dotted lines of trace shapes and artboards are as before.
-- **Labels** at the point (`ui/tools/snapmark.h`): anchor, midpoint, on path, center, corner, baseline, aligned, and guide, edge, intersection.
+- **Labels** at the point (`ui/tools/snapmark.h`): anchor, midpoint, on path, center, corner, baseline, aligned, and guide, edge, intersection, grid.
 - **Who snaps now:** all that did, and Direct Select's anchors, Select's scale handles (one axis for a side, along the diagonal when proportional) and
   the drag of a guide. The tools share one `CanvasSnaps` (`ToolContext::snaps`), which knows what is in view; none in Camera view or with
-  parallax on. Not snapped: the end of a handle (Pen and Direct Select), bending a segment, arrows.
+  parallax on. The end of a handle dragged with the Pen or Direct Select snaps as an anchor does (PI-29, 2026-12-31), on its ray with Shift, but not
+  to its own anchor. Not snapped: bending a segment, arrows.
 - **Nothing snaps to itself:** a drag holds the targets as they were at its start (`SnapHold`) without the moved objects; of a path being edited the anchors
   that stay, and the segments between them, are targets.
 - **Off:** Ctrl for the drag; `view.snapToArtwork` and `view.smartGuides` (View menu, Rulers ring A and S), the Snap card, all saved.

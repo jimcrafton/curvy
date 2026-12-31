@@ -509,6 +509,89 @@ TEST_F(SnapToolsTest, directSelectLinesAnAnchorUpWithTheOtherOnesOfItsPathButNot
     EXPECT_GT(std::abs(anchor(line_, 1).y - (was.y + 60)), 3.0) << "where it was does not hold it";
 }
 
+// The end of a handle (PI-29).
+TEST_F(SnapToolsTest, directSelectPutsTheEndOfAHandleOnTheArtwork) {
+    window().runCommand("tool.directSelect");
+    auto& direct = tool<curvy::DirectSelectTool>("directSelect");
+    const auto out = [&]() {
+        const curvy::PathShape shape = curvy::pathShapeOf(document(), line_).value();
+        return shape.shown(shape.points.anchor(*shape.points.find(0)).out);
+    };
+    press(300, 300, newui::kmAlt);   // pulled out of a corner
+    moveTo(270, 240, newui::kmAlt);
+    moveTo(203, 163, newui::kmAlt);
+    EXPECT_EQ(direct.snapped().kind, Kind::Corner);
+    release(203, 163, newui::kmAlt);
+    expectAt(out(), 200, 160);
+    expectAt(anchor(line_, 0), 300, 300);
+
+    drag(200, 160, 203, 103);   // and dragged by its end
+    expectAt(out(), 200, 100);
+    drag(200, 100, 203, 133, newui::kmCtrl);
+    expectAt(out(), 203, 133, 0.8);
+    EXPECT_GT(std::abs(out().x - 200.0), 1.5) << "Ctrl: nothing pulls it";
+    const BLPoint was = out();
+    drag(was.x, was.y, 304, 296);
+    EXPECT_GT(std::hypot(out().x - 300.0, out().y - 300.0), 2.0) << "not onto its own anchor";
+}
+
+TEST_F(SnapToolsTest, aHandleWithShiftStopsWhereItsRayMeetsTheArtwork) {
+    window().settings().snap.smartGuides = false;
+    window().settings().snap.artboards = false;
+    document().addPath(layer_, {{100, 420}, {500, 420}}, false, false, stroked());
+    window().runCommand("tool.directSelect");
+    press(300, 300, newui::kmAlt);
+    moveTo(300, 380, newui::kmAlt | newui::kmShift);
+    moveTo(303, 416, newui::kmAlt | newui::kmShift);
+    release(303, 416, newui::kmAlt | newui::kmShift);
+    const curvy::PathShape shape = curvy::pathShapeOf(document(), line_).value();
+    expectAt(shape.shown(shape.points.anchor(*shape.points.find(0)).out), 300, 420);
+}
+
+TEST_F(SnapToolsTest, thePenPutsTheEndsOfHandlesOnTheArtworkThroughATurnedGroup) {
+    const NodeRef group = document().groupItems({rect_, line_});
+    ASSERT_EQ(document().transformItems({group}, jitnodes::Matrix2D::rotation(0.3), "Turn", curvy::TransformMode::Object).changed, 1);
+    line_ = document().itemsOf(group).back();   // it has a new id in the group
+    ASSERT_TRUE(selection().enterGroup(group));
+    const BLPoint middle = anchor(line_, 1), end = anchor(line_, 2);
+    window().settings().snap.smartGuides = false;
+    window().runCommand("tool.pen");
+    auto& pen = tool<curvy::PenTool>("pen");
+    press(150, 600);
+    moveTo(200, 560);
+    moveTo(middle.x + 3, middle.y - 2);
+    EXPECT_EQ(pen.snapped().kind, Kind::Anchor);
+    release(middle.x + 3, middle.y - 2);
+    expectAt(pen.drawn().back().out, middle.x, middle.y);
+    press(100, 700);
+    moveTo(110, 690);
+    moveTo(153, 603);
+    release(153, 603);
+    const BLPoint first = pen.drawn().front().at;
+    expectAt(pen.drawn().back().out, first.x, first.y);
+    EXPECT_TRUE(canvas().filterKey(0, newui::vkReturn));
+
+    // Out of the end of a path that is drawn on, whose own anchor holds nothing.
+    selection().enterGroup(group);
+    press(end.x, end.y);
+    moveTo(end.x + 20, end.y + 20);
+    moveTo(middle.x + 3, middle.y - 2);
+    release(middle.x + 3, middle.y - 2);
+    ASSERT_TRUE(pen.drawing());
+    expectAt(pen.drawn().back().out, middle.x, middle.y);
+    expectAt(pen.drawn().back().at, end.x, end.y);
+    pen.stepDrawing(false);
+
+    // With Alt out of an anchor of a path.
+    press(middle.x, middle.y, newui::kmAlt);
+    moveTo(middle.x + 20, middle.y + 20, newui::kmAlt);
+    moveTo(end.x + 2, end.y + 3, newui::kmAlt);
+    release(end.x + 2, end.y + 3, newui::kmAlt);
+    const curvy::PathShape shape = curvy::pathShapeOf(document(), line_).value();
+    expectAt(shape.shown(shape.points.anchor(*shape.points.find(1)).out), end.x, end.y);
+    expectAt(anchor(line_, 1), middle.x, middle.y);
+}
+
 TEST_F(SnapToolsTest, selectMovesAShapeLevelWithAnother) {
     window().runCommand("tool.select");
     press(130, 130);

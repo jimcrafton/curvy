@@ -388,7 +388,8 @@ The operations on selected points (cut, join, simplify and the rest, PI-26) are 
 Snapping (PI-28): each tool asks its own `Snapper` (`document/snapper.h`), which reads the trace layer, artboards, guides and, through an `ArtworkSnaps`
 (`document/artworksnaps.h`), the cooked artwork. The canvas controller owns one `CanvasSnaps`, an `ArtworkSnaps` of what is in view, shared as
 `ToolContext::snaps`; it keeps a grid index that is read again when asked after the artwork, the view or a lock changed. A drag holds it with a
-`SnapHold`, without the objects being moved. `paintSnap` (`ui/tools/snapmark.h`) draws the mark, the smart guides and the label.
+`SnapHold`, without the objects being moved. The grid (TC-20) is `SnapOptions::grid` and `gridSize`; the canvas draws it before the guides and
+asks for its distance with the query `CanvasView::gridStep` (`Settings::gridShown`: shown, or snapping). `paintSnap` (`ui/tools/snapmark.h`) draws the mark, the smart guides and the label.
 `PointDimensions` (`document/pointdimensions.h`) measures the selected points for `DimensionOverlay` and edits them through `PathEditSession`.
 
 The tools that drag out a shape derive from `BoxDragTool` (`ui/tools/boxdragtool.h`): it owns the gesture (press, the snapped ends, Ctrl
@@ -648,7 +649,9 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   that are neither saved nor autosaved (`GraphDocument::editCount`, bumped by `graphChanged` and `SketchDocument::changed`) and neither
   the documents controller nor the TaskCenter is busy, `DocumentsController::saveCopy` writes it on the worker with newui's
   `Document::saveCopy` (the native writer; the document's path and modified flag stay). The file is `<stem>-<hash of the path>.curvy` for
-  a saved document and the first free `Untitled-<n>.curvy` otherwise, with a `.source` file beside it naming the document's own file; the
+  a saved document and the first free `Untitled-<n>.curvy` otherwise. Just before any file dialog opens (newui's app-wide
+  `Dialog::onFileDialogOpening`; the Windows dialog can crash, EX-36) `autosaveAtOnce()` writes it on the calling thread if there are such
+  edits. It comes with a `.source` file beside it naming the document's own file; the
   document's own file is never written. While a document has an autosave, its curvy holds `<autosave>.lock` (newui `FileLock`, an
   exclusive open handle the system lets go of when the process ends, a crash included): `leftovers()` skips an autosave whose lock is
   held, so a second running curvy does not offer the first one's live autosave, and `fileFor` gives a name another curvy holds a `-2`. A save that leaves the document clean, a New or an Open (a new `replaceCount`) and closing the

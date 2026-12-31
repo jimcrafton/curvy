@@ -17,6 +17,8 @@ namespace curvy {
         bool artwork = true;       // the artwork: anchors, midpoints, paths, boxes, baselines
         bool smartGuides = true;   // lining up with the artwork's anchors, corners and centres
         bool lockedArtwork = false;   // both also with what is locked
+        bool grid = false;         // the grid's lines, gridSize points apart from the ruler origin on
+        double gridSize = 10.0;
     };
 
 }

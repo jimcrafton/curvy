@@ -304,6 +304,7 @@ namespace curvy {
                 break;
             case SettingsPage::Workspace:
                 rulersVisible = defaults.rulersVisible;
+                gridVisible = defaults.gridVisible;
                 showDimensions = defaults.showDimensions;
                 showKerning = defaults.showKerning;
                 showTypeGuides = defaults.showTypeGuides;
@@ -336,8 +337,6 @@ namespace curvy {
                 scrubSensitivity = defaults.scrubSensitivity;
                 break;
             case SettingsPage::Drawing:
-                snapGrid = defaults.snapGrid;
-                gridSize = defaults.gridSize;
                 duplicateOffset = defaults.duplicateOffset;
                 nudgeDistance = defaults.nudgeDistance;
                 scaleShapeSize = defaults.scaleShapeSize;
@@ -405,6 +404,7 @@ namespace curvy {
 
         b.push_object();
         flag("rulersVisible", rulersVisible);
+        flag("gridVisible", gridVisible);
         flag("showDimensions", showDimensions);
         flag("showKerning", showKerning);
         flag("showTypeGuides", showTypeGuides);
@@ -438,8 +438,8 @@ namespace curvy {
         b["pen"] = b.pop();
 
         b.push_object();
-        flag("snapGrid", snapGrid);
-        number("gridSize", gridSize);
+        flag("snapGrid", snap.grid);
+        number("gridSize", snap.gridSize);
         number("duplicateOffset", duplicateOffset);
         number("nudgeDistance", nudgeDistance);
         flag("scaleShapeSize", scaleShapeSize);
@@ -594,6 +594,7 @@ namespace curvy {
         }
         if (group(root, "workspace", g)) {
             readBool(g, "rulersVisible", rulersVisible);
+            readBool(g, "gridVisible", gridVisible);
             readBool(g, "showDimensions", showDimensions);
             readBool(g, "showKerning", showKerning);
             readBool(g, "showTypeGuides", showTypeGuides);
@@ -651,8 +652,8 @@ namespace curvy {
             scrubHints = ScrubHints(choice);
         }
         if (group(root, "drawing", g)) {
-            readBool(g, "snapGrid", snapGrid);
-            readReal(g, "gridSize", gridSize, 0.001, 1000.0);
+            readBool(g, "snapGrid", snap.grid);
+            readReal(g, "gridSize", snap.gridSize, 0.001, 1000.0);
             readReal(g, "duplicateOffset", duplicateOffset, -1000.0, 1000.0);
             readReal(g, "nudgeDistance", nudgeDistance, 0.001, 1000.0);
             readBool(g, "scaleShapeSize", scaleShapeSize);

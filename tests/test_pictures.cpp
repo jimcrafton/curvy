@@ -259,6 +259,78 @@ TEST_F(Pictures, aPackageHoldsThePictureOnceAndOpens) {
     EXPECT_EQ(kCurvyFileVersion, info->version);
 }
 
+TEST_F(Pictures, aSecondSaveWritesOnlyWhatIsNew) {
+    const auto noise = [](std::uint32_t seed) {
+        BLImage image(120, 120, BL_FORMAT_PRGB32);
+        BLImageData data;
+        image.make_mutable(&data);
+        for (int y = 0; y < 120; ++y) {
+            for (int x = 0; x < 120; ++x) {
+                seed = seed * 1664525u + 1013904223u;
+                reinterpret_cast<std::uint32_t*>(static_cast<std::uint8_t*>(data.pixel_data) + data.stride * y)[x] = 0xFF000000u | (seed >> 8);
+            }
+        }
+        return encodePng(image);
+    };
+    const std::string first = noise(1), second = noise(2), path = file("drawing.curvy");
+    document().addImage(layer_, pictures::add(first, "first.png"), BLRect(0, 0, 100, 100));
+    ASSERT_TRUE(document().save(path)) << document().lastError();
+    const std::string before = wholeFile(path);
+    const std::size_t place = before.find(first);
+    ASSERT_NE(std::string::npos, place);
+
+    const NodeRef added = document().addImage(layer_, pictures::add(second, "second.png"), BLRect(100, 0, 100, 100));
+    ASSERT_TRUE(document().save(path)) << document().lastError();
+    const std::string after = wholeFile(path);
+    EXPECT_EQ(place, after.find(first)) << "it stays where it is in the file";
+    EXPECT_EQ(std::string::npos, after.find(first, place + 1)) << "once";
+    EXPECT_GT(after.find(second), before.size() - 1) << "the new one goes behind";
+    EXPECT_FALSE(fs::exists(fs::u8path(path + ".tmp")));
+    SketchDocument& opened = other();
+    ASSERT_TRUE(opened.load(path)) << opened.lastError();
+    ASSERT_EQ(2u, opened.images().size());
+    EXPECT_TRUE(painted(document()).equals(painted(opened)));
+
+    // A save that was cut short, before the old drawing was wiped: the file is the drawing before it.
+    writeFile(fs::u8path(file("torn.curvy")), before + after.substr(before.size(), after.size() - before.size() - 10));
+    SketchDocument& torn = other();
+    ASSERT_TRUE(torn.load(file("torn.curvy"))) << torn.lastError();
+    EXPECT_EQ(1u, torn.images().size());
+
+    // A picture that is gone from the drawing does not stay in the file.
+    document().removeItems({document().itemOf(added)});
+    document().undoStack().clear();
+    ASSERT_TRUE(document().save(path)) << document().lastError();
+    EXPECT_EQ(std::string::npos, wholeFile(path).find(second));
+    EXPECT_NE(std::string::npos, wholeFile(path).find(first));
+
+    // Saved again and again it does not grow for ever.
+    for (int i = 0; i < 60; ++i) {
+        document().addLayer("Layer " + std::to_string(i));
+        ASSERT_TRUE(document().save(path)) << document().lastError();
+    }
+    EXPECT_LT(fs::file_size(fs::u8path(path)), first.size() * 3 / 2 + 8000);
+    SketchDocument& last = other();
+    ASSERT_TRUE(last.load(path)) << last.lastError();
+    EXPECT_EQ(document().childrenOf().size(), last.childrenOf().size());
+    ASSERT_EQ(1u, last.images().size());
+    EXPECT_EQ(first, last.pictureOf(last.images()[0])->bytes());
+}
+
+TEST_F(Pictures, aSaveOverAnotherPackageLeavesNothingOfIt) {
+    document().addImage(layer_, pictures::add(twoColours(80, 80), "theirs.png"), BLRect(0, 0, 50, 50));
+    const std::string theirs = document().pictureOf(document().images()[0])->bytes();
+    ASSERT_TRUE(document().save(file("other.curvy")));
+    SketchDocument& mine = other();
+    mine.newBlank("Mine", 100.0f, 100.0f);
+    mine.addImage(mine.addLayer(), pictures::add(twoColours(40, 20), "mine.png"), BLRect(0, 0, 50, 50));
+    ASSERT_TRUE(mine.save(file("other.curvy"))) << mine.lastError();
+    EXPECT_EQ(std::string::npos, wholeFile(file("other.curvy")).find(theirs));
+    SketchDocument& opened = other();
+    ASSERT_TRUE(opened.load(file("other.curvy"))) << opened.lastError();
+    EXPECT_EQ("mine.png", opened.pictureOf(opened.images()[0])->name());
+}
+
 TEST_F(Pictures, aFolderBesideTheFile) {
     addTwoColours();
     const std::string key = document().pictureOf(document().images()[0])->key();

@@ -148,6 +148,11 @@ chosen by the file type in Save As, kept with the document):
 
 - **Package** (default): the `.curvy` file is a zip with `drawing.json5` (the text above) and `pictures/<hash>.<ext>`, each picture once,
   its own bytes stored as they are. Readers tell the two apart by the first bytes. To see or edit the text, unzip it.
+  Saved over a package that has some of its pictures already (same hash and size), only what is new is written: the drawing, new pictures and
+  a new list go behind the end of the file (`ZipWriter` on a `ZipReader`), then the old drawing is overwritten with zeros. Until the new list
+  is there the file is still the old package: a reader takes the last whole list, so a save cut short loses only itself. The whole file is
+  written anew (beside the old one, then renamed over it) when the old one holds a picture the drawing no longer has, when more than a quarter
+  of what is kept would be left over, near 4 GB, or when it is no package.
 - **Folder**: the file stays plain text and the pictures go in `drawing.assets/` beside `drawing.curvy`, named by hash. A picture already
   there is not written again. Files the drawing no longer uses are left there.
 

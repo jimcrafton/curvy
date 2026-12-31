@@ -57,7 +57,7 @@ namespace curvy {
         PathHit hitAt(const newui::Point& pt) const;
         // The label beside the pointer: what a press would do, or how far a drag has gone; empty for nothing.
         std::string badge() const;
-        // Where the anchor being dragged snapped.
+        // Where the anchor or the end of the handle being dragged snapped.
         const SnapResult& snapped() const { return snap_; }
         // The arrow keys: each of dx and dy -1, 0 or 1. Nudges of the same points within a second join one undo step.
         bool nudge(int dx, int dy, bool large);
@@ -101,8 +101,11 @@ namespace curvy {
         void moveSelected(double dx, double dy);
         // How far the anchor pressed goes: with the pointer, with Shift at steps of 45 degrees, snapped unless Ctrl is held.
         BLPoint anchorTravel(const ToolEvent& event);
-        // The artwork to snap to, without the anchors that move.
-        void holdSnaps();
+        // Where the handle dragged ends, in the document: with the pointer, with Shift at steps of 45 degrees about its anchor, snapped unless
+        // Ctrl is held.
+        BLPoint handleEnd(const ToolEvent& event);
+        // The artwork to snap to, without these anchors.
+        void holdSnaps(const std::vector<PointSelection>& without);
         bool begin(const std::vector<PointSelection>& points);
         // Commits the drag; says what was done, or why it was not.
         void finish(const char* step);
@@ -119,8 +122,8 @@ namespace curvy {
         mutable PathPicker picker_;   // it keeps what it read of the artwork, painting included
         PathEditSession session_;
         Snapper snapper_;
-        SnapResult snap_;                      // of the anchor being dragged
-        std::optional<SnapHold> hold_;         // from the start of a drag of anchors to its end
+        SnapResult snap_;                      // of the anchor or handle being dragged
+        std::optional<SnapHold> hold_;         // from the start of a drag of anchors or a handle to its end
         std::vector<PointSelection> before_;  // the points selected before the session made paths of strokes
         Drag drag_ = Drag::None;
         PathHit press_;

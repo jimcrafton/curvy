@@ -98,6 +98,10 @@ namespace curvy {
             }
             return SyncReturn(SyncReturn::Ignored);
         });
+        connect(Dialog::onFileDialogOpening(), [this](FileDialogRequest&) {
+            autosaveAtOnce();
+            return SyncReturn(SyncReturn::Ignored);
+        });
         replaceCount_ = context_.document.replaceCount();
         writtenEdits_ = context_.document.editCount();
         if (!folder_.empty()) {
@@ -142,19 +146,26 @@ namespace curvy {
         if (now - lastWrite_ < std::chrono::minutes((std::max)(context_.settings.autosaveMinutes, 1)) || !canWrite()) {
             return false;
         }
-        write();
-        return documents_.busy();
+        return autosaveNow();
     }
 
     bool AutosaveController::autosaveNow() {
-        if (!canWrite()) {
+        if (!canWrite() || !prepare()) {
             return false;
         }
-        write();
+        documents_.saveCopy(current_);
         return documents_.busy();
     }
 
-    void AutosaveController::write() {
+    bool AutosaveController::autosaveAtOnce() {
+        if (!canWrite() || !prepare()) {
+            return false;
+        }
+        documents_.saveCopyNow(current_);
+        return writtenEdits_ == writingEdits_;
+    }
+
+    bool AutosaveController::prepare() {
         std::error_code problem;
         std::filesystem::create_directories(pathOf(folder_), problem);
         const std::string source = context_.document.filePath();
@@ -162,11 +173,11 @@ namespace curvy {
             current_ = fileFor(source);
             if (samePath(current_, source)) {
                 current_.clear();   // the document was saved into the autosave folder under this very name: never write over it
-                return;
+                return false;
             }
             if (!lock_.acquire(lockOf(pathOf(current_)))) {
                 current_.clear();   // another curvy took the name a moment ago: the next tick picks another
-                return;
+                return false;
             }
         }
         {
@@ -174,7 +185,7 @@ namespace curvy {
             out << source;
         }
         writingEdits_ = context_.document.editCount();
-        documents_.saveCopy(current_);
+        return true;
     }
 
     void AutosaveController::written(const std::string& path, bool ok) {

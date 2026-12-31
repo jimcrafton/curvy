@@ -98,6 +98,18 @@ class SnapGui(CurvyCase):
         self.assertFalse(self.flag("points"))
         self.assertTrue(self.flag("edges"), "only the one snap changed")
 
+    def test_the_keys_switch_the_grid_and_a_line_starts_on_it(self):
+        self.run_line("o = doc.snap_options; o.grid_size = 50; o.artboards = False; doc.snap_options = o")
+        self.assertFalse(self.flag("grid"))
+        self.choose_trace_line()
+        self.app.key("ctrl+shift+'")
+        self.app.wait_idle()
+        corner = self.screen(150, 250)
+        self.app.drag((corner[0] + 4, corner[1] + 4), self.screen(330, 330))
+        self.assertTrue(self.flag("grid"))
+        self.assertEqual(self.read("doc.trace_items[0].x"), "150.0")
+        self.assertEqual(self.read("doc.trace_items[0].y"), "250.0")
+
     def test_with_snapping_off_a_trace_line_starts_where_the_pointer_is(self):
         self.run_line("doc.add_trace_item(curvy.TraceItem(100, 100, 300, 250))")
         self.choose_trace_line()

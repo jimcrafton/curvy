@@ -19,7 +19,7 @@ namespace curvy {
     // Where a point landed when it was snapped.
     // @reflect ignore=true
     struct SnapResult {
-        enum class Kind { None, Corner, Midpoint, Center, Intersection, Edge, Guide, Align, Anchor, Path, Baseline };
+        enum class Kind { None, Corner, Midpoint, Center, Intersection, Edge, Guide, Align, Anchor, Path, Baseline, Grid };
 
         BLPoint point;
         Kind kind = Kind::None;
@@ -39,7 +39,8 @@ namespace curvy {
         // Which snap of a moved shape's points wins: 2 a point, 1 a midpoint of the artwork, 0 a place along something.
         int strength = 0;
         bool snapped() const { return kind != Kind::None; }
-        // "none", "corner", "midpoint", "center", "intersection", "edge", "guide", "align", "anchor", "path" or "baseline": what scripts see.
+        // "none", "corner", "midpoint", "center", "intersection", "edge", "guide", "align", "anchor", "path", "baseline" or "grid": what
+        // scripts see.
         static const char* kindName(Kind kind);
         // The kind of that name; none for "none" and any other text.
         static std::optional<Kind> kindFromName(const std::string& name);
@@ -57,6 +58,8 @@ namespace curvy {
     // nearest edge, and then onto a guide on each axis (a vertical guide sets x, a horizontal one sets y; a guide wins over an edge on its own
     // axis). Reach is kPixels on screen, so it is kPixels / zoom document points.
     //
+    // The grid's lines count as guides do, on an axis no guide within reach sets.
+    //
     // The artwork: a guide goes before it; then its anchors, corners, centres and ends of baselines (over a point target when nearer), then its
     // midpoints, then an edge or a place on one of its paths, whichever is nearer.
     // @reflect ignore=true
@@ -68,8 +71,9 @@ namespace curvy {
         explicit Snapper(const SketchDocument& document, const SnapOptions* options = nullptr, ArtworkSnaps* artwork = nullptr)
             : document_(document), options_(options), artwork_(artwork) {}
 
-        // An artboard that does not attract, from now on: the one being moved or resized. An invalid reference: all of them do.
-        void leaveOutArtboard(const NodeRef& artboard) { leftOut_ = artboard; }
+        // An artboard that does not attract, from now on: the one being moved or resized. The grid stays where it is now, though it counts from
+        // the active artboard. An invalid reference: all of them attract, and the grid is where it shows.
+        void leaveOutArtboard(const NodeRef& artboard);
         // The kinds (SnapResult::bit) snap() and the line-ups look for; all of them at first.
         void setKinds(unsigned kinds) { kinds_ = kinds; }
 
@@ -95,6 +99,10 @@ namespace curvy {
         // lines up with the x or y of any corner, midpoint or centre of a trace shape or an artboard, and of the artwork as align() does (Align,
         // with `reference` set): the spot on the ray at that point's x or that point's y. The result stays on the ray; not snapped returns `point`.
         SnapResult snapOnRay(const BLPoint& origin, const BLPoint& direction, const BLPoint& point, double zoom, const std::vector<std::size_t>& exclude = {}) const;
+
+        // For the end of a handle being dragged: snapAligned at `end`, or (`onRay`) snapOnRay on the line from `anchor` to it. Never onto the
+        // anchor itself, where the handle would be gone.
+        SnapResult snapHandle(const BLPoint& anchor, const BLPoint& end, bool onRay, double zoom, const std::vector<BLPoint>& extra = {}) const;
 
         // A point dragged from `origin` that heads within kRayDegrees of a vanishing point locks onto the line to it (either way along it) and
         // stacks the ray snaps of snapOnRay. `point` is the final place (the snap, or the nearest spot on the ray), `snap` the ray snap that
@@ -143,6 +151,9 @@ namespace curvy {
         // The artwork's targets as they are now; null without any.
         const ArtworkSnaps* artworkNow() const;
         unsigned artworkKinds() const;
+        // The distance between the grid's lines; 0 while it does not snap.
+        double gridStep() const;
+        BLPoint gridZero() const;
         // The artboards as rectangles, for their snap points and edges; none while snapping to them is off.
         std::vector<TraceItem> artboardOutlines() const;
         // `paths` false leaves out places along the artwork's paths.
@@ -156,6 +167,7 @@ namespace curvy {
         ArtworkSnaps* artwork_ = nullptr;
         unsigned kinds_ = ~0u;
         NodeRef leftOut_;
+        std::optional<BLPoint> heldZero_;   // the grid's origin while an artboard is left out
     };
 
 }

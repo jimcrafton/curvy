@@ -973,6 +973,20 @@ namespace curvy {
         });
     }
 
+    void DocumentsController::saveCopyNow(const std::string& path) {
+        if (busy_ || !context_.model.documentOpen() || path.empty()) {
+            return;
+        }
+        context_.document.setViewState(captureView());
+        const bool ok = context_.document.saveCopy(path);
+        if (!ok) {
+            const std::string problem = "Could not autosave " + context_.document.name() + ": " + context_.document.lastError();
+            context_.log.error("file", problem);
+            context_.model.say(problem);
+        }
+        onCopySaved(*this, path, ok);
+    }
+
     void DocumentsController::recoverFile(const std::string& copy, const std::string& asPath) {
         if (refuseWhileBusy() || !confirmDiscard()) {
             return;

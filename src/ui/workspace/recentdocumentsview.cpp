@@ -187,9 +187,11 @@ namespace curvy {
         magnify_.target = 1.0f;
         if (pt.y <= metrics_.top + metrics_.tileHeight * metrics_.maxScale) {
             const int index = dockIndexAt(tiles(), pt.x, metrics_);
-            if (index >= 0 && index != hovered_) {
-                hovered_ = index;
-                preview_.jumpTo(0.2f);
+            if (index >= 0) {
+                if (index != hovered_) {
+                    hovered_ = index;
+                    preview_.jumpTo(0.2f);
+                }
                 preview_.target = 1.0f;
             }
         }
@@ -300,6 +302,12 @@ namespace curvy {
         };
         connect(onMouseMove, pointed);
         connect(onMouseEntered, pointed);
+        connect(onMouseLeft, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+            if (dock_->isVisible()) {
+                dock_->close();   // entering the dock itself opens it again
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
         connect(onMouseDown, [this](View&, const Point& pt, std::uint32_t, std::uint32_t) {
             if (addRect().contains(pt)) {
                 const Rect r = addRect();

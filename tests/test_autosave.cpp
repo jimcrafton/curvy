@@ -4,6 +4,7 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 #include "testsupport.h"
 
+#include <newui/dialogs.h>
 #include <newui/filelock.h>
 #include <newui/frame.h>
 #include <newui/runloop.h>
@@ -90,6 +91,7 @@ namespace {
         }
 
         std::filesystem::path folder_;
+        std::uint64_t lastEdits_ = 0;
     };
 
 }
@@ -127,6 +129,66 @@ TEST_F(AutosaveTest, turnedOffNothingIsWritten) {
     EXPECT_FALSE(autosave().autosaveNow());
     EXPECT_FALSE(autosave().autosaveIfDue(Clock::now() + std::chrono::hours(1)));
     EXPECT_TRUE(autosaves().empty());
+}
+
+// The dialogs themselves stay closed: the listener comes after the autosave and cancels each.
+TEST_F(AutosaveTest, itIsWrittenJustBeforeAnyFileDialogOpensWhenThereIsSomethingNew) {
+    editedNewDocument();
+    std::vector<std::string> asked;
+    bool there = false;
+    newui::Connection connection = newui::Dialog::onFileDialogOpening().add([&](newui::FileDialogRequest& request) {
+        asked.push_back(request.options.title);
+        there = !autosaves().empty() && document().editCount() == lastEdits_;
+        request.cancelled = true;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    const std::vector<std::string> commands = {"file.open",       "file.saveAs",    "file.import",       "file.place",        "file.placeImage", "file.placeLinkedImage",
+                                               "file.export",     "file.exportSvg", "file.renderOutput", "trace.placeImage",  "rings.import",    "rings.export"};
+    for (const std::string& command : commands) {
+        SCOPED_TRACE(command);
+        document().addLayer("Before " + command);
+        ASSERT_TRUE(document().isModified());
+        const std::string old = autosaves().empty() ? std::string() : fileText(autosaveFolder() / autosaves().front());
+        lastEdits_ = document().editCount();
+        there = false;
+        const std::size_t before = asked.size();
+        window().runCommand(command);
+        ASSERT_EQ(before + 1, asked.size()) << "it opens a file dialog";
+        EXPECT_TRUE(there);
+        const std::string now = fileText(autosaveFolder() / autosaves().front());
+        EXPECT_NE(old, now);
+        EXPECT_NE(std::string::npos, now.find("Before " + command)) << "the last edit is in it";
+        EXPECT_TRUE(document().isModified());
+        EXPECT_FALSE(window().busy());
+    }
+    ASSERT_EQ(1u, autosaves().size());
+
+    // Nothing new: nothing is written.
+    const std::filesystem::path copy = autosaveFolder() / autosaves().front();
+    { std::ofstream(copy, std::ios::binary) << "as it was"; }
+    window().runCommand("file.open");
+    EXPECT_EQ("as it was", fileText(copy));
+    EXPECT_FALSE(autosave().autosaveAtOnce());
+    document().addLayer("With autosave off");
+    settings_.autosave = false;
+    window().runCommand("file.open");
+    EXPECT_EQ("as it was", fileText(copy));
+    connection.disconnect();
+}
+
+TEST_F(AutosaveTest, aDocumentWithoutChangesIsNotWrittenBeforeADialog) {
+    window().newDocument("Sketch", 400.0f, 300.0f);
+    int asked = 0;
+    newui::Connection connection = newui::Dialog::onFileDialogOpening().add([&asked](newui::FileDialogRequest& request) {
+        ++asked;
+        request.cancelled = true;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    window().runCommand("file.open");
+    window().runCommand("file.saveAs");
+    EXPECT_EQ(2, asked);
+    EXPECT_TRUE(autosaves().empty());
+    connection.disconnect();
 }
 
 TEST_F(AutosaveTest, aSavedDocumentsAutosaveIsNamedFromItsFileWhichIsNeverWrittenAndASaveDeletesIt) {

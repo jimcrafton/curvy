@@ -97,6 +97,8 @@ namespace curvy {
                 return "path";
             case Kind::Baseline:
                 return "baseline";
+            case Kind::Grid:
+                return "grid";
             default:
                 return "none";
         }
@@ -104,7 +106,7 @@ namespace curvy {
 
     std::optional<SnapResult::Kind> SnapResult::kindFromName(const std::string& name) {
         for (const Kind kind : {Kind::Corner, Kind::Midpoint, Kind::Center, Kind::Intersection, Kind::Edge, Kind::Guide, Kind::Align, Kind::Anchor,
-                                Kind::Path, Kind::Baseline}) {
+                                Kind::Path, Kind::Baseline, Kind::Grid}) {
             if (name == kindName(kind)) {
                 return kind;
             }
@@ -144,6 +146,18 @@ namespace curvy {
             }
         }
         return kinds;
+    }
+
+    double Snapper::gridStep() const {
+        const SnapOptions on = this->on();
+        return on.grid && std::isfinite(on.gridSize) && on.gridSize > 0.0 && wants(SnapResult::Kind::Grid) ? on.gridSize : 0.0;
+    }
+
+    BLPoint Snapper::gridZero() const { return heldZero_ ? *heldZero_ : document_.rulerZero(); }
+
+    void Snapper::leaveOutArtboard(const NodeRef& artboard) {
+        leftOut_ = artboard;
+        heldZero_ = artboard.valid() ? std::make_optional(document_.rulerZero()) : std::nullopt;
     }
 
     std::vector<TraceItem> Snapper::artboardOutlines() const {
@@ -249,6 +263,17 @@ namespace curvy {
                 y = guide.position;
             }
         }
+        const bool guided = x || y;
+        if (const double step = gridStep(); step > 0.0) {
+            const BLPoint zero = gridZero();
+            const auto lineNear = [&](double at, double from) {
+                const double line = from + std::round((at - from) / step) * step;
+                return std::abs(at - line) <= reach ? std::make_optional(line) : std::nullopt;
+            };
+            x = x ? x : lineNear(point.x, zero.x);
+            y = y ? y : lineNear(point.y, zero.y);
+        }
+        const SnapResult::Kind lineKind = guided ? SnapResult::Kind::Guide : SnapResult::Kind::Grid;
 
         const ArtworkSnaps* artwork = on.artwork ? artworkNow() : nullptr;
         const std::optional<ArtworkSnaps::Hit> near = artwork != nullptr ? artwork->pointNear(point, reach, artworkKinds()) : std::nullopt;
@@ -315,12 +340,12 @@ namespace curvy {
         if (x.has_value()) {
             result.point.x = *x;
             result.heldX = true;
-            result.kind = SnapResult::Kind::Guide;
+            result.kind = lineKind;
         }
         if (y.has_value()) {
             result.point.y = *y;
             result.heldY = true;
-            result.kind = SnapResult::Kind::Guide;
+            result.kind = lineKind;
         }
         return result;
     }
@@ -376,6 +401,18 @@ namespace curvy {
         result.point = point;
         lineUp(result, lines);
         return result;
+    }
+
+    SnapResult Snapper::snapHandle(const BLPoint& anchor, const BLPoint& end, bool onRay, double zoom, const std::vector<BLPoint>& extra) const {
+        SnapResult result;
+        result.point = end;
+        const double length = distance(anchor, end);
+        if (length <= 0.0) {
+            return result;
+        }
+        const SnapResult hit = onRay ? snapOnRay(anchor, BLPoint((end.x - anchor.x) / length, (end.y - anchor.y) / length), end, zoom)
+                                     : snapAligned(end, zoom, extra);
+        return distance(hit.point, anchor) > 1e-6 ? hit : result;
     }
 
     SnapResult Snapper::align(const BLPoint& point, double zoom, const std::vector<BLPoint>& extra, const std::vector<std::size_t>& exclude) const {
@@ -527,6 +564,20 @@ namespace curvy {
                 takeCrossings(trace.items()[i]);
             }
         }
+        if (const double step = gridStep(); step > 0.0) {
+            const BLPoint zero = gridZero();
+            const auto takeLine = [&](double at, double from, double start, double along) {
+                if (along == 0.0) {
+                    return;
+                }
+                for (const double line : {std::floor((at - from) / step), std::ceil((at - from) / step)}) {
+                    const double t = (from + line * step - start) / along;
+                    consider(BLPoint(origin.x + direction.x * t, origin.y + direction.y * t), SnapResult::Kind::Grid);
+                }
+            };
+            takeLine(point.x, zero.x, origin.x, direction.x);
+            takeLine(point.y, zero.y, origin.y, direction.y);
+        }
         if (document_.guidesVisible() && on.guides) {
             for (const Guide& guide : document_.guides()) {
                 const double along = guide.vertical ? direction.x : direction.y;
@@ -591,7 +642,11 @@ namespace curvy {
             const BLPoint pull(hit.point.x - moved.x, hit.point.y - moved.y);
             const double size = std::hypot(pull.x, pull.y);
             // Landing on a point (corner, midpoint, centre) beats sliding along an edge or a guide, however short that slide is.
-            const bool better = !result.hit.snapped() || hit.strength > result.hit.strength || (hit.strength == result.hit.strength && size < smallest);
+            // Two of the grid's lines beat one, or a side near a line would keep the shape's corner off the other.
+            const auto gridLines = [](const SnapResult& each) { return each.kind == SnapResult::Kind::Grid ? int(each.heldX) + int(each.heldY) : 0; };
+            const bool both = hit.kind == result.hit.kind && gridLines(hit) != gridLines(result.hit);
+            const bool better = !result.hit.snapped() || hit.strength > result.hit.strength ||
+                                (hit.strength == result.hit.strength && (both ? gridLines(hit) > gridLines(result.hit) : size < smallest));
             if (better) {
                 smallest = size;
                 result.delta = BLPoint(delta.x + pull.x, delta.y + pull.y);

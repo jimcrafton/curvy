@@ -76,6 +76,8 @@ namespace curvy {
         // Writes the open document to `path` on the worker without making it the document's file: its own file, path and unsaved state stay
         // as they are (the autosave). Nothing happens while busy. Fires onCopySaved with how it went.
         void saveCopy(const std::string& path);
+        // The same at once, on the calling thread: it is written when this returns. Only a failure is said.
+        void saveCopyNow(const std::string& path);
         // Opens `copy` (an autosave) as the file it was made from: `asPath` becomes the document's file (empty: one never saved), it is marked
         // unsaved and its title says it was recovered until it is saved or replaced. Asks about the open document's unsaved changes first.
         // Fires onRecovered with how it went (not when the user kept the open document).

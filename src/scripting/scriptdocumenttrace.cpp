@@ -39,8 +39,8 @@ namespace curvy {
                      },
                      py::arg("x"), py::arg("y"), py::arg("zoom") = 1.0, py::arg("options") = py::none(),
                      "Pulls a point (document points) onto the visible trace shapes, the artboards and ruler guides within 8 screen pixels at `zoom`. Returns (x, y, kind); kind is 'none' "
-                     "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge' or 'guide'. Follows `options` (a SnapOptions) when given, else the "
-                     "editor's `snap_options`, else has every snap on.")
+                     "(the point comes back as it was), 'corner', 'midpoint', 'center', 'edge', 'guide' or 'grid'. Follows `options` (a SnapOptions) when given, else the "
+                     "editor's `snap_options`, else has every snap on but the grid's.")
                 .def("snap", [](const ScriptDocument& d, double x, double y, const std::optional<std::vector<std::string>>& kinds, double zoom,
                                 const std::optional<SnapOptions>& options) {
                          const SnapOptions* use = options.has_value() ? &*options : d.snap();
@@ -71,9 +71,9 @@ namespace curvy {
                      py::arg("x"), py::arg("y"), py::arg("kinds") = py::none(), py::arg("zoom") = 1.0, py::arg("options") = py::none(),
                      "What the pointer of a drawing tool would snap to at (x, y), in document points, within 8 screen pixels at `zoom`: the guides, the artwork, the "
                      "artboards and the trace shapes, then what it lines up with. Returns (x, y, kind, lines): kind is 'none', 'corner', 'midpoint', 'center', "
-                     "'intersection', 'edge', 'guide', 'align', 'anchor', 'path' or 'baseline'; lines holds the one or two (x, y) points it lines up with. "
+                     "'intersection', 'edge', 'guide', 'align', 'anchor', 'path', 'baseline' or 'grid'; lines holds the one or two (x, y) points it lines up with. "
                      "`kinds` is a list of these names to look for; None looks for all. Raises for another name. Follows `options` (a SnapOptions) when given, "
-                     "else the editor's `snap_options`, else has every snap on.")
+                     "else the editor's `snap_options`, else has every snap on but the grid's.")
                 .def_property("snap_options",[](const ScriptDocument& d) {
                                   if (d.snap() == nullptr) {
                                       throw std::runtime_error("snap_options: this run has no editor settings");

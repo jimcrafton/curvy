@@ -580,6 +580,8 @@ Opened from `ring.view`, slot 2 (Rulers). Hub: "Back" -> `ring.view`.
 | 6 | Smart guides | S | `view.smartGuides` |  |
 | 7 | Kerning | K | `view.kerning` |  |
 | 8 | Type guides | T | `view.typographyGuides` |  |
+| 9 | Show grid | D | `view.toggleGrid` |  |
+| 10 | Snap to grid | N | `view.snapToGrid` |  |
 
 ### New artboard (`ring.newArtboard`)
 
@@ -688,7 +690,7 @@ Image tool `tool.traceImage` key I with option box `options.traceImage`; there i
 not a slot, and the Layer ring has seven slots.
 Sub-rings: Draw (Line, Rect, Ellipse, Curve, Arc, PolyLine) and Layer, each with hub Back -> TRACE. **Snap is not a sub-ring** (changed 2026-11-21, mockup
 `docs/mockups/selectShortcutsAndSnap.html`): the Snap slot is `snap.toggle` (master on/off, ring closes) with an option box `options.snap` that opens the
-Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Artboards, Line-up, Perspective rays; the rows grey out while the master is off).
+Snap card (`SnapTool`, never current: Snapping, Points, Edges, Crossings, Guides, Artboards, Line-up, Perspective rays, Grid; the rows grey out while the master is off).
 The flags are `Settings::snap` (`SnapOptions`, `include/curvy/document/snapoptions.h`), saved in the Drawing group of the settings file; `Snapper` reads them at every query.
 Slots whose tool or switch is not built (Dimension was built 2026-11-20 as `traceDimension`; Ellipse, PolyLine, Curve and Arc were built 2026-11-20, the PolyLine and Curve slots' option boxes open their "Close the shape" card, the Arc slot's its "Place by" / "Clockwise" card) are dead until the command is registered (`WorkspaceController::registerCommands` or a feature controller's block that it calls).
 The Document ring's `Select` slot became `Trace` (-> `tool.traceLine`); the Rulers ring is back to five slots. `ring.select` (By..., Similar) is still

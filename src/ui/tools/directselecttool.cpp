@@ -259,8 +259,11 @@ namespace curvy {
                 for (const PointSelection& part : context_.selection.points()) {
                     nodes.push_back(part);
                 }
-                holdSnaps();
+                holdSnaps(context_.selection.points());
             }
+        }
+        if (next == Drag::Handle || next == Drag::Pulling) {
+            holdSnaps({{press_.shape->node, {press_.shape->points.numberOf(press_.place)}}});
         }
         if (!begin(nodes)) {
             cancel();
@@ -279,9 +282,9 @@ namespace curvy {
         });
     }
 
-    void DirectSelectTool::holdSnaps() {
+    void DirectSelectTool::holdSnaps(const std::vector<PointSelection>& without) {
         std::vector<ArtworkSnaps::Moving> paths;
-        for (const PointSelection& part : context_.selection.points()) {
+        for (const PointSelection& part : without) {
             if (const std::shared_ptr<const PathShape> shape = picker_.shape(part.node)) {
                 paths.push_back({*shape, part.anchors});
             }
@@ -307,21 +310,27 @@ namespace curvy {
         return snap_.snapped() ? BLPoint(snap_.point.x - press_.at.x, snap_.point.y - press_.at.y) : travel;
     }
 
-    void DirectSelectTool::updateDrag(const ToolEvent& event) {
+    BLPoint DirectSelectTool::handleEnd(const ToolEvent& event) {
+        const BLPoint anchor = press_.shape->shown(press_.shape->points.anchor(press_.place).at);
         const bool shift = (event.keys & kmShift) != 0;
+        BLPoint reach(press_.at.x + event.document.x - pressAt_.x - anchor.x, press_.at.y + event.document.y - pressAt_.y - anchor.y);
+        if (shift) {
+            reach = boxhandles::steppedTravel(reach);
+        }
+        const BLPoint end(anchor.x + reach.x, anchor.y + reach.y);
+        snap_ = (event.keys & kmCtrl) != 0 ? SnapResult() : snapper_.snapHandle(anchor, end, shift, double(context_.canvas.zoom()));
+        return snap_.snapped() ? snap_.point : end;
+    }
+
+    void DirectSelectTool::updateDrag(const ToolEvent& event) {
         BLPoint travel(event.document.x - pressAt_.x, event.document.y - pressAt_.y);
         const PathPoints::Place place = press_.place;
-        // Where a handle goes: Shift turns it in steps of 45 degrees about its anchor.
-        const auto handleEnd = [&](const PathShape& shape) {
-            const BLPoint anchor = shape.shown(shape.points.anchor(place).at);
-            BLPoint reach(press_.at.x + travel.x - anchor.x, press_.at.y + travel.y - anchor.y);
-            if (shift) {
-                reach = boxhandles::steppedTravel(reach);
-            }
-            return shape.pointInside(BLPoint(anchor.x + reach.x, anchor.y + reach.y));
-        };
+        BLPoint end;
         if (drag_ == Drag::Moving) {
             travel = anchorTravel(event);
+        } else if (drag_ == Drag::Handle || drag_ == Drag::Pulling) {
+            end = handleEnd(event);
+            travel = BLPoint(end.x - press_.at.x, end.y - press_.at.y);
         }
         delta_ = travel;
         switch (drag_) {
@@ -329,10 +338,10 @@ namespace curvy {
                 moveSelected(travel.x, travel.y);
                 break;
             case Drag::Handle:
-                session_.preview([&](const PathShape& shape, PathPoints& edited) { edited.moveHandle(place, press_.out, handleEnd(shape), alt_); });
+                session_.preview([&](const PathShape& shape, PathPoints& edited) { edited.moveHandle(place, press_.out, shape.pointInside(end), alt_); });
                 break;
             case Drag::Pulling:
-                session_.preview([&](const PathShape& shape, PathPoints& edited) { edited.pullHandles(place, handleEnd(shape)); });
+                session_.preview([&](const PathShape& shape, PathPoints& edited) { edited.pullHandles(place, shape.pointInside(end)); });
                 break;
             case Drag::Bending:
                 session_.preview([&](const PathShape& shape, PathPoints& edited) {

@@ -6,6 +6,7 @@
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <vector>
 
 using curvy::ZipReader;
 using curvy::ZipWriter;
@@ -49,6 +50,39 @@ TEST(ZipFile, readsBackWhatItWrote) {
 
 TEST(ZipFile, theSameContentGivesTheSameBytes) {
     EXPECT_EQ(archive("a", "b"), archive("a", "b"));
+}
+
+TEST(ZipFile, changedInPlaceItKeepsWhatStaysAndCutShortItIsTheOldOne) {
+    const std::string raw(5000, 'r'), added(3000, 'n'), whole = archive("old text", raw), picture = u8"pictures/gr\u00fcn.png";
+    std::stringstream file(whole, std::ios::binary | std::ios::in | std::ios::out);
+    ZipReader old(file);
+    EXPECT_TRUE(old.whole());
+    ZipWriter zip(file, old);
+    zip.add("drawing.json5", "new text", true);
+    EXPECT_FALSE(zip.keep(picture, raw.size() + 1)) << "another size";
+    EXPECT_FALSE(zip.keep("pictures/other.png", 1));
+    EXPECT_TRUE(zip.keep(picture, raw.size()));
+    zip.add("pictures/new.png", added, false);
+    zip.finish();
+    const std::string changed = file.str();
+    EXPECT_EQ(whole, changed.substr(0, whole.size())) << "until the new list is there the old archive is untouched";
+    EXPECT_LT(changed.size(), whole.size() + added.size() + 600);
+    for (std::size_t length = whole.size(); length < changed.size(); length += 37) {
+        std::istringstream cut(changed.substr(0, length), std::ios::binary);
+        ZipReader before(cut);
+        EXPECT_EQ("old text", before.read("drawing.json5").value()) << "cut at " << length;
+        EXPECT_EQ(raw, before.read(picture).value());
+        EXPECT_EQ(length == whole.size(), before.whole());
+    }
+
+    zip.wipeDropped();
+    ZipReader now(file);
+    EXPECT_TRUE(now.whole());
+    EXPECT_EQ((std::vector<std::string>{"drawing.json5", picture, "pictures/new.png"}), now.names());
+    EXPECT_EQ("new text", now.read("drawing.json5").value());
+    EXPECT_EQ(raw, now.read(picture).value());
+    EXPECT_EQ(added, now.read("pictures/new.png").value());
+    EXPECT_TRUE(ZipReader::recognises(file.str()));
 }
 
 // Whatever is cut or changed, reading ends in an exception or in the right bytes, never in a crash.

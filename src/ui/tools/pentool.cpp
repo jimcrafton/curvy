@@ -285,6 +285,27 @@ namespace curvy {
         return true;
     }
 
+    BLPoint PenTool::handleEnd(const ToolEvent& event, const BLPoint& anchor) {
+        const bool shift = (event.keys & kmShift) != 0;
+        BLPoint reach(event.document.x - anchor.x, event.document.y - anchor.y);
+        if (shift) {
+            reach = boxhandles::steppedTravel(reach);
+        }
+        const BLPoint end(anchor.x + reach.x, anchor.y + reach.y);
+        snap_ = SnapResult();
+        if ((event.keys & kmCtrl) != 0) {
+            return end;
+        }
+        std::vector<BLPoint> others;
+        for (const PathAnchor& each : drawn_) {
+            if (std::hypot(each.at.x - anchor.x, each.at.y - anchor.y) > 1e-6) {
+                others.push_back(each.at);
+            }
+        }
+        snap_ = snapper_.snapHandle(anchor, end, shift, double(context_.canvas.zoom()), others);
+        return snap_.snapped() ? snap_.point : end;
+    }
+
     void PenTool::drag(const ToolEvent& event) {
         const BLPoint travel(event.document.x - last_.x, event.document.y - last_.y);
         last_ = event.document;
@@ -293,14 +314,11 @@ namespace curvy {
         }
         moved_ = true;
         const bool alt = (event.keys & kmAlt) != 0;
-        // Where the handle ends: Shift turns it in steps of 45 degrees about its anchor.
-        const auto handleAbout = [&event](const BLPoint& anchor) {
-            BLPoint reach(event.document.x - anchor.x, event.document.y - anchor.y);
-            if ((event.keys & kmShift) != 0) {
-                reach = boxhandles::steppedTravel(reach);
-            }
-            return BLPoint(anchor.x + reach.x, anchor.y + reach.y);
-        };
+        if (!hold_ && gesture_ != Gesture::Asking && press_.hit.kind == PathHit::Kind::Anchor) {
+            // The anchor whose handle this is, in a path of the document, does not attract it.
+            hold_.emplace(context_.snaps, std::vector<NodeRef>(), std::vector<ArtworkSnaps::Moving>{{*press_.hit.shape, press_.hit.anchors()}});
+        }
+        const auto handleAbout = [&](const BLPoint& anchor) { return handleEnd(event, anchor); };
         switch (gesture_) {
             case Gesture::Placing: {
                 PathAnchor& anchor = drawn_.back();
@@ -327,9 +345,8 @@ namespace curvy {
                 break;
             case Gesture::Converting:
                 if (session_.active() || session_.begin(std::vector<NodeRef>{press_.hit.shape->node})) {
-                    session_.preview([&](const PathShape& shape, PathPoints& points) {
-                        points.pullHandles(press_.hit.place, shape.pointInside(handleAbout(press_.at)));
-                    });
+                    const BLPoint end = handleAbout(press_.at);
+                    session_.preview([&](const PathShape& shape, PathPoints& points) { points.pullHandles(press_.hit.place, shape.pointInside(end)); });
                 }
                 break;
             default:
@@ -353,6 +370,7 @@ namespace curvy {
             return;
         }
         drag(event);
+        hold_.reset();
         const Gesture ended = gesture_;
         gesture_ = Gesture::None;
         if (ended == Gesture::Asking) {
@@ -444,6 +462,7 @@ namespace curvy {
 
     void PenTool::removeLast() {
         gesture_ = Gesture::None;
+        hold_.reset();
         drawn_.pop_back();
         if (drawn_.empty()) {
             from_.reset();
@@ -475,6 +494,7 @@ namespace curvy {
             complete(std::nullopt);
         }
         gesture_ = Gesture::None;
+        hold_.reset();
         press_ = hover_ = Aim();
         snap_ = SnapResult();
         repaint();
@@ -486,6 +506,7 @@ namespace curvy {
         drawn_.clear();
         from_.reset();
         gesture_ = Gesture::None;
+        hold_.reset();
         hover_ = Aim();
         snap_ = SnapResult();
         pressView_ = seen_.view;
@@ -605,6 +626,8 @@ namespace curvy {
             if (session_.active()) {
                 session_.cancel();
                 gesture_ = Gesture::None;
+                hold_.reset();
+                snap_ = SnapResult();
                 context_.say("Cancelled");
                 repaint();
                 return true;

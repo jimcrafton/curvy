@@ -11,6 +11,7 @@
 #include "curvy/ui/workspace/workspacecontroller.h"
 #include "testsupport.h"
 
+#include <newui/dialogs.h>
 #include <newui/dragndrop.h>
 
 #include <gtest/gtest.h>
@@ -161,6 +162,25 @@ TEST_F(PicturesUiTest, theSectionShowsAndEditsTheImage) {
     EXPECT_EQ(1.0f, document().node(inner).getFloat("smoothing"));
     selection().clear();
     EXPECT_FALSE(section.isVisible());
+}
+
+TEST_F(PicturesUiTest, replacingAndRelinkingAskWithAFileDialogThatIsAnnounced) {
+    selection().set(placeOne(true));
+    ASSERT_TRUE(document().save(file("drawing.curvy")));
+    fs::remove(folder_ / "photo one.png");
+    window().newDocument("Other", 100.0f, 100.0f);
+    untilIdle([&] { controller().openFile(file("drawing.curvy")); });
+    selection().set(document().images()[0]);
+    std::vector<std::string> asked;
+    newui::Connection connection = newui::Dialog::onFileDialogOpening().add([&](newui::FileDialogRequest& request) {
+        asked.push_back(request.options.title);
+        request.cancelled = true;
+        return newui::SyncReturn(newui::SyncReturn::Handled);
+    });
+    window().runCommand("image.relink");
+    window().runCommand("image.replace");
+    connection.disconnect();
+    EXPECT_EQ((std::vector<std::string>{"Find photo one.png", "Replace the picture"}), asked);
 }
 
 TEST_F(PicturesUiTest, aLinkedImageIsEmbeddedAndAMissingOneMarked) {

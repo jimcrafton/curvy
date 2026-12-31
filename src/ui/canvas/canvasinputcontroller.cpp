@@ -124,6 +124,10 @@ namespace curvy {
             byTool = tools_.current() != nullptr && tools_.current()->id() == "tracePerspective";
             return SyncReturn::Handled;
         });
+        connect(canvas.gridStep, [this](CanvasView&, double& step) {
+            step = context_.settings.gridShown() ? context_.settings.snap.gridSize : 0.0;
+            return SyncReturn::Handled;
+        });
         connect(canvas.onPressFilter, [this](CanvasView&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
             const RootView* root = context_.canvas.rootView();
             const bool used = pressed(root != nullptr ? root->penState() : PenState(), pt, buttons, keys);
@@ -864,16 +868,33 @@ namespace curvy {
             settingsController_.save();
             context_.model.say(context_.settings.snap.enabled ? "Snapping on" : "Snapping off");
         }).checked = [this] { return context_.settings.snap.enabled; };
-        const auto flag = [this](const char* id, const char* title, bool SnapOptions::*which) {
-            commands_.add(*this, id, std::string(title) + " on / off", "View", [this, title, which] {
+        const auto flag = [this](const char* id, const char* title, bool SnapOptions::*which) -> CommandRegistry::Entry& {
+            CommandRegistry::Entry& entry = commands_.add(*this, id, std::string(title) + " on / off", "View", [this, title, which] {
                 SnapOptions& snap = context_.settings.snap;
                 snap.*which = !(snap.*which);
                 settingsController_.save();
+                context_.canvas.style().markDirty();   // the grid shows while it snaps
                 context_.model.say(std::string(title) + (snap.*which ? ": on" : ": off") + (snap.enabled ? "" : " (all snapping is off)"));
-            }).checked = [this, which] { return context_.settings.snap.*which; };
+            });
+            entry.checked = [this, which] { return context_.settings.snap.*which; };
+            return entry;
         };
         flag("view.snapToArtwork", "Snap to artwork", &SnapOptions::artwork);
         flag("view.smartGuides", "Smart guides", &SnapOptions::smartGuides);
+        flag("view.snapToGrid", "Snap to grid", &SnapOptions::grid).bindings = {{"global", vkSingleQuote, kmCtrl | kmShift}};
+        CommandRegistry::Entry& grid = commands_.add(*this, "view.toggleGrid", "Show / hide the grid", "View", [this] {
+            Settings& settings = context_.settings;
+            if (settings.snap.grid) {
+                context_.model.say("The grid shows while Snap to grid is on");
+                return;
+            }
+            settings.gridVisible = !settings.gridVisible;
+            settingsController_.save();
+            context_.canvas.style().markDirty();
+            context_.model.say(settings.gridVisible ? "Grid shown" : "Grid hidden");
+        });
+        grid.checked = [this] { return context_.settings.gridShown(); };
+        grid.bindings = {{"global", vkSingleQuote, kmCtrl}};
         commands_.add(*this, "options.snap","Snap options", "Trace", [this] { showToolOptions("snap", ringAnchorPoint()); });
     }
 

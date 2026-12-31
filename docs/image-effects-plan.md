@@ -1,6 +1,6 @@
 # Image effects plan (EX-27)
 
-Status: **decided 2026-12-24** (section 6, all as recommended; decision 2 changed to a float renderer on the owner's GPU Blend2D;
+Status: **decided 2026-12-24** (section 6, all as recommended; decision 2 changed to a float renderer on the owner's Blend2D, CPU first since 2026-12-31;
 the five-stage pipeline of section 2a as the intermediate design). Written against curvy `v2` at `09583bc` (artboards and cameras
 built, EX-20 to EX-26). A working brief for Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session.
 Tracker rows EX-27, EX-29 to EX-34 (section 8).
@@ -293,22 +293,35 @@ writers and the views. Stages 2 to 5 never call Blend2D.
   `CurvyCliTest.motionBlurIsLeftOutOrDrawnWithOtherSamples`, the camera test of `tests/test_scriptmodule.cpp`, the `MotionBlur` class of
   `tests/gui/test_curvy_cameras.py`.
 
-### EX-34 Float renderer on the GPU Blend2D
+### EX-34 Float renderer: Blend2D's float backend on the CPU (rewritten 2026-12-31)
 
-- The owner's Blend2D port to DirectX (HLSL) is finished (2026-12-24). A render node that draws with it into a **float target**
-  (`R16G16B16A16_FLOAT`) and gives a `RenderResult` whose `readFloatPixels` is the real float picture (the hook jitnodes already has); its
-  `readPixels` is the 8-bit version for anything that wants that.
-- **Shape colour above white:** a fill and stroke `intensity` (stops, 0 by default) that only a float renderer can show in full (the CPU
-  renderer clamps it); per shape what EX-30's brightness does per plane.
-- **Blending stays sRGB** (as SVG, PDF and the canvas blend), so a render looks like the export; a `linearBlend` switch on the render node
-  for those who want linear light. The two renderers must agree: a test draws the test documents with both and compares (within a
-  small tolerance).
-- Used by renders and Camera view when the GPU is there (a render node setting `gpu`: Auto / On / Off); the CPU renderer otherwise, with
-  the same chain after it. Effects on the GPU (compute shaders) later, once this works.
-- Before starting, local Claude reads the GPU Blend2D's API and answers: does it draw into float targets, can a picture be read back
-  for renders to disk, does it work without a window (CLI renders, tests), and how it is brought into curvy (newui submodule or a
-  third one). The answers go in this section first.
-- Can be done any time after EX-27 (it needs the chain); independent of EX-29 to EX-33.
+The owner's Blend2D (`blend2d_gpu_port`, `master`, which has merged `float_backend`) draws on the CPU into
+`BL_FORMAT_PRGB128F`: four 32-bit floats, premultiplied RGBA, its own C++ pipeline (no JIT), analytic coverage. Its design
+(`docs/design-proposal-float-backend.md` there) blends the numbers it is given with no colour conversion, keeps RGB above 1 and
+clamps only alpha; gradient stops stay 16-bit (HDR stops later, its F8). About 1.4x to 3.6x the time of 8-bit with JIT, 1.7x with
+8 threads. CQ-12 lets newui build with it (`NEWUI_BLEND2D_DIR`) and defines `NEWUI_BLEND2D_FLOAT` when it has the float format.
+This step replaces stage 1 of the pipeline (section 2a) for renders; nothing after stage 1 changes.
+
+- **Building with it:** curvy builds both ways. With `NEWUI_BLEND2D_FLOAT` the float path is compiled; without it (the vendored
+  Blend2D) everything is as now and the float settings are hidden. The fork must carry newui's PNG checksum fix (`db32554`); check it
+  first and say so.
+- **Drawing in float:** the render node draws each plane (or everything, in one pass) into a `PRGB128F` `BLImage`, with the same
+  painter code as the 8-bit render (one painter, two targets). Colours are passed **sRGB-encoded** (the numbers the canvas uses), so the
+  backend's blending matches the 8-bit renderer, the canvas and the exports (section 2a's rule). Stage 2 then turns the float picture
+  into linear float with the sRGB curve, with no 8-bit step. The float `RenderResult`'s `readFloatPixels` is that picture; its
+  `readPixels` the 8-bit version.
+- **Light above white per shape:** fills and strokes get `intensity` (stops, 0 by default, keyable): the colour's linear value times
+  `2^intensity`, passed through the **extended** sRGB curve (above 1 continued, as scRGB does), so the backend keeps it. The 8-bit
+  renderer clamps it (as now for brightness above 1 before planes). Python `Fill.intensity`, `Stroke.intensity`.
+- **Choosing:** a render node setting `renderer` (8-bit / Float, Float by default when built with it) and the same in Settings for
+  Camera view and the Preview panel (8-bit by default there, for speed while drawing; Float when the view settles, as effects do at
+  half size). The CLI's `--renderer 8bit|float`.
+- **The comparison test:** the test documents rendered both ways agree within 2 levels in 8-bit (the float backend's coverage is
+  analytic, so edges differ slightly, by design); gradients within their 16-bit stops; a shape with `intensity` 2 is 4 times as bright
+  in linear in EXR, and clamps in PNG.
+- **Speed:** a frame of the test documents and the OXI manual's first page timed both ways, threads on; recorded here.
+- Later: the GPU float target (D3D12; the fork's D1 says it is a separate project), HDR gradient stops (the fork's F8), effects on
+  the GPU.
 
 ### Later (not in this plan's steps)
 

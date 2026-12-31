@@ -119,6 +119,15 @@ TEST(ScriptModule, snapSaysWhatThePointerWouldSnapTo) {
     EXPECT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output, "(100.0, 100.0, 'anchor', [])\nmidpoint none\n100.0 250.0 align [(100.0, 140.0)]\nTrue True False\nnone none\n");
     EXPECT_FALSE(runOn(document, "doc.snap(0, 0, kinds=['corners'])").ok) << "no such kind";
+    result = runOn(document,
+                   "o = curvy.SnapOptions()\n"
+                   "print(o.grid, o.grid_size, doc.snap(247, 352, options=o)[2])\n"
+                   "o.grid = True\n"
+                   "o.grid_size = 50\n"
+                   "print(doc.snap(247, 352, options=o), doc.snap(247, 352, options=o, kinds=['guide'])[2])\n");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "False 10.0 none\n(250.0, 350.0, 'grid', []) none\n");
+    EXPECT_FALSE(runOn(document, "curvy.SnapOptions().grid_size = 0").ok);
 }
 
 TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {

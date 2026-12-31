@@ -1262,7 +1262,7 @@ TEST_F(RingChoiceTest, theSnapSlotSwitchesSnappingAndItsOptionBoxOpensTheSnapCar
 
     ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    EXPECT_EQ(card.rowCount(), 11u);
+    EXPECT_EQ(card.rowCount(), 12u);
     card.apply(0, 0.0);   // master off
     EXPECT_FALSE(window().settings().snap.enabled);
     card.apply(1, 0.0);   // greyed while snapping is off: refused
@@ -1281,7 +1281,7 @@ TEST_F(RingChoiceTest, theSnapSlotSwitchesSnappingAndItsOptionBoxOpensTheSnapCar
 TEST_F(RingChoiceTest, everyControlOnTheSnapCardHasAStandardSize) {
     ASSERT_TRUE(window().showToolOptions("snap", newui::Point(10.0f, 10.0f)));
     curvy::ToolOptionsCard& card = window().optionsCard();
-    ASSERT_EQ(card.rowCount(), 11u);
+    ASSERT_EQ(card.rowCount(), 12u);
     for (std::size_t row = 0; row < card.rowCount(); ++row) {
         const newui::View* toggle = card.controlOf(row);
         ASSERT_NE(toggle, nullptr);
@@ -1300,7 +1300,7 @@ TEST_F(RingChoiceTest, theDocumentRingEntersTheTraceModeAndTheRulersRingNoLonger
     EXPECT_EQ(window().tools().current()->id(), "traceLine");
 
     window().runCommand("ring.rulers");
-    EXPECT_EQ(window().menu().ring().slots.size(), 9u);
+    EXPECT_EQ(window().menu().ring().slots.size(), 11u);
 }
 
 TEST_F(RingChoiceTest, theLayerRingLocksAndClearsTheTraceLayer) {

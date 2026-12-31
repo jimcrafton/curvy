@@ -51,6 +51,9 @@ namespace curvy {
         bool autosaveIfDue(Clock::time_point now);
         // The same without the time: starts an autosave if there is anything to write.
         bool autosaveNow();
+        // Writes it before returning, if there is anything to write: just before any file dialog opens, as the Windows dialog can crash
+        // (tracker EX-36). Returns whether it wrote one.
+        bool autosaveAtOnce();
         // The open document is gone for good (the window closes after its changes were saved or discarded): its autosave is deleted.
         void documentClosed();
 
@@ -76,7 +79,8 @@ namespace curvy {
 
     private:
         bool canWrite() const;
-        void write();
+        // Makes current_ ready for the document; false when it cannot be written now.
+        bool prepare();
         void written(const std::string& path, bool ok);
         void removeCurrent();
         void documentShown();

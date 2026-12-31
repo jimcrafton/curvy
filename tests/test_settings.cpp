@@ -30,14 +30,13 @@ namespace {
         changed.spaceTapMs = 450;
         changed.barrelButton = Settings::PenButton::Pan;
         changed.eraserEnd = Settings::EraserAction::Undo;
-        changed.snapGrid = true;
-        changed.gridSize = 12.5;
+        changed.gridVisible = true;
         changed.duplicateOffset = -4.5;
         changed.nudgeDistance = 2.5;
         changed.scaleShapeSize = true;
         changed.pickThroughClear = true;
         changed.artboardsMoveArtwork = false;
-        changed.snap ={false, false, false, true, false, false, false, true, false, false, true};
+        changed.snap ={false, false, false, true, false, false, false, true, false, false, true, true, 12.5};
         changed.traceLook.lineColor = 0x112233;
         changed.traceLook.lineOpacity = 0.5;
         changed.traceLook.guideColor = 0x445566;
@@ -115,8 +114,9 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_EQ(450, back.spaceTapMs);
     EXPECT_EQ(Settings::PenButton::Pan, back.barrelButton);
     EXPECT_EQ(Settings::EraserAction::Undo, back.eraserEnd);
-    EXPECT_TRUE(back.snapGrid);
-    EXPECT_EQ(12.5, back.gridSize);
+    EXPECT_TRUE(back.gridVisible);
+    EXPECT_TRUE(back.snap.grid);
+    EXPECT_EQ(12.5, back.snap.gridSize);
     EXPECT_EQ(-4.5, back.duplicateOffset);
     EXPECT_EQ(2.5, back.nudgeDistance);
     EXPECT_TRUE(back.scaleShapeSize);

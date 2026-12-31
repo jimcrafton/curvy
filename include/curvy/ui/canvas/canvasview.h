@@ -212,6 +212,9 @@ namespace curvy {
         // True while the current tool paints the perspective rig itself (the Perspective tool), so the trace layer leaves it out.
         // Nobody answers: no.
         newui::Delegate<CanvasView, bool&> traceRigByTool;
+        // How far apart the grid's lines are, in document points, 0 while it does not show. It counts from SketchDocument::rulerZero.
+        // Nobody answers: 0.
+        newui::Delegate<CanvasView, double&> gridStep;
 
         void paint(BLContext& ctx) override;
         // How long the last paint() took (the About card's frame time); 0 before the first.
@@ -230,6 +233,7 @@ namespace curvy {
         void paintCameraView(BLContext& ctx);
         void paintLights(BLContext& ctx);
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
+        void paintGrid(BLContext& ctx, const newui::Rect& client);
         void updateRulers();
         // Shows the picture the document's render node made: tells the node the window (the zoom and pan, the size of the view), cooks it (a pan
         // inside the region it already drew costs nothing) and places the picture under the window. Without a render node there is nothing to show,

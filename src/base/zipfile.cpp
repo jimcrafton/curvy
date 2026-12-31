@@ -101,6 +101,54 @@ namespace curvy {
 
     }
 
+    ZipWriter::ZipWriter(std::iostream& file, const ZipReader& archive) : out_(file), file_(&file), archive_(&archive), at_(archive.length()) {
+        file.clear();
+        file.seekp(std::streamoff(at_));
+    }
+
+    bool ZipWriter::keep(const std::string& name, std::size_t size) {
+        const ZipReader::Entry* old = archive_ != nullptr ? archive_->find(name) : nullptr;
+        if (old == nullptr || old->size != size || (old->method != 0 && old->method != kDeflated)) {
+            return false;
+        }
+        Entry entry;
+        entry.name = name;
+        entry.crc = old->crc;
+        entry.packed = old->packed;
+        entry.size = old->size;
+        entry.offset = old->offset;
+        entry.deflated = old->method == kDeflated;
+        entries_.push_back(std::move(entry));
+        return true;
+    }
+
+    void ZipWriter::wipeDropped() {
+        if (archive_ == nullptr) {
+            return;
+        }
+        const std::string zeros(std::size_t(1) << 16, '\0');
+        for (const ZipReader::Entry& old : archive_->entries_) {
+            const bool kept = std::any_of(entries_.begin(), entries_.end(), [&old](const Entry& entry) { return entry.offset == old.offset; });
+            if (kept) {
+                continue;
+            }
+            // The entry's head stays: the first one is what the file is recognised by.
+            std::string head(kLocalSize, '\0');
+            file_->seekg(std::streamoff(old.offset));
+            file_->read(head.data(), std::streamsize(head.size()));
+            if (!*file_ || get32(head, 0) != kLocalMark) {
+                file_->clear();
+                continue;
+            }
+            file_->seekp(std::streamoff(std::uint64_t(old.offset) + kLocalSize + get16(head, 26) + get16(head, 28)));
+            for (std::size_t left = old.packed; left > 0;) {
+                const std::size_t count = (std::min)(left, zeros.size());
+                file_->write(zeros.data(), std::streamsize(count));
+                left -= count;
+            }
+        }
+    }
+
     void ZipWriter::write(std::string_view bytes) {
         out_.write(bytes.data(), std::streamsize(bytes.size()));
         at_ += bytes.size();
@@ -198,22 +246,35 @@ namespace curvy {
             damaged("it ends too soon");
         }
         // The end record is last, behind it at most a comment of 64 KB.
-        const std::size_t tail = std::size_t((std::min)(length_, std::uint64_t(kEndSize + 0xFFFF)));
-        const std::string end = bytesAt(length_ - tail, tail);
-        std::size_t at = tail - kEndSize + 1;
-        bool found = false;
-        while (!found && at-- > 0) {
-            found = get32(end, at) == kEndMark;
+        // Further back lies the one of an archive that was being changed.
+        constexpr std::uint64_t kBlock = 1 << 20;
+        std::uint64_t to = length_ - kEndSize + 1;   // the records that start before this are still to be looked at
+        while (to > 0) {
+            const std::uint64_t from = to > kBlock ? to - kBlock : 0;
+            const std::string block = bytesAt(from, std::size_t(to - from) + 3);
+            for (std::size_t at = std::size_t(to - from); at-- > 0;) {
+                if (get32(block, at) == kEndMark && readList(from + at)) {
+                    return;
+                }
+            }
+            to = from;
         }
-        if (!found) {
-            damaged("it has no list of what is in it");
+        damaged("it has no list of what is in it");
+    }
+
+    bool ZipReader::readList(std::uint64_t at) {
+        const std::string end = bytesAt(at, kEndSize);
+        const std::size_t count = get16(end, 10), size = get32(end, 12);
+        const std::uint64_t start = get32(end, 16);
+        if (start + size != at) {
+            return false;
         }
-        const std::size_t count = get16(end, at + 10);
-        const std::string list = bytesAt(get32(end, at + 16), get32(end, at + 12));
+        entries_.clear();
+        const std::string list = bytesAt(start, size);
         std::size_t next = 0;
         for (std::size_t i = 0; i < count; ++i) {
             if (next + kEntrySize > list.size() || get32(list, next) != kEntryMark) {
-                damaged("its list of what is in it");
+                return false;
             }
             Entry entry;
             entry.method = std::uint16_t(get16(list, next + 10));
@@ -223,12 +284,24 @@ namespace curvy {
             entry.offset = get32(list, next + 42);
             const std::size_t name = get16(list, next + 28), rest = std::size_t(get16(list, next + 30)) + get16(list, next + 32);
             if (next + kEntrySize + name + rest > list.size()) {
-                damaged("its list of what is in it");
+                return false;
             }
             entry.name = list.substr(next + kEntrySize, name);
             next += kEntrySize + name + rest;
             entries_.push_back(std::move(entry));
         }
+        end_ = at + kEndSize + get16(end, 20);
+        return true;
+    }
+
+    const ZipReader::Entry* ZipReader::find(const std::string& name) const {
+        const auto found = std::find_if(entries_.begin(), entries_.end(), [&name](const Entry& entry) { return entry.name == name; });
+        return found == entries_.end() ? nullptr : &*found;
+    }
+
+    std::uint64_t ZipReader::taken(const std::string& name) const {
+        const Entry* entry = find(name);
+        return entry == nullptr ? 0 : std::uint64_t(entry->packed) + kLocalSize + entry->name.size();
     }
 
     std::vector<std::string> ZipReader::names() const {
@@ -240,12 +313,12 @@ namespace curvy {
     }
 
     bool ZipReader::has(const std::string& name) const {
-        return std::any_of(entries_.begin(), entries_.end(), [&name](const Entry& entry) { return entry.name == name; });
+        return find(name) != nullptr;
     }
 
     std::optional<std::string> ZipReader::read(const std::string& name) {
-        const auto found = std::find_if(entries_.begin(), entries_.end(), [&name](const Entry& entry) { return entry.name == name; });
-        if (found == entries_.end()) {
+        const Entry* found = find(name);
+        if (found == nullptr) {
             return std::nullopt;
         }
         const std::string head = bytesAt(found->offset, kLocalSize);

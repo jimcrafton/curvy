@@ -58,6 +58,8 @@ namespace curvy {
         // What is drawn so far, in the document. Drawn on from a path, the first is the end of that path.
         const std::vector<PathAnchor>& drawn() const { return drawn_; }
         Aim aimAt(const newui::Point& pt, bool alt) const;
+        // Where the anchor or the end of the handle being placed snapped.
+        const SnapResult& snapped() const { return snap_; }
         // The label beside the pointer; empty for nothing.
         std::string badge() const;
 
@@ -67,6 +69,8 @@ namespace curvy {
         void look() const;
         // Where a press at `event` places an anchor: snapped, and with Shift at 45 degrees from the last one.
         BLPoint placed(const ToolEvent& event);
+        // Where a handle dragged out of `anchor` ends: with the pointer, with Shift at steps of 45 degrees, snapped unless Ctrl is held.
+        BLPoint handleEnd(const ToolEvent& event, const BLPoint& anchor);
         void hover(const ToolEvent& event);
         void drag(const ToolEvent& event);
         void convert(const PathHit& hit);
@@ -87,6 +91,7 @@ namespace curvy {
         PathEditSession session_;
         Snapper snapper_;
         SnapResult snap_;
+        std::optional<SnapHold> hold_;   // while a handle is dragged out of an anchor of a path in the document
         std::vector<PathAnchor> drawn_;
         std::optional<PathEnd> from_;
         Gesture gesture_ = Gesture::None;

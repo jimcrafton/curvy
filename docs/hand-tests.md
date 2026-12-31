@@ -85,9 +85,22 @@ Result: passed, 2026-12-29, but for printing (no printer; Microsoft Print to PDF
 
 ## Now and then (1 minute)
 
-**10. Crash dumps** (T-16).
+**10. Crash dumps** (EX-36).
 1. Open `%LOCALAPPDATA%\CrashDumps` in Explorer (the folder is made by the first crash; without one there is no folder).
 2. Look for files named `curvy.exe.*.dmp`. If there is one, note its date and what you were doing, and do not build curvy again before it
    has been looked at: the dump needs the build that made it.
+
+Result:
+
+**11. Autosave before a file dialog** (CQ-14).
+1. Open your largest drawing, change something and press Ctrl+O.
+2. Look for: the Open dialog comes as quickly as ever. Cancel it and press Ctrl+O again: no difference.
+
+Result:
+
+**12. The grid** (TC-20).
+1. Press Ctrl+' in a drawing, then zoom in and out. Press Ctrl+Shift+' and drag a shape.
+2. Look for: the grid is easy to see on white and on dark artwork but not in the way; far out it thins instead of turning grey; the shape
+   settles on its lines with the label "grid".
 
 Result:

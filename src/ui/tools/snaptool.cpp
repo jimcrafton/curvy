@@ -1,10 +1,15 @@
 #include "curvy/ui/tools/snaptool.h"
 
+#include "curvy/ui/canvas/canvasview.h"
+
 namespace curvy {
 
     std::vector<ToolOption> SnapTool::options() {
         Settings& settings = context_.settings;
-        const auto save = [this] { context_.saveSettings(); };
+        const auto save = [this] {
+            context_.saveSettings();
+            context_.canvas.style().markDirty();   // the grid shows while it snaps
+        };
         std::vector<ToolOption> list;
 
         const auto add = [&](const char* id, const char* label, bool SnapOptions::*flag) {
@@ -34,6 +39,7 @@ namespace curvy {
         add("snapArtboards", "Artboards", &SnapOptions::artboards);
         add("snapLineUp", "Line-up", &SnapOptions::lineUp);
         add("snapPerspective", "Perspective rays", &SnapOptions::perspective);
+        add("snapGrid", "Grid", &SnapOptions::grid);
         return list;
     }
 
