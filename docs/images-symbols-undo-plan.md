@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55, DG-56 and DG-57 built 2026-12-30 (the whole GUI suite for the block is still to run).** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55, DG-56 and DG-57 built 2026-12-30 (the whole GUI suite ran once: 86 of 89 files OK; the three others passed when run again, one of them after a fix in the GUI driver, see T-15).** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
