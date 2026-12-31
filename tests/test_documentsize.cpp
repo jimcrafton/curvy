@@ -6,7 +6,9 @@
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/ui/tools/directselecttool.h"
+#include "curvy/io/pdf/pdfformat.h"
 #include "liveheap.h"
+#include "rendererpair.h"
 #include "testowner.h"
 #include "testsupport.h"
 
@@ -26,6 +28,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <functional>
 #include <string>
 #include <vector>
@@ -297,6 +301,72 @@ TEST_P(PathSize, DISABLED_aPointOfABigPath) {
 // A window for each: a second document in one would ask about saving the first.
 INSTANTIATE_TEST_SUITE_P(Points, PathSize, ::testing::Values(3000, 30000, 300000));
 
+#ifdef NEWUI_BLEND2D_FLOAT
+
+TEST(ManyShapes, lookTheSameInTheFloatRenderer) {
+    TestOwner owner;
+    SketchDocument& document = *owner.make<SketchDocument>();
+    build(document, 1600, 3, 5, 100);
+    const std::vector<NodeRef> groups = document.childrenOf(document.childrenOf().at(2));
+    document.setGraphParam(groups.at(1), "opacity", 0.4f);
+    document.setGraphParam(groups.at(2), "blend", 1.0f);
+    ASSERT_GT(curvy::ArtworkPainter::contextFor(*document.artwork()).thread_count, 0u);
+    const rendererpair::Difference d = rendererpair::difference(document);
+    EXPECT_EQ(d.inside, 0u) << "the worst is " << d.worst << " levels off";
+    EXPECT_LT(d.mean, 0.5);
+}
+
+// The table under EX-34 in docs/image-effects-plan.md: a frame of each document from both renderers, as a render to disk gets it, and with the
+// step to linear light. Run by hand; CURVY_SPEED_PDF is a PDF whose first page is timed too.
+TEST(RendererSpeed, DISABLED_bothWays) {
+    const auto measure = [](const std::string& name, SketchDocument& document) {
+        document.network().node(document.rendererNode()).setFloat("outputScale", 2.0f);
+        document.artwork();
+        double draw[2] = {0.0, 0.0}, linear[2] = {0.0, 0.0};
+        int width = 0, height = 0;
+        for (const curvy::RenderPixels pixels : {curvy::RenderPixels::Bits8, curvy::RenderPixels::Float}) {
+            std::vector<double> draws, linears;
+            for (int i = 0; i < 9; ++i) {
+                jitnodes::ImageHandle picture;
+                draws.push_back(timed([&] { picture = rendererpair::drawn(document, pixels); }));
+                jitnodes::FloatImage light;
+                linears.push_back(timed([&] { dynamic_cast<const curvy::BlendRenderResult&>(*picture).readLinearPixels(light, document.network().pool()); }));
+                width = light.width;
+                height = light.height;
+            }
+            const int at = pixels == curvy::RenderPixels::Float ? 1 : 0;
+            draw[at] = median(draws);
+            linear[at] = median(linears);
+        }
+        std::printf("[speed] | %s | %d x %d | %zu | %u | %.1f | %.1f | %.2fx | %.1f | %.1f |\n", name.c_str(), width, height, document.artwork()->shapes().size(),
+                    curvy::ArtworkPainter::contextFor(*document.artwork(), true).thread_count, draw[0], draw[1], draw[1] / draw[0], linear[0], linear[1]);
+        std::fflush(stdout);
+    };
+    TestOwner owner;
+    const std::filesystem::path root = std::filesystem::path(__FILE__).parent_path().parent_path();
+    for (const char* name : {"tests/data/largeDocument.curvy", "Resources/samples/perf2.curvy", "Resources/samples/randomjunk.curvy"}) {
+        SketchDocument& document = *owner.make<SketchDocument>();
+        ASSERT_TRUE(document.load((root / name).u8string())) << document.lastError();
+        measure(std::filesystem::path(name).filename().u8string(), document);
+    }
+    SketchDocument& large = *owner.make<SketchDocument>();
+    build(large, scaled(10000), scaled(200), scaled(50), scaled(2000));
+    measure("DG-57's large document", large);
+    if (const char* file = std::getenv("CURVY_SPEED_PDF")) {
+        std::ifstream in(std::filesystem::u8path(file), std::ios::binary);
+        const std::string data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        curvy::FormatOptions options;
+        options.set("pages", std::vector<int>{1});
+        curvy::TaskProgress progress;
+        SketchDocument& page = *owner.make<SketchDocument>();
+        const curvy::IoResult result = curvy::PdfFormat().read(data, page, options, progress);
+        ASSERT_TRUE(result.ok) << result.problem;
+        measure("PDF, first page", page);
+    }
+}
+
+#endif
+
 TEST(ManyShapes, areDrawnTheSameOnSeveralThreads) {
     TestOwner owner;
     SketchDocument& document = *owner.make<SketchDocument>();
@@ -312,8 +382,9 @@ TEST(ManyShapes, areDrawnTheSameOnSeveralThreads) {
     ASSERT_GT(curvy::ArtworkPainter::contextFor(*art).thread_count, 0u);
     const curvy::ArtworkPainter::EffectMap effects = curvy::ArtworkPainter::effectsOf(document.network());
     EXPECT_EQ(4u, effects.size());
+    BLFormat format = BL_FORMAT_PRGB32;
     const auto painted = [&](const BLContextCreateInfo& how, bool whole) {
-        BLImage image(1000, 1000, BL_FORMAT_PRGB32);
+        BLImage image(1000, 1000, format);
         BLContext ctx(image, how);
         ctx.clear_all();
         const BLRect page(0.0, 0.0, 2000.0, 2000.0);
@@ -328,6 +399,11 @@ TEST(ManyShapes, areDrawnTheSameOnSeveralThreads) {
     const BLImage plain = painted(BLContextCreateInfo{}, true);
     EXPECT_TRUE(plain.equals(painted(curvy::ArtworkPainter::contextFor(*art), true)));
     EXPECT_TRUE(plain.equals(painted(curvy::ArtworkPainter::contextFor(*art), false))) << "the effects of the shapes shown alone";
+#ifdef NEWUI_BLEND2D_FLOAT
+    format = BL_FORMAT_PRGB128F;
+    const BLImage floats = painted(BLContextCreateInfo{}, true);
+    EXPECT_TRUE(floats.equals(painted(curvy::ArtworkPainter::contextFor(*art, true), true))) << "float pixels";
+#endif
     document.setGraphParam(groups.at(1), "opacity", 1.0f);
     EXPECT_EQ(3u, curvy::ArtworkPainter::effectsOf(document.network()).size());
 }

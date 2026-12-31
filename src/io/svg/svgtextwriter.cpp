@@ -66,7 +66,8 @@ namespace curvy::svg {
 
         // Whether the shapes [first, first + count) all have the same value of each fill.* and stroke.* attribute.
         bool oneLook(const jitnodes::Geometry& geometry, const std::vector<jitnodes::ShapeRange>& shapes, std::size_t first, std::size_t count) {
-            for (const char* name : {"fill.r", "fill.g", "fill.b", "fill.a", "fill.evenOdd", "stroke.r", "stroke.g", "stroke.b", "stroke.a", "stroke.width"}) {
+            for (const char* name : {"fill.r", "fill.g", "fill.b", "fill.a", "fill.evenOdd", "fill.intensity", "stroke.r", "stroke.g", "stroke.b", "stroke.a",
+                                     "stroke.intensity", "stroke.width"}) {
                 const jitnodes::AttribArray* column = geometry.findAttrib(jitnodes::AttribClass::primitive, name);
                 for (std::size_t s = first + 1; column != nullptr && s < first + count; ++s) {
                     if (column->at(shapes[s].first) != column->at(shapes[first].first)) {

@@ -344,6 +344,34 @@ TEST_F(BackgroundScript, jitnodesNetworkCallsAreHandedOverToo) {
     EXPECT_EQ(result.output, "ring True\n");
 }
 
+TEST_F(BackgroundScript, everyHandleOfTheDocumentEditsItOnTheMainThread) {
+    TestOwner owner;
+    auto& document = *owner.make<curvy::SketchDocument>();
+    document.newBlank("Threads", 300.0f, 300.0f);
+    ASSERT_TRUE(runToEnd("board = doc.artboards[0]\nlayer = doc.add_layer()\ncamera = doc.add_camera(board)\n"
+                         "text = layer.add_text('A', 10, 100)\nlayer.add_path([(0, 0), (10, 0), (10, 10)], closed=True)\npath = layer.items[-1]\n"
+                         "layer.add_circle(50, 50, 10, (1, 0, 0, 1))\nsymbol = doc.make_symbol([layer.items[-1]], name='S').symbol\n"
+                         "instance = layer.add_instance(symbol, 100, 100)\nlight = layer.add_light(20, 20)",
+                         &document).ok);
+    const std::thread::id here = std::this_thread::get_id();
+    int changes = 0;
+    bool elsewhere = false;
+    const newui::ScopedConnection listening = document.onGraphChanged.add([&](curvy::GraphDocument&) {
+        ++changes;
+        elsewhere = elsewhere || std::this_thread::get_id() != here;
+        return newui::SyncReturn(newui::SyncReturn::Ignored);
+    });
+    for (const char* edit : {"board.background = (0, 0, 0, 1)", "camera.haze_density = 0.5", "text.size = 30", "path.reverse()",
+                             "symbol.length = 12", "instance.offset = 0.5", "light.brightness = 2"}) {
+        changes = 0;
+        elsewhere = false;
+        const auto result = runToEnd(edit, &document);
+        EXPECT_TRUE(result.ok) << edit << ": " << result.error;
+        EXPECT_GT(changes, 0) << edit;
+        EXPECT_FALSE(elsewhere) << edit << " ran on the script's thread";
+    }
+}
+
 TEST_F(BackgroundScript, theMainThreadStaysFreeWhileTheScriptRuns) {
     bool finished = false;
     ASSERT_TRUE(console().runInBackground("import time\ntime.sleep(0.3)", nullptr, nullptr, [&](const curvy::ScriptResult&) { finished = true; }));

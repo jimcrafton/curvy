@@ -2,12 +2,18 @@ module curvy
 class curvy.Artboard(pybind11_builtins.pybind11_object)
     | A named rectangle of the document that a render or an export shows. Edits are undo steps of the document.
   curvy.Artboard.__eq__: instancemethod
+    | __eq__(*args, **kwargs) -> object
+    | 
     | __eq__(self: curvy.Artboard, other: object) -> bool
   curvy.Artboard.__hash__: instancemethod
+    | __hash__(*args, **kwargs) -> object
+    | 
     | __hash__(self: curvy.Artboard) -> int
   curvy.Artboard.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Artboard.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Artboard) -> str
   curvy.Artboard._pybind11_conduit_v1_: instancemethod
   curvy.Artboard.artwork: property(get)
@@ -17,16 +23,22 @@ class curvy.Artboard(pybind11_builtins.pybind11_object)
   curvy.Artboard.bleed: property(get/set)
     | The bleed around it in points, 0 or more.
   curvy.Artboard.duplicate: instancemethod
+    | duplicate(*args, **kwargs) -> object
+    | 
     | duplicate(self: curvy.Artboard, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, with_artwork: bool = True) -> curvy.Artboard
     | 
     | Copies it, and the artwork on it unless with_artwork is False, (dx, dy) points away and returns the copy. One undo step.
   curvy.Artboard.fit_to_art: instancemethod
+    | fit_to_art(*args, **kwargs) -> object
+    | 
     | fit_to_art(self: curvy.Artboard) -> None
     | 
     | Makes it the box of the artwork on it, out to whole points. Raises when there is none.
   curvy.Artboard.id: property(get)
-    | (arg0: curvy.Artboard) -> int
+    | (*args, **kwargs) -> object
   curvy.Artboard.move: instancemethod
+    | move(*args, **kwargs) -> object
+    | 
     | move(self: curvy.Artboard, dx: typing.SupportsFloat | typing.SupportsIndex, dy: typing.SupportsFloat | typing.SupportsIndex, with_artwork: bool = True) -> None
     | 
     | Moves it by (dx, dy) points, with the artwork on it (locked items stay) unless with_artwork is False. One undo step.
@@ -37,6 +49,8 @@ class curvy.Artboard(pybind11_builtins.pybind11_object)
   curvy.Artboard.rect: property(get/set)
     | (x, y, width, height) in document points at the current time; the size is made at least 1 by 1.
   curvy.Artboard.turn: instancemethod
+    | turn(*args, **kwargs) -> object
+    | 
     | turn(self: curvy.Artboard) -> None
     | 
     | Swaps its width and height; its top left stays.
@@ -78,12 +92,18 @@ class curvy.Assets(pybind11_builtins.pybind11_object)
 class curvy.Camera(pybind11_builtins.pybind11_object)
     | Frames part of one artboard for a render. Edits are undo steps of the document.
   curvy.Camera.__eq__: instancemethod
+    | __eq__(*args, **kwargs) -> object
+    | 
     | __eq__(self: curvy.Camera, other: object) -> bool
   curvy.Camera.__hash__: instancemethod
+    | __hash__(*args, **kwargs) -> object
+    | 
     | __hash__(self: curvy.Camera) -> int
   curvy.Camera.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Camera.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Camera) -> str
   curvy.Camera._pybind11_conduit_v1_: instancemethod
   curvy.Camera.aperture: property(get/set)
@@ -117,7 +137,7 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
   curvy.Camera.haze_start: property(get/set)
     | How far from the camera it begins, in points (1000; at least 0).
   curvy.Camera.id: property(get)
-    | (arg0: curvy.Camera) -> int
+    | (*args, **kwargs) -> object
   curvy.Camera.motion_blur: property(get/set)
     | Whether renders smear what moves while the shutter is open; False at first.
   curvy.Camera.name: property(get/set)
@@ -135,6 +155,8 @@ class curvy.Camera(pybind11_builtins.pybind11_object)
   curvy.Camera.samples: property(get/set)
     | How many moments a frame with motion blur is averaged from (8; 2 to 64). Each is a drawing of its own.
   curvy.Camera.set_framing: instancemethod
+    | set_framing(*args, **kwargs) -> object
+    | 
     | set_framing(self: curvy.Camera, center: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, zoom: typing.SupportsFloat | typing.SupportsIndex | None = None, rotation: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
     | 
     | Sets what is given as one undo step.
@@ -389,6 +411,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | fill(self: curvy.Document, node: object) -> object
     | 
     | The shape's fill as (r, g, b, a), or None when it has no visible fill. `node` is any node of the shape's chain.
+  curvy.Document.fill_intensity: instancemethod
+    | fill_intensity(*args, **kwargs) -> object
+    | 
+    | fill_intensity(self: curvy.Document, node: object) -> object
+    | 
+    | The intensity of the shape's fill node in stops, or None when it has none.
   curvy.Document.fonts: instancemethod
     | fonts(*args, **kwargs) -> object
     | 
@@ -730,9 +758,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.render_output: instancemethod
     | render_output(*args, **kwargs) -> object
     | 
-    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None, camera: str | None = None, motion_blur: bool | None = None, samples: typing.SupportsInt | typing.SupportsIndex | None = None) -> list[str]
+    | render_output(self: curvy.Document, node: object = None, *, path: str | None = None, start: typing.SupportsInt | typing.SupportsIndex | None = None, end: typing.SupportsInt | typing.SupportsIndex | None = None, step: typing.SupportsInt | typing.SupportsIndex | None = None, artboard: str | None = None, camera: str | None = None, motion_blur: bool | None = None, samples: typing.SupportsInt | typing.SupportsIndex | None = None, renderer: str | None = None) -> list[str]
     | 
-    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source; motion_blur (True or False) and samples (2 to 64) replace what the camera says. Blocks until done. Not an undo step.
+    | Renders the output node's frames (start..end every step) to its path from a copy of the graph, so the time and the document stay as they are; returns the paths written. path/start/end/step, when given, replace the node's own for this render only (the node is not changed); artboard or camera is the name of the one to render instead of render_source; motion_blur (True or False) and samples (2 to 64) replace what the camera says; renderer ('8bit' or 'float') replaces the render node's. Blocks until done. Not an undo step.
   curvy.Document.render_source: property(get/set)
     | What the document's render node draws to disk: a Camera, an Artboard, or None for the active camera, else the active artboard.
   curvy.Document.reorder_artboards: instancemethod
@@ -920,9 +948,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.set_fill: instancemethod
     | set_fill(*args, **kwargs) -> object
     | 
-    | set_fill(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None, even_odd: bool | None = None) -> None
+    | set_fill(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None, even_odd: bool | None = None, intensity: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
     | 
-    | Sets the fill as (r, g, b, a); None hides it. Makes the fill node when the shape has none. opacity is 0..1; even_odd picks the even-odd rule for compound paths. One undo step.
+    | Sets the fill as (r, g, b, a); None hides it. Makes the fill node when the shape has none. opacity is 0..1; even_odd picks the even-odd rule for compound paths; intensity is in stops (-10 to 10): each doubles the light, and what goes above white is kept by the float renderer. One undo step.
   curvy.Document.set_frozen: instancemethod
     | set_frozen(*args, **kwargs) -> object
     | 
@@ -982,9 +1010,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.set_stroke: instancemethod
     | set_stroke(*args, **kwargs) -> object
     | 
-    | set_stroke(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, width: typing.SupportsFloat | typing.SupportsIndex | None = None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | set_stroke(self: curvy.Document, node: object, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None, width: typing.SupportsFloat | typing.SupportsIndex | None = None, opacity: typing.SupportsFloat | typing.SupportsIndex | None = None, intensity: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
     | 
-    | Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.
+    | Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. intensity as in set_fill. One undo step.
   curvy.Document.set_trace_image: instancemethod
     | set_trace_image(*args, **kwargs) -> object
     | 
@@ -1059,6 +1087,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | stroke(self: curvy.Document, node: object) -> object
     | 
     | The shape's stroke as (r, g, b, a), or None when it has no visible stroke.
+  curvy.Document.stroke_intensity: instancemethod
+    | stroke_intensity(*args, **kwargs) -> object
+    | 
+    | stroke_intensity(self: curvy.Document, node: object) -> object
+    | 
+    | The same of its stroke node.
   curvy.Document.stroke_width: instancemethod
     | stroke_width(*args, **kwargs) -> object
     | 
@@ -1168,11 +1202,15 @@ class curvy.Image(curvy.Object)
   curvy.Image.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Image.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Image) -> str
   curvy.Image._pybind11_conduit_v1_: instancemethod
   curvy.Image.crop: property(get/set)
     | (left, top, right, bottom): the share of the picture cut from each side, 0 to 1. What is left stays where it is.
   curvy.Image.embed: instancemethod
+    | embed(*args, **kwargs) -> object
+    | 
     | embed(self: curvy.Image) -> bool
     | 
     | Takes the linked file's bytes into the document. False when it was embedded already or is missing.
@@ -1187,6 +1225,8 @@ class curvy.Image(curvy.Object)
   curvy.Image.pixel_size: property(get)
     | (width, height) of the picture in pixels, or None while it is missing.
   curvy.Image.set_file: instancemethod
+    | set_file(*args, **kwargs) -> object
+    | 
     | set_file(self: curvy.Image, path: str, linked: bool = False) -> None
     | 
     | Shows the picture of another file, embedded, or linked to it. One of other proportions is fitted in the middle of the old box.
@@ -1203,9 +1243,13 @@ class curvy.Instance(curvy.Object)
   curvy.Instance.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Instance.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Instance) -> str
   curvy.Instance._pybind11_conduit_v1_: instancemethod
   curvy.Instance.detach: instancemethod
+    | detach(*args, **kwargs) -> object
+    | 
     | detach(self: curvy.Instance) -> list
     | 
     | The instance becomes copies of the symbol's objects in its place; returns them (one group when it is faded or they cannot keep their place alone). One undo step.
@@ -1218,10 +1262,14 @@ class curvy.Instance(curvy.Object)
   curvy.Instance.params: property(get)
     | What the symbol exposes, by name, with the value it has here: (r, g, b, a), a number or a string.
   curvy.Instance.reset: instancemethod
+    | reset(*args, **kwargs) -> object
+    | 
     | reset(self: curvy.Instance, name: str) -> None
     | 
     | Back to the symbol's value. One undo step.
   curvy.Instance.set: instancemethod
+    | set(*args, **kwargs) -> object
+    | 
     | set(self: curvy.Instance, name: str, value: object) -> None
     | 
     | Gives an exposed parameter a value of its own. One undo step; KeyError for another name.
@@ -1236,6 +1284,8 @@ class curvy.Light(curvy.Object)
   curvy.Light.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Light.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Light) -> str
   curvy.Light._pybind11_conduit_v1_: instancemethod
   curvy.Light.brightness: property(get/set)
@@ -1295,29 +1345,45 @@ class curvy.Metadata(pybind11_builtins.pybind11_object)
 class curvy.MetadataFields(pybind11_builtins.pybind11_object)
     | doc.meta.custom: the custom metadata fields by name, in the order added. A value is a str (text, date, colour) or a float (number). Each change is one undo step.
   curvy.MetadataFields.__contains__: instancemethod
+    | __contains__(*args, **kwargs) -> object
+    | 
     | __contains__(self: curvy.MetadataFields, arg0: str) -> bool
   curvy.MetadataFields.__getitem__: instancemethod
+    | __getitem__(*args, **kwargs) -> object
+    | 
     | __getitem__(self: curvy.MetadataFields, name: str) -> object
   curvy.MetadataFields.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.MetadataFields.__iter__: instancemethod
+    | __iter__(*args, **kwargs) -> object
+    | 
     | __iter__(self: curvy.MetadataFields) -> collections.abc.Iterator
   curvy.MetadataFields.__len__: instancemethod
+    | __len__(*args, **kwargs) -> object
+    | 
     | __len__(self: curvy.MetadataFields) -> int
   curvy.MetadataFields.__setitem__: instancemethod
+    | __setitem__(*args, **kwargs) -> object
+    | 
     | __setitem__(self: curvy.MetadataFields, name: str, value: object) -> None
     | 
     | A str makes a text field, an int or float a number field.
   curvy.MetadataFields._pybind11_conduit_v1_: instancemethod
   curvy.MetadataFields.keys: instancemethod
+    | keys(*args, **kwargs) -> object
+    | 
     | keys(self: curvy.MetadataFields) -> list[str]
     | 
     | The field names, in the order added.
   curvy.MetadataFields.set: instancemethod
+    | set(*args, **kwargs) -> object
+    | 
     | set(self: curvy.MetadataFields, name: str, value: object, type: str | None = None) -> None
     | 
     | Adds or changes a field with an explicit type: 'text', 'number', 'date' (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SSZ) or 'color' ('#rrggbb' or '#rrggbbaa'). ValueError for a value that is not of the type.
   curvy.MetadataFields.type_of: instancemethod
+    | type_of(*args, **kwargs) -> object
+    | 
     | type_of(self: curvy.MetadataFields, name: str) -> str
     | 
     | 'text', 'number', 'date' or 'color'.
@@ -1538,43 +1604,63 @@ class curvy.Path(curvy.Object)
   curvy.Path.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Path.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Path) -> str
   curvy.Path._pybind11_conduit_v1_: instancemethod
   curvy.Path.append_point: instancemethod
+    | append_point(*args, **kwargs) -> object
+    | 
     | append_point(self: curvy.Path, x: typing.SupportsFloat | typing.SupportsIndex, y: typing.SupportsFloat | typing.SupportsIndex, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None, subpath: typing.SupportsInt | typing.SupportsIndex = -1) -> int
     | 
     | Adds an anchor after the last one of an open piece (the last piece) and returns its index. The segment to it leaves the anchor before straight; set_point gives that one its out handle.
   curvy.Path.close: instancemethod
+    | close(*args, **kwargs) -> object
+    | 
     | close(self: curvy.Path) -> None
     | 
     | Closes every open piece of the path, by a segment from its last anchor to its first.
   curvy.Path.cut: instancemethod
+    | cut(*args, **kwargs) -> object
+    | 
     | cut(self: curvy.Path, index: typing.SupportsInt | typing.SupportsIndex) -> object
     | 
     | Cuts the path at this anchor, which both ends then have. An open piece becomes two paths: this one keeps the part before, the part after is a copy of this object with the same look and transform, which is returned. A closed piece opens there, and an end is not cut: None.
   curvy.Path.delete_points: instancemethod
+    | delete_points(*args, **kwargs) -> object
+    | 
     | delete_points(self: curvy.Path, indices: collections.abc.Sequence[typing.SupportsInt | typing.SupportsIndex]) -> int
     | 
     | Deletes these anchors and joins what is left; the shape goes when fewer than two are left. Returns how many were deleted.
   curvy.Path.insert_point: instancemethod
+    | insert_point(*args, **kwargs) -> object
+    | 
     | insert_point(self: curvy.Path, segment: typing.SupportsInt | typing.SupportsIndex, t: typing.SupportsFloat | typing.SupportsIndex = 0.5) -> int
     | 
     | Adds an anchor at t (between 0 and 1) of a segment, the curve staying as it is, and returns its index. Segments count from 0 through the pieces; the closing one is a segment too.
   curvy.Path.points: property(get)
     | Its anchors as PathPoint objects, one piece after the other. set_point and delete_points count in this order.
   curvy.Path.reverse: instancemethod
+    | reverse(*args, **kwargs) -> object
+    | 
     | reverse(self: curvy.Path) -> None
     | 
     | Turns the direction of every piece around; the drawing stays as it is.
   curvy.Path.set_point: instancemethod
+    | set_point(*args, **kwargs) -> object
+    | 
     | set_point(self: curvy.Path, index: typing.SupportsInt | typing.SupportsIndex, x: typing.SupportsFloat | typing.SupportsIndex | None = None, y: typing.SupportsFloat | typing.SupportsIndex | None = None, in_: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, out: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, type: str | None = None) -> None
     | 
     | Changes one anchor; what is not given stays. Its handles move with it. One handle given turns the other as the type asks, both are taken as they are and, without a type, give it. A handle at the anchor itself is none. A type without a handle converts as the editor does: 'corner' takes the handles off, 'smooth' keeps handles in one line and else makes them along the direction of the neighbours, 'symmetric' makes them equally long too.
   curvy.Path.simplify: instancemethod
+    | simplify(*args, **kwargs) -> object
+    | 
     | simplify(self: curvy.Path, tolerance: typing.SupportsFloat | typing.SupportsIndex, corner_angle: typing.SupportsFloat | typing.SupportsIndex = 30.0) -> int
     | 
     | Takes out anchors while the curve stays within `tolerance`, in the path's own units; anchors where it turns by more than corner_angle degrees stay. Returns how many went.
   curvy.Path.smooth: instancemethod
+    | smooth(*args, **kwargs) -> object
+    | 
     | smooth(self: curvy.Path) -> None
     | 
     | Makes a smooth curve through the same anchors, with new handles.
@@ -1771,13 +1857,19 @@ class curvy.Symbol(curvy.Object)
   curvy.Symbol.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Symbol.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Symbol) -> str
   curvy.Symbol._pybind11_conduit_v1_: instancemethod
   curvy.Symbol.delete: instancemethod
+    | delete(*args, **kwargs) -> object
+    | 
     | delete(self: curvy.Symbol) -> None
     | 
     | Detaches every instance and deletes the symbol, as one undo step.
   curvy.Symbol.expose: instancemethod
+    | expose(*args, **kwargs) -> object
+    | 
     | expose(self: curvy.Symbol, shape: object, param: str, name: str = '') -> str
     | 
     | Shows a value of a shape in the symbol (or of one of its nodes) on every instance: 'fill' or 'stroke' for the colour, a size such as 'radius' or 'w', or a text's 'text'. Returns the name it got. One undo step; RuntimeError for another parameter.
@@ -1788,6 +1880,8 @@ class curvy.Symbol(curvy.Object)
   curvy.Symbol.length: property(get/set)
     | How many frames it is long: its last key, or the length it was given. Setting it is one undo step; 0 goes back to the last key.
   curvy.Symbol.unexpose: instancemethod
+    | unexpose(*args, **kwargs) -> object
+    | 
     | unexpose(self: curvy.Symbol, name: str) -> None
     | 
     | Takes the parameter off the instances again; values of their own go. One undo step.
@@ -1815,9 +1909,13 @@ class curvy.Text(curvy.Object)
   curvy.Text.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Text.__repr__: instancemethod
+    | __repr__(*args, **kwargs) -> object
+    | 
     | __repr__(self: curvy.Text) -> str
   curvy.Text._pybind11_conduit_v1_: instancemethod
   curvy.Text.add_animator: instancemethod
+    | add_animator(*args, **kwargs) -> object
+    | 
     | add_animator(self: curvy.Text, preset: str = '', start: typing.SupportsFloat | typing.SupportsIndex | None = None, duration: typing.SupportsFloat | typing.SupportsIndex | None = None) -> list
     | 
     | Animates it with a preset: 'fade', 'wave', 'typewriter', 'bounce' or 'scramble', keyed from the frame `start` (now) for `duration` frames (by the preset and the text's length); '' adds a text animator (curvyTextAnimator) that changes nothing yet. One undo step. Returns the nodes made, in the order they work; for 'typewriter', which keys `reveal`, the Text node. RuntimeError for another name.
@@ -1868,6 +1966,8 @@ class curvy.Text(curvy.Object)
   curvy.Text.reveal_by: property(get/set)
     | What reveal counts: 'characters', 'words' or 'lines'. Setting it on a text that shows all makes `reveal` count from now on.
   curvy.Text.reveal_count: instancemethod
+    | reveal_count(*args, **kwargs) -> object
+    | 
     | reveal_count(self: curvy.Text, by: str = 'characters') -> int
     | 
     | How many 'characters' (line breaks do not count), 'words' or 'lines' it has to reveal.

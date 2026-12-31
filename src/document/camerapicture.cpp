@@ -33,7 +33,7 @@ namespace curvy {
         // Stage 5 of docs/image-effects-plan.md 2a: clamped, dithered 8-bit sRGB, in the picture type the views paint. A picture with
         // no more than 8 bits is the renderer's own.
         BLImage forScreen(const jitnodes::RenderResult& result, jitnodes::ThreadPool* pool, bool effects) {
-            if (const auto* drawn = dynamic_cast<const BlendRenderResult*>(&result); drawn != nullptr && (!effects || !drawn->holdsFloat())) {
+            if (const auto* drawn = dynamic_cast<const BlendRenderResult*>(&result); drawn != nullptr && drawn->pixels() == RenderPixels::Bits8 && (!effects || !drawn->holdsFloat())) {
                 return drawn->image();
             }
             jitnodes::FloatImage floats;
@@ -57,12 +57,12 @@ namespace curvy {
 
     bool CameraPicture::Key::operator==(const Key& other) const {
         return geometry == other.geometry && ofCamera == other.ofCamera && camera == other.camera && width == other.width && height == other.height &&
-               scale == other.scale && isolated == other.isolated && revision == other.revision && boost == other.boost &&
+               scale == other.scale && isolated == other.isolated && revision == other.revision && pixels == other.pixels && boost == other.boost &&
                lights == other.lights;
     }
 
     bool CameraPicture::keyOf(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects,
-                              Key& key) {
+                              RenderPixels pixels, Key& key) {
         const RenderNode* renderer = rendererIn(document);
         if (renderer == nullptr) {
             return false;
@@ -72,6 +72,7 @@ namespace curvy {
         key.width = width;
         key.height = height;
         key.isolated = isolated;
+        key.pixels = pixels;
         key.revision = renderer->revision();
         if (effects) {
             key.boost = highlightBoostOf(document.network(), document.rendererNode());
@@ -80,9 +81,10 @@ namespace curvy {
         return true;
     }
 
-    const BLImage& CameraPicture::at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) {
+    const BLImage& CameraPicture::at(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects,
+                                     RenderPixels pixels) {
         Key key;
-        if (!keyOf(document, camera, width, height, isolated, effects, key)) {
+        if (!keyOf(document, camera, width, height, isolated, effects, pixels, key)) {
             image_.reset();
             drawn_.reset();
             return image_;
@@ -90,7 +92,7 @@ namespace curvy {
         return show(document, key, effects);
     }
 
-    const BLImage& CameraPicture::page(SketchDocument& document, double scale) {
+    const BLImage& CameraPicture::page(SketchDocument& document, double scale, RenderPixels pixels) {
         const RenderNode* renderer = rendererIn(document);
         if (renderer == nullptr) {
             image_.reset();
@@ -104,15 +106,17 @@ namespace curvy {
         key.width = int(std::ceil(key.camera.artboard.rect.w * scale - 1e-6));
         key.height = int(std::ceil(key.camera.artboard.rect.h * scale - 1e-6));
         key.scale = scale;
+        key.pixels = pixels;
         key.revision = renderer->revision();
         key.boost = highlightBoostOf(document.network(), document.rendererNode());
         key.lights = lightNamesIn(document, document.artwork().get());
         return show(document, key, true);
     }
 
-    bool CameraPicture::holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects) const {
+    bool CameraPicture::holds(SketchDocument& document, const NodeRef& camera, int width, int height, std::uint32_t isolated, bool effects,
+                              RenderPixels pixels) const {
         Key key;
-        return !image_.is_empty() && keyOf(document, camera, width, height, isolated, effects, key) && key == key_ &&
+        return !image_.is_empty() && keyOf(document, camera, width, height, isolated, effects, pixels, key) && key == key_ &&
                effects_ == (effects ? imagechain::stateOf(document.network()) : std::vector<double>());
     }
 
@@ -130,14 +134,14 @@ namespace curvy {
                 const RenderNode& renderer = *rendererIn(document);
                 const jitnodes::GeometryHandle geometry = document.artwork();
                 if (key.ofCamera) {
-                    drawn_ = renderer.renderCamera(geometry, key.camera, key.width, key.height, &document.network(), key.isolated, effects);
+                    drawn_ = renderer.renderCamera(geometry, key.camera, key.width, key.height, &document.network(), key.isolated, effects, key.pixels);
                 } else {
                     const Artboard& board = key.camera.artboard;
                     jitnodes::RenderView view;
                     view.transform = jitnodes::Matrix2D::translation(-board.rect.x, -board.rect.y).then(jitnodes::Matrix2D::scaling(key.scale));
                     view.width = key.width;
                     view.height = key.height;
-                    drawn_ = renderer.renderAt(geometry, view, &document.network(), 0, &board);
+                    drawn_ = renderer.renderAt(geometry, view, &document.network(), 0, &board, key.pixels);
                 }
             }
         } catch (const std::exception&) {

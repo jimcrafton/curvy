@@ -461,6 +461,16 @@ namespace curvy {
         }
     }
 
+    void CanvasView::setCameraPixels(RenderPixels pixels) {
+        if (cameraPixels_ == pixels) {
+            return;
+        }
+        cameraPixels_ = pixels;
+        if (isCameraView()) {
+            style().markDirty();
+        }
+    }
+
     void CanvasView::setExposure(const jitnodes::ImageHandle& picture, std::uint32_t isolated) {
         if (exposure_ != picture) {
             exposure_ = picture;
@@ -527,7 +537,7 @@ namespace curvy {
         const int width = half ? (std::max)(1, box.w / 2) : box.w, height = half ? (std::max)(1, box.h / 2) : box.h;
         const BLImage& picture = exposure_ != nullptr && exposureIsolated_ == isolated
                                      ? cameraPicture_.finished(*document_, exposure_, effectsShown_)
-                                     : cameraPicture_.at(*document_, ref, width, height, isolated, effectsShown_);
+                                     : cameraPicture_.at(*document_, ref, width, height, isolated, effectsShown_, cameraPixels_);
         if (picture.is_empty()) {
             ctx.set_fill_style(camera.artboard.background.toBLRgba32());
             ctx.fill_rect(area);

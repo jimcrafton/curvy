@@ -183,6 +183,13 @@ namespace curvy {
         return hit->key;
     }
 
+    void PreviewView::setPixels(RenderPixels pixels) {
+        if (pixels_ != pixels) {
+            pixels_ = pixels;
+            style().markDirty();
+        }
+    }
+
     void PreviewView::paint(BLContext& ctx) {
         const Rect client = getClientBounds();
         const Theme& theme = Theme::current();
@@ -216,12 +223,13 @@ namespace curvy {
             }
         }
         if (renderer != nullptr && camera.valid()) {
-            const BLImage& picture = cameraPicture_.at(document_, camera, int(page.w), int(page.h));
+            const BLImage& picture = cameraPicture_.at(document_, camera, int(page.w), int(page.h), 0, true, pixels_);
             if (!picture.is_empty()) {
                 ctx.blit_image(BLPoint(page.x, page.y), picture);
             }
-        } else if (renderer != nullptr && ((!document_.imageEffects().empty() && document_.imageEffectsJoined()) || highlightBoostOf(document_.network(), id).on())) {
-            const BLImage& picture = cameraPicture_.page(document_, s);
+        } else if (renderer != nullptr && ((!document_.imageEffects().empty() && document_.imageEffectsJoined()) || highlightBoostOf(document_.network(), id).on() ||
+                                           pixels_ == RenderPixels::Float)) {
+            const BLImage& picture = cameraPicture_.page(document_, s, pixels_);
             if (!picture.is_empty()) {
                 ctx.blit_image(BLPoint(page.x, page.y), picture);
             }

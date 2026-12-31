@@ -70,7 +70,8 @@ namespace {
             view.width = int(std::ceil(40.0 * scale));
             view.height = int(std::ceil(30.0 * scale));
             jitnodes::FloatImage pixels;
-            EXPECT_TRUE(renderer.renderAt(document.cook(curvy::NodeRef(source)), view, &document.network())->readFloatPixels(pixels));
+            EXPECT_TRUE(renderer.renderAt(document.cook(curvy::NodeRef(source)), view, &document.network(), 0, nullptr, renderer.pixels())
+                            ->readFloatPixels(pixels));
             document.setTime(before);
             return pixels.asLinear();
         }

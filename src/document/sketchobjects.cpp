@@ -672,7 +672,8 @@ namespace curvy {
             const char* extra = kind == SketchDocument::LookKind::Fill ? "evenOdd" : "width";
             for (const auto& entry : values) {
                 const std::string& name = entry.first;
-                if (name != "visible" && name != "r" && name != "g" && name != "b" && name != "alpha" && name != "opacity" && name != extra) {
+                if (name != "visible" && name != "r" && name != "g" && name != "b" && name != "alpha" && name != "opacity" && name != "intensity" &&
+                    name != extra) {
                     throw std::runtime_error("unknown " + std::string(kind == SketchDocument::LookKind::Fill ? "fill" : "stroke") + " parameter '" + name + "'");
                 }
             }
@@ -880,7 +881,7 @@ namespace curvy {
         }
         const jitnodes::Node& lookNode = node(look);
         std::map<std::string, float> values;
-        for (const char* name : {"visible", "r", "g", "b", "alpha", "opacity", kind == LookKind::Fill ? "evenOdd" : "width"}) {
+        for (const char* name : {"visible", "r", "g", "b", "alpha", "opacity", "intensity", kind == LookKind::Fill ? "evenOdd" : "width"}) {
             values[name] = lookNode.getFloat(name);
         }
         return values;
@@ -1942,7 +1943,7 @@ namespace curvy {
             replacement = std::make_unique<RenderNode>();
         }
         replacement->setString("source", old.getString("source"));
-        for (const char* size : {"outputScale", "outputWidth", "outputHeight", "highlightThreshold", "highlightGain"}) {
+        for (const char* size : {"outputScale", "outputWidth", "outputHeight", "highlightThreshold", "highlightGain", "renderer"}) {
             replacement->setFloat(size, old.baseFloat(size));
         }
         replacement->setTags(old.tags());

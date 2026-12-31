@@ -104,3 +104,10 @@ Result:
    settles on its lines with the label "grid".
 
 Result:
+
+**13. The float renderer** (EX-34; the build of `docs/building.md`).
+1. Open a drawing with a camera, switch Camera view on and scrub, then draw a shape.
+2. Look for: scrubbing and drawing as smooth as before; the picture hardly changes when it settles (curved outlines get a little smoother).
+3. Give a fill `intensity` 2 in the Node panel and add Bloom: it glows more than the same shape at 0.
+
+Result:

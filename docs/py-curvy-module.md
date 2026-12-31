@@ -254,10 +254,13 @@ one undo step, making the node first when needed: a fill goes after the shape's 
 unknown name throws and changes nothing. The shape is found from any node of its chain, as for transforms.
 
 Python, on `Document`: `fill(node)` and `stroke(node)` give `(r, g, b, a)` or `None` (no node, or hidden), `stroke_width(node)` gives the width or
-`None`, `set_fill(node, color, opacity=None, even_odd=None)` and `set_stroke(node, color, width=None, opacity=None)`. `color=None` **hides** the
+`None`, `set_fill(node, color, opacity=None, even_odd=None, intensity=None)` and `set_stroke(node, color, width=None, opacity=None, intensity=None)`. `color=None` **hides** the
 look (`visible = 0`) rather than deleting the node, so a later colour needs no new node and keeps its width; a colour makes it visible again. To
 change only the opacity or width, pass the current colour (`doc.set_fill(s, doc.fill(s), opacity=0.5)`). Not exposed: cap, join and miter, which
 the stroke node stores but the canvas does not draw yet (it reads only `stroke.width`); expose them when the renderer honours them.
+`fill_intensity(node)` and `stroke_intensity(node)` give the light in stops (EX-34; `None` without the node): `intensity` is limited to -10..10,
+ValueError when it is not finite. It is the parameter `intensity` of the fill or stroke node, so the node's handle reads, sets and keys it too
+(`node.intensity = 2`, `node.set_keyframes('intensity', keys)`).
 
 Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
 `'fill'` (a text's `'glyph'` or `'gap'`, TX-13) as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
@@ -513,14 +516,15 @@ Declaration order in `ScriptConsole::Impl` matters: the scope (Python objects) m
 The script runs on a worker thread; the window stays alive, so the console panel can show a Cancel button, live output and progress.
 
 - **Main-thread rule.** The document, graph, undo stack and selection belong to the main thread. Every method and property of the `curvy`
-  classes (`Document`, `Object`, `Selection`, `Transaction`) and of the `jitnodes` handle classes (`Network`, `Node`, `History`) is replaced at
+  classes that reach the document (`Document`, `Object` and what derives from it, `Artboard`, `Camera`, `Metadata`, `Selection`, `Transaction`) and of the `jitnodes` handle classes (`Network`, `Node`, `History`) is replaced at
   registration (`guardClass` in `scriptmodule.cpp`) by a C++ wrapper that calls `callOnMain`. On the main thread, or with no poster set, it
   calls straight through. On another thread it releases the GIL, posts a task through the poster (`RunLoop::post` in the app; a queue in
   tests) and waits; the task takes the GIL on the main thread, calls the original, and hands the result or the exception object back.
   Wrappers are C++ (`py::cpp_function`), so they add no frames to a traceback. `__init__`, `__new__`, `__del__` and the pickling hooks stay
   as they are.
 - **New bindings are covered automatically** as long as they are methods or properties of those classes. A *new class* that touches the
-  document must be added to the `guardClass` list in `registerCurvyModule`; a plain-data class (like `Swatch`) needs nothing.
+  document, a subclass of `Object` too, must be added to the `guardClass` list in `registerCurvyModule` (and to
+  `BackgroundScript.everyHandleOfTheDocumentEditsItOnTheMainThread`); a plain-data class (like `Swatch`) needs nothing.
 - **GIL.** The main thread holds it for the interpreter's whole life, so `runInBackground` gives it up (`mainRelease`) until the run is reaped
   and takes it back in the completion task. While a background script runs, the main thread must not touch Python except inside a posted
   call; `checkSyntax()` therefore answers "no problem" while one runs.
@@ -939,7 +943,7 @@ Test: `ScriptModule.keysTransformsAndSwitchesAutoKey`.
 while it renders (Python nodes in the copy take it to cook), does not move the time and is not an undo step. Set the frames and format on the
 node (`out['end'] = 12`; `out['half'] = 0` for 32-bit EXR channels, a new node has 16-bit ones) and the resolution on the render node (`outputScale`). Keyword-only `path`, `start`, `end`,
 `step` replace the node's own for that one render (`doc.render_output(path='x/$F4.exr', start=3, end=7)`), as `curvyCli --out/--range` do,
-and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); `motion_blur` (True or False) and `samples` replace what the camera says; the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
+and `artboard` or `camera` (a name) picks what is rendered, as `--artboard` and `--camera` do (RuntimeError when it is not there); `motion_blur` (True or False) and `samples` replace what the camera says, `renderer` ('8bit' or 'float') the render node's (ValueError for another word, RuntimeError for 'float' in a build without it); the nodes are not changed (C++ `RenderOverrides`). See `docs/render-output.md`. C++:
 `SketchDocument::outputNode` / `ensureOutputNode`, `RenderJob`. Test: `ScriptModule.makesAnOutputNodeAndRendersItsFramesToDisk`.
 
 **Image effects (2026-12-24, EX-27).** The picture goes from the render node through image nodes (`curvyGrade`, `curvyBloom`, `curvyFringe`, `curvyVignette`, `curvyGrain`, `curvyFlare`) to the

@@ -66,6 +66,10 @@ namespace curvy {
         int propertyTextSize = 11;
         // The size of the editor's own text (panels, bars, overlays), on top of the system's DPI: FontManager::setUiScale(uiScale()).
         UiTextSize uiTextSize = UiTextSize::Medium;
+        // How Camera view and the Preview panel are drawn: always in 8 bits, or in floats once nothing moves (8 bits meanwhile). Float only
+        // where the render node's `renderer` says so too; without a float renderer in the build (RenderNode::drawsFloat) it does nothing.
+        enum class ViewRenderer { Bits8, FloatWhenStill };
+        ViewRenderer viewRenderer = ViewRenderer::FloatWhenStill;
         float uiScale() const { return uiScale(uiTextSize); }
         static float uiScale(UiTextSize size);
         static const char* uiTextSizeName(UiTextSize size);                      // "small", "medium", "large"

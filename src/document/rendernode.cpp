@@ -32,10 +32,25 @@ namespace curvy {
         constexpr int maxRenderSide = 16384;
         constexpr std::uint32_t pasteboardColour = 0xFF535353u;
 
-        std::uint32_t packedColour(float r, float g, float b, float a) {
-            const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-            return (byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b);
+        // Empty pixels to draw into. A Blend2D picture takes 2 GB at most, which in floats is a quarter of the pixels.
+        BLImage canvasOf(int width, int height, RenderPixels pixels) {
+            BLFormat format = BL_FORMAT_PRGB32;
+#ifdef NEWUI_BLEND2D_FLOAT
+            if (pixels == RenderPixels::Float) {
+                format = BL_FORMAT_PRGB128F;
+            }
+#else
+            (void)pixels;
+#endif
+            BLImage image;
+            if (image.create(width, height, format) != BL_SUCCESS) {
+                throw std::runtime_error("cannot make a " + std::to_string(width) + " x " + std::to_string(height) + " picture" +
+                                         (format == BL_FORMAT_PRGB32 ? "" : " in floats: choose the 8-bit renderer or a smaller size"));
+            }
+            return image;
         }
+
+        BLVar styleOf(const BLContext& ctx, const newui::Color& colour) { return ArtworkPainter::styleFor(ctx, colour.r, colour.g, colour.b, colour.a); }
 
         // `geometry` with its points turned by `turn`; its widths, radii and colours stay.
         jitnodes::GeometryHandle turned(const jitnodes::GeometryHandle& geometry, const jitnodes::Matrix2D& turn) {
@@ -68,8 +83,9 @@ namespace curvy {
         // the plane compositor. The geometry is placed for the camera (cameras::parallax) and still has its planes' depths.
         class PlanePictures {
         public:
-            PlanePictures(const jitnodes::Geometry& geometry, const Camera& camera, int width, int height, double originX, double originY, double scale)
-                : geometry_(geometry), camera_(camera), width_(width), height_(height), originX_(originX), originY_(originY), scale_(scale),
+            PlanePictures(const jitnodes::Geometry& geometry, const Camera& camera, int width, int height, double originX, double originY, double scale,
+                          RenderPixels pixels)
+                : geometry_(geometry), camera_(camera), pixels_(pixels), width_(width), height_(height), originX_(originX), originY_(originY), scale_(scale),
                   page_(-originX / scale, -originY / scale, double(width) / scale, double(height) / scale), shapes_(lights::shapesWithout(geometry)) {
                 if (const auto* depths = geometry.findPointAttrib(planeDepthAttrib)) {
                     depths_ = depths->data();
@@ -268,8 +284,9 @@ namespace curvy {
             }
 
             jitnodes::ImageHandle picture(int x, int y, int width, int height, const std::function<void(BLContext&)>& paint) const {
-                BLImage image(width, height, BL_FORMAT_PRGB32);
-                BLContext ctx(image);
+                BLImage image = canvasOf(width, height, pixels_);
+                const bool threads = pixels_ == RenderPixels::Float && std::int64_t(width) * height > 65536;
+                BLContext ctx(image, threads ? ArtworkPainter::contextFor(geometry_, true) : BLContextCreateInfo{});
                 ctx.clear_all();
                 paint(ctx);
                 ctx.end();
@@ -378,6 +395,7 @@ namespace curvy {
 
             const jitnodes::Geometry& geometry_;
             const Camera& camera_;
+            RenderPixels pixels_;
             int width_, height_;
             double originX_, originY_, scale_;
             BLRect page_;
@@ -425,10 +443,51 @@ namespace curvy {
     }
 
     bool BlendRenderResult::readFloatPixels(jitnodes::FloatImage& out) const {
-        return boost_.on() ? readLinearPixels(out) : RenderResult::readFloatPixels(out);
+        if (boost_.on()) {
+            return readLinearPixels(out);
+        }
+        return pixels() == RenderPixels::Float ? copyFloats(out) : RenderResult::readFloatPixels(out);
+    }
+
+    bool BlendRenderResult::copyFloats(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool) const {
+        BLImageData data;
+        if (image_.get_data(&data) != BL_SUCCESS || data.pixel_data == nullptr) {
+            return false;
+        }
+        out.width = data.size.w;
+        out.height = data.size.h;
+        out.linear = false;
+        const std::size_t across = std::size_t(out.width) * 4u;
+        out.rgba.resize(across * std::size_t(out.height));
+        const auto copyRow = [&](std::size_t y) {
+            const auto* row = reinterpret_cast<const float*>(static_cast<const char*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride);
+            std::copy(row, row + across, out.rgba.begin() + std::ptrdiff_t(y * across));
+        };
+        if (pool != nullptr) {
+            pool->parallelFor(std::size_t(out.height), copyRow);
+            return true;
+        }
+        for (std::size_t y = 0; y < std::size_t(out.height); ++y) {
+            copyRow(y);
+        }
+        return true;
     }
 
     bool BlendRenderResult::readLinearPixels(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool) const {
+        if (pixels() == RenderPixels::Float) {
+            if (!copyFloats(out, pool)) {
+                return false;
+            }
+            out.convert(true, pool);
+            for (std::size_t i = 0; boost_.on() && i < out.rgba.size(); i += 4) {
+                float* to = out.rgba.data() + i;
+                if (to[3] > 0.0f) {
+                    const float factor = boost_.factorAt((std::max)({to[0], to[1], to[2]}) / to[3]);
+                    std::transform(to, to + 3, to, [factor](float v) { return v * factor; });
+                }
+            }
+            return true;
+        }
         jitnodes::Image pixels;
         if (!readPixels(pixels)) {
             return false;
@@ -482,6 +541,14 @@ namespace curvy {
     }
 
     bool BlendRenderResult::readPixels(jitnodes::Image& out) const {
+        if (pixels() == RenderPixels::Float) {
+            jitnodes::FloatImage floats;
+            if (!copyFloats(floats)) {
+                return false;
+            }
+            out = floats.toArgb8();
+            return true;
+        }
         BLImageData data;
         if (image_.get_data(&data) != BL_SUCCESS || data.pixel_data == nullptr) {
             return false;
@@ -517,6 +584,20 @@ namespace curvy {
         tagParam("highlightGain", "min:0");
         tagParam("highlightGain", "max:10");
         tagParam("highlightGain", "unit:0.01");
+        declareFloat("renderer", 1.0f);
+        tagParam("renderer", "choices:8-bit,Float");
+    }
+
+    bool RenderNode::drawsFloat() {
+#ifdef NEWUI_BLEND2D_FLOAT
+        return true;
+#else
+        return false;
+#endif
+    }
+
+    RenderPixels RenderNode::pixels() const {
+        return drawsFloat() && getFloat("renderer") >= 0.5f ? RenderPixels::Float : RenderPixels::Bits8;
     }
 
     void RenderNode::setIsolated(std::uint32_t uid) {
@@ -653,12 +734,12 @@ namespace curvy {
             if (pages.empty()) {
                 pages.push_back(Artboard());
             }
-            value.image = draw(geometry, viewToRender(window), pages, nullptr, root, isolated());
+            value.image = draw(geometry, viewToRender(window), pages, nullptr, root, isolated(), RenderPixels::Bits8);
         } else {
             if (const jitnodes::NodeId seenBy = root != nullptr ? cameraIn(*root) : jitnodes::invalidNodeId; seenBy != jitnodes::invalidNodeId) {
                 const Camera camera = cameras::read(*root, seenBy);
                 const BLSizeI size = outputSizeOf(*this, camera.artboard);
-                value.image = renderCamera(geometry, camera, size.w, size.h, root, isolated());
+                value.image = renderCamera(geometry, camera, size.w, size.h, root, isolated(), true, pixels());
                 setResult(value.image);
                 return value;
             }
@@ -676,16 +757,17 @@ namespace curvy {
             view.width = int(std::ceil(page.rect.w * scale - 1e-6));
             view.height = int(std::ceil(page.rect.h * scale - 1e-6));
             view.transparentPage = page.transparent();
-            value.image = draw(geometry, view, {page}, &page.rect, root, isolated());
+            value.image = draw(geometry, view, {page}, &page.rect, root, isolated(), pixels());
         }
         setResult(value.image);
         return value;
     }
 
     std::shared_ptr<const BlendRenderResult> RenderNode::renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
-                                                                  const jitnodes::Network* root, std::uint32_t isolated, const Artboard* page) const {
+                                                                  const jitnodes::Network* root, std::uint32_t isolated, const Artboard* page,
+                                                                  RenderPixels pixels) const {
         const Artboard drawn = page != nullptr ? *page : activeArtboardIn(root);
-        return draw(geometry, view, {drawn}, &drawn.rect, root, isolated);
+        return draw(geometry, view, {drawn}, &drawn.rect, root, isolated, pixels);
     }
 
     void RenderNode::checkSize(int width, int height) const {
@@ -695,7 +777,7 @@ namespace curvy {
     }
 
     jitnodes::ImageHandle RenderNode::renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
-                                                   const jitnodes::Network* root, std::uint32_t isolated, bool boosted) const {
+                                                   const jitnodes::Network* root, std::uint32_t isolated, bool boosted, RenderPixels pixels) const {
         checkSize(width, height);
         jitnodes::RenderView view;
         view.transform = cameras::view(camera, double(width), double(height));
@@ -704,8 +786,8 @@ namespace curvy {
         view.transparentPage = camera.artboard.transparent() || camera.outside == CameraOutside::Transparent;
 
         const Artboard& board = camera.artboard;
-        const BLRgba32 background(packedColour(board.background.r, board.background.g, board.background.b, board.background.a));
         const auto paintBackground = [&](BLContext& ctx) {
+            const BLVar background = styleOf(ctx, board.background);
             if (camera.outside == CameraOutside::Background) {
                 ctx.fill_all(background);
                 return;
@@ -736,7 +818,7 @@ namespace curvy {
         const ArtworkPainter::EffectMap effects =
             root != nullptr && (planes || sceneLights.count() > 0) ? ArtworkPainter::effectsOf(*root) : ArtworkPainter::EffectMap();
         if (planes) {
-            PlanePictures pictures(*drawn, camera, width, height, m.e, m.f, scale);
+            PlanePictures pictures(*drawn, camera, width, height, m.e, m.f, scale, pixels);
             if (pictures.changesAny()) {
                 const std::vector<RenderedPlane> drawnPlanes = pictures.draw(paintBackground, effects, outsideOf(isolated), boost);
                 pictures.cover(drawnPlanes, sceneLights);
@@ -746,8 +828,8 @@ namespace curvy {
             }
         }
 
-        BLImage image(width, height, BL_FORMAT_PRGB32);
-        BLContext ctx(image, ArtworkPainter::contextFor(*drawn));
+        BLImage image = canvasOf(width, height, pixels);
+        BLContext ctx(image, ArtworkPainter::contextFor(*drawn, pixels == RenderPixels::Float));
         ctx.clear_all();
         paintBackground(ctx);
         const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
@@ -759,21 +841,21 @@ namespace curvy {
 
     std::shared_ptr<const BlendRenderResult> RenderNode::draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
                                                               const std::vector<Artboard>& pages, const BLRect* clip, const jitnodes::Network* root,
-                                                              std::uint32_t isolated) const {
+                                                              std::uint32_t isolated, RenderPixels pixels) const {
         checkSize(view.width, view.height);
         if (!view.transform.isTranslateScale(1e-6)) {
             throw std::runtime_error(name() + ": the render view may only move and scale");
         }
 
-        BLImage image(view.width, view.height, BL_FORMAT_PRGB32);
-        BLContext ctx(image, geometry != nullptr ? ArtworkPainter::contextFor(*geometry) : BLContextCreateInfo{});
+        BLImage image = canvasOf(view.width, view.height, pixels);
+        BLContext ctx(image, geometry != nullptr ? ArtworkPainter::contextFor(*geometry, pixels == RenderPixels::Float) : BLContextCreateInfo{});
         ctx.clear_all();
         const double scale = view.transform.a;
         const double originX = view.transform.e, originY = view.transform.f;
         for (const Artboard& page : pages) {
             if (!page.transparent()) {
                 ctx.fill_rect(BLRect(originX + page.rect.x * scale, originY + page.rect.y * scale, page.rect.w * scale, page.rect.h * scale),
-                              BLRgba32(packedColour(page.background.r, page.background.g, page.background.b, page.background.a)));
+                              styleOf(ctx, page.background));
             }
         }
         if (geometry != nullptr) {
@@ -831,7 +913,7 @@ namespace curvy {
             if (!colourOf(strokeRgba, shape.first, r, g, b)) {
                 colourOf(fillRgba, shape.first, r, g, b);
             }
-            ctx.stroke_path(path, BLRgba32(packedColour(r, g, b, 1.0f)));
+            ctx.stroke_path(path, ArtworkPainter::styleFor(ctx, r, g, b, 1.0f));
         }
         ctx.restore();
     }

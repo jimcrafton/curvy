@@ -6,6 +6,7 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <jitnodes/geo/floatImage.h>
 #include <jitnodes/geo/raster.h>
 
 #include <algorithm>
@@ -130,6 +131,30 @@ namespace curvy {
 
     }
 
+    BLFormat ArtworkPainter::formatOf(const BLContext& ctx) {
+        const BLImage* target = ctx.target_image();
+        return target != nullptr ? target->format() : BL_FORMAT_PRGB32;
+    }
+
+    float ArtworkPainter::brightened(float channel, float stops) {
+        return stops == 0.0f ? channel : jitnodes::FloatImage::linearToSrgb(jitnodes::FloatImage::srgbToLinear(channel) * std::exp2(stops));
+    }
+
+    BLVar ArtworkPainter::styleFor(const BLContext& ctx, float r, float g, float b, float a, float stops) {
+        r = brightened(r, stops);
+        g = brightened(g, stops);
+        b = brightened(b, stops);
+#ifdef NEWUI_BLEND2D_FLOAT
+        if (formatOf(ctx) == BL_FORMAT_PRGB128F) {
+            return BLVar(BLRgba(r, g, b, std::clamp(a, 0.0f, 1.0f)));
+        }
+#else
+        (void)ctx;
+#endif
+        const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
+        return BLVar(BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b)));
+    }
+
     ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
         return collectEffects(root, nullptr);
     }
@@ -191,9 +216,9 @@ namespace curvy {
         return effects;
     }
 
-    BLContextCreateInfo ArtworkPainter::contextFor(const jitnodes::Geometry& geo) {
+    BLContextCreateInfo ArtworkPainter::contextFor(const jitnodes::Geometry& geo, bool floats) {
         BLContextCreateInfo info{};
-        info.thread_count = geo.primitiveCount() > 1000 ? std::clamp(std::thread::hardware_concurrency() / 2, 1u, 4u) : 0u;
+        info.thread_count = floats || geo.primitiveCount() > 1000 ? std::clamp(std::thread::hardware_concurrency() / 2, 1u, 4u) : 0u;
         return info;
     }
 
@@ -247,16 +272,22 @@ namespace curvy {
         settings.transparent = true;
         settings.fillShapes = false;   // the shapes are curvy's to draw
         settings.bloomRadius = float(double(settings.bloomRadius) * scale);   // in page points, so the glow keeps its size at every zoom
-        const jitnodes::Image sprites = jitnodes::renderSplats(geo, settings, &painterPool());
 
-        BLImage image(sprites.width, sprites.height, BL_FORMAT_PRGB32);
+        const BLFormat format = ArtworkPainter::formatOf(ctx);
+        BLImage image(settings.width, settings.height, format);
         BLImageData data;
         if (image.make_mutable(&data) != BL_SUCCESS) {
             return;
         }
-        for (int row = 0; row < sprites.height; ++row) {
-            std::memcpy(static_cast<std::uint8_t*>(data.pixel_data) + intptr_t(row) * data.stride, sprites.pixels.data() + std::size_t(row) * std::size_t(sprites.width),
-                        std::size_t(sprites.width) * sizeof(std::uint32_t));
+        const auto copyRows = [&](const auto* pixels, std::size_t across) {
+            for (int row = 0; row < settings.height; ++row) {
+                std::memcpy(static_cast<std::uint8_t*>(data.pixel_data) + intptr_t(row) * data.stride, pixels + std::size_t(row) * across, across * sizeof(*pixels));
+            }
+        };
+        if (format == BL_FORMAT_PRGB32) {
+            copyRows(jitnodes::renderSplats(geo, settings, &painterPool()).pixels.data(), std::size_t(settings.width));
+        } else {
+            copyRows(jitnodes::renderSplatsFloat(geo, settings, &painterPool()).rgba.data(), std::size_t(settings.width) * 4u);
         }
         ctx.save();
         ctx.clip_to_rect(sheet);
@@ -389,11 +420,15 @@ namespace curvy {
         const float* strokeA = column("stroke.a");
         const float* strokeW = column("stroke.width");
         const float* evenOdd = column("fill.evenOdd");
+        const float* fillStops = column("fill.intensity");
+        const float* strokeStops = column("stroke.intensity");
 
         const BLRect sheet = inPixels(page, originX, originY, scale);
-        const auto packed = [](float r, float g, float b, float a) {
-            const auto byte = [](float v) { return std::uint32_t(std::clamp(v, 0.0f, 1.0f) * 255.0f + 0.5f); };
-            return BLRgba32((byte(a) << 24) | (byte(r) << 16) | (byte(g) << 8) | byte(b));
+        const auto fillStyle = [&](std::size_t i) {
+            return ArtworkPainter::styleFor(ctx, fillR[i], fillG[i], fillB[i], fillA[i], fillStops != nullptr ? fillStops[i] : 0.0f);
+        };
+        const auto strokeStyle = [&](std::size_t i) {
+            return ArtworkPainter::styleFor(ctx, strokeR[i], strokeG[i], strokeB[i], strokeA[i], strokeStops != nullptr ? strokeStops[i] : 0.0f);
         };
 
         const std::vector<jitnodes::ShapeRange> shapes = shownShapes(ctx, geo, all, page, originX, originY, scale, visible);
@@ -435,30 +470,34 @@ namespace curvy {
             }
             if (fillA != nullptr && fillA[i] > 0.0f) {
                 target.set_fill_rule(evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO);
-                target.fill_path(path, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
+                target.fill_path(path, fillStyle(i));
             }
             if (pictureColumns.on(std::uint32_t(i))) {
                 drawPicture(target, pictureColumns, std::uint32_t(i), path, originX, originY, scale, !faded.empty() && faded[s] != 0 ? fadedAlpha : 1.0);
             }
             if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
                 target.set_stroke_width(double(strokeW[i]) * scale);
-                target.stroke_path(path, packed(strokeR[i], strokeG[i], strokeB[i], strokeA[i]));
+                target.stroke_path(path, strokeStyle(i));
             }
             target.set_global_alpha(1.0);
         };
 
         // How many shapes from `s` on are letters of one text with one opaque fill and nothing else, which can be filled together.
         const auto lettersFrom = [&](std::size_t s, std::size_t last) {
-            const auto fillOf = [&](std::size_t k) {
+            constexpr float opaque = 254.5f / 255.0f;
+            const auto plain = [&](std::size_t k) {
                 const std::size_t i = shapes[k].first;
-                const bool plain = fillA != nullptr && (strokeA == nullptr || strokeA[i] <= 0.0f || strokeW[i] <= 0.0f) && (evenOdd == nullptr || evenOdd[i] == 0.0f);
-                return plain ? packed(fillR[i], fillG[i], fillB[i], fillA[i]) : BLRgba32(0);
+                return fillA != nullptr && fillA[i] >= opaque && (strokeA == nullptr || strokeA[i] <= 0.0f || strokeW[i] <= 0.0f) &&
+                       (evenOdd == nullptr || evenOdd[i] == 0.0f);
+            };
+            const auto sameFill = [&](std::size_t a, std::size_t b) {
+                const std::size_t i = shapes[a].first, j = shapes[b].first;
+                return fillR[i] == fillR[j] && fillG[i] == fillG[j] && fillB[i] == fillB[j] && (fillStops == nullptr || fillStops[i] == fillStops[j]);
             };
             const std::string_view text = textOfLetter(shapes[s].key);
-            const BLRgba32 fill = fillOf(s);
             std::size_t end = s + 1;
-            if (!text.empty() && fill.a() == 255) {
-                while (end < last && textOfLetter(shapes[end].key) == text && fillOf(end).value == fill.value && (faded.empty() || faded[end] == faded[s])) {
+            if (!text.empty() && plain(s)) {
+                while (end < last && textOfLetter(shapes[end].key) == text && plain(end) && sameFill(s, end) && (faded.empty() || faded[end] == faded[s])) {
                     ++end;
                 }
             }
@@ -478,7 +517,7 @@ namespace curvy {
                     const std::size_t i = shapes[s].first;
                     target.set_global_alpha(!faded.empty() && faded[s] != 0 ? fadedAlpha : 1.0);
                     target.set_fill_rule(BL_FILL_RULE_NON_ZERO);
-                    target.fill_path(joined, packed(fillR[i], fillG[i], fillB[i], fillA[i]));
+                    target.fill_path(joined, fillStyle(i));
                     target.set_global_alpha(1.0);
                 }
                 s += letters;
@@ -522,7 +561,7 @@ namespace curvy {
                     box.x1 = (std::min)(std::ceil(box.x1), limit.x1);
                     box.y1 = (std::min)(std::ceil(box.y1), limit.y1);
                     if (box.x1 > box.x0 && box.y1 > box.y0) {
-                        BLImage layer(int(box.x1 - box.x0), int(box.y1 - box.y0), BL_FORMAT_PRGB32);
+                        BLImage layer(int(box.x1 - box.x0), int(box.y1 - box.y0), ArtworkPainter::formatOf(ctx));
                         BLContext inner(layer);
                         inner.clear_all();
                         inner.translate(-box.x0, -box.y0);

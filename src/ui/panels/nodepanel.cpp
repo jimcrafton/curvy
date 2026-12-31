@@ -6,6 +6,7 @@
 #include <pyPythonNode.h>
 
 #include "curvy/base/utf8.h"
+#include "curvy/document/rendernode.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/document/renderjob.h"
 #include "curvy/document/scrubtags.h"
@@ -632,6 +633,9 @@ namespace curvy {
                     there.insert(param.params.begin(), param.params.end());
                 }
                 names.erase(std::remove_if(names.begin(), names.end(), [&there](const std::string& name) { return there.count(name) != 0; }), names.end());
+            }
+            if (!RenderNode::drawsFloat() && dynamic_cast<const RenderNode*>(shown) != nullptr) {
+                names.erase(std::remove(names.begin(), names.end(), "renderer"), names.end());
             }
             std::sort(names.begin(), names.end());
             for (const std::string& n : shown->rampNames()) {

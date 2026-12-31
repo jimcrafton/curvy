@@ -104,6 +104,9 @@ namespace curvy {
         if (scripting_) {
             scripting_->applySettings();
         }
+        if (effects_ != nullptr) {
+            effects_->renderNodeChanged();
+        }
         panels_->refreshDocks();
     }
 
@@ -303,6 +306,10 @@ namespace curvy {
             nodePanel_->show(graphView_->selectionModel().primary());
             transformPanel_->refresh();
             selectPanel_->refresh();
+            previewPanel_->refresh();
+            if (effects_ != nullptr) {
+                effects_->renderNodeChanged();   // `node['renderer'] = 0` is no graph change
+            }
             if (timeline_ != nullptr) {
                 timeline_->documentChanged();
             }
@@ -346,7 +353,7 @@ namespace curvy {
         });
         listen(artboards_->onFocusReleased, [this]() { focusSurface(); });
         cameras_ = frame_.rootView().createOwned<CamerasController>(*context_, graphView_->selectionModel(), *commands_, *panels_, *sideViewPanel_);
-        effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_);
+        effects_ = frame_.rootView().createOwned<EffectsController>(*context_, *commands_, *panels_, *effectsPanel_, previewPanel_->view());
         motionBlur_ = frame_.rootView().createOwned<MotionBlurController>(*context_, *commands_);
         images_ = frame_.rootView().createOwned<ImagesController>(*context_, graphView_->selectionModel(), *commands_);
         listen(images_->onEdited, [this]() { nodePanel_->show(graphView_->selectionModel().primary()); });

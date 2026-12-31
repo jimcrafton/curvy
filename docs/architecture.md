@@ -25,7 +25,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
 | `ui/<feature>` | Views and controllers, one folder per feature (`workspace`, `canvas`, `widgets`, `tools`, `graph`, `panels`, `swatches`, `timeline`, `assets`, `scripting`, `dialogs`). |
 | `app` | `main` and the headless `curvyCli`. |
 
-`3rdparty/newui` is the UI toolkit (views, controllers, Delegates, undo stack, Blend2D drawing; another Blend2D can be built in with `NEWUI_BLEND2D_DIR`, see "Using another Blend2D" in newui's README); `3rdparty/jitnodes` is the node engine
+`3rdparty/newui` is the UI toolkit (views, controllers, Delegates, undo stack, Blend2D drawing; another Blend2D can be built in with `NEWUI_BLEND2D_DIR`, see "Using another Blend2D" in newui's README and `docs/building.md`); `3rdparty/jitnodes` is the node engine
 (networks, subnets, snapshots, cooking).
 
 ## 3. The document
@@ -73,6 +73,11 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   result through `imagechain::apply` (stages 2 and 4, no Blend2D) and only then makes dithered 8-bit sRGB of it
   (`FloatImage::toArgb8Dithered`, stage 5). A picture no effect changes stays the renderer's own. The normal canvas view never shows effects.
   The render node's highlight boost (EX-29) is applied when its 8-bit picture is read as float (`BlendRenderResult::readFloatPixels`, stage 2).
+  **Stage 1 has two renderers** (EX-34): `RenderNode` draws into 8-bit pixels or, built with a Blend2D that has them (`NEWUI_BLEND2D_FLOAT`,
+  `docs/building.md`), into floats. The painter is the same: `ArtworkPainter::styleFor` gives the colour as the target takes it, sRGB-encoded in
+  both, and only the float one keeps light above white (`intensity` of a fill or stroke). `RenderPixels` says which: the render node's
+  `renderer` for a render to disk; for Camera view and the Preview panel `EffectsController`, 8-bit while the time or the document changes and
+  what the render node says 200 ms after, unless Settings says always 8-bit (`viewRenderer`). The normal canvas view is always 8-bit.
   **Planes** (EX-30, EX-31): with haze on the camera, its aperture open or a `brightness` on an object (the points' `plane.brightness`, added by `ObjectNode::cook` as
   `plane.depth` is), `renderCamera` draws a picture per run of shapes with one look (`PlanePictures` in `rendernode.cpp`, stage 1) and
   `planecompositor::putTogether` (stages 2 and 3, no Blend2D) hazes, brightens, blurs (`CameraFocus`, jitnodes `apertureBlur`) and stacks them in linear light, blend modes in sRGB-encoded

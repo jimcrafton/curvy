@@ -42,8 +42,18 @@ namespace curvy {
         // The effects of every object in `root` and the subnets inside it.
         static EffectMap effectsOf(const jitnodes::Network& root);
 
-        // How to make the context that `geometry` is painted into: with worker threads when it has many shapes. The pixels are the same.
-        static BLContextCreateInfo contextFor(const jitnodes::Geometry& geometry);
+        // One painter, two targets: BL_FORMAT_PRGB32, or (NEWUI_BLEND2D_FLOAT) BL_FORMAT_PRGB128F, in which nothing is rounded to 8 bits and
+        // colour may go above 1. Both hold display-encoded (sRGB) colour, premultiplied.
+        static BLFormat formatOf(const BLContext& ctx);
+        // A display-encoded colour made `stops` brighter, as the target of `ctx` takes it: a float target keeps what goes above 1, an 8-bit one
+        // clamps it.
+        static BLVar styleFor(const BLContext& ctx, float r, float g, float b, float a, float stops = 0.0f);
+        // A channel's linear light times 2^stops, encoded again; past white it goes on along the sRGB curve.
+        static float brightened(float channel, float stops);
+
+        // How to make the context that `geometry` is painted into: with worker threads when it has many shapes, and always for `floats`,
+        // whose pixels take longer to fill. The picture is the same.
+        static BLContextCreateInfo contextFor(const jitnodes::Geometry& geometry, bool floats = false);
 
         // Draws `geometry` with the document's origin (point 0, 0) at pixel (originX, originY) and `scale` pixels per point, clipped to `page`
         // (a rectangle of the document, in points: an artboard's). `dimmed` (optional) names the shapes drawn faded, by key. `visible`

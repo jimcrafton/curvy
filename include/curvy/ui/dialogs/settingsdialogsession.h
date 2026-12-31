@@ -4,6 +4,7 @@
 // the settings in step. It lives in a header so the tests can drive it without showing a window.
 
 #include "curvy/base/utf8.h"
+#include "curvy/document/rendernode.h"
 #include "curvy/ui/scripting/editorfonts.h"
 #include "curvy/ui/dialogs/keyboardpage.h"
 #include "curvy/ui/dialogs/ringspage.h"
@@ -198,6 +199,9 @@ namespace curvy::settingsdialog {
                     }
                 }
             }
+            if (View* control = root_.findView("viewRenderer"); control != nullptr && control->parent() != nullptr) {
+                control->parent()->setVisible(RenderNode::drawsFloat());
+            }
             if (auto* browse = find<Button>("exportFolderBrowse")) {
                 browse->setEnabled(false);
             }
@@ -209,6 +213,8 @@ namespace curvy::settingsdialog {
                 [this] { return int(working_.theme); }, [this](int v) { working_.theme = Settings::ThemeChoice(v); });
             dropDown("uiTextSize", {"Small", "Medium", "Large"},
                 [this] { return int(working_.uiTextSize); }, [this](int v) { working_.uiTextSize = Settings::UiTextSize(v); });
+            dropDown("viewRenderer", {"8-bit", "Float when still"},
+                [this] { return int(working_.viewRenderer); }, [this](int v) { working_.viewRenderer = Settings::ViewRenderer(v); });
             dropDown("scrubAxis", {"Vertical", "Horizontal"},
                 [this] { return int(working_.scrubAxis); }, [this](int v) { working_.scrubAxis = Settings::ScrubAxis(v); });
             dropDown("scrubHints", {"Full", "Keys only"},

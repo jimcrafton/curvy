@@ -1436,6 +1436,19 @@ TEST(ScriptModule, fillsAndStrokesOfExistingShapesCanBeEdited) {
     EXPECT_EQ(result.output, "(0.0, 1.0, 0.0, 0.5) (0.0, 0.0, 1.0, 1.0) 3.0\n(1.0, 1.0, 0.0, 1.0) None\n(0.25, 0.25, 0.25, 1.0) 4.0\n");
     EXPECT_EQ(document.undoStack().depth(), before + 1);
 
+    result = runOn(document,
+                   "print(doc.fill_intensity(a), doc.stroke_intensity(a))\n"
+                   "doc.set_fill(a, (0, 1, 0, 0.5), intensity=2)\n"
+                   "doc.set_stroke(a, (0, 0, 1, 1), intensity=-20)\n"
+                   "print(doc.fill_intensity(a), doc.stroke_intensity(a))\n"
+                   "a.intensity = 1.5\n"   // add_rect gave the fill node
+                   "print(a.type_name(), a.intensity, doc.fill_intensity(a))\n"
+                   "doc.set_fill(a, (0, 1, 0, 0.5), intensity=0)\n"
+                   "doc.set_stroke(a, (0, 0, 1, 1), intensity=0)\n"
+                   "try:\n    doc.set_fill(a, (0, 1, 0, 0.5), intensity=float('nan'))\nexcept ValueError as e:\n    print(e)");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "0.0 0.0\n2.0 -10.0\ncurvyFill 1.5 1.5\nan intensity is a finite number of stops\n");
+
     // The new stroke comes after the fill, and each shape's primitives carry their own look.
     jitnodes::GeometryHandle art = document.artwork();
     ASSERT_NE(art, nullptr);
@@ -2532,9 +2545,11 @@ TEST(ScriptModule, makesAnOutputNodeAndRendersItsFramesToDisk) {
     document.addArtboard(BLRect(50.0, 0.0, 7.0, 5.0), "Back");
     result = runOn(document, "doc.render_output(path='" + other + "', start=0, end=0, artboard='Back')\n"
                              "doc.render_output(path='" + other + "', start=1, end=1, motion_blur=True, samples=2)\n"
+                             "doc.render_output(path='" + other + "', start=2, end=2, renderer='8bit')\n"
+                             "try:\n    doc.render_output(renderer='16bit')\nexcept ValueError as e:\n    print(e)\n"
                              "try:\n    doc.render_output(artboard='Nope')\nexcept RuntimeError as e:\n    print(e)");
     EXPECT_TRUE(result.ok) << result.error;
-    EXPECT_EQ(result.output, "there is no artboard named \"Nope\"\n");
+    EXPECT_EQ(result.output, "the renderer is '8bit' or 'float'\nthere is no artboard named \"Nope\"\n");
     EXPECT_EQ(jitnodes::ExrImage::read((folder / "t.0000.exr").u8string()).toFloatImage().width, 7);
     EXPECT_FALSE(runOn(document, "doc.output_node['step'] = 0\ndoc.render_output()").ok);
     std::filesystem::remove_all(folder);

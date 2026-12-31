@@ -261,6 +261,7 @@ TEST_F(CameraToolTest, cameraViewShowsWhatTheRenderDoes) {
     ASSERT_NE(document().rendererNode(), jitnodes::invalidNodeId);
     const NodeRef camera = addCamera();
     document().setCameraFraming(camera, BLPoint(90.0, 45.0), 1.6, 20.0);
+    document().setGraphParam(NodeRef(document().rendererNode()), "renderer", 0.0f);   // compared bit by bit
     window().runCommand("camera.view");
     ASSERT_TRUE(canvas().isCameraView());
     EXPECT_TRUE(timelineButton().isChecked());

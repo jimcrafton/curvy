@@ -4,6 +4,7 @@
 
 #include <jitnodes/graph/network.h>
 
+#include <algorithm>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -17,6 +18,10 @@ namespace curvy {
         declareFloat("b", 0.0f);
         declareFloat("alpha", 1.0f);
         declareFloat("opacity", 1.0f);
+        declareFloat("intensity", 0.0f);
+        tagParam("intensity", "min:-10");
+        tagParam("intensity", "max:10");
+        tagParam("intensity", "unit:0.01");
         for (const char* channel : {"r", "g", "b"}) {
             tagParam(channel, "group:color");
             tagParam(channel, "kind:color");
@@ -83,6 +88,11 @@ namespace curvy {
                     column[i] += (tint->at(i) - column[i]) * amount.at(i);
                 }
             }
+        }
+        // Most shapes have none, and their geometry goes without the column.
+        const float intensity = std::clamp(getFloat("intensity"), -10.0f, 10.0f);
+        if (intensity != 0.0f || geometry.hasAttrib(jitnodes::AttribClass::primitive, prefix + "intensity")) {
+            fillColumn(geometry, prefix + "intensity", intensity);
         }
         const char* extras[] = {"evenOdd", "width", "cap", "join", "miter"};
         for (const char* name : extras) {

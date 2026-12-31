@@ -147,7 +147,7 @@ namespace curvy {
     std::string cliUsage() {
         std::string text =
                "usage: curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>]\n"
-               "                [--samples <n> | --no-motion-blur] [--quiet]\n"
+               "                [--samples <n> | --no-motion-blur] [--renderer 8bit|float] [--quiet]\n"
                "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]\n"
                "  <document> is a .curvy file or one of the readable formats below; --open <document> is the same\n"
                "  --node   the image output node to render (default: the one wired from the render node)\n"
@@ -157,6 +157,7 @@ namespace curvy {
                "  --out    the file path instead of the node's ($F is the frame number, $F4 padded to 4 digits)\n"
                "  --samples   how many moments a frame with motion blur is averaged from, 2 to 64, instead of the camera's own number\n"
                "  --no-motion-blur  leave out the camera's motion blur\n"
+               "  --renderer  what the picture is drawn in, instead of the render node's own setting: 8bit, or float, which keeps light above white\n"
                "  --export write the document in another format instead of rendering\n"
                "  --format the format to export; default: by the extension of the path\n"
                "  --option an option of the format; may be given several times\n"
@@ -217,7 +218,7 @@ namespace curvy {
             } else if (arg == "--no-motion-blur") {
                 options.overrides.motionBlur = false;
             } else if (arg == "--node" || arg == "--artboard" || arg == "--camera" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
-                       arg == "--format" || arg == "--option" || arg == "--samples") {
+                       arg == "--format" || arg == "--option" || arg == "--samples" || arg == "--renderer") {
                 if (!hasValue) {
                     error = arg + " needs a value";
                     return false;
@@ -244,6 +245,16 @@ namespace curvy {
                         return false;
                     }
                     options.overrides.samples = int(samples);
+                } else if (arg == "--renderer") {
+                    if (value != "8bit" && value != "float") {
+                        error = "--renderer wants 8bit or float, not " + value;
+                        return false;
+                    }
+                    if (value == "float" && !RenderNode::drawsFloat()) {
+                        error = "this curvyCli has no float renderer";
+                        return false;
+                    }
+                    options.overrides.renderer = value == "float" ? RenderPixels::Float : RenderPixels::Bits8;
                 } else if (arg == "--out") {
                     if (value.empty()) {
                         error = "--out needs a path";
@@ -290,9 +301,9 @@ namespace curvy {
             return false;
         }
         const bool renders = !options.nodeName.empty() || options.overrides.path || options.overrides.start || options.overrides.artboard ||
-                             options.overrides.camera || options.overrides.motionBlur || options.overrides.samples;
+                             options.overrides.camera || options.overrides.motionBlur || options.overrides.samples || options.overrides.renderer;
         if (!options.exportPath.empty() && renders) {
-            error = "--export does not go with --node, --artboard, --camera, --range, --out, --samples or --no-motion-blur";
+            error = "--export does not go with --node, --artboard, --camera, --range, --out, --samples, --renderer or --no-motion-blur";
             return false;
         }
         if (options.overrides.artboard && options.overrides.camera) {

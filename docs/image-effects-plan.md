@@ -35,9 +35,10 @@ Two homes for effects, the way a real camera and a compositor split the work:
 ## 2a. The pipeline (owner, 2026-12-24)
 
 A render goes through five stages. **This is the intermediate design**: the first stage draws in 8 bits until a full float renderer is
-worked out (EX-34 and after); every later stage is float already, so only stage 1 changes when it is.
+worked out (EX-34 and after); every later stage is float already, so only stage 1 changes when it is. Since EX-34 stage 1 draws in floats
+where curvy is built with a Blend2D that can (see its "As built"); the 8-bit renderer stays.
 
-1. **Draw (Blend2D, 8-bit).** The render node draws what the camera sees at the output size: the framing (centre, zoom, rotation) and
+1. **Draw (Blend2D, 8-bit or float).** The render node draws what the camera sees at the output size: the framing (centre, zoom, rotation) and
    parallax are done here, on the vectors, so a push-in stays sharp. One picture per plane when a plane needs its own (depth of field,
    haze or a brightness of its own, EX-30), else one picture of everything.
 2. **To float.** Each picture becomes a linear float `FloatImage` (premultiplied).
@@ -322,6 +323,50 @@ This step replaces stage 1 of the pipeline (section 2a) for renders; nothing aft
 - **Speed:** a frame of the test documents and the OXI manual's first page timed both ways, threads on; recorded here.
 - Later: the GPU float target (D3D12; the fork's D1 says it is a separate project), HDR gradient stops (the fork's F8), effects on
   the GPU.
+
+**As built (2026-12-31).**
+
+- **The fork's checksum fix:** `master` carries newui's version of it (newui `db32554`) since `07da204`; before that it had a form of its own.
+  With MSVC 19.51 no checksum of 27,000 was wrong, with the fix or without it, so this machine does not show the bug; 19.52, which has it, is
+  not here and was not tried.
+- **Building:** `docs/building.md` (a personal preset, AsmJit at `c5e044a`). The fork and that AsmJit ask for C++20 of everything that links
+  them, which newui's code does not compile as; newui's `CMakeLists.txt` takes that request away.
+- **Drawing:** `RenderNode` draws in `RenderPixels::Bits8` or `Float`; `ArtworkPainter` is one painter for both and `styleFor` hands the colour
+  over as the target takes it. `BlendRenderResult` holds either picture. Effect layers, planes, splats (jitnodes `renderSplatsFloat`), lights'
+  cover and motion blur's moments follow the target. The canvas is always 8-bit. A float picture is limited to 2 GB (about 11500 x 11500);
+  a larger one stops the render with a message.
+- **Intensity:** the parameter `intensity` of the fill and stroke nodes, -10 to 10 stops. Python has no `Fill` or `Stroke` classes, so it is
+  `set_fill(..., intensity=)`, `set_stroke(..., intensity=)`, `fill_intensity(node)`, `stroke_intensity(node)` and the node's own parameter.
+  SVG and PDF get the clamped colour.
+- **Choosing:** the render node's `renderer` (Float by default, also in a document saved before); Settings > Appearance > **Camera view and
+  Preview**: "8-bit" or Float when the view settles (`viewRenderer`), and the **default is Float when it settles**, not 8-bit: nothing is slower
+  while drawing or scrubbing, and the settled view shows what a render gives. The views are never float when the render node says 8-bit.
+  `EffectsController` switches, 200 ms after the last change.
+- **Scripts and threads:** the GUI tests showed that `Artboard`, `Camera`, `Text`, `Path`, `Image`, `Light`, `Symbol`, `Instance` and the metadata
+  classes of the Python module edited the document on the script's own thread (they were missing from the `guardClass` list, so since they were
+  made); the timer that settles the views refused that. They go through the main thread now, as `Document` and `Object` always did. After a script the
+  Preview is drawn again too, and both views ask the render node anew (`node['renderer'] = 0` is no graph change).
+- **The comparison:** away from outlines no pixel of any document is more than 2 levels off (`tests/data/largeDocument.curvy`, the nine samples,
+  a generated DG-57 drawing of 1600 objects; also cameras, planes, blend modes, effects, motion blur and instances). **On curved outlines the
+  2 levels do not hold**: up to 51 levels in a pixel, in 0 to 4% of a picture's pixels. The fork flattens curves 20 times and simplifies strokes 50 times
+  finer for floats (0.01 for 0.2, 0.001 for 0.05). Told to do both alike, at most 0.05% of the pixels are off, by 5 levels at most. Against
+  outlines drawn 8 times as large and averaged the float ones are the closer (`randomjunk`: 0.6 to 2.1 levels off on average, 8-bit 4.4 to 7.9), so the 8-bit
+  renderer was left as it is.
+- **Gradients:** curvy has no gradient fills, so there was nothing to compare.
+- **Speed:** milliseconds, the median of 9 frames at 2 pixels a point, `RendererSpeed.DISABLED_bothWays`. "Draw" is the picture, "linear" the step
+  to linear light for effects and EXR (stage 2). The 8-bit renderer uses 4 threads from 1000 primitives on, the float one always (without them it
+  was 3 to 5 times as slow as 8-bit on the small documents); the pixels do not depend on it.
+
+  | Document | Pixels | Shapes | Draw 8-bit | Draw float | | Linear 8-bit | Linear float |
+  |---|---|---|---|---|---|---|---|
+  | largeDocument | 3840 x 2160 | 7500 | 28.3 | 39.9 | 1.4x | 43.0 | 101.1 |
+  | perf2 | 2160 x 2160 | 23 | 6.2 | 9.5 | 1.5x | 24.0 | 30.7 |
+  | randomjunk | 2160 x 2160 | 11 | 5.7 | 9.4 | 1.6x | 23.9 | 31.4 |
+  | DG-57's large document | 4000 x 4000 | 22200 | 51.4 | 73.1 | 1.4x | 78.5 | 187.7 |
+  | OXI manual, first page | 1191 x 1684 | 800 | 4.9 | 5.7 | 1.2x | 10.7 | 13.6 |
+
+  jitnodes' `FloatImage` conversion now reuses the last pixel's result in a run of one colour: 2 to 4.7 times faster on these.
+- Tests: `tests/test_floatrenderer.cpp`, `ManyShapes.lookTheSameInTheFloatRenderer`, `tests/gui/test_curvy_floatrenderer.py`.
 
 ### Later (not in this plan's steps)
 

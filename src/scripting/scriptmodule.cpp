@@ -380,7 +380,8 @@ namespace curvy {
            "Sets the editor's UI text size, as the Settings dialog does: the open panels and bars resize at once and the choice is saved with the "
            "settings. Not an undo step. Raises ValueError for any other name.");
 
-        for (const char* name : {"Selection", "Object", "Transaction", "Document", "Assets"}) {
+        for (const char* name : {"Selection", "Object", "Image", "Text", "Light", "Path", "Symbol", "Instance", "Artboard", "Camera", "Metadata", "MetadataFields",
+                                 "Transaction", "Document", "Assets"}) {
             guardClass(module.attr(name));
         }
         for (const char* name : {"log", "messages", "tasks", "formats", "ui_text_size", "set_ui_text_size"}) {

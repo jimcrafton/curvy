@@ -90,6 +90,7 @@ namespace curvy {
         if (picture.get_data(&data) != BL_SUCCESS || data.pixel_data == nullptr) {
             return alphas;
         }
+        const bool floats = data.format != BL_FORMAT_PRGB32;
         const Seen& seen = lights_[light];
         const std::vector<BLPoint>& around = blur >= 0.5 ? many : one;
         for (std::size_t i = 0; i < kPoints; ++i) {
@@ -98,8 +99,9 @@ namespace curvy {
                 const int column = int(std::floor(seen.x + points()[i].x * radius_ + part.x * blur)) - x;
                 const int row = int(std::floor(seen.y + points()[i].y * radius_ + part.y * blur)) - y;
                 if (column >= 0 && row >= 0 && column < data.size.w && row < data.size.h) {
-                    const auto* pixels = reinterpret_cast<const std::uint32_t*>(static_cast<const char*>(data.pixel_data) + std::ptrdiff_t(row) * data.stride);
-                    sum += float(pixels[column] >> 24) / 255.0f;
+                    const char* pixels = static_cast<const char*>(data.pixel_data) + std::ptrdiff_t(row) * data.stride;
+                    sum += floats ? reinterpret_cast<const float*>(pixels)[column * 4 + 3]
+                                  : float(reinterpret_cast<const std::uint32_t*>(pixels)[column] >> 24) / 255.0f;
                 }
             }
             alphas[i] = sum / float(around.size());

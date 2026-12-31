@@ -31,6 +31,7 @@ namespace curvy {
         constexpr const char* topBarMiddleNames[] = {"path", "recent"};
         constexpr const char* workspaceKindNames[] = {"draw", "animate"};
         constexpr const char* uiTextSizeNames[] = {"small", "medium", "large"};
+        constexpr const char* viewRendererNames[] = {"8bit", "floatWhenStill"};
         constexpr float defaultDockSize[Settings::dockCount] = {64.0f, 220.0f, 268.0f, 120.0f};
         constexpr bool defaultDockCollapsed[Settings::dockCount] = {true, false, true, true};   // the left dock holds the toolbox
 
@@ -301,6 +302,7 @@ namespace curvy {
                 canvasFollowsTheme = defaults.canvasFollowsTheme;
                 propertyTextSize = defaults.propertyTextSize;
                 uiTextSize = defaults.uiTextSize;
+                viewRenderer = defaults.viewRenderer;
                 break;
             case SettingsPage::Workspace:
                 rulersVisible = defaults.rulersVisible;
@@ -400,6 +402,7 @@ namespace curvy {
         flag("canvasFollowsTheme", canvasFollowsTheme);
         number("propertyTextSize", propertyTextSize);
         text("uiTextSize", uiTextSizeNames[int(uiTextSize)]);
+        text("viewRenderer", viewRendererNames[int(viewRenderer)]);
         b["appearance"] = b.pop();
 
         b.push_object();
@@ -591,6 +594,9 @@ namespace curvy {
             choice = int(uiTextSize);
             readChoice(g, "uiTextSize", choice, uiTextSizeNames);
             uiTextSize = UiTextSize(choice);
+            choice = int(viewRenderer);
+            readChoice(g, "viewRenderer", choice, viewRendererNames);
+            viewRenderer = ViewRenderer(choice);
         }
         if (group(root, "workspace", g)) {
             readBool(g, "rulersVisible", rulersVisible);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/base/backgroundtask.h"
+#include "curvy/document/rendernode.h"
 
 #include <jitnodes/graph/imageOut.h>
 #include <jitnodes/graph/network.h>
@@ -35,6 +36,8 @@ namespace curvy {
         // Motion blur on or off, and its samples (2 to 64), instead of what each camera says.
         std::optional<bool> motionBlur;
         std::optional<int> samples;
+        // Instead of each render node's `renderer`.
+        std::optional<RenderPixels> renderer;
     };
 
     // One render to disk of an image output node (jitnodes imageOut) of the document's root graph: its frames, to its path, in its format
@@ -44,7 +47,7 @@ namespace curvy {
     class RenderJob {
     public:
         // Throws std::runtime_error when `output` is not an image output node of the root graph, nothing is wired into it, its path,
-        // format, frames or samples are refused, or there is no artboard or camera of the name asked for.
+        // format, frames or samples are refused, a float render is asked of a build without one, or there is no artboard or camera of the name asked for.
         RenderJob(const SketchDocument& document, jitnodes::NodeId output, const RenderOverrides& overrides = {});
         ~RenderJob();
 

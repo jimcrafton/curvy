@@ -312,12 +312,14 @@ namespace curvy {
                 const float* stroke[4] = {column("stroke.r"), column("stroke.g"), column("stroke.b"), column("stroke.a")};
                 const float* width = column("stroke.width");
                 const float* evenOdd = column("fill.evenOdd");
-                const auto colorAt = [](const float* const (&from)[4], std::size_t i, float (&to)[4]) {
+                const float* fillStops = column("fill.intensity");
+                const float* strokeStops = column("stroke.intensity");
+                const auto colorAt = [](const float* const (&from)[4], const float* stops, std::size_t i, float (&to)[4]) {
                     for (int c = 0; c < 4; ++c) {
                         if (from[c] == nullptr) {
                             return false;
                         }
-                        to[c] = std::clamp(from[c][i], 0.0f, 1.0f);
+                        to[c] = std::clamp(c < 3 && stops != nullptr ? ArtworkPainter::brightened(from[c][i], stops[i]) : from[c][i], 0.0f, 1.0f);
                     }
                     return to[3] > 0.0f;
                 };
@@ -346,8 +348,8 @@ namespace curvy {
                             ++missingPictures_;
                         }
                     }
-                    shape.filled = colorAt(fill, i, shape.fill);
-                    shape.stroked = colorAt(stroke, i, shape.stroke) && width != nullptr && width[i] > 0.0f;
+                    shape.filled = colorAt(fill, fillStops, i, shape.fill);
+                    shape.stroked = colorAt(stroke, strokeStops, i, shape.stroke) && width != nullptr && width[i] > 0.0f;
                     shape.width = shape.stroked ? double(width[i]) : 0.0;
                     shape.evenOdd = evenOdd != nullptr && evenOdd[i] != 0.0f;
                     shape.path = shapeGeometry.path(ranges[s], 0.0, 0.0, 1.0);

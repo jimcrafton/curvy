@@ -3,6 +3,7 @@
 #include "curvy/document/effectnodes.h"
 #include "curvy/ui/canvas/canvasview.h"
 #include "curvy/ui/panels/effectspanel.h"
+#include "curvy/ui/panels/previewpanel.h"
 #include "curvy/ui/workspace/panelscontroller.h"
 
 #include <chrono>
@@ -17,8 +18,9 @@ namespace curvy {
         constexpr std::chrono::milliseconds kSettle(200);
     }
 
-    EffectsController::EffectsController(WorkspaceContext& context, CommandsController& commands, PanelsController& panels, EffectsPanel& panel)
-        : context_(context), commands_(commands), panels_(panels), panel_(panel) {
+    EffectsController::EffectsController(WorkspaceContext& context, CommandsController& commands, PanelsController& panels, EffectsPanel& panel,
+                                         PreviewView& preview)
+        : context_(context), commands_(commands), panels_(panels), panel_(panel), preview_(preview) {
         connect(panel_.onMessage, [this](EffectsPanel&, const std::string& message) {
             context_.model.say(message);
             return SyncReturn(SyncReturn::Handled);
@@ -36,6 +38,13 @@ namespace curvy {
         });
         connect(context_.document.onTimeMoved, [this](GraphDocument&) {
             timeMoved();
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        connect(context_.document.onGraphChanged, [this](GraphDocument&) {
+            // A load changes the graph on its worker thread with the document locked; documentShown follows it.
+            if (!context_.document.isLocked()) {
+                moving(false);
+            }
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(context_.canvas.onEffectsShownChanged, [this](CanvasView& canvas) {
@@ -56,22 +65,56 @@ namespace curvy {
         timer_ = RunLoop::kInvalidTimerHandle;
     }
 
+    RenderPixels EffectsController::stillPixels() const {
+        const jitnodes::NodeId id = context_.document.rendererNode();
+        const auto* renderer = id != jitnodes::invalidNodeId ? dynamic_cast<const RenderNode*>(&context_.document.network().node(id)) : nullptr;
+        return renderer != nullptr && context_.settings.viewRenderer == Settings::ViewRenderer::FloatWhenStill ? renderer->pixels() : RenderPixels::Bits8;
+    }
+
     void EffectsController::timeMoved() {
-        CanvasView& canvas = context_.canvas;
-        if (!context_.loop.isRunning() || context_.document.isLocked() || !canvas.isSlowPicture()) {
+        if (!context_.document.isLocked()) {
+            moving(context_.canvas.isSlowPicture());
+        }
+    }
+
+    void EffectsController::moving(bool half) {
+        if (!context_.loop.isRunning()) {
+            settled();
+            return;
+        }
+        if (!half && timer_ == RunLoop::kInvalidTimerHandle && stillPixels() == RenderPixels::Bits8) {
+            settled();
             return;
         }
         stopTimer();
-        canvas.setEffectsDraft(true);
+        if (half) {
+            context_.canvas.setEffectsDraft(true);
+        }
+        context_.canvas.setCameraPixels(RenderPixels::Bits8);
+        preview_.setPixels(RenderPixels::Bits8);
         timer_ = context_.loop.postDelayed(this, kSettle, [this]() {
             timer_ = RunLoop::kInvalidTimerHandle;
-            context_.canvas.setEffectsDraft(false);
+            settled();
             return true;
         });
     }
 
+    void EffectsController::settled() {
+        const RenderPixels pixels = context_.document.isLocked() ? RenderPixels::Bits8 : stillPixels();
+        context_.canvas.setEffectsDraft(false);
+        context_.canvas.setCameraPixels(pixels);
+        preview_.setPixels(pixels);
+    }
+
+    void EffectsController::renderNodeChanged() {
+        if (timer_ == RunLoop::kInvalidTimerHandle) {
+            settled();
+        }
+    }
+
     void EffectsController::documentShown() {
         panel_.refresh();
+        moving(false);
     }
 
     void EffectsController::showEffects(bool shown) {

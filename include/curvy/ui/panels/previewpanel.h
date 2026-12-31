@@ -35,6 +35,10 @@ namespace curvy {
         Zoom zoom() const { return zoom_; }
         // Actual centres the selection (the page without one).
         void setZoom(Zoom zoom);
+        // What the picture is drawn in; 8 bits until told otherwise.
+        void setPixels(RenderPixels pixels);
+        // @reflect ignore=true
+        RenderPixels pixels() const { return pixels_; }
         // Page points to view pixels: view = origin + point * scale. The camera's picture fills the artboard's box instead (toView).
         double scale() const;
         BLPoint origin() const;
@@ -58,6 +62,7 @@ namespace curvy {
         SketchDocument& document_;
         const SelectionModel& selection_;
         CameraPicture cameraPicture_;
+        RenderPixels pixels_ = RenderPixels::Bits8;
         Zoom zoom_ = Zoom::Fit;
         double panX_ = 0.0, panY_ = 0.0;   // Actual: where the document's origin sits, from the view's top left
         newui::Point pressAt_;

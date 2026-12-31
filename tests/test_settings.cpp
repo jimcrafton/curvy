@@ -16,6 +16,7 @@ namespace {
         changed.canvasFollowsTheme = false;
         changed.propertyTextSize = 14;
         changed.uiTextSize = Settings::UiTextSize::Large;
+        changed.viewRenderer = Settings::ViewRenderer::Bits8;
         changed.rulersVisible = true;
         changed.showDimensions = true;
         changed.showKerning = true;
@@ -100,6 +101,7 @@ TEST(SettingsFile, EverySettingRoundTrips) {
     EXPECT_FALSE(back.canvasFollowsTheme);
     EXPECT_EQ(14, back.propertyTextSize);
     EXPECT_EQ(Settings::UiTextSize::Large, back.uiTextSize);
+    EXPECT_EQ(Settings::ViewRenderer::Bits8, back.viewRenderer);
     EXPECT_TRUE(back.rulersVisible);
     EXPECT_TRUE(back.showDimensions);
     EXPECT_TRUE(back.showKerning);

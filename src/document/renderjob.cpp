@@ -91,6 +91,9 @@ namespace curvy {
             throw std::runtime_error(node.name() + ": no image is connected");
         }
         applyOverrides(node, overrides);
+        if (overrides.renderer == RenderPixels::Float && !RenderNode::drawsFloat()) {
+            throw std::runtime_error("this build has no float renderer");
+        }
         if (overrides.artboard && overrides.camera) {
             throw std::runtime_error("a render shows an artboard or a camera, not both");
         }
@@ -99,6 +102,12 @@ namespace curvy {
         }
         if (overrides.camera) {
             renderFrom(*network_, cameras::named(*network_, *overrides.camera), "camera", *overrides.camera);
+        }
+        for (const jitnodes::NodeId id : overrides.renderer ? network_->nodeIds() : std::vector<jitnodes::NodeId>()) {
+            if (auto* render = dynamic_cast<RenderNode*>(&network_->node(id))) {
+                render->clearAnimation("renderer");
+                render->setFloat("renderer", *overrides.renderer == RenderPixels::Float ? 1.0f : 0.0f);
+            }
         }
         renderers_ = renderersAbove(*network_, output_);
         frames_ = node.frames();
@@ -155,12 +164,13 @@ namespace curvy {
                 shutter.on = motionBlur_.value_or(shutter.on);
                 shutter.samples = samples_.value_or(shutter.samples);
                 if (shutter.blurs()) {
-                    for (const char* name : {"outputWidth", "outputHeight", "outputScale"}) {
+                    for (const char* name : {"outputWidth", "outputHeight", "outputScale", "renderer"}) {
                         network_->paramValue(id, name);   // outputSizeOf reads what was worked out last
                     }
                     const BLSizeI size = outputSizeOf(renderer, camera.artboard);
                     shot.width = size.w;
                     shot.height = size.h;
+                    shot.pixels = renderer.pixels();
                     picture = motionblur::expose(*network_, shot, shutter, sample).picture;
                     if (picture == nullptr) {
                         return false;

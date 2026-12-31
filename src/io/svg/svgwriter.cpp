@@ -323,6 +323,12 @@ namespace curvy {
                 const float* strokeA = column("stroke.a");
                 const float* strokeW = column("stroke.width");
                 const float* evenOdd = column("fill.evenOdd");
+                const float* fillStops = column("fill.intensity");
+                const float* strokeStops = column("stroke.intensity");
+                const auto hexAt = [](const float* r, const float* g, const float* b, const float* stops, std::size_t at) {
+                    const auto channel = [&](const float* from) { return ArtworkPainter::brightened(from[at], stops != nullptr ? stops[at] : 0.0f); };
+                    return svg::hexColor(channel(r), channel(g), channel(b));
+                };
 
                 const std::vector<jitnodes::ShapeRange>& shapes = instances_->shapes();
                 const ShapeGeometry shapeGeometry(geo);
@@ -532,7 +538,7 @@ namespace curvy {
                         element += " d=\"" + svg::pathText(path, decimals_) + "\"";
                     }
                     if (filled) {
-                        fillText += " fill=\"" + svg::hexColor(fillR[i], fillG[i], fillB[i]) + "\"";
+                        fillText += " fill=\"" + hexAt(fillR, fillG, fillB, fillStops, i) + "\"";
                         if (fillA[i] < 1.0f) {
                             fillText += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
                         }
@@ -543,7 +549,7 @@ namespace curvy {
                         fillText += " fill=\"none\"";
                     }
                     if (stroked) {
-                        strokeText += " stroke=\"" + svg::hexColor(strokeR[i], strokeG[i], strokeB[i]) + "\"";
+                        strokeText += " stroke=\"" + hexAt(strokeR, strokeG, strokeB, strokeStops, i) + "\"";
                         if (strokeA[i] < 1.0f) {
                             strokeText += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
                         }

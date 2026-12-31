@@ -21,7 +21,11 @@ namespace curvy {
     // On the root network's render node, the document's display node: the end of the graph, after the layers' merge.
     inline const char* const rootRenderTag = "document:render";
 
-    // Highlight boost, for pictures drawn in 8 bits: when one becomes float, colour above `threshold` (linear light, the brightest channel) is raised
+    // The pixels a picture is drawn into (docs/image-effects-plan.md EX-34). Float keeps colour above white (a look's `intensity`); without a
+    // Blend2D that has it (RenderNode::drawsFloat) everything is drawn in 8 bits.
+    enum class RenderPixels { Bits8, Float };
+
+    // Highlight boost: when a drawn picture becomes linear light, colour above `threshold` (linear light, the brightest channel) is raised
     // by up to `gain` stops, reached at white. Off at a gain of 0.
     // @reflect ignore=true
     struct HighlightBoost {
@@ -35,25 +39,29 @@ namespace curvy {
     // The `highlightThreshold` and `highlightGain` of a render node at the network's time; off for another node or none.
     HighlightBoost highlightBoostOf(jitnodes::Network& network, jitnodes::NodeId render);
 
-    // A picture a Blend2D renderer made: the BLImage itself (premultiplied ARGB), shared and never changed after the render, so a viewer that knows
-    // this type blits it without a copy and anything else reads the pixels.
+    // A picture a Blend2D renderer made: the BLImage itself (premultiplied sRGB, in 8 bits or in floats), shared and never changed after the
+    // render, so a viewer that knows this type blits it without a copy and anything else reads the pixels.
     // @reflect ignore=true
     class BlendRenderResult : public jitnodes::RenderResult {
     public:
-        // `boost` is what readFloatPixels applies; the image and readPixels stay as drawn.
+        // `boost` is what readFloatPixels applies; the image and readPixels stay as drawn. readPixels clamps a float picture to 8 bits.
         BlendRenderResult(jitnodes::RenderView view, BLImage image, HighlightBoost boost = {}, std::vector<jitnodes::SceneLight> lights = {})
             : view_(view), image_(std::move(image)), boost_(boost), lights_(std::move(lights)) {}
 
         const jitnodes::RenderView& drawnAt() const override { return view_; }
         const std::vector<jitnodes::SceneLight>& lights() const override { return lights_; }
         bool readPixels(jitnodes::Image& out) const override;
-        bool holdsFloat() const override { return boost_.on(); }
+        bool holdsFloat() const override { return boost_.on() || pixels() == RenderPixels::Float; }
+        RenderPixels pixels() const { return image_.format() == BL_FORMAT_PRGB32 ? RenderPixels::Bits8 : RenderPixels::Float; }
         bool readFloatPixels(jitnodes::FloatImage& out) const override;
         // The same as readFloatPixels, always in linear light.
         bool readLinearPixels(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool = nullptr) const;
         const BLImage& image() const { return image_; }
 
     private:
+        // A float picture as drawn.
+        bool copyFloats(jitnodes::FloatImage& out, jitnodes::ThreadPool* pool = nullptr) const;
+
         jitnodes::RenderView view_;
         BLImage image_;
         HighlightBoost boost_;
@@ -74,6 +82,12 @@ namespace curvy {
     class RenderNode : public jitnodes::RendererNode {
     public:
         RenderNode();
+
+        // Whether this build can draw in floats (NEWUI_BLEND2D_FLOAT). Where it cannot, the `renderer` parameter is kept but does nothing, and the
+        // editor does not show it.
+        static bool drawsFloat();
+        // What a render to disk is drawn in: the `renderer` parameter. The canvas is always drawn in 8 bits.
+        RenderPixels pixels() const;
 
         jitnodes::Value cookValue(jitnodes::CookContext& context, const std::vector<jitnodes::Value>& inputs) override;
 
@@ -103,8 +117,10 @@ namespace curvy {
         // artboard's top-left lands where the view puts it. `root` is the root network the artboard and the object nodes (for
         // opacity and blend) are looked up in; `isolated` is the uid of the group shown on its own, or 0. Throws std::runtime_error for a view
         // that is empty, too big or turned.
+        // Drawn in 8 bits unless `pixels` says otherwise; the same for renderCamera.
         std::shared_ptr<const BlendRenderResult> renderAt(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
-                                                          const jitnodes::Network* root, std::uint32_t isolated = 0, const Artboard* page = nullptr) const;
+                                                          const jitnodes::Network* root, std::uint32_t isolated = 0, const Artboard* page = nullptr,
+                                                          RenderPixels pixels = RenderPixels::Bits8) const;
 
         // Draws what `camera` sees into a picture of width x height pixels, as renderAt does otherwise: how a render, the camera view and
         // the camera preview get it. In one pass (a BlendRenderResult) unless the camera's haze or focus or a brightness changes a plane: then plane by
@@ -112,7 +128,8 @@ namespace curvy {
         // highlight boost is left out. The result has the lights the camera sees, and how much of each is covered (SceneLights); so has a picture of
         // one artboard. A light never makes it draw plane by plane.
         jitnodes::ImageHandle renderCamera(const jitnodes::GeometryHandle& geometry, const Camera& camera, int width, int height,
-                                           const jitnodes::Network* root, std::uint32_t isolated = 0, bool boosted = true) const;
+                                           const jitnodes::Network* root, std::uint32_t isolated = 0, bool boosted = true,
+                                           RenderPixels pixels = RenderPixels::Bits8) const;
 
     protected:
         RenderNode(const char* typeName);
@@ -137,7 +154,7 @@ namespace curvy {
         // Draws the backgrounds of `pages` and the geometry over them, clipped to `clip` (document points; null: the whole picture).
         std::shared_ptr<const BlendRenderResult> draw(const jitnodes::GeometryHandle& geometry, const jitnodes::RenderView& view,
                                                       const std::vector<Artboard>& pages, const BLRect* clip, const jitnodes::Network* root,
-                                                      std::uint32_t isolated) const;
+                                                      std::uint32_t isolated, RenderPixels pixels) const;
 
         std::atomic<std::uint32_t> isolated_{0};
         mutable std::mutex viewStateMutex_;

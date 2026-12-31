@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/document/cameranode.h"
+#include "curvy/document/rendernode.h"
 
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/renderer.h>
@@ -23,6 +24,7 @@ namespace curvy {
             int width = 0;
             int height = 0;
             std::uint32_t isolated = 0;
+            RenderPixels pixels = RenderPixels::Bits8;
             bool displayed = false;   // the geometry the page shows (pageGeometryOf) instead of what is wired into the render node
         };
 

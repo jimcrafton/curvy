@@ -127,7 +127,7 @@ namespace curvy {
                 if (picture != nullptr) {
                     addTo(sum, *picture, float(waiting) / float(total), root.pool());
                 }
-                picture = renderer->renderCamera(moment.geometry, moment.camera, shot.width, shot.height, &root, shot.isolated);
+                picture = renderer->renderCamera(moment.geometry, moment.camera, shot.width, shot.height, &root, shot.isolated, true, shot.pixels);
                 ++exposure.drawn;
                 waiting = 0;
                 last = std::move(moment);

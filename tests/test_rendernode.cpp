@@ -20,6 +20,7 @@ namespace {
             layer_ = document_.addLayer();
             red_ = document_.addCircle(layer_, 40.0f, 40.0f, 20.0f, newui::Color(1.0f, 0.0f, 0.0f, 1.0f));
             document_.addCircle(layer_, 90.0f, 40.0f, 20.0f, newui::Color(0.0f, 0.0f, 1.0f, 1.0f));
+            renderNode().setFloat("renderer", 0.0f);   // compared bit by bit with 8-bit pictures; test_floatrenderer.cpp has the other one
         }
 
         curvy::RenderNode& renderNode() {

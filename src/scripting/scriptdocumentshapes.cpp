@@ -19,6 +19,16 @@ namespace curvy {
                 return document.isText(ref) ? document.textNodeOf(ref) : ref;
             }
 
+            void addIntensity(std::map<std::string, float>& values, const std::optional<float>& intensity) {
+                if (!intensity) {
+                    return;
+                }
+                if (!std::isfinite(*intensity)) {
+                    throw py::value_error("an intensity is a finite number of stops");
+                }
+                values["intensity"] = std::clamp(*intensity, -10.0f, 10.0f);
+            }
+
         }
 
         void bindDocumentShapes(py::module_& module) {
@@ -199,7 +209,7 @@ namespace curvy {
                          return look ? py::cast(look->at("width")) : py::none();
                      }, py::arg("node"), "The width of the shape's stroke node, or None when it has none.")
                 .def("set_fill", [](const ScriptDocument& d, const py::object& node, const OptionalRgba& color, const std::optional<float>& opacity,
-                                    const std::optional<bool>& evenOdd) {
+                                    const std::optional<bool>& evenOdd, const std::optional<float>& intensity) {
                          std::map<std::string, float> values = lookValues(color);
                          if (opacity) {
                              values["opacity"] = *opacity;
@@ -207,12 +217,15 @@ namespace curvy {
                          if (evenOdd) {
                              values["evenOdd"] = *evenOdd ? 1.0f : 0.0f;
                          }
+                         addIntensity(values, intensity);
                          d.get().setShapeLook(refOf(d.get(), node), SketchDocument::LookKind::Fill, values);
                      }, py::arg("node"), py::arg("color"), py::arg("opacity") = py::none(), py::arg("even_odd") = py::none(),
+                     py::arg("intensity") = py::none(),
                      "Sets the fill as (r, g, b, a); None hides it. Makes the fill node when the shape has none. opacity is 0..1; even_odd picks the "
-                     "even-odd rule for compound paths. One undo step.")
+                     "even-odd rule for compound paths; intensity is in stops (-10 to 10): each doubles the light, and what goes above white is kept by "
+                     "the float renderer. One undo step.")
                 .def("set_stroke", [](const ScriptDocument& d, const py::object& node, const OptionalRgba& color, const std::optional<float>& width,
-                                      const std::optional<float>& opacity) {
+                                      const std::optional<float>& opacity, const std::optional<float>& intensity) {
                          std::map<std::string, float> values = lookValues(color);
                          if (width) {
                              values["width"] = *width;
@@ -220,9 +233,20 @@ namespace curvy {
                          if (opacity) {
                              values["opacity"] = *opacity;
                          }
+                         addIntensity(values, intensity);
                          d.get().setShapeLook(refOf(d.get(), node), SketchDocument::LookKind::Stroke, values);
                      }, py::arg("node"), py::arg("color"), py::arg("width") = py::none(), py::arg("opacity") = py::none(),
-                     "Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. One undo step.")
+                     py::arg("intensity") = py::none(),
+                     "Sets the stroke as (r, g, b, a); None hides it. Makes the stroke node when the shape has none. intensity as in set_fill. One undo "
+                     "step.")
+                .def("fill_intensity", [](const ScriptDocument& d, const py::object& node) -> py::object {
+                         const auto look = d.get().shapeLook(refOf(d.get(), node), SketchDocument::LookKind::Fill);
+                         return look ? py::cast(look->at("intensity")) : py::none();
+                     }, py::arg("node"), "The intensity of the shape's fill node in stops, or None when it has none.")
+                .def("stroke_intensity", [](const ScriptDocument& d, const py::object& node) -> py::object {
+                         const auto look = d.get().shapeLook(refOf(d.get(), node), SketchDocument::LookKind::Stroke);
+                         return look ? py::cast(look->at("intensity")) : py::none();
+                     }, py::arg("node"), "The same of its stroke node.")
                 .def("scrubs", [](const ScriptDocument& d, const py::object& node, const std::string& part, const std::string& mode,
                                   const std::optional<std::size_t>& character) {
                          py::list list;

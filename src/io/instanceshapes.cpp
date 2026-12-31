@@ -110,7 +110,7 @@ namespace curvy {
             return found != nullptr ? found->floats().data() : nullptr;
         };
         std::vector<const float*> looks;
-        for (const char* name : {"fill.r", "fill.g", "fill.b", "fill.a", "fill.evenOdd", "stroke.r", "stroke.g", "stroke.b", "stroke.a"}) {
+        for (const char* name : {"fill.r", "fill.g", "fill.b", "fill.a", "fill.evenOdd", "fill.intensity", "stroke.r", "stroke.g", "stroke.b", "stroke.a", "stroke.intensity"}) {
             if (const float* values = column(name)) {
                 looks.push_back(values);
             }

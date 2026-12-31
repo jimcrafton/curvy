@@ -215,6 +215,7 @@ TEST_F(CameraDepth, keyedDepthAndDistanceMoveOverTime) {
 
 TEST_F(CameraDepth, theCamerasPictureMatchesARenderAndFollowsEachChange) {
     curvy::CameraPicture picture;
+    document_.setGraphParam(NodeRef(document_.rendererNode()), "renderer", 0.0f);   // a float picture is dithered on the screen only
     const auto matches = [&] {
         jitnodes::Image shown;
         EXPECT_TRUE(curvy::BlendRenderResult(jitnodes::RenderView(), picture.at(document_, camera_, 400, 200)).readPixels(shown));

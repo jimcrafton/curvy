@@ -80,6 +80,7 @@ namespace curvy {
         work->shot.camera = camera.node;
         work->shot.width = box.w;
         work->shot.height = box.h;
+        work->shot.pixels = canvas.cameraPixels();
         work->shot.displayed = true;
         canvas.isolatedUid.syncCallFirst(canvas, work->shot.isolated);
         try {

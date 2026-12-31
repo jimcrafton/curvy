@@ -116,6 +116,10 @@ namespace curvy {
         // Camera view draws such a picture at half size.
         void setEffectsDraft(bool draft);
         bool effectsDraft() const { return effectsDraft_; }
+        // What Camera view draws its picture in; the document itself is always drawn in 8 bits.
+        void setCameraPixels(RenderPixels pixels);
+        // @reflect ignore=true
+        RenderPixels cameraPixels() const { return cameraPixels_; }
         // A picture of the camera with motion blur, which Camera view shows (with the effects, when they are shown) in place of the one it
         // draws, until it is taken away with null. `isolated` is the uid it was drawn with: while another is isolated it does not show.
         // @reflect ignore=true
@@ -266,6 +270,7 @@ namespace curvy {
         bool cameraView_ = false;
         bool effectsShown_ = true;
         bool effectsDraft_ = false;
+        RenderPixels cameraPixels_ = RenderPixels::Bits8;
         jitnodes::ImageHandle exposure_;
         std::uint32_t exposureIsolated_ = 0;
         CameraPicture cameraPicture_;
