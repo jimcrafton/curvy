@@ -1,6 +1,6 @@
 # Images, symbols and undo memory: design pass (DG-47, DG-52 to DG-57)
 
-Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55 and DG-56 built 2026-12-30.** Written against curvy `v2` at `6204b17`. A design pass: it
+Status: **decided 2026-12-27 (section 6); DG-52 built 2026-12-27; DG-53 and DG-54 built 2026-12-28; DG-55, DG-56 and DG-57 built 2026-12-30 (the whole GUI suite for the block is still to run).** Written against curvy `v2` at `6204b17`. A design pass: it
 decides how three things live in the document before documents grow, then builds them in steps. **The owner makes all commits: Claude never
 commits or pushes.** One step per session. Tracker rows in section 8; PN-01 (Symbol, Image nodes), PN-09 (instances) and DG-47 are this
 plan.
@@ -260,6 +260,50 @@ it keeps problem 3, has to turn a definition into a graph and back to edit it, a
 - Record the table in this plan; fix what misses: undo memory under the budget, an edit under 100 ms, save of an unchanged picture costs
   nothing (not rewritten).
 - The whole GUI suite, once for the block, at a time the owner picks; DG-56's step ran only the GUI files it touches.
+
+**As built (2026-12-30).** The measurement is `tests/test_documentsize.cpp` (disabled; how to run it is at its top). The document: 20 layers of 10
+groups with 10,000 circles, 200 pictures of 512 x 512 noise (0.8 MB each, which no format makes smaller), 50 symbols of 6 shapes (10 of them keyed) and
+2,000 instances; all of it in view on a 1600 x 1200 canvas, the worst case for a redraw. Release build, medians, one machine.
+"Before" is the slower of two runs, the one that timed cook and draw apart; the other gave 119, 98, 129, 160, 181 and 121 ms for the six edits.
+
+| | Before | After |
+|---|---|---|
+| Move a shape: with its redraw (edit / cook / draw), ms | 145 (39 / 4 / 101) | **61** (21 / 4 / 36) |
+| Colour a shape | 110 (7 / 4 / 97) | **45** (5 / 4 / 36) |
+| Move a picture | 136 (37 / 4 / 95) | **62** (21 / 4 / 37) |
+| Move an instance | 166 (12 / 61 / 93) | **75** (7 / 30 / 37) |
+| Colour a shape inside a symbol with 40 instances | 183 (39 / 56 / 87) | **85** (16 / 32 / 37) |
+| Add a shape | 120 (30 / 4 / 86) | **61** (20 / 4 / 37) |
+| Playing, a frame | 147 to 195 | 85 |
+| The first edit after opening | 410 | 295 |
+| Undo memory a step | 6.5 to 10.7 KB | the same |
+| Load / first cook / first draw: the first page | 1.4 / 0.4 / 0.7 s: 2.5 s | the same |
+| Memory once open | 0.74 GB, 266 MB of it decoded pictures | 0.76 GB |
+| Save as a package, first / again (173.8 MB) | 0.53 / 0.54 s | the same |
+| Save with a folder, first / again (7.3 MB of drawing) | 0.41 / 0.26 s | the same |
+
+Dragging one point of a path (Direct Select, the pen plan's tools), not changed by this step:
+
+| Points in the path | A move of the pointer with its redraw | Undo memory a drag |
+|---|---|---|
+| 3,000 | 8.5 ms | 25 KB |
+| 30,000 | 30 ms | 226 KB |
+| 300,000 | 248 ms | 2.2 MB |
+
+- *The targets.* Undo memory: 200 edits hold about 2 MB of the 512 MB budget. An edit under 100 ms with its redraw: met, but for the first one after
+  opening and for a path of 300,000 points. An unchanged picture is not written again: met with a folder. A **package** is one file, written whole beside
+  the old one and then put in its place, so its pictures are written each time (about 0.3 s for these 166 MB).
+- *What was done.*
+  - Drawing: Blend2D paints a drawing of more than 1,000 primitives with up to 4 worker threads (`ArtworkPainter::contextFor`), and the painter reads the
+    objects' opacity and blend modes and makes the paths on its thread pool. The pixels are the same (`ManyShapes.areDrawnTheSameOnSeveralThreads`).
+  - Instances (jitnodes): a layer that cooks makes every instance in it cook again, because each reads its symbol outside the layer. An instance that takes
+    the same shared cook as before now hands out the same geometry, which costs little and lets the merge keep its string tables.
+  - Outline: a shape inside a symbol, which it does not list, no longer makes it build all rows again; building them makes paths only for rows with children.
+  - Timeline: it keeps each instance's cycle until the instance or its symbol changes.
+- *Known limits:* the first edit after opening makes the first snapshot of the whole graph and fills the Outline and timeline. Moving a shape for the first
+  time gives it a transform node and so a new row, which builds the Outline's rows again (about 10 ms here).
+- *Tests:* `test_documentsize.cpp`, `EditSpeed.thePanelsFollowEditsOfSymbolsAndTheirInstances`, `anInstanceGivesTheSameGeometryUntilWhatItShowsChanges` in
+  jitnodesTests.
 
 ## 5. Order
 

@@ -287,11 +287,10 @@ namespace curvy {
     void OutlinePanel::showRows(std::vector<OutlineRow> rows) {
         const std::vector<OutlineRow>& old = model_->rows();
         for (std::size_t i = 0; i < old.size(); ++i) {
-            const std::vector<std::size_t> path = model_->pathOf(i);
-            if (!model_->hasChildren(path)) {
+            if (!model_->rowHasChildren(i)) {
                 continue;
             }
-            if (controller_->isExpanded(path)) {
+            if (controller_->isExpanded(model_->pathOf(i))) {
                 openKeys_.insert(old[i].key);
             } else {
                 openKeys_.erase(old[i].key);
@@ -316,14 +315,13 @@ namespace curvy {
         const std::vector<OutlineRow>& now = model_->rows();
         std::set<std::vector<std::size_t>> expanded;
         for (std::size_t i = 0; i < now.size(); ++i) {
-            const std::vector<std::size_t> path = model_->pathOf(i);
-            if (!model_->hasChildren(path)) {
+            if (!model_->rowHasChildren(i)) {
                 continue;
             }
             const bool firstSight = seenKeys_.insert(now[i].key).second;
             const bool open = openKeys_.count(now[i].key) != 0 || (firstSight && now[i].kind == OutlineRow::Kind::Layer);
             if (open || !filter_.empty()) {
-                expanded.insert(path);
+                expanded.insert(model_->pathOf(i));
             }
         }
         controller_->setExpandedPaths(std::move(expanded));
@@ -380,7 +378,8 @@ namespace curvy {
         });
         for (auto it = items.begin(); same && it != items.end(); ++it) {
             same = document_.hasNode(*it);
-            if (same) {
+            // An item comes into the rows only when a layer or group is wired anew; without that one not listed (in a symbol) stays so.
+            if (same && model_->rowOfItem(*it) != nullptr) {
                 const std::vector<OutlineRow> rows = outlineItemRows(document_, selection_, *it, 0, model_->rowOfItem(*it));
                 same = model_->replaceRows(*it, rows);
                 if (rows.front().follows) {

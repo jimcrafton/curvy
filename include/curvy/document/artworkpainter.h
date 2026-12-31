@@ -42,6 +42,9 @@ namespace curvy {
         // The effects of every object in `root` and the subnets inside it.
         static EffectMap effectsOf(const jitnodes::Network& root);
 
+        // How to make the context that `geometry` is painted into: with worker threads when it has many shapes. The pixels are the same.
+        static BLContextCreateInfo contextFor(const jitnodes::Geometry& geometry);
+
         // Draws `geometry` with the document's origin (point 0, 0) at pixel (originX, originY) and `scale` pixels per point, clipped to `page`
         // (a rectangle of the document, in points: an artboard's). `dimmed` (optional) names the shapes drawn faded, by key. `visible`
         // (optional, in the target's pixels) skips the shapes that lie wholly outside it.

@@ -94,6 +94,8 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   (the view and as far again around it), so a page is outlined when it is shown. It is no edit: nothing is logged as touched, saved or undone.
   Copies of a node make outlines, so exports, renders and the clipboard need nothing. Code that cooks the document's network itself calls
   `showTexts()` first. A text with a node after it that works on points (anything but looks, transforms and merges) is always outlined.
+  **Many shapes**: a context made with `ArtworkPainter::contextFor` paints on worker threads when the drawing has more than 1,000 primitives, and the painter
+  collects effects and builds paths on its own pool; the pixels are those of one thread.
   **Drawing letters**: `ArtworkPainter` fills the letters of one text as one path when they share an opaque fill and have no stroke, and skips shapes outside
   the picture before it makes their paths.
   Area text (TX-12) wraps the shaped paragraph in the node's box (`TextLayout::lines`, `overflows`); `TextCarets` (`textcaret.h`) gives the caret,

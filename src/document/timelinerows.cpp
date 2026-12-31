@@ -220,7 +220,7 @@ namespace curvy {
             if (some && selected.count(instance) == 0) {
                 continue;
             }
-            const SketchDocument::InstanceCycle cycle = document_.instanceCycle(instance, range);
+            const SketchDocument::InstanceCycle& cycle = cycleOf(instance, range);
             if (cycle.length <= 0.0 || cycle.mode == jitnodes::InstanceTime::frame) {
                 continue;
             }
@@ -236,6 +236,24 @@ namespace curvy {
             row.ends = cycle.ends;
             rows_.push_back(std::move(row));
         }
+    }
+
+    const SketchDocument::InstanceCycle& TimelineRowModel::cycleOf(const NodeRef& instance, const FrameRange& range) {
+        const double fps = document_.network().fps();
+        if (range.first != cyclesRange_.first || range.last != cyclesRange_.last || fps != cyclesFps_) {
+            cycles_.clear();
+            cyclesRange_ = range;
+            cyclesFps_ = fps;
+        }
+        const auto kept = cycles_.find(instance);
+        // Keys and expressions on the timing can follow anything, the animation layers too.
+        if (kept != cycles_.end() && animated_.count(document_.instanceNodeOf(instance)) == 0) {
+            return kept->second.cycle;
+        }
+        KeptCycle& made = cycles_[instance];
+        made.symbol = document_.definitionOf(instance);
+        made.cycle = document_.instanceCycle(instance, range);
+        return made.cycle;
     }
 
     bool TimelineRowModel::isSheet(const NodeRef& node) const {
@@ -448,6 +466,7 @@ namespace curvy {
             animated_.clear();
             instances_.clear();
             children_.clear();
+            cycles_.clear();
             readAllAnimated(document_.network(), 0);
             groupAnimated();
             return;
@@ -462,6 +481,10 @@ namespace curvy {
                     at = document_.hasNode(*at) ? std::next(at) : kept->erase(at);
                 }
             }
+        }
+        for (auto at = cycles_.begin(); at != cycles_.end();) {
+            const bool stale = changes.nodes.count(at->first) != 0 || !at->second.symbol.valid() || changes.nodes.count(at->second.symbol) != 0;
+            at = stale ? cycles_.erase(at) : std::next(at);
         }
         for (const NodeRef& ref : changes.nodes) {
             if (!document_.hasNode(ref)) {

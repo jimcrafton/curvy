@@ -747,7 +747,7 @@ namespace curvy {
         }
 
         BLImage image(width, height, BL_FORMAT_PRGB32);
-        BLContext ctx(image);
+        BLContext ctx(image, ArtworkPainter::contextFor(*drawn));
         ctx.clear_all();
         paintBackground(ctx);
         const BLRect whole(-m.e / scale, -m.f / scale, double(width) / scale, double(height) / scale);
@@ -766,7 +766,7 @@ namespace curvy {
         }
 
         BLImage image(view.width, view.height, BL_FORMAT_PRGB32);
-        BLContext ctx(image);
+        BLContext ctx(image, geometry != nullptr ? ArtworkPainter::contextFor(*geometry) : BLContextCreateInfo{});
         ctx.clear_all();
         const double scale = view.transform.a;
         const double originX = view.transform.e, originY = view.transform.f;

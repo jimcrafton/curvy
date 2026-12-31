@@ -9,6 +9,8 @@
 #include "testowner.h"
 #include "testsupport.h"
 
+#include <jitnodes/core/matrix2d.h>
+
 #include <newui/rootview.h>
 
 #include <gtest/gtest.h>
@@ -224,4 +226,49 @@ TEST_F(EditSpeed, anEditCostsTheSameHoweverManyTextsThereAre) {
     const double few = medianEdit(100), many = medianEdit(10000);
     std::printf("three edits: %.2f ms with 100 texts, %.2f ms with 10,000\n", few, many);
     EXPECT_LT(many, few * 2.0);
+}
+
+TEST_F(EditSpeed, thePanelsFollowEditsOfSymbolsAndTheirInstances) {
+    const NodeRef layer = document().addLayer("Ink");
+    const NodeRef loose = document().addCircle(layer, 300.0f, 300.0f, 20.0f, kRed);
+    const NodeRef first = document().makeSymbol({document().addCircle(layer, 100.0f, 100.0f, 10.0f, kRed)}, "Dot");
+    const NodeRef symbol = document().definitionOf(first);
+    const NodeRef second = document().addInstance(symbol, layer, 200.0f, 100.0f);
+    const NodeRef dot = document().itemsOf(symbol).at(0);
+    const auto rowsOfInstances = [&] {
+        const std::vector<TimelineRow>& rows = window().timeline().rows().rows();
+        return std::count_if(rows.begin(), rows.end(), [](const TimelineRow& row) { return row.kind == curvy::TimelineRowKind::Instance; });
+    };
+    expectInStep("making them");
+    EXPECT_EQ(0, rowsOfInstances());
+
+    document().setSymbolLength(symbol, 12.0);
+    EXPECT_EQ(2, rowsOfInstances()) << "a symbol with a length shows its loops";
+    expectInStep("a length");
+    const NodeRef inner = document().instanceNodeOf(second);
+    document().setGraphParam(inner, "timeOffset", 5.0f);
+    expectInStep("an offset");
+    document().setGraphParam(inner, "timeMode", 1.0f);
+    expectInStep("playing once");
+    document().setSymbolLength(symbol, 20.0);
+    expectInStep("another length");
+    document().setShapesColor({dot}, SketchDocument::LookKind::Fill, kBlue);
+    expectInStep("a colour inside the symbol");
+    document().transformItems({dot}, jitnodes::Matrix2D::translation(3.0, 0.0), "Move");
+    expectInStep("a move inside the symbol, which adds a node there");
+    document().transformItems({loose}, jitnodes::Matrix2D::translation(3.0, 0.0), "Move");
+    expectInStep("a move beside them");
+    document().renameObject(symbol, "Point");
+    expectInStep("a rename");
+    document().undoStack().undo();
+    expectInStep("its undo");
+    while (document().undoStack().canUndo()) {
+        document().undoStack().undo();
+        expectInStep("an undo");
+    }
+    while (document().undoStack().canRedo()) {
+        document().undoStack().redo();
+        expectInStep("a redo");
+    }
+    EXPECT_EQ(2, rowsOfInstances());
 }

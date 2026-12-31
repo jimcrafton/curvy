@@ -2,6 +2,7 @@
 
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/noderef.h"
+#include "curvy/document/sketchdocument.h"
 
 #include <jitnodes/graph/animation.h>
 
@@ -129,6 +130,8 @@ namespace curvy {
         // The layers and groups directly in `parent` (kNoNode: the document), as SketchDocument::childrenOf.
         const std::vector<NodeRef>& childrenOf(const NodeRef& parent);
         void groupAnimated();
+        // document_.instanceCycle, kept until the instance or its symbol changes.
+        const SketchDocument::InstanceCycle& cycleOf(const NodeRef& instance, const FrameRange& range);
         void addObject(const NodeRef& object, int depth, const std::set<NodeRef>& shown);
         // An instance row for each instance directly in `object`; in the Selected scope only for the selected ones when there are any.
         void addInstanceRows(const NodeRef& object, int depth, std::uint32_t colour);
@@ -150,6 +153,13 @@ namespace curvy {
         std::uint64_t mark_ = 0;                            // GraphDocument::changesSince
         std::set<NodeRef> instances_;                       // every instance node
         std::map<NodeRef, std::vector<NodeRef>> instancesIn_;  // the instances directly in each layer, group and symbol
+        struct KeptCycle {
+            NodeRef symbol;
+            SketchDocument::InstanceCycle cycle;
+        };
+        std::map<NodeRef, KeptCycle> cycles_;               // by instance, for cyclesRange_ and cyclesFps_
+        FrameRange cyclesRange_;
+        double cyclesFps_ = 0.0;
         std::set<NodeRef> animated_;                        // every node with an animated float parameter
         std::map<NodeRef, std::vector<NodeRef>> animatedIn_;   // those of each layer and group (not in the groups inside it), as they are listed
         std::map<NodeRef, std::vector<NodeRef>> children_;  // childrenOf, as far as asked since the wiring last changed

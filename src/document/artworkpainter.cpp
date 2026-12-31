@@ -20,43 +20,102 @@ namespace curvy {
 
     namespace {
 
-        // Of every object, or only of those with these uids and what is around them; `around` is the place of what holds the network.
-        void collectEffects(const jitnodes::Network& network, std::uint64_t around, const std::unordered_set<std::uint32_t>* only,
-                            ArtworkPainter::EffectMap& out) {
-            for (const jitnodes::NodeId id : network.nodeIds()) {
-                const jitnodes::Node& node = network.node(id);
-                if (only != nullptr && only->count(node.uid()) == 0) {
+        // The document's graph cooks on one thread; what is done for thousands of shapes, or hundreds of thousands of sprites, is done on a pool
+        // that every renderer shares (parallelFor may be called from several threads at once).
+        jitnodes::ThreadPool& painterPool() {
+            static jitnodes::ThreadPool pool(std::clamp<std::size_t>(std::thread::hardware_concurrency(), 2, 8) - 1);
+            return pool;
+        }
+
+        constexpr std::size_t kRun = 256;
+
+        std::size_t runsOf(std::size_t count) { return (count + kRun - 1) / kRun; }
+
+        // Calls work(run, first, last) for runs of kRun of `count` things, on several threads when there is more than one run.
+        void inRuns(std::size_t count, const std::function<void(std::size_t, std::size_t, std::size_t)>& work) {
+            const auto one = [&](std::size_t run) { work(run, run * kRun, (std::min)(count, (run + 1) * kRun)); };
+            if (runsOf(count) > 1) {
+                painterPool().parallelFor(runsOf(count), one);
+            } else if (count > 0) {
+                one(0);
+            }
+        }
+
+        struct Level {
+            const jitnodes::Network* network = nullptr;
+            std::uint64_t around = 0;   // the place of what holds the network
+        };
+
+        void collectLevel(const Level& level, const std::unordered_set<std::uint32_t>* only, std::vector<ArtworkPainter::Effect>& found,
+                          std::vector<Level>& inside) {
+            for (const jitnodes::NodeId id : level.network->nodeIds()) {
+                const jitnodes::Node& node = level.network->node(id);
+                const jitnodes::Network* child = node.childNetwork();
+                const bool object = node.typeName() == objectNodeType;
+                if ((child == nullptr && !object) || (only != nullptr && only->count(node.uid()) == 0)) {
                     continue;
                 }
-                const std::uint64_t place = ArtworkPainter::placeIn(around, node.uid());
-                if (node.typeName() == objectNodeType) {
+                const std::uint64_t place = ArtworkPainter::placeIn(level.around, node.uid());
+                if (object) {
                     ArtworkPainter::Effect effect;
                     effect.uid = node.uid();
                     effect.place = place;
                     effect.opacity = std::clamp(node.getFloat("opacity"), 0.0f, 1.0f);
                     effect.blend = int(node.getFloat("blend") + 0.5f);
                     if (effect.opacity < 1.0f || effect.blend != 0) {
-                        out[place] = effect;
+                        found.push_back(effect);
                     }
                 }
-                if (const jitnodes::Network* child = node.childNetwork()) {
-                    collectEffects(*child, place, only, out);
+                if (child != nullptr) {
+                    inside.push_back({child, place});
                 }
             }
         }
 
+        // Of every object in `root`, or only of those with these uids and what is around them.
+        ArtworkPainter::EffectMap collectEffects(const jitnodes::Network& root, const std::unordered_set<std::uint32_t>* only) {
+            ArtworkPainter::EffectMap out;
+            std::vector<Level> levels = {{&root, ArtworkPainter::kRootPlace}};
+            while (!levels.empty()) {
+                std::vector<std::vector<ArtworkPainter::Effect>> found(runsOf(levels.size()));
+                std::vector<std::vector<Level>> inside(found.size());
+                inRuns(levels.size(), [&](std::size_t run, std::size_t first, std::size_t last) {
+                    for (std::size_t i = first; i < last; ++i) {
+                        collectLevel(levels[i], only, found[run], inside[run]);
+                    }
+                });
+                levels.clear();
+                for (std::size_t run = 0; run < found.size(); ++run) {
+                    for (const ArtworkPainter::Effect& effect : found[run]) {
+                        out[effect.place] = effect;
+                    }
+                    levels.insert(levels.end(), inside[run].begin(), inside[run].end());
+                }
+            }
+            return out;
+        }
+
         // The uids of the objects around the shapes, which their keys start with.
         std::unordered_set<std::uint32_t> uidsAround(const std::vector<jitnodes::ShapeRange>& shapes) {
-            std::unordered_set<std::uint32_t> uids;
-            std::string_view last;
-            for (const jitnodes::ShapeRange& shape : shapes) {
-                const std::size_t end = shape.key.rfind('/');
-                const std::string_view around = end == std::string_view::npos ? std::string_view() : shape.key.substr(0, end);
-                if (!around.empty() && around != last) {
-                    const std::vector<std::uint32_t> found = SketchDocument::uidsOfShapeKey(std::string(around));
-                    uids.insert(found.begin(), found.end());
-                    last = around;
+            std::vector<std::vector<std::uint32_t>> found(runsOf(shapes.size()));
+            inRuns(shapes.size(), [&](std::size_t run, std::size_t first, std::size_t last) {
+                std::string_view before;
+                for (std::size_t s = first; s < last; ++s) {
+                    const std::string_view key = shapes[s].key;
+                    const std::size_t end = key.rfind('/');
+                    const std::string_view around = end == std::string_view::npos ? std::string_view() : key.substr(0, end);
+                    if (!around.empty() && around != before) {
+                        const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(std::string(around));
+                        found[run].insert(found[run].end(), uids.begin(), uids.end());
+                        before = around;
+                    }
                 }
+                std::sort(found[run].begin(), found[run].end());
+                found[run].erase(std::unique(found[run].begin(), found[run].end()), found[run].end());
+            });
+            std::unordered_set<std::uint32_t> uids;
+            for (const std::vector<std::uint32_t>& run : found) {
+                uids.insert(run.begin(), run.end());
             }
             return uids;
         }
@@ -72,9 +131,7 @@ namespace curvy {
     }
 
     ArtworkPainter::EffectMap ArtworkPainter::effectsOf(const jitnodes::Network& root) {
-        EffectMap effects;
-        collectEffects(root, ArtworkPainter::kRootPlace, nullptr, effects);
-        return effects;
+        return collectEffects(root, nullptr);
     }
 
     void ArtworkPainter::paint(BLContext& ctx, const jitnodes::Geometry& geo, const BLRect& page, double originX, double originY, double scale,
@@ -83,7 +140,7 @@ namespace curvy {
         EffectMap effects;
         if (root != nullptr && !shapes.empty()) {
             const std::unordered_set<std::uint32_t> uids = uidsAround(shapes);
-            collectEffects(*root, ArtworkPainter::kRootPlace, &uids, effects);
+            effects = collectEffects(*root, &uids);
         }
         drawShapes(ctx, geo, shapes, page, originX, originY, scale, effects, dimmed, nullptr);
         drawSplats(ctx, geo, page, originX, originY, scale);
@@ -134,6 +191,12 @@ namespace curvy {
         return effects;
     }
 
+    BLContextCreateInfo ArtworkPainter::contextFor(const jitnodes::Geometry& geo) {
+        BLContextCreateInfo info{};
+        info.thread_count = geo.primitiveCount() > 1000 ? std::clamp(std::thread::hardware_concurrency() / 2, 1u, 4u) : 0u;
+        return info;
+    }
+
     std::vector<ArtworkPainter::Effect> ArtworkPainter::effectsOfKey(const std::string& key, const EffectMap& effectMap) {
         std::vector<Effect> effects;
         const std::vector<std::uint32_t> uids = SketchDocument::uidsOfShapeKey(key);
@@ -157,13 +220,6 @@ namespace curvy {
     }
 
     namespace {
-
-    // The document's graph cooks on one thread; the sprites, hundreds of thousands at a time, are drawn on a pool of their own that every
-    // renderer shares (parallelFor may be called from several threads at once).
-    jitnodes::ThreadPool& splatPool() {
-        static jitnodes::ThreadPool pool(std::clamp<std::size_t>(std::thread::hardware_concurrency(), 2, 8) - 1);
-        return pool;
-    }
 
     BLRect inPixels(const BLRect& page, double originX, double originY, double scale) {
         return BLRect(originX + page.x * scale, originY + page.y * scale, page.w * scale, page.h * scale);
@@ -191,7 +247,7 @@ namespace curvy {
         settings.transparent = true;
         settings.fillShapes = false;   // the shapes are curvy's to draw
         settings.bloomRadius = float(double(settings.bloomRadius) * scale);   // in page points, so the glow keeps its size at every zoom
-        const jitnodes::Image sprites = jitnodes::renderSplats(geo, settings, &splatPool());
+        const jitnodes::Image sprites = jitnodes::renderSplats(geo, settings, &painterPool());
 
         BLImage image(sprites.width, sprites.height, BL_FORMAT_PRGB32);
         BLImageData data;
@@ -347,12 +403,13 @@ namespace curvy {
 
         // One path per shape, so the primitives of a compound shape (a ring and its counter) fill together and leave the hole open; the shape
         // takes the look of its first primitive.
-        std::vector<BLPath> paths;
-        paths.reserve(shapes.size());
+        std::vector<BLPath> paths(shapes.size());
         const ShapeGeometry shapeGeometry(geo);
-        for (const jitnodes::ShapeRange& shape : shapes) {
-            paths.push_back(shapeGeometry.path(shape, originX, originY, scale));
-        }
+        inRuns(shapes.size(), [&](std::size_t, std::size_t first, std::size_t last) {
+            for (std::size_t s = first; s < last; ++s) {
+                paths[s] = shapeGeometry.path(shapes[s], originX, originY, scale);
+            }
+        });
 
         const std::vector<std::vector<Effect>> effects = ArtworkPainter::effectsAround(shapes, effectMap);
         const bool anyEffect = std::any_of(effects.begin(), effects.end(), [](const std::vector<Effect>& around) { return !around.empty(); });

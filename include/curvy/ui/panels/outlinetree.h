@@ -65,6 +65,7 @@ namespace curvy {
         const std::vector<OutlineRow>& rows() const { return rows_; }
         const OutlineRow* rowAt(const std::vector<std::size_t>& path) const;
         std::vector<std::size_t> pathOf(std::size_t index) const;
+        bool rowHasChildren(std::size_t index) const { return !children_[index].empty(); }
         // Puts an item's rows (outlineItemRows) in place of the ones it has; false, changing nothing, when it has none or they are other rows
         // than these, so that the tree has to be built again. Fires onRowsReplaced, not onChanged: the tree keeps its shape.
         bool replaceRows(const NodeRef& item, const std::vector<OutlineRow>& rows);
