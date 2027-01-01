@@ -1,0 +1,79 @@
+#pragma once
+
+#include <blend2d/blend2d.h>
+
+#include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace curvy {
+
+    // A colour of a gradient at an offset (0..1) along it: red, green, blue and alpha in 0..1, sRGB, not premultiplied.
+    // @reflect ignore=true
+    struct GradientStop {
+        double offset = 0.0;
+        float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
+        std::uint32_t link = 0;   // the linked swatch it follows (Swatch::link), 0 for none
+
+        bool operator==(const GradientStop& o) const { return offset == o.offset && r == o.r && g == o.g && b == o.b && a == o.a && link == o.link; }
+    };
+
+    // The paint of a fill or a stroke that is not one colour (docs/gradients-plan.md). The numbers of the enums are the parameters' values.
+    // @reflect ignore=true
+    struct Gradient {
+        enum class Kind { Solid, Linear, Radial };
+        enum class Spread { Pad, Repeat, Reflect };
+        // Where the axis is: by the angle across the shape's box; its start and end as fractions of the box; or in the object's own space.
+        enum class Axis { Angle, Box, User };
+        enum class Blend { Srgb, Linear };
+        using Stops = std::vector<GradientStop>;
+
+        Kind kind = Kind::Linear;
+        Stops stops;   // by offset
+        Spread spread = Spread::Pad;
+        Axis axis = Axis::Angle;
+        double startX = 0.0, startY = 0.5, endX = 1.0, endY = 0.5;
+        double angle = 0.0;    // degrees
+        double aspect = 1.0;   // a radial one's size across its axis, in parts of that along it
+        double skew = 0.0;     // how far it leans along its axis for a step across it
+        bool alongStroke = false;
+        Blend blend = Blend::Srgb;
+
+        // "offset r g b a[ @link]; ...": what the parameter holds. A text that is not stops gives none, and the reason.
+        static std::string textOf(const Stops& stops);
+        static Stops stopsFrom(const std::string& text, std::string* problem = nullptr);
+        // All of it as one text, which the geometry carries to what draws it (PaintColumns).
+        std::string text() const;
+        static Gradient fromText(const std::string& text);
+
+        static void sort(Stops& stops);
+        // What a solid colour starts as: the colour fading to white.
+        static Stops startingStops(float r, float g, float b, float a);
+        // `t` of the way (not clamped to 0..1) from one list to another with as many stops; the first when they have not.
+        static Stops between(const Stops& from, const Stops& to, double t);
+        // The colour at an offset, by `blend`.
+        static GradientStop colorAt(const Stops& stops, double offset, Blend blend);
+        GradientStop colorAt(double offset) const { return colorAt(stops, offset, blend); }
+
+        // The ends of the axis over `box`; a radial one's start is its centre and its length the radius.
+        std::pair<BLPoint, BLPoint> axisOver(const BLBox& box) const;
+        // The ellipse and the lean: what the gradient between these ends goes through.
+        BLMatrix2D leanOf(const BLPoint& start, const BLPoint& end) const;
+
+        // The stops to draw with when stops are blended in sRGB, `intensity` stops brighter (ArtworkPainter::brightened): more of them where
+        // linear light or the brightness bends the colours between. Never empty.
+        Stops drawnStops(float intensity = 0.0f) const;
+
+        // One short piece of a stroke coloured along its length, or the disc that fills the outside of a corner.
+        // @reflect ignore=true
+        struct Piece {
+            BLPoint from{0.0, 0.0}, to{0.0, 0.0};
+            bool disc = false;
+            GradientStop color;
+        };
+        // The pieces of a path's stroke, coloured by length over the whole path; each reaches `overlap` into the next. `step` is the shortest.
+        std::vector<Piece> piecesAlong(const BLPath& path, double step, double overlap, float intensity = 0.0f) const;
+    };
+
+}

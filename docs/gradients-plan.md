@@ -1,0 +1,241 @@
+# Gradients plan (PN-11 to PN-17, with PN-07 and GD-06)
+
+Status: **decided 2027-01-01** (section 6: all as recommended, except decision 4, changed to full support of PDF's function and mesh
+shadings; steps PN-15 to PN-17 added the same day). Written against curvy `v2` at `0e84280`. A working brief for
+Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session; each ends with `tools/stepCheck.py`.
+Tracker rows in section 8; GD-06 ("Gradient fills and strokes, and their rows in the Node panel"), PN-07 (point gradients) and PN-08
+(perspective paints, later) are this plan.
+
+## 1. What there is
+
+- **v2 has no gradients.** A fill or stroke is a flat colour: the appearance node (`src/document/appearancenode.cpp`) stamps per-primitive
+  columns (`fill.r`, `fill.g`, `fill.b`, `fill.a`, `fill.intensity`, `evenOdd`; the stroke's width, cap, join, miter), and the artwork
+  painter fills with one colour. SVG import draws a gradient as its stops' average colour, PDF import a shading as its average (and drops
+  mesh shadings); both tally it.
+- **v1 had them** (git history at `84b92ee^`, `include/curvy/sketchobject.h` and `src/sketchobject.cpp`, `src/gradientbar.cpp`):
+  - `SketchGradient`: linear and radial, sorted stops (`GradientStop`: offset and colour), spread (pad, repeat, reflect), an angle, an
+    optional explicit **axis kept as fractions of the object's bounding box** (so a gradient follows its object through moves, resizes and
+    rotations with no bookkeeping), an **aspect** (an elliptical radial) and a **skew** (a gradient under a skewing transform), and
+    **along the stroke** for stroke paints (colours by length along the path).
+  - **Point gradients** (`GradientPoint`: a place as box fractions, a radius, a colour; the colour anywhere is the points' colours
+    weighted by nearness in units of their radius), drawn into an image.
+  - `PaintWarp`: a perspective map on paints (PN-08).
+  - `GradientBar` (250 lines): the stop bar: markers in their own colour, click the bar to add a stop coloured as the gradient is there,
+    drag a stop (kept selected past its neighbours), the selected one outlined.
+  - The Gradient tool drew the axis on the canvas (in v1's canvas tools).
+- **Blend2D** has linear, radial and conic gradients with pad, repeat and reflect, on both renderers; the float backend takes 16-bit
+  stops (HDR stops are on the fork's list, its F8). Swatches tie colours (AN-23).
+- **Mockups:** `docs/mockups/fillStrokeCard.html` (the fill and stroke card); v1's gradient bar in `Resources` history.
+
+## 2. The model
+
+- **A paint is solid, linear, radial, conic or points**, a parameter of the Fill or Stroke node, as v1's kinds. A gradient's parameters
+  live on the same node: stops, spread, axis (start and end as box fractions), aspect, skew, angle, along-stroke (strokes), colour space of
+  the blend (decision 6). Every value is an ordinary parameter, so **stops, the axis and the colours can be keyed**, driven by
+  expressions and tied to swatches.
+- **Stops are a list parameter** (each: offset, colour with alpha); a key holds the whole list (its colours and offsets interpolate between
+  keys when the counts agree; a key with a different count holds, as the edit node's poses do).
+- **Drawing:** the appearance node stamps a paint index on its primitives (a column `fill.paint`, 0 for solid), and the geometry carries
+  its paints in a detail attribute (the table of gradients its primitives refer to), so many primitives share one gradient and a solid
+  fill costs nothing new. The painter makes a `BLGradient` per paint (per primitive bounds when the axis is in box fractions), on the 8-bit
+  and float renderers alike; `intensity` scales a gradient as it scales a colour (float renders keep it).
+- **Box fractions by default** (decision 2): a gradient's axis is stored relative to the primitive's bounding box, as v1, so it follows the
+  shape; a **user space** option pins it in the object's own space (what imports need when a gradient spans several shapes).
+- **Point gradients** (PN-07) are drawn into a picture of the primitive's box (cached by parameters and size) and filled as an image
+  pattern; on the float renderer as float pixels.
+- **Function paints** (PN-15): a paint whose colour at each place is computed by a **wrangle program** of x and y (and the paint's
+  own parameters a, b, c, d, time), run over a grid of points, one per pixel of the primitive's box at the target's resolution, and drawn
+  as a cached picture. PDF's function shadings become such paints (their functions translated to wrangle), and a function paint goes
+  back to PDF as a real function shading when its program can be written in PDF's calculator language.
+- **Mesh gradients** (PN-16): a mesh is geometry: points with a colour attribute, joined into triangles or four-sided patches (Coons or
+  tensor-product); Direct Select edits its points, poses animate them, colours are keyed or set by an upstream node; drawn by cutting
+  patches into small triangles and blending colours across them, into a picture clipped to the shape. PDF's mesh shadings (types 4 to 7)
+  come in and go out exactly; Inkscape's SVG `meshgradient` comes in.
+- **Export check** (PN-17): before any export writes a file, it lists what will be drawn as a picture instead of kept as vectors.
+- **Node graph flexibility:** since the paint is per primitive, an attribute upstream can set it: a node can give each copy of a copy
+  network its own stops (a wrangle on `fill.stop1.r`, say), text glyphs can share one gradient across the word (box of the whole text) or
+  each have their own (per glyph), and a symbol's exposed parameters can include its gradient.
+
+## 3. Rules
+
+- Gradients look the same on the canvas, in renders (8-bit and float) and in SVG and PDF exports; a test compares them.
+- A solid fill draws exactly as today, at the same speed.
+- Imports keep gradients as gradients wherever the format allows; nothing is flattened to an average any more.
+- **No silent pictures:** anything an export must draw as a picture instead of vectors is listed before the file is written (PN-17), and
+  a function paint that cannot go to PDF as a function says so on its node as soon as its program is written (PN-15).
+- UI classes are views; no Win32 in curvy (checkNoWin32).
+
+## 4. Steps
+
+### PN-11 Linear and radial gradients on fills and strokes
+
+- The paint kinds and gradient parameters on the Fill and Stroke nodes (section 2); the paint index and the paint table in the geometry;
+  the painter's `BLGradient` per paint; pad, repeat, reflect; aspect and skew; along-stroke for strokes.
+- Keyable stops (the list as one keyed parameter, as section 2 says); swatches tie a stop's colour (AN-23).
+- The Node panel's Fill and Stroke sections: the paint kind, a gradient bar (v1's `GradientBar`, ported: markers, add by clicking the bar,
+  drag, delete by dragging off or Delete, the selected stop's colour and offset fields), spread, angle, aspect; GD-06's rows.
+- SVG export: `linearGradient` / `radialGradient` with `gradientUnits="objectBoundingBox"` (or user space), `gradientTransform` for aspect
+  and skew, `spreadMethod`; PDF export: axial and radial shadings (type 2 and 3, with sampled or stitched functions), the right matrix.
+- Python: `Fill.gradient` (kind, stops, spread, axis, aspect, skew), `Stroke.gradient`; the API snapshot.
+
+**As built (2027-01-01).**
+
+From v1 as it was: linear and radial, pad / repeat / reflect, the axis as box fractions, the angle while there is no axis, aspect and skew,
+colours by length along a stroke (short pieces with a disc at each corner), the starting stops (the colour fading to white), and the
+`GradientBar` (marker size, metrics, the last marker on top, a click adds a stop in the gradient's colour there, a dragged stop stays selected
+past its neighbours, the selected one outlined).
+
+What changed for v2's nodes:
+
+- **The parameters** are on the Fill and Stroke nodes (`appearancenode.h`): `paint` (Solid, Linear, Radial; later kinds are added at the end),
+  `spread`, `axis` (Angle, Box, User: v1's "an axis is set" became a choice), `startX` .. `endY`, `angle`, `aspect`, `skew`, `colorSpace`, the
+  strings `stops` and `stopLists`, and on strokes `alongStroke`. Aspect and skew work with the angle too, which v1 only did with an axis.
+- **Stops** are one text, `offset r g b a[ @link]; ...`. Empty means the starting stops, which follow the node's colour. A key of `stopsKey` is
+  the number of a list in `stopLists`, as the edit node numbers its poses; lists with as many stops blend, another count holds. A swatch's link
+  is in the stop, and a changed swatch changes the stops of every key.
+- **The paint table** is not a detail attribute (jitnodes' hold only floats) but the string table of the primitive column `fill.paint` /
+  `stroke.paint`: 0 is solid, any other number one gradient as text. Merging geometries renumbers it by itself. A solid fill has no such column.
+- **Following the shape:** the node also stamps the columns `fill.u`, `fill.v` (`stroke.u`, `stroke.v`) on the points: where each point is in
+  the gradient's space, with the transforms right before the node undone. `PaintColumns` fits the map from that space to the page and takes the
+  box there, so a gradient goes through any later move, turn, scale or skew. The letters of a text share the text's box.
+- **Alpha:** with a gradient the node's `alpha` does not count (the stops have their own); `opacity` does.
+- **Drawing:** `BLGradient` per paint and shape. Linear light and an intensity put more stops between two (`Gradient::drawnStops`). On the float
+  renderer Blend2D's stops stop at white, so a brighter gradient is drawn darker into a layer and multiplied up.
+- **The Node panel:** `GradientSection` (`docs/mockups/nodePanelGradient.html`) has the kind, the bar, the stops' key and the selected stop's
+  colour (with the colour card) and offset. The other numbers are ordinary rows, so they scrub, key and take expressions; rows that do not count
+  are left out. New in the bar: dragging a stop off it or Delete removes it (two stay).
+- **Setting a colour** (the colour button, `setShapeLook` with `r`, Python's `set_fill`) makes the paint solid; Swap swaps gradients too.
+- **Exports:** `docs/file-formats.md`. A stroke coloured along its length is written as short pieces of one colour, with a warning.
+
+Checked outside curvy with a page of 13 gradients: the SVG in Edge and the PDF in MuPDF and Windows' own PDF renderer look as on the canvas.
+Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them sharp.
+
+### PN-12 Editing gradients on the canvas
+
+- **The Gradient tool (G)**: click a shape to show its gradient's axis (start and end handles; for radial, the centre, the radius handle and
+  the aspect handle); drag on a shape to draw a new axis (a solid fill becomes v1's starting gradient: its colour fading to white); stops on
+  the axis line as markers, draggable, Alt-drag to copy one, drag off to delete, double-click one for its colour; Shift keeps 45 degrees.
+- The fill and stroke card (`fillStrokeCard.html`) gets the gradient bar and the paint kinds; the object ring's Fill and Stroke cards too.
+- Scrubs (`scrubs.json5`) for gradients: angle, the selected stop's offset, aspect.
+- Several selected shapes: one gradient across them (user space) or each its own (box fractions), a choice on the card.
+- Gradient swatches: a gradient can be saved as a swatch and applied; tied shapes follow it (AN-23's ties).
+
+### PN-13 Gradients in imports
+
+- SVG: `linearGradient` and `radialGradient` (objectBoundingBox and userSpaceOnUse, `gradientTransform`, `spreadMethod`, `href`
+  inheritance of stops and attributes, `stop-opacity`, `fx`/`fy` focal points as near as Blend2D's radial allows, the tally for what is
+  left); the "average colour" fallback goes.
+- PDF: axial and radial shadings (types 2 and 3, with their functions sampled into stops, `Extend` as pad), in patterns and with `sh`,
+  as gradients. Function-based shadings (type 1) and mesh shadings (types 4 to 7) until PN-15 and PN-16 are built: drawn into a picture and
+  tallied; PN-15 and PN-16 then import them as function paints and meshes (decision 4).
+- Round trips: an SVG and a PDF with gradients come back with the same look (pixel comparison within a few levels).
+
+### PN-07 Point gradients
+
+- The points kind (v1's `GradientPoint`: place as box fractions, radius, colour), drawn into a cached picture of the primitive's box (8-bit
+  or float); points keyable (place, radius, colour).
+- The Gradient tool on a point gradient: points shown as dots with their radius; drag to move, Alt-click to add, drag off to delete, the
+  colour on double-click; v1's starting gradient (the colour at the top left fading to white at the bottom right).
+- Exports (decision 3): SVG and PDF get the drawn picture, clipped to the shape (it looks right everywhere); PNG and EXR through the
+  renderer.
+
+### PN-14 Conic gradients, gradients along strokes, gradients on text
+
+- **Conic** (sweep) gradients: centre and start angle; SVG export as a picture (SVG has none), PDF as a function-based shading or a picture.
+- **Along the stroke** for every stroke paint, with pen pressure and brushes later (the brushes plan uses it).
+- **Text:** a gradient across the whole text (its box) or per glyph, an option on the text's fill; the text animator (TX-17) can key
+  stops' colours per glyph.
+- Animated gradients in renders: stops, axis and colours interpolated per frame (in the same colour space as the blend).
+
+### PN-15 Function paints (wrangle) and PDF functions
+
+- **The function paint:** a paint kind whose colour comes from a wrangle program run at each pixel of the primitive's box: inputs `x`,
+  `y` (0 to 1 over the box, or in the object's space, an option), `a`, `b`, `c`, `d` and `time`; outputs the colour (`Cd` and alpha).
+  Run over a grid of points at the target's resolution (the wrangle JIT, about a millisecond a million points), drawn as a picture, cached
+  by the program, its parameters, the time and the size; 8-bit and float. Edited in the Node panel (the wrangle editor), keyable through
+  a, b, c, d.
+- **PDF functions to wrangle (import):** type 2 (exponential) and type 3 (stitching) as formulas with `?:`; type 4 (the PostScript
+  calculator: a stack language without loops) by running through the program once with each stack slot held as an expression, so what is
+  left on the stack is the wrangle (its `sin`, `cos` and `atan` in degrees, `round` and `truncate` by the idioms of jitnodes'
+  `docs/wrangle.md`); type 0 (sampled) as a ramp (1-D) or a small table lookup (2-D, the one new thing). PDF function-based shadings (type
+  1) import as function paints, with their `Domain` and `Matrix`.
+- **Wrangle to PDF functions (export):** a function paint's program translated into a type 4 calculator function, so the PDF viewer
+  computes it (sharp at any zoom): maths, comparisons and `?:` map across (`sin` and `cos` in degrees, `atan2` as PostScript's two-argument
+  `atan`, `pow`, `fract` and the rest rewritten from what exists). A program that cannot be translated (it reads attributes, uses a
+  function PDF has not) goes as a picture.
+- **The warning on the node:** whenever the program changes, the translation is tried; when it fails, the node shows a badge in the graph
+  and a line in the Node panel naming the reason and the line ("Exports to PDF as a picture: line 3 reads the attribute Cd").
+- **Checking the translations:** a plain interpreter of PDF functions (all four types) as the test oracle; translated wrangle and the
+  interpreter agree at sample points for every function in the test PDFs and a set of generated ones; wrangle to type 4 and back gives
+  the same colours.
+- SVG export: a picture (SVG has no function paints), listed by the export check (PN-17). Python: `Fill.function` (the program, a, b, c,
+  d).
+
+### PN-16 Mesh gradients
+
+- **Mesh geometry:** points with a colour attribute (and alpha), joined into patches: triangles (PDF types 4 and 5), Coons patches (type
+  6, twelve control points) and tensor-product patches (type 7, sixteen); a mesh paint on a shape (the mesh clipped to it), or a mesh
+  object of its own.
+- **Drawing:** patches cut into small triangles (finer where they curve or their colours change fast), colours blended across each
+  triangle, drawn into a picture with no seams between triangles, clipped to the shape with its coverage; 8-bit and float agree; cached by
+  the mesh's revision and size.
+- **Editing and animating:** Direct Select moves mesh points and their handles (PI-24), the point ring works on them, a point's colour
+  in the Node panel and on double-click; edit-node poses key the points (PI-27) and keys or an upstream node set colours. A Mesh tool for
+  adding mesh lines by hand (Illustrator's) is later.
+- **Files:** PDF import of types 4 to 7 as meshes (decision 4) and export of meshes as the same types (a round trip keeps them exactly);
+  SVG import of Inkscape's `meshgradient` (SVG 2) as a mesh; SVG export as a picture (browsers do not draw `meshgradient`), listed by the
+  export check.
+- Python: `Mesh` (points, colours, patches).
+
+### PN-17 The export check
+
+- Every exporter (SVG, PDF, and any later one) first lists what it will draw as a picture instead of vectors, with why: a mesh or a
+  function paint in SVG, a function paint whose program cannot go to PDF, a point or conic gradient in SVG, and any other fallback.
+- Shown before the file is written ("3 objects will be pictures in this SVG: Sky (mesh gradient), Sunset (function paint), Halo (conic
+  gradient)"): Export anyway, the pictures' resolution, Cancel and jump to an object. Nothing to list: no question.
+- Scripts and the CLI get the same list as warnings; `--strict` (and `strict=True` in Python) fails the export instead.
+- The importers' tallies and this list use the same wording for the same things.
+
+### Later: PN-08 perspective paints
+
+With the warp node (ED-08): a paint warped with the shape's perspective, as v1's `PaintWarp`.
+
+## 5. Order
+
+PN-11 → PN-12 → PN-13 → PN-07 → PN-14 → PN-17 → PN-15 → PN-16. PN-13 can come right after PN-11 if imports matter sooner; PN-17 comes
+before PN-15 and PN-16 so their fallbacks are listed from the start.
+
+## 6. Decisions (owner, 2027-01-01: all as recommended, except 4)
+
+1. **Gradients are parameters of the Fill and Stroke nodes** (with gradient swatches for sharing, and per-primitive attributes for nodes
+   that set them), rather than a separate Paint node wired into the fill. Recommended: parameters.
+2. **The axis in box fractions by default** (follows the shape, as v1), with a user-space option for gradients that span shapes and for
+   imports. Recommended: yes.
+3. **Point gradients export as a drawn picture** (clipped to the shape) in SVG and PDF, since neither format has them (v1's exports showed
+   only the first colour). Recommended: a picture.
+4. **PDF mesh and function shadings get full support** (owner, 2027-01-01): function shadings become function paints (wrangle, PN-15),
+   mesh shadings become mesh gradients (PN-16), both exported back to PDF exactly where the format allows. (The draft recommended drawing
+   them into a picture.)
+8. **No PostScript node** (owner, 2027-01-01): PDF's calculator language is only translated to and from wrangle (PN-15); as a language to
+   write in it is worse than wrangle, and Python nodes already generate geometry. EPS import, which needs a real PostScript interpreter,
+   stays its own later project (EX-04).
+5. **Gradient tool on G** (free on the canvas; Ctrl+G stays Group). Recommended: yes.
+6. **Stops blend in sRGB by default** (as SVG, PDF and most apps, so exports match), with an option for linear light (smoother, the look of
+   paint and light). Recommended: sRGB, with the option.
+7. **Stops keyed as one list** (colours and offsets interpolate when the counts agree, a key with another count holds). Recommended: yes.
+
+## 7. Not in this plan
+
+A Mesh tool for drawing mesh lines by hand (PN-16 edits meshes point by point), freeform gradients with lines, a PostScript node and EPS
+import (EX-04), gradient annotations on strokes beyond
+along-stroke, HDR stops above 1 (waiting for the fork's 32-bit stops; `intensity` lifts a whole gradient until then), dithering of gradients
+in 8-bit renders beyond EX-27's output dither, PN-08.
+
+## 8. Tracker
+
+- New: PN-11 linear and radial gradients; PN-12 editing gradients on the canvas; PN-13 gradients in imports; PN-14 conic, along-stroke and
+  text gradients; PN-15 function paints and PDF functions; PN-16 mesh gradients; PN-17 the export check. Ids checked with `nextId` on
+  2026-12-31 (PN-11 is next).
+- EX-04 (EPS): notes that it needs its own PostScript interpreter and is a separate project (decision 8).
+- GD-06: item "Gradient fills and strokes and their Node panel rows (docs/gradients-plan.md, PN-11 and PN-12)"; Done with PN-12.
+- PN-07: notes pointing to this plan's PN-07 step. PN-08: notes that it waits for ED-08.
