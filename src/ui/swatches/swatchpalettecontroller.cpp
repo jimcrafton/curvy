@@ -183,7 +183,8 @@ namespace curvy {
         strip_.setPalettes(std::move(palettes), recent_ ? 0 : document_.activePalette() + 1);
         std::vector<StripSwatch> swatches;
         for (const Swatch& swatch : shown()) {
-            swatches.push_back(StripSwatch{swatch.r, swatch.g, swatch.b, swatch.a, swatch.name, swatch.link != 0});
+            swatches.push_back(StripSwatch{swatch.r, swatch.g, swatch.b, swatch.a, swatch.name, swatch.link != 0,
+                                           swatch.gradient ? swatch.gradient->stops : Gradient::Stops()});
         }
         strip_.setSwatches(std::move(swatches));
         strip_.setCurrent(current_.r, current_.g, current_.b, current_.a);

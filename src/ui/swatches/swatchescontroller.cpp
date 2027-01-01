@@ -91,7 +91,15 @@ namespace curvy {
             return;
         }
         try {
-            context_.document.setGraphFloats(fill, {{"r", swatch.r}, {"g", swatch.g}, {"b", swatch.b}, {"alpha", swatch.a}}, "Use Swatch");
+            if (swatch.gradient) {
+                context_.document.applyGradientSwatch({fill}, SketchDocument::LookKind::Fill, swatch);
+            } else {
+                std::map<std::string, float> values = {{"r", swatch.r}, {"g", swatch.g}, {"b", swatch.b}, {"alpha", swatch.a}};
+                if (context_.document.node(fill).getFloat("paint") >= 0.5f) {
+                    values["paint"] = 0.0f;
+                }
+                context_.document.setGraphFloats(fill, values, "Use Swatch");
+            }
             graph_.view().style().markDirty();
             context_.canvas.style().markDirty();
             graph_.nodePanel().show(graph_.view().selected());

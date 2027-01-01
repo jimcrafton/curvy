@@ -45,6 +45,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/canvasview.cpp
     src/document/artworkpainter.cpp
     src/document/gradient.cpp
+    src/document/gradientedit.cpp
     src/document/paintcolumns.cpp
     src/services/commandregistry.cpp
     src/ui/dialogs/keyboardpage.cpp
@@ -314,6 +315,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/lightglyph.cpp
     src/ui/tools/artboardtool.cpp
     src/ui/tools/focustool.cpp
+    src/ui/tools/gradienttool.cpp
     src/ui/tools/selectscrub.cpp
     src/ui/tools/dimensiontool.cpp
     src/document/tracelayer.cpp

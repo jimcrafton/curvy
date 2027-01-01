@@ -669,6 +669,26 @@ TEST_F(Gradients, aPageOfThemIsExported) {
     }
 }
 
+TEST_F(Gradients, pythonUsesAGradientSwatch) {
+    const curvy::ScriptResult result = curvytest::sharedConsole().run(
+        "import curvy\n"
+        "fill = doc.fill_of(doc.layers[0].items[0])\n"
+        "s = curvy.Swatch(0, 0, 0, name='Sky')\n"
+        "print(s.gradient)\n"
+        "s.gradient = curvy.Gradient('radial', [(0, (0, 0, 1, 1)), (1, (1, 1, 1, 1))], axis=(0, 0, 1, 1))\n"
+        "print(s.name, s.b, s.gradient.kind, s.gradient.axis)\n"
+        "i = doc.add_swatch(0, s)\n"
+        "fill.use_swatch(doc.palettes[0].swatches[i])\n"
+        "print(fill.gradient.kind, [x.offset for x in fill.gradient.stops])\n"
+        "try:\n"
+        "    fill.use_swatch(curvy.Swatch(1, 0, 0))\n"
+        "except RuntimeError as e:\n"
+        "    print(e)\n",
+        &document_);
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "None\nSky 1.0 radial None\nradial [0.0, 1.0]\nthe swatch has no gradient\n");
+}
+
 TEST_F(Gradients, python) {
     const auto run = [&](const std::string& code) { return curvytest::sharedConsole().run(code, &document_); };
     const std::size_t depth = document_.undoStack().depth();

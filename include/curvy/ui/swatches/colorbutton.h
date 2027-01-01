@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/gradient.h"
 #include "curvy/document/noderef.h"
 #include "curvy/document/sketchdocument.h"
 
@@ -18,6 +19,8 @@ namespace curvy {
         std::optional<newui::Color> first;
         bool mixed = false;
         std::optional<newui::Color> second;
+        Gradient::Stops stops;         // when the part is a gradient: painted from left to right in place of `first` and `second`
+        Gradient::Stops secondStops;
 
         bool operator==(const ColorChip& other) const;
         bool operator!=(const ColorChip& other) const { return !(*this == other); }

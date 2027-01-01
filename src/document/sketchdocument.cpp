@@ -1254,6 +1254,16 @@ namespace curvy {
                     node.removeTag(tag);
                     continue;
                 }
+                if (auto* look = dynamic_cast<AppearanceNode*>(&node); look != nullptr && group == swatchlinks::paintGroup) {
+                    if (color->gradient && look->hasGradient()) {
+                        node.setFloat("paint", float(int(color->gradient->kind)));
+                        node.setFloat("spread", float(int(color->gradient->spread)));
+                        node.setFloat("colorSpace", float(int(color->gradient->blend)));
+                        look->setStops(color->gradient->stops);
+                        net.markDirty(id);
+                    }
+                    continue;
+                }
                 swatchlinks::Channels channels;
                 if (!swatchlinks::channels(node, group, channels)) {
                     continue;
@@ -1448,7 +1458,9 @@ namespace curvy {
         if (onlyInNoPalette) {
             for (const Palette& palette : palettes_) {
                 for (const Swatch& swatch : palette.swatches) {
-                    inPalette.insert(colorKey(swatch));
+                    if (!swatch.gradient) {
+                        inPalette.insert(colorKey(swatch));
+                    }
                 }
             }
         }
@@ -1486,6 +1498,34 @@ namespace curvy {
         ColorUse use;
         use.color = swatch;
         std::set<std::uint32_t> scopes;
+        if (swatch.gradient) {   // the nodes tied to it, or painted alike
+            const std::string tie = swatchlinks::tag(swatch.link, swatchlinks::paintGroup);
+            std::vector<jitnodes::NodeId> path;
+            const std::function<void(jitnodes::Network&)> walk = [&](jitnodes::Network& net) {
+                for (const jitnodes::NodeId id : net.nodeIds()) {
+                    const auto* look = dynamic_cast<const AppearanceNode*>(&net.node(id));
+                    const auto tags = net.node(id).tags();
+                    if (look != nullptr && look->hasGradient() &&
+                        (swatch.link != 0 ? std::find(tags.begin(), tags.end(), tie) != tags.end()
+                                          : Swatch::ofGradient(look->gradientAt(network().time())).gradient == swatch.gradient)) {
+                        const NodeRef ref(scopeOf(path), id);
+                        ++use.rows;
+                        scopes.insert(holderScopeOf(*this, ref));
+                        if (users != nullptr) {
+                            users->push_back(ref);
+                        }
+                    }
+                    if (jitnodes::Network* inner = contentsOf(net.node(id))) {
+                        path.push_back(id);
+                        walk(*inner);
+                        path.pop_back();
+                    }
+                }
+            };
+            walk(network());
+            use.groups = scopes.size();
+            return use;
+        }
         for (const ColorRow& row : colorRows()) {
             if (swatch.link != 0 ? row.link != swatch.link : colorKey(row.color) != colorKey(swatch)) {
                 continue;
@@ -1512,6 +1552,9 @@ namespace curvy {
         }
         if (swatch == nullptr) {
             throw std::runtime_error("no linked swatch has the link " + std::to_string(link));
+        }
+        if (swatch->gradient) {
+            throw std::runtime_error("a gradient swatch paints a whole fill or stroke, not one colour");
         }
         if (!hasNode(ref)) {
             throw std::runtime_error("the node is not in the document");
@@ -1564,6 +1607,9 @@ namespace curvy {
         for (const Palette& palette : palettes_) {
             for (const Swatch& swatch : palette.swatches) {
                 if (link != 0 && swatch.link == link) {
+                    if (swatch.gradient) {
+                        throw std::runtime_error("a gradient swatch paints a whole fill or stroke, not one stop");
+                    }
                     const jitnodes::GraphSnapshot before = snapshotGraph();
                     stops[stop].r = swatch.r;
                     stops[stop].g = swatch.g;
@@ -1645,6 +1691,9 @@ namespace curvy {
     void SketchDocument::replaceSwatch(std::size_t palette, std::size_t index, const Swatch& swatch) {
         Swatch& target = swatchAt(palette, index);
         const std::uint32_t link = target.link;
+        if (link != 0 && target.gradient.has_value() != swatch.gradient.has_value()) {
+            throw std::runtime_error(target.gradient ? "a linked gradient swatch stays a gradient: unlink it first" : "a linked colour swatch stays a colour: unlink it first");
+        }
         editPalettes("Replace Swatch", [&]() {
             const std::string name = swatch.name.empty() ? target.name : swatch.name;
             target = swatch;
@@ -1951,6 +2000,9 @@ namespace curvy {
                     }
                     if (swatch.link != 0) {
                         b["link"] = json5::value(double(swatch.link));
+                    }
+                    if (swatch.gradient) {
+                        b["gradient"] = b.new_string(swatch.gradient->text());
                     }
                     b += b.pop();
                 }
@@ -2387,7 +2439,11 @@ namespace curvy {
                             const newui::Color color = colorOf(need(swatches[s], "color", swatchWhere), swatchWhere + ".color");
                             const double link = numberOr(swatches[s], "link", 0.0, swatchWhere);
                             palette.swatches.push_back(Swatch{color.r, color.g, color.b, color.a, stringOr(swatches[s], "name", "", swatchWhere),
-                                                              link >= 1.0 && link < 1e9 ? std::uint32_t(link) : 0u});
+                                                              link >= 1.0 && link < 1e9 ? std::uint32_t(link) : 0u, std::nullopt});
+                            const Gradient gradient = Gradient::fromText(stringOr(swatches[s], "gradient", "", swatchWhere));
+                            if (gradient.kind != Gradient::Kind::Solid && !gradient.stops.empty()) {
+                                palette.swatches.back().gradient = gradient;
+                            }
                         }
                     }
                     palettes.push_back(std::move(palette));

@@ -31,6 +31,7 @@ namespace curvy {
             {"eraserTool", "tool.eraser", "tool-eraser"},
             {"shapeBuilderTool", "tool.shapeBuilder", "tool-shapebuilder"},
             {"eyedropperTool", "tool.eyedropper", "tool-eyedropper"},
+            {"gradientTool", "tool.gradient", "tool-gradient"},
             {"lassoTool", "tool.lasso", "tool-lasso"},
             {"artboardTool", "tool.artboard", "tool-artboard"},
             {"rotateTool", "tool.rotate", "tool-rotate"},

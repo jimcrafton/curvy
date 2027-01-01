@@ -66,7 +66,7 @@ TEST_F(ToolboxTest, theLeftDockShowsTheToolboxByDefaultExactlyAsWideAsItAndItsDi
 
 TEST_F(ToolboxTest, everyButtonIsARegisteredToolCommandAndOnlyTheBuiltOnesTakeAClick) {
     const std::vector<std::string> commands = window().toolbox().commands();
-    EXPECT_EQ(commands.size(), 24u);
+    EXPECT_EQ(commands.size(), 25u);
     for (const std::string& command : commands) {
         const curvy::CommandRegistry::Entry* entry = window().commands().find(command);
         ASSERT_NE(entry, nullptr) << command << " is neither built nor planned";
@@ -74,7 +74,7 @@ TEST_F(ToolboxTest, everyButtonIsARegisteredToolCommandAndOnlyTheBuiltOnesTakeAC
         EXPECT_FALSE(window().toolbox().button(command)->icon().empty()) << command;
     }
     for (const char* built : {"tool.select", "tool.dimension", "tool.rect", "tool.ellipse", "tool.polygon", "tool.star", "tool.line", "tool.pencil",
-                              "tool.paintbrush", "tool.scatter"}) {
+                              "tool.paintbrush", "tool.scatter", "tool.gradient"}) {
         EXPECT_TRUE(window().toolbox().button(built)->isEnabled()) << built;
     }
     for (const char* planned : {"tool.scissors", "tool.hand", "tool.zoom", "tool.shapeBuilder"}) {

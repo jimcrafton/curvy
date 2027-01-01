@@ -29,6 +29,8 @@ namespace curvy {
         enum class Blend { Srgb, Linear };
         using Stops = std::vector<GradientStop>;
 
+        bool operator==(const Gradient& o) const { return text() == o.text(); }
+
         Kind kind = Kind::Linear;
         Stops stops;   // by offset
         Spread spread = Spread::Pad;

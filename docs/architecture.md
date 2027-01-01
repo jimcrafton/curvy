@@ -538,6 +538,14 @@ them in step: the button shows the selected shapes' fill and stroke (`SketchDocu
 Node panel, and untie the part from a linked swatch; a selected layer or group stands for the shapes inside it. It registers `card.color`,
 `card.stroke` and `color.swap`.
 
+**Gradients on the canvas** (PN-12): `GradientEdit` (`document/gradientedit.h`) is one gesture on the gradients of several shapes: `begin` takes a
+snapshot, `place` finds each shape's gradient on the page from the artwork, the `set...` calls write live, `finish` makes one undo step and
+`cancel` puts everything back. `GradientTool` and `ColorController` (the card) both use it. `GradientFocusModel`, owned by
+`CanvasInputController`, holds what they share: fill or stroke, the chosen stop, and whether several shapes get one gradient (user space) or
+each its own (box fractions). The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
+with `gradient` set; `SketchDocument::applyGradientSwatch` paints with it, and a linked one ties the whole Fill or Stroke node with the group
+`swatchlinks::paintGroup`. The tie covers kind, stops, spread and blend; changing one of these by hand or keying it unties the node.
+
 **Swatch ties and animation** (AN-23): a colour row tied to a linked swatch (`swatchlinks::tag`) is never animated. `GraphDocument::commitGraphEdit`
 looks at the nodes the step changed (those its snapshot does not share with the one before) and unties every tied row that now has keys or an
 expression on a channel, on the base or any animation layer (`swatchlinks::animated`), inside the same step, then fires `onSwatchUntied` with a

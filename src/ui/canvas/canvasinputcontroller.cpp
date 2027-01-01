@@ -10,6 +10,7 @@
 #include "curvy/ui/workspace/aboutcard.h"
 #include "curvy/ui/tools/artboardtool.h"
 #include "curvy/ui/tools/focustool.h"
+#include "curvy/ui/tools/gradienttool.h"
 #include "curvy/ui/tools/dimensiontool.h"
 #include "curvy/ui/tools/freehandtool.h"
 #include "curvy/ui/tools/pentool.h"
@@ -98,6 +99,12 @@ namespace curvy {
             if (directSelectTool_ != nullptr && tools_.current() == directSelectTool_ && !directSelectTool_->busy()) {
                 syncOptionsCard();   // an undo or a script moved the points the card shows
             }
+            return SyncReturn(SyncReturn::Ignored);
+        });
+        gradientFocus_ = createOwned<GradientFocusModel>();
+        connect(gradientFocus_->onChanged, [this](Model&) {
+            context_.canvas.style().markDirty();
+            syncOptionsCard();
             return SyncReturn(SyncReturn::Ignored);
         });
         connect(toolOptionsPanel_.onToggled,[this](auto&&...) {
@@ -216,6 +223,8 @@ namespace curvy {
         context.showSelectBy = [this]() { commands_.run("select.by"); };
         context.selectSimilar = [this]() { commands_.run("select.similar"); };
         context.editInputAsset = [this](const std::string& type) { onEditInputAsset(*this, type); };
+        context.gradientFocus = gradientFocus_;
+        context.editGradientStop = [this]() { onEditGradientStop(*this); };
         context.strokeRecorded = [this](const StrokeData& stroke) { onStrokeRecorded(*this, stroke); };
         context.duplicatedByDrag = [this](const std::vector<NodeRef>& copies, float dx, float dy) { duplicate_->remember(copies, dx, dy); };
         context.runCommand = [this](const std::string& command) { commands_.run(command); };
@@ -275,6 +284,7 @@ namespace curvy {
         tools_.add(std::make_unique<FreehandTool>(context, FreehandTool::Mode::Scatter));
         tools_.add(std::make_unique<ArtboardTool>(context));
         tools_.add(std::make_unique<FocusTool>(context));
+        tools_.add(std::make_unique<GradientTool>(context, *gradientFocus_));
         tools_.add(std::make_unique<DimensionTool>(context));
         tools_.add(std::make_unique<ShapeTool>(context, rectangleShape()));
         tools_.add(std::make_unique<ShapeTool>(context, ellipseShape()));
@@ -808,6 +818,10 @@ namespace curvy {
         tool("tool.artboard", "Artboard", "artboard",
              "Artboard: drag on the grey for a new one, drag one to move it (Alt copies), drag its handles to resize it (Shift keeps proportions)").bindings = {{"canvas", vkLetterO, kmUndefined}};
         options("options.artboard", "Artboard tool options", "artboard");
+        tool("tool.gradient", "Gradient", "gradient",
+             "Gradient: drag on a shape to draw its gradient, drag the ends and stops (Shift 45\xC2\xB0, Alt copies a stop, Delete removes one)")
+            .bindings = {{"canvas", vkLetterG, kmUndefined}};
+        options("options.gradient", "Gradient tool options", "gradient");
         CommandRegistry::Entry& focus = commands_.add(*this, "tool.focus", "Focus", "Tools", [this] {
             if (!context_.document.activeCamera().valid()) {
                 context_.model.say("There is no camera: New camera adds one");

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "curvy/document/gradient.h"
+
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/subview.h>
@@ -17,8 +19,9 @@ namespace curvy {
         float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
         std::string name;
         bool linked = false;   // drawn with a corner mark
+        Gradient::Stops stops;   // a gradient swatch's: drawn from left to right
 
-        bool sameColor(const StripSwatch& other) const { return r == other.r && g == other.g && b == other.b && a == other.a; }
+        bool sameColor(const StripSwatch& other) const { return stops == other.stops && r == other.r && g == other.g && b == other.b && a == other.a; }
     };
 
     // A palette as the strip's list shows it. An automatic one (Recent) fills itself: its swatches cannot be added to, renamed, replaced, deleted or

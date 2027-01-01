@@ -1216,6 +1216,12 @@ class curvy.Fill(pybind11_builtins.pybind11_object)
     | tie_stop(self: curvy.Fill, stop: typing.SupportsInt | typing.SupportsIndex, link: typing.SupportsInt | typing.SupportsIndex) -> None
     | 
     | Gives a stop (from 0) the colour of the linked swatch with this link, which it follows from then on. One undo step; RuntimeError without such a stop or swatch.
+  curvy.Fill.use_swatch: instancemethod
+    | use_swatch(*args, **kwargs) -> object
+    | 
+    | use_swatch(self: curvy.Fill, swatch: curvy.Swatch) -> None
+    | 
+    | Paints it with a gradient swatch; it keeps its own axis, aspect and skew. With a linked one it follows the swatch from then on, until its colour, kind or stops are changed. One undo step; RuntimeError for a swatch without a gradient.
 class curvy.Gradient(pybind11_builtins.pybind11_object)
     | A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or doc.stroke_of(node).gradient.
   curvy.Gradient.__init__: instancemethod
@@ -1933,6 +1939,12 @@ class curvy.Stroke(pybind11_builtins.pybind11_object)
     | tie_stop(self: curvy.Stroke, stop: typing.SupportsInt | typing.SupportsIndex, link: typing.SupportsInt | typing.SupportsIndex) -> None
     | 
     | Gives a stop (from 0) the colour of the linked swatch with this link, which it follows from then on. One undo step; RuntimeError without such a stop or swatch.
+  curvy.Stroke.use_swatch: instancemethod
+    | use_swatch(*args, **kwargs) -> object
+    | 
+    | use_swatch(self: curvy.Stroke, swatch: curvy.Swatch) -> None
+    | 
+    | Paints it with a gradient swatch; it keeps its own axis, aspect and skew. With a linked one it follows the swatch from then on, until its colour, kind or stops are changed. One undo step; RuntimeError for a swatch without a gradient.
 class curvy.Swatch(pybind11_builtins.pybind11_object)
     | A colour (red, green, blue, alpha in 0..1) with an optional name. Changing one changes a copy only; use the document's swatch calls to edit a palette.
   curvy.Swatch.__init__: instancemethod
@@ -1946,6 +1958,8 @@ class curvy.Swatch(pybind11_builtins.pybind11_object)
     | (self: curvy.Swatch) -> float
   curvy.Swatch.g: property(get/set)
     | (self: curvy.Swatch) -> float
+  curvy.Swatch.gradient: property(get/set)
+    | The Gradient of a gradient swatch (its kind, stops, spread and blend; not its axis), or None for a colour. Setting one makes r, g, b and a its first stop's.
   curvy.Swatch.link: property(get)
     | (self: curvy.Swatch) -> int
   curvy.Swatch.name: property(get/set)

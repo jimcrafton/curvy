@@ -144,7 +144,11 @@ namespace curvy {
                     .def("tie_stop", [](const Look& look, std::size_t stop, std::uint32_t link) { look.document().tieStopSwatch(lookNode(look), stop, link); },
                          py::arg("stop"), py::arg("link"),
                          "Gives a stop (from 0) the colour of the linked swatch with this link, which it follows from then on. One undo step; RuntimeError "
-                         "without such a stop or swatch.");
+                         "without such a stop or swatch.")
+                    .def("use_swatch", [](const Look& look, const Swatch& swatch) { look.document().applyGradientSwatch({look.shape()}, look.kind(), swatch); },
+                         py::arg("swatch"),
+                         "Paints it with a gradient swatch; it keeps its own axis, aspect and skew. With a linked one it follows the swatch from then on, until "
+                         "its colour, kind or stops are changed. One undo step; RuntimeError for a swatch without a gradient.");
             }
 
         }

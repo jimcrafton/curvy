@@ -704,6 +704,9 @@ namespace curvy {
         }
         writeFloat(net, ref.id, name, layered, network_->time(), autoKey_, layer);
         flarepresets::partChanged(net.node(ref.id), name);
+        if (swatchlinks::ofPaint(net.node(ref.id), name)) {
+            swatchlinks::untie(net.node(ref.id), swatchlinks::paintGroup);
+        }
     }
 
     void GraphDocument::setGradientStopsLive(const NodeRef& ref, const Gradient::Stops& stops) {
@@ -716,6 +719,7 @@ namespace curvy {
         } else {
             look->setStops(stops);
         }
+        swatchlinks::untie(node(ref), swatchlinks::paintGroup);
         networkOf(ref.scope).markDirty(ref.id);
         graphChanged();
     }

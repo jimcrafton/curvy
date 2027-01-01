@@ -153,7 +153,7 @@ TEST_F(ScrubTagsTest, aColourGroupScrubsHueSaturationAndBrightnessTogetherAndAlp
     document().setGraphParamTags(fill, "g", {"scrub:S"});
     document().setGraphParamTags(fill, "alpha", {"scrub:A"});
     const std::vector<curvy::ScrubEntry> entries = curvy::scrubEntriesOf(document(), fill);
-    EXPECT_EQ("ASOHB", keys(entries));
+    EXPECT_EQ("ASOHBGU", keys(entries)) << "what the type offers, whatever the paint is";
     const curvy::ScrubEntry& hue = *entryFor(entries, 'H');
     const curvy::ScrubEntry& saturation = *entryFor(entries, 'S');
     const curvy::ScrubEntry& brightness = *entryFor(entries, 'B');

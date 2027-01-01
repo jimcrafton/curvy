@@ -2,12 +2,15 @@
 
 #include "curvy/ui/swatches/colorbutton.h"
 #include "curvy/ui/swatches/colorpickercard.h"
+#include "curvy/ui/swatches/gradientbar.h"
 
 #include <newui/color.h>
 #include <newui/controls.h>
 #include <newui/delegate.h>
 #include <newui/subview.h>
 
+#include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -20,7 +23,7 @@ namespace curvy {
     class FillStrokeCard : public newui::SubView {
     public:
         enum class Target { Fill, Stroke };
-        static constexpr float kHeadHeight = 62.0f;
+        static constexpr float kHeadHeight = 62.0f;   // without the rows of how the part is painted
 
         FillStrokeCard();
 
@@ -30,6 +33,10 @@ namespace curvy {
         // Shows the target's colour: the picker takes it, or, for none, keeps the last colour and lights None.
         void showColor(const std::optional<newui::Color>& color);
         bool showsNone() const;
+        // How the part is painted: nothing when there is no shape to ask (the rows hide), a Solid one, or a gradient, whose stops and the chosen
+        // one the bar shows. `several` offers one gradient across the shapes, on when `across`.
+        void showPaint(const std::optional<Gradient>& paint, std::size_t stop, bool several, bool across);
+        GradientBar& bar() { return *bar_; }
         // What the Fill and Stroke tabs paint (the button's chips: the selection's colours or the next shape's).
         void setChips(const ColorChip& fill, const ColorChip& stroke);
         // The tabs; null when fillStrokeCard.newui did not load.
@@ -51,6 +58,10 @@ namespace curvy {
         newui::Delegate<FillStrokeCard> onTargetChanged;
         newui::Delegate<FillStrokeCard> onNone;
         newui::Delegate<FillStrokeCard> onSwap;
+        newui::Delegate<FillStrokeCard, Gradient::Kind> onKindChosen;
+        newui::Delegate<FillStrokeCard> onReverse;
+        newui::Delegate<FillStrokeCard> onSaveGradient;
+        newui::Delegate<FillStrokeCard, bool> onAcross;
         // The card's x was pressed: the host puts focus back on the canvas.
         newui::Delegate<FillStrokeCard> onDismissed;
         // The pointer went onto a tab or button (what it does: "Fill", "Swap fill and stroke (X)") or off it (empty).
@@ -59,6 +70,8 @@ namespace curvy {
     private:
         void layoutCard();
         void showTabs();
+        void wirePaintRows();
+        float contentHeight() const;
         ColorChipTab* makeTab(const char* name, ColorChipTab::Part part);
         newui::ToolbarButton* iconButton(const char* name, const char* icon);
         void hoverText(newui::Control& control, const std::string& text);
@@ -69,6 +82,14 @@ namespace curvy {
         ColorChipTab* fillTab_ = nullptr;
         ColorChipTab* strokeTab_ = nullptr;
         newui::ToolbarButton* none_ = nullptr;
+        std::array<newui::ToolbarButton*, 3> kinds_{};   // by Gradient::Kind
+        newui::ToolbarButton* reverse_ = nullptr;
+        newui::ToolbarButton* saveGradient_ = nullptr;
+        newui::Toggle* across_ = nullptr;
+        newui::View* paintRow_ = nullptr;
+        newui::View* barRow_ = nullptr;
+        newui::View* acrossRow_ = nullptr;
+        GradientBar* bar_ = nullptr;
     };
 
 }

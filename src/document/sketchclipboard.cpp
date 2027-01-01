@@ -201,6 +201,13 @@ namespace curvy {
                     continue;
                 }
                 bool honoured = false;
+                if (const auto* look = dynamic_cast<const AppearanceNode*>(&node); look != nullptr && group == swatchlinks::paintGroup) {
+                    for (const Palette& palette : palettes) {
+                        for (const Swatch& swatch : palette.swatches) {
+                            honoured = honoured || (swatch.link == link && swatch.gradient && swatch.gradient->stops == look->stopsAt(0.0));
+                        }
+                    }
+                }
                 swatchlinks::Channels channels;
                 if (swatchlinks::channels(node, group, channels)) {
                     for (const Palette& palette : palettes) {

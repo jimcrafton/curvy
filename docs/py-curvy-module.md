@@ -269,6 +269,9 @@ axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, spac
 that touch no document: change one, then set it back. `stops` takes `GradientStop`s or `(offset, (r, g, b, a))` pairs; `color_at(offset)` blends.
 `node` is the jitnodes node, to key or drive `angle`, `startX` and the others; `key_stops(time=None)` keys the list; `tie_stop(stop, link)` ties a
 stop to a linked swatch. `fill(node)` still gives the node's colour, which a gradient does not show, and `set_fill` makes the fill solid.
+`Swatch.gradient` (PN-12) is the `Gradient` of a gradient swatch or `None`; setting one keeps its kind, stops, spread and blend, not its axis, and
+makes `r`, `g`, `b`, `a` the first stop's. `fill_of(node).use_swatch(swatch)` (`SketchDocument::applyGradientSwatch`) paints with one, tied when it
+is linked.
 
 Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
 `'fill'` (a text's `'glyph'` or `'gap'`, TX-13) as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`

@@ -62,8 +62,8 @@ namespace {
 TEST_F(ScrubSetTest, theShippedFileHasTodaysEntriesAndNoProblems) {
     ASSERT_TRUE(set_.load((curvy::executableDirectory() / "Resources" / "scrubs.json5").u8string()));
     EXPECT_TRUE(set_.problems().empty()) << problemsText(set_);
-    EXPECT_EQ("OHW", keys(set_, "curvyStroke"));
-    EXPECT_EQ("OHB", keys(set_, "curvyFill"));
+    EXPECT_EQ("OHWGAU", keys(set_, "curvyStroke"));
+    EXPECT_EQ("OHBGAU", keys(set_, "curvyFill"));
     EXPECT_EQ("R", keys(set_, "circle"));
     const curvy::ScrubTemplate& radius = set_.entries("circle")->front();
     EXPECT_TRUE(radius.hasRange);

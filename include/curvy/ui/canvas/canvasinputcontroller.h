@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/gradientedit.h"
 #include "curvy/ui/workspace/commandscontroller.h"
 #include "curvy/ui/canvas/canvassnaps.h"
 #include "curvy/ui/canvas/duplicatecontroller.h"
@@ -119,6 +120,8 @@ namespace curvy {
         // The Select tool; there once makeTools has run.
         SelectTool& selectTool() { return *selectTool_; }
         DirectSelectTool& directSelectTool() { return *directSelectTool_; }
+        // Which gradient of the selection the Gradient tool, the fill and stroke card and the scrubs are on.
+        GradientFocusModel& gradientFocus() { return *gradientFocus_; }
         // Both exist once makeTools has run.
         ToolOptionsCard& optionsCard() { return *optionsCard_; }
         PerspectivePicker& perspectivePicker() { return *perspectivePicker_; }
@@ -157,6 +160,8 @@ namespace curvy {
         // A stroke that went through an input asset ended.
         newui::Delegate<CanvasInputController, const StrokeData&> onStrokeRecorded;
         newui::Delegate<CanvasInputController, const std::string&> onEditInputAsset;
+        // The Gradient tool was asked for the chosen stop's colour.
+        newui::Delegate<CanvasInputController> onEditGradientStop;
         // ToolContext::makePathFirst. A query: the last parameter is the answer.
         newui::Delegate<CanvasInputController, const std::vector<NodeRef>&, const std::string&, std::map<NodeRef, NodeRef>&> makePathFirst;
         // The card, picker or panel is done with the keyboard: it goes back to the canvas.
@@ -184,6 +189,7 @@ namespace curvy {
         SettingsController& settingsController_;
         ToolOptionsPanel& toolOptionsPanel_;   // owned by the root view, made before this
         DuplicateController* duplicate_ = nullptr;   // owned by this
+        GradientFocusModel* gradientFocus_ = nullptr;   // owned by this
 
         newui::Point pointer_;
         bool pointerKnown_ = false;

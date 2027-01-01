@@ -1,7 +1,7 @@
 {
   meta: {
     author: "",
-    date: "2026-12-12",
+    date: "2027-01-01",
     copyright: "",
     version: "0.1.0.900"
   },
@@ -314,7 +314,7 @@
                 pos: { type: "Point", x: 0, y: 123 },
                 size: { type: "Size", width: 28, height: 28 }
               },
-              name: "lassoTool",
+              name: "gradientTool",
               desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
             },
@@ -325,6 +325,17 @@
                 pos: { type: "Point", x: 0, y: 153 },
                 size: { type: "Size", width: 28, height: 28 }
               },
+              name: "lassoTool",
+              desiredSize: { type: "Size", width: 28, height: 28 },
+              desiredSizeOverride: true
+            },
+            {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 0, y: 183 },
+                size: { type: "Size", width: 28, height: 28 }
+              },
               name: "artboardTool",
               desiredSize: { type: "Size", width: 28, height: 28 },
               desiredSizeOverride: true
@@ -333,7 +344,7 @@
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 183 },
+                pos: { type: "Point", x: 2, y: 213 },
                 size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
@@ -349,7 +360,7 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 186 },
+                pos: { type: "Point", x: 0, y: 216 },
                 size: { type: "Size", width: 28, height: 28 }
               },
               name: "rotateTool",
@@ -360,7 +371,7 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 216 },
+                pos: { type: "Point", x: 0, y: 246 },
                 size: { type: "Size", width: 28, height: 28 }
               },
               name: "scaleTool",
@@ -371,7 +382,7 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 246 },
+                pos: { type: "Point", x: 0, y: 276 },
                 size: { type: "Size", width: 28, height: 28 }
               },
               name: "reflectTool",
@@ -382,7 +393,7 @@
               type: "SubView",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 2, y: 276 },
+                pos: { type: "Point", x: 2, y: 306 },
                 size: { type: "Size", width: 24, height: 1 }
               },
               visible: true,
@@ -398,7 +409,7 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 279 },
+                pos: { type: "Point", x: 0, y: 309 },
                 size: { type: "Size", width: 28, height: 28 }
               },
               name: "handTool",
@@ -409,7 +420,7 @@
               type: "ToolbarButton",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 0, y: 309 },
+                pos: { type: "Point", x: 0, y: 339 },
                 size: { type: "Size", width: 28, height: 28 }
               },
               name: "zoomTool",

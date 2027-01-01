@@ -225,6 +225,18 @@ TEST_F(RampEditorTest, aPressOnEmptyCurveAddsAPointAndARightClickRemovesOne) {
     EXPECT_EQ(card.text(), stored());
 }
 
+TEST_F(RampEditorTest, deleteRemovesThePointThatWasClicked) {
+    panel().toggleRampEditor(row_);
+    curvy::RampCurveView& curve = *panel().rampEditor()->curve();
+    const newui::Point a = curve.pointPosition(0), b = curve.pointPosition(1);
+    const newui::Point middle((a.x + b.x) * 0.5f, (a.y + b.y) * 0.5f);
+    ASSERT_TRUE(drag(curve, middle, middle));
+    ASSERT_EQ(3u, curve.model().size());
+    ASSERT_TRUE(curve.isFocused()) << "the click gives it the keyboard";
+    curve.onKeyDown(curve, 0, 0, 0, newui::vkDelete);
+    EXPECT_EQ(2u, curve.model().size());
+}
+
 TEST_F(RampEditorTest, everyControlOfTheOpenCardIsInsideIt) {
     panel().toggleRampEditor(row_);
     ASSERT_TRUE(panel().rampEditorOpen());

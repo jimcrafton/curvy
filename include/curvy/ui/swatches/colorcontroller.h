@@ -1,5 +1,6 @@
 #pragma once
 
+#include "curvy/document/gradientedit.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/ui/swatches/colorbutton.h"
 #include "curvy/ui/swatches/fillstrokecard.h"
@@ -25,7 +26,7 @@ namespace curvy {
     public:
         using Target = FillStrokeCard::Target;
 
-        ColorController(WorkspaceContext& context, SelectionModel& selection, ColorButton* button, FillStrokeCard& card);
+        ColorController(WorkspaceContext& context, SelectionModel& selection, GradientFocusModel& focus, ColorButton* button, FillStrokeCard& card);
 
         void registerCommands(CommandRegistry& commands);
 
@@ -38,6 +39,16 @@ namespace curvy {
         void swap();
         // Opens the card on `target` under the button; closes it when it is open on that target already (card.color / card.stroke).
         void toggleCard(Target target);
+        // How the target of the selected shapes is painted: the first one's gradient, a Solid one for a colour; nothing without a shape.
+        std::optional<Gradient> paint(Target target);
+        // Makes the selected shapes' part one colour again, or a gradient of this kind; one undo step.
+        void setKind(Target target, Gradient::Kind kind);
+        void reverse();
+        // Adds the shown gradient to the active palette.
+        void saveGradient();
+        void useSwatch(const Swatch& swatch);
+        // Opens the card on the chosen stop of the gradient being edited (GradientFocusModel).
+        void editStop();
         // The button and the open card show what is there now.
         void refresh();
 
@@ -50,6 +61,13 @@ namespace curvy {
     private:
         std::optional<newui::Color> nextColor(Target target) const;
         void setNextColor(Target target, const std::optional<newui::Color>& color);
+        bool startGradient();
+        void openCard(Target target);
+        void focusChanged();
+        void shareGradient();
+        // The chosen stop of the shown gradient, when that is what the picker is about.
+        std::optional<std::size_t> shownStop();
+        void wireGradientBar();
         void pickerStarted();
         void pickerChanged();
         void pickerFinished();
@@ -59,6 +77,10 @@ namespace curvy {
 
         WorkspaceContext& context_;
         SelectionModel& selection_;
+        GradientFocusModel& focus_;
+        GradientEdit gradientEdit_;
+        bool stopGesture_ = false;   // the picker's gesture is about a stop
+        bool across_ = false;
         ColorButton* button_ = nullptr;
         FillStrokeCard& card_;
         SwatchPaletteController* swatches_ = nullptr;   // owned by the card's picker

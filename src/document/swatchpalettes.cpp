@@ -1,10 +1,44 @@
 #include "curvy/document/swatchpalettes.h"
 
+#include "curvy/document/appearancenode.h"
+
 #include <algorithm>
 #include <iterator>
 #include <string>
 
 namespace curvy {
+
+    Swatch Swatch::ofGradient(const Gradient& gradient) {
+        Gradient kept;
+        kept.kind = gradient.kind;
+        kept.stops = gradient.stops;
+        kept.spread = gradient.spread;
+        kept.blend = gradient.blend;
+        for (GradientStop& stop : kept.stops) {
+            stop.link = 0;
+        }
+        Swatch swatch;
+        if (!kept.stops.empty()) {
+            const GradientStop& first = kept.stops.front();
+            swatch.r = first.r;
+            swatch.g = first.g;
+            swatch.b = first.b;
+            swatch.a = first.a;
+        }
+        swatch.gradient = kept;
+        return swatch;
+    }
+
+    Gradient Swatch::appliedTo(const std::optional<Gradient>& own) const {
+        Gradient out = own.value_or(Gradient());
+        if (gradient) {
+            out.kind = gradient->kind;
+            out.stops = gradient->stops;
+            out.spread = gradient->spread;
+            out.blend = gradient->blend;
+        }
+        return out;
+    }
 
     std::string swatchlinks::tag(std::uint32_t link, const std::string& group) {
         return "swatch:" + std::to_string(link) + ":" + group;
@@ -63,7 +97,16 @@ namespace curvy {
         return groups;
     }
 
+    bool swatchlinks::ofPaint(const jitnodes::Node& node, const std::string& param) {
+        return dynamic_cast<const AppearanceNode*>(&node) != nullptr &&
+               (param == "paint" || param == "spread" || param == "colorSpace" || param == AppearanceNode::stopsKeyParam);
+    }
+
     bool swatchlinks::animated(const jitnodes::Node& node, const std::string& group) {
+        if (group == paintGroup) {
+            const std::vector<std::string> names = node.floatNames();
+            return std::any_of(names.begin(), names.end(), [&node](const std::string& name) { return ofPaint(node, name) && node.isAnimated(name); });
+        }
         Channels found;
         channels(node, group, found);
         for (const std::string* name : {&found.r, &found.g, &found.b, &found.a}) {

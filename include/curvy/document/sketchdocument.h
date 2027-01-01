@@ -959,6 +959,12 @@ namespace curvy {
         // Paints the fill or stroke with this gradient (made and shown when there is none), or with its colour again; one undo step.
         // setShapeLook and setShapesColor with a colour make it solid too.
         void setShapeGradient(const NodeRef& from, LookKind kind, const std::optional<Gradient>& gradient);
+        // The same for some shapes without an undo step, as setShapesColorLive; false when the active animation layer refused one.
+        using ShapeGradients = std::vector<std::pair<NodeRef, Gradient>>;
+        bool setShapeGradientsLive(const ShapeGradients& gradients, LookKind kind);
+        // Paints the shapes' fills or strokes with a gradient swatch, each keeping its own axis; a linked one ties them to it, until their colour,
+        // kind or stops are changed by hand. One undo step. Throws std::runtime_error for a swatch without a gradient.
+        void applyGradientSwatch(const std::vector<NodeRef>& shapes, LookKind kind, const Swatch& swatch);
 
         // ---- Paths: shapes whose points are stored in the graph ----
         struct PathPoint {

@@ -964,6 +964,7 @@ namespace curvy {
                 }
             }
             swatchlinks::untie(document.node(look), "color");   // as the Node panel does for a colour set by hand
+            swatchlinks::untie(document.node(look), swatchlinks::paintGroup);
             document.writeGraphFloat(look, "visible", 1.0f);
             document.writeGraphFloat(look, "r", color->r);
             document.writeGraphFloat(look, "g", color->g);
@@ -1043,23 +1044,73 @@ namespace curvy {
         return paint.hasGradient() ? std::optional<Gradient>(paint.gradientAt(network().time())) : std::nullopt;
     }
 
-    void SketchDocument::setShapeGradient(const NodeRef& from, LookKind kind, const std::optional<Gradient>& gradient) {
-        const NodeRef shape = shapeGeneratorOf(*this, from);
-        const jitnodes::GraphSnapshot before = snapshotGraph();
-        try {
-            NodeRef look = findLook(*this, shape, kind);
+    namespace {
+
+        void writeShapeGradient(SketchDocument& document, const NodeRef& shape, SketchDocument::LookKind kind, const std::optional<Gradient>& gradient) {
+            NodeRef look = findLook(document, shape, kind);
             if (!look.valid()) {
                 if (!gradient) {
                     return;
                 }
-                look = insertLook(*this, shape, kind);
+                look = insertLook(document, shape, kind);
             }
             Gradient solid;
             solid.kind = Gradient::Kind::Solid;
-            writeGradient(look, gradient.value_or(solid));
-            if (gradient && gradient->kind != Gradient::Kind::Solid && networkOf(look.scope).paramValue(look.id, "visible") < 0.5f) {
-                writeGraphFloat(look, "visible", 1.0f);
+            const Gradient wanted = gradient.value_or(solid);
+            const std::optional<Gradient> own = document.shapeGradient(shape, kind);
+            if (!own || wanted.kind != own->kind || wanted.stops != own->stops || wanted.spread != own->spread || wanted.blend != own->blend) {
+                swatchlinks::untie(document.node(look), swatchlinks::paintGroup);
             }
+            document.writeGradient(look, wanted);
+            if (gradient && gradient->kind != Gradient::Kind::Solid && document.networkOf(look.scope).paramValue(look.id, "visible") < 0.5f) {
+                document.writeGraphFloat(look, "visible", 1.0f);
+            }
+        }
+
+    }
+
+    bool SketchDocument::setShapeGradientsLive(const ShapeGradients& gradients, LookKind kind) {
+        bool written = true;
+        for (const auto& [shape, gradient] : gradients) {
+            if (hasNode(shape)) {
+                try {
+                    writeShapeGradient(*this, shapeGeneratorOf(*this, shape), kind, gradient);
+                } catch (const LayerRefusal&) {
+                    written = false;
+                }
+            }
+        }
+        graphChanged();
+        return written;
+    }
+
+    void SketchDocument::applyGradientSwatch(const std::vector<NodeRef>& shapes, LookKind kind, const Swatch& swatch) {
+        if (!swatch.gradient) {
+            throw std::runtime_error("the swatch has no gradient");
+        }
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        try {
+            for (const NodeRef& from : shapes) {
+                const NodeRef shape = shapeGeneratorOf(*this, from);
+                writeShapeGradient(*this, shape, kind, swatch.appliedTo(shapeGradient(shape, kind)));
+                jitnodes::Node& look = node(findLook(*this, shape, kind));
+                swatchlinks::untie(look, swatchlinks::paintGroup);
+                if (swatch.link != 0) {
+                    look.addTag(swatchlinks::tag(swatch.link, swatchlinks::paintGroup));
+                }
+            }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        commitGraphEdit(before, "Use Gradient Swatch");
+    }
+
+    void SketchDocument::setShapeGradient(const NodeRef& from, LookKind kind, const std::optional<Gradient>& gradient) {
+        const NodeRef shape = shapeGeneratorOf(*this, from);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        try {
+            writeShapeGradient(*this, shape, kind, gradient);
         } catch (...) {
             restoreGraph(before);
             throw;

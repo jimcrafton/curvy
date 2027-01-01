@@ -42,8 +42,9 @@ namespace curvy {
 
     // @reflect ignore=true
     struct ScrubEntry {
-        // Kerning and Font are what a Text node's `kerning` and `font` give; a template names them as Value.
-        enum class Channel { Value, Hue, Saturation, Brightness, Kerning, Font };
+        // Kerning and Font are what a Text node's `kerning` and `font` give, Stop (a gradient stop's offset) what a fill's or stroke's `stops`
+        // gives; a template names them as Value.
+        enum class Channel { Value, Hue, Saturation, Brightness, Kerning, Font, Stop };
 
         char key = 0;
         std::string label;
@@ -64,10 +65,13 @@ namespace curvy {
         enum class Transform { None, Local, Object };
         Transform transform = Transform::None;
         std::optional<std::size_t> character;   // Kerning: whose gap (TextCarets::Gap::character); without it there is nothing to write
+        std::size_t stop = 0;                   // Stop: which one (chooseStop)
         std::vector<std::string> choices;       // Font: the families; the value is an index
         std::string refusal;                    // why it cannot be scrubbed now ("Leading needs two lines"); empty when it can
 
         bool isColor() const { return channel == Channel::Hue || channel == Channel::Saturation || channel == Channel::Brightness; }
+        // Stop: the one to scrub, or the last when there are fewer; it keeps between its neighbours.
+        void chooseStop(const GraphDocument& document, std::size_t index);
         // The value kept in range and, when `snap`, moved to the nearest snap.
         double fit(double value, bool snap) const;
         // "2.5 pt", "40%".
@@ -97,7 +101,7 @@ namespace curvy {
         std::string id() const;
     };
 
-    // The parameters that are not numbers and can still be scrubbed: a Text node's `kerning` and `font`; empty for any other type.
+    // The parameters that are not numbers and can still be scrubbed: a Text node's `kerning` and `font`, a fill's or stroke's `stops`.
     std::vector<std::string> scrubStringParams(const jitnodes::Node& node);
 
     // Node type (jitnodes' Node::typeName()) -> its entries in chip order.

@@ -1449,7 +1449,9 @@ namespace curvy {
         picker_->setSwatchesVisible(true);
         swatches_ = picker_->createOwned<SwatchPaletteController>(document_, picker_->swatchStrip());
         connect(swatches_->onUse, [this](SwatchPaletteController&, const Swatch& swatch) {
-            if (swatch.link != 0 && graph_ == nullptr) {
+            if (swatch.gradient) {
+                onRefused(*this, "A gradient swatch paints a whole fill or stroke: use it from the colour card or the Swatches tab");
+            } else if (swatch.link != 0 && graph_ == nullptr) {
                 useLinkedSwatch(swatch);
             } else {
                 picker_->applyColor(swatch.r, swatch.g, swatch.b, swatch.a);

@@ -218,7 +218,15 @@ namespace curvy {
             }
             const bool lifted = dragging_ && int(i) == pressed_;
             ctx.set_fill_style(BLRgba32((byte(swatch.a * (lifted ? 0.35f : 1.0f)) << 24) | (byte(swatch.r) << 16) | (byte(swatch.g) << 8) | byte(swatch.b)));
-            ctx.fill_rect(box);
+            if (!swatch.stops.empty()) {
+                BLGradient across(BLLinearGradientValues(x, 0.0, x + double(kTile), 0.0));
+                for (const GradientStop& stop : swatch.stops) {
+                    across.add_stop(stop.offset, BLRgba32((byte(stop.a * (lifted ? 0.35f : 1.0f)) << 24) | (byte(stop.r) << 16) | (byte(stop.g) << 8) | byte(stop.b)));
+                }
+                ctx.fill_rect(box, across);
+            } else {
+                ctx.fill_rect(box);
+            }
             ctx.set_stroke_style(BLRgba32(0x80000000u));
             ctx.set_stroke_width(1.0);
             ctx.stroke_rect(BLRect(x + 0.5, y + 0.5, double(kTile) - 1.0, double(kTile) - 1.0));
@@ -234,7 +242,7 @@ namespace curvy {
                 ctx.set_stroke_width(1.0);
                 ctx.stroke_path(corner);
             }
-            const bool isCurrent = byte(swatch.r) == byte(current_.r) && byte(swatch.g) == byte(current_.g) && byte(swatch.b) == byte(current_.b) && byte(swatch.a) == byte(current_.a);
+            const bool isCurrent = swatch.stops.empty() && byte(swatch.r) == byte(current_.r) && byte(swatch.g) == byte(current_.g) && byte(swatch.b) == byte(current_.b) && byte(swatch.a) == byte(current_.a);
             if (isCurrent || int(i) == hover_) {
                 ctx.set_stroke_style(BLRgba32(Theme::argb(isCurrent ? theme.accent : theme.textPrimary)));
                 ctx.set_stroke_width(2.0);

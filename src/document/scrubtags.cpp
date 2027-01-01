@@ -205,6 +205,24 @@ namespace curvy {
         ScrubEntry textEntry(const NodeRef& ref, const ScrubTemplate& t) {
             const bool font = t.param == "font";
             ScrubEntry entry;
+            if (t.param == AppearanceNode::stopsParam) {
+                entry.key = t.key;
+                entry.node = ref;
+                entry.param = t.param;
+                entry.part = t.part;
+                entry.channel = ScrubEntry::Channel::Stop;
+                entry.label = t.name.value_or("Stop");
+                entry.scale = 100.0;
+                entry.rate = t.rate.value_or(0.003) * 100.0;
+                entry.minimum = 0.0;
+                entry.maximum = 100.0;
+                entry.unit = t.unit.value_or("%");
+                entry.digits = t.digits.value_or(0);
+                for (const double snap : t.snaps.value_or(std::vector<double>())) {
+                    entry.snaps.push_back(snap * 100.0);
+                }
+                return entry;
+            }
             entry.key = t.key;
             entry.node = ref;
             entry.param = t.param;
@@ -312,7 +330,21 @@ namespace curvy {
     }
 
     std::vector<std::string> scrubStringParams(const jitnodes::Node& node) {
+        if (node.typeName() == fillNodeType || node.typeName() == strokeNodeType) {
+            return {AppearanceNode::stopsParam};
+        }
         return node.typeName() == textNodeType ? std::vector<std::string>{"font", "kerning"} : std::vector<std::string>();
+    }
+
+    void ScrubEntry::chooseStop(const GraphDocument& document, std::size_t index) {
+        const auto* look = document.hasNode(node) ? dynamic_cast<const AppearanceNode*>(&document.node(node)) : nullptr;
+        const Gradient::Stops stops = look != nullptr ? look->stopsAt(document.time()) : Gradient::Stops();
+        if (channel != Channel::Stop || stops.empty()) {
+            return;
+        }
+        stop = (std::min)(index, stops.size() - 1);
+        minimum = stop > 0 ? stops[stop - 1].offset * scale : 0.0;
+        maximum = stop + 1 < stops.size() ? stops[stop + 1].offset * scale : scale;
     }
 
     double ScrubEntry::fit(double value, bool snap) const {
@@ -402,6 +434,7 @@ namespace curvy {
             case ScrubEntry::Channel::Value:
             case ScrubEntry::Channel::Kerning:
             case ScrubEntry::Channel::Font:
+            case ScrubEntry::Channel::Stop:
                 return param;
             case ScrubEntry::Channel::Hue:
                 return param + "_hue";
@@ -525,6 +558,29 @@ namespace curvy {
             return entry.channel == ScrubEntry::Channel::Value && entry.param == "weight" && node.typeName() == textNodeType;
         }
 
+        // Of a fill or stroke: the colour's numbers only for one colour, the gradient's for a gradient, those that count.
+        bool countsNow(const jitnodes::Node& node, const ScrubEntry& entry) {
+            const auto* look = dynamic_cast<const AppearanceNode*>(&node);
+            if (look == nullptr) {
+                return true;
+            }
+            const bool gradient = look->hasGradient();
+            if (entry.isColor()) {
+                return !gradient;
+            }
+            if (entry.channel == ScrubEntry::Channel::Stop) {
+                return gradient;
+            }
+            const bool along = look->hasFloat("alongStroke") && look->getFloat("alongStroke") >= 0.5f;
+            if (entry.param == "angle") {
+                return gradient && !along && Gradient::Axis(int(std::lround(look->getFloat("axis")))) == Gradient::Axis::Angle;
+            }
+            if (entry.param == "aspect") {
+                return gradient && !along && Gradient::Kind(int(std::lround(look->getFloat("paint")))) == Gradient::Kind::Radial;
+            }
+            return true;
+        }
+
     }
 
     std::vector<ScrubEntry> scrubEntries(const GraphDocument& document, const NodeRef& node, ShapePart part) {
@@ -547,7 +603,7 @@ namespace curvy {
                 if (strokeOnly && (shows == ScrubParts::Outline || shows == ScrubParts::Fill)) {
                     shows = shows == ScrubParts::Outline ? ScrubParts::Fill : ScrubParts::Outline;
                 }
-                if (!scrubShowsOn(shows, part)) {
+                if (!scrubShowsOn(shows, part) || !countsNow(chained, entry)) {
                     continue;
                 }
                 if (chained.typeName() == textNodeType && entry.param == "leading" && textLayoutOf(chained).lines.size() < 2) {
@@ -665,6 +721,11 @@ namespace curvy {
                 return double(scrubColor(document, entry).toHSV().s) * 100.0;
             case ScrubEntry::Channel::Brightness:
                 return double(scrubColor(document, entry).toHSV().v) * 100.0;
+            case ScrubEntry::Channel::Stop: {
+                const auto* look = dynamic_cast<const AppearanceNode*>(&document.node(entry.node));
+                const Gradient::Stops stops = look != nullptr ? look->stopsAt(document.time()) : Gradient::Stops();
+                return entry.stop < stops.size() ? stops[entry.stop].offset * entry.scale : 0.0;
+            }
             case ScrubEntry::Channel::Kerning:
                 return entry.character ? kerningAt(kerningFromText(document.node(entry.node).getString(entry.param)), *entry.character) : 0.0;
             case ScrubEntry::Channel::Font: {
@@ -692,6 +753,15 @@ namespace curvy {
             if (words != text.getString(entry.param) && (!words.empty() || entry.channel == ScrubEntry::Channel::Kerning)) {
                 text.setString(entry.param, words);
                 document.networkOf(entry.node.scope).markDirty(entry.node.id);
+            }
+            return;
+        }
+        if (entry.channel == ScrubEntry::Channel::Stop) {
+            const auto* look = dynamic_cast<const AppearanceNode*>(&document.node(entry.node));
+            Gradient::Stops stops = look != nullptr ? look->stopsAt(document.time()) : Gradient::Stops();
+            if (entry.stop < stops.size()) {
+                stops[entry.stop].offset = std::clamp(value / entry.scale, 0.0, 1.0);
+                document.setGradientStopsLive(entry.node, stops);
             }
             return;
         }

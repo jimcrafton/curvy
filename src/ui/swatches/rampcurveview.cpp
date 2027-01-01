@@ -137,6 +137,7 @@ namespace curvy {
 
     RampCurveView::RampCurveView(RampModel& model) : model_(model) {
         setVisible(true);
+        setAcceptsFocus(true);   // for Delete
         connect(model_.onChanged, [this](Model&) {
             style().markDirty();
             return SyncReturn::Handled;

@@ -1,5 +1,6 @@
 #include "curvy/ui/tools/selectscrub.h"
 
+#include "curvy/document/gradientedit.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textcaret.h"
@@ -182,6 +183,11 @@ namespace curvy {
             return scrubEntriesOf(context_.document, node_);
         }
         std::vector<ScrubEntry> entries = scrubEntries(context_.document, node_, part_, mode_);
+        for (ScrubEntry& entry : entries) {
+            if (entry.channel == ScrubEntry::Channel::Stop) {
+                entry.chooseStop(context_.document, context_.gradientFocus != nullptr ? context_.gradientFocus->stop() : 0);
+            }
+        }
         if (part_ == ShapePart::Gap) {
             for (ScrubEntry& entry : entries) {
                 if (entry.channel == ScrubEntry::Channel::Kerning) {

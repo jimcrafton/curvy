@@ -35,9 +35,21 @@ namespace curvy {
             ctx.stroke_line(cx - reach, cy + reach, cx + reach, cy - reach);
         }
 
-        // One colour (or none) on the whole circle; the caller clips it to a half for a mixed chip.
-        void paintDisc(BLContext& ctx, double cx, double cy, const std::optional<Color>& color) {
+        BLGradient gradientAcross(double cx, double reach, const Gradient::Stops& stops) {
+            BLGradient gradient(BLLinearGradientValues(cx - reach, 0.0, cx + reach, 0.0));
+            for (const GradientStop& stop : stops) {
+                gradient.add_stop(stop.offset, rgba32(Color(stop.r, stop.g, stop.b, stop.a)));
+            }
+            return gradient;
+        }
+
+        // One colour, gradient (or none) on the whole circle; the caller clips it to a half for a mixed chip.
+        void paintDisc(BLContext& ctx, double cx, double cy, const std::optional<Color>& color, const Gradient::Stops& stops) {
             const Theme& theme = Theme::current();
+            if (color && !stops.empty()) {
+                ctx.fill_circle(cx, cy, kDiscRadius, gradientAcross(cx, kDiscRadius, stops));
+                return;
+            }
             ctx.set_fill_style(color ? rgba32(*color) : BLRgba32(Theme::argb(theme.textPrimary)));
             ctx.fill_circle(cx, cy, kDiscRadius);
             if (!color) {
@@ -45,9 +57,13 @@ namespace curvy {
             }
         }
 
-        void paintRing(BLContext& ctx, double cx, double cy, const std::optional<Color>& color) {
+        void paintRing(BLContext& ctx, double cx, double cy, const std::optional<Color>& color, const Gradient::Stops& stops) {
             const Theme& theme = Theme::current();
-            ctx.set_stroke_style(color ? rgba32(*color) : BLRgba32(Theme::argb(theme.textPrimary)));
+            if (color && !stops.empty()) {
+                ctx.set_stroke_style(gradientAcross(cx, kRingRadius + kRingWidth * 0.5, stops));
+            } else {
+                ctx.set_stroke_style(color ? rgba32(*color) : BLRgba32(Theme::argb(theme.textPrimary)));
+            }
             ctx.set_stroke_width(kRingWidth);
             ctx.stroke_circle(cx, cy, kRingRadius);
             if (!color) {
@@ -58,16 +74,16 @@ namespace curvy {
         template <typename Paint>
         void paintChip(BLContext& ctx, double cx, double cy, double reach, const ColorChip& chip, Paint paint) {
             if (!chip.mixed) {
-                paint(ctx, cx, cy, chip.first);
+                paint(ctx, cx, cy, chip.first, chip.stops);
                 return;
             }
             ctx.save();
             ctx.clip_to_rect(BLRect(cx - reach, cy - reach, reach, 2.0 * reach));
-            paint(ctx, cx, cy, chip.first);
+            paint(ctx, cx, cy, chip.first, chip.stops);
             ctx.restore();
             ctx.save();
             ctx.clip_to_rect(BLRect(cx, cy - reach, reach, 2.0 * reach));
-            paint(ctx, cx, cy, chip.second);
+            paint(ctx, cx, cy, chip.second, chip.secondStops);
             ctx.restore();
         }
     }
@@ -81,7 +97,8 @@ namespace curvy {
     }
 
     bool ColorChip::operator==(const ColorChip& other) const {
-        return mixed == other.mixed && sameColor(first, other.first) && (!mixed || sameColor(second, other.second));
+        return mixed == other.mixed && sameColor(first, other.first) && stops == other.stops &&
+               (!mixed || (sameColor(second, other.second) && secondStops == other.secondStops));
     }
 
     ColorChip colorChipOf(const std::optional<Color>& color) {
@@ -94,11 +111,15 @@ namespace curvy {
         ColorChip chip;
         for (std::size_t i = 0; i < shapes.size(); ++i) {
             const std::optional<Color> color = document.shapeColor(shapes[i], kind);
+            const std::optional<Gradient> gradient = document.shapeGradient(shapes[i], kind);
+            const Gradient::Stops stops = gradient ? gradient->stops : Gradient::Stops();
             if (i == 0) {
                 chip.first = color;
-            } else if (!sameColor(color, chip.first)) {
+                chip.stops = stops;
+            } else if (stops != chip.stops || (stops.empty() && !sameColor(color, chip.first))) {
                 chip.mixed = true;
                 chip.second = color;
+                chip.secondStops = stops;
                 break;
             }
         }

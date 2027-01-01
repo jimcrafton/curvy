@@ -28,6 +28,19 @@ namespace curvy {
                 .def_readwrite("a", &Swatch::a)
                 .def_readwrite("name", &Swatch::name)
                 .def_readonly("link", &Swatch::link)
+                .def_property("gradient", [](const Swatch& s) { return s.gradient; },
+                              [](Swatch& s, const std::optional<Gradient>& gradient) {
+                                  const std::string name = s.name;
+                                  const std::uint32_t link = s.link;
+                                  if (gradient && gradient->kind != Gradient::Kind::Solid && !gradient->stops.empty()) {
+                                      s = Swatch::ofGradient(*gradient);
+                                  } else {
+                                      s.gradient.reset();
+                                  }
+                                  s.name = name;
+                                  s.link = link;
+                              }, "The Gradient of a gradient swatch (its kind, stops, spread and blend; not its axis), or None for a colour. Setting one "
+                                 "makes r, g, b and a its first stop's.")
                 .def("__repr__", [](const Swatch& s) {
                     return "Swatch(" + std::to_string(s.r) + ", " + std::to_string(s.g) + ", " + std::to_string(s.b) + ", " + std::to_string(s.a) + ", '" + s.name + "')";
                 });

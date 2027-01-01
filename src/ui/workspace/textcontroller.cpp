@@ -107,7 +107,11 @@ namespace curvy {
         for (const NodeRef& text : texts) {
             shapes.push_back(document.textNodeOf(text));
         }
-        document.setShapesColor(shapes, SketchDocument::LookKind::Fill, Color(swatch.r, swatch.g, swatch.b, swatch.a));
+        if (swatch.gradient) {
+            document.applyGradientSwatch(shapes, SketchDocument::LookKind::Fill, swatch);
+        } else {
+            document.setShapesColor(shapes, SketchDocument::LookKind::Fill, Color(swatch.r, swatch.g, swatch.b, swatch.a));
+        }
         return "Fill: " + (swatch.name.empty() ? "swatch " + std::to_string(next + 1) : swatch.name) + " of " + palette.name;
     }
 

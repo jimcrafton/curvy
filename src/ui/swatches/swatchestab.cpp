@@ -832,6 +832,11 @@ namespace curvy {
         if (showingRecent_ || selected_ < 0 || selected_ >= int(shown().size())) {
             return;
         }
+        if (shown()[std::size_t(selected_)].gradient) {
+            say("This swatch is a gradient: change a shape's gradient and save it as a swatch again");
+            refreshDetails();
+            return;
+        }
         float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
         bool hasAlpha = false;
         if (!NodePanel::parseColor(text, r, g, b, a, hasAlpha)) {

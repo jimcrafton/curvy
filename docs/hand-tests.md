@@ -119,3 +119,11 @@ Result:
 3. Export it as PDF and SVG and open both in the programs you use.
 
 Result:
+
+**15. Gradients on the canvas** (PN-12).
+1. Press G and drag on a shape with the pen and with the mouse. Move the ends and the stops, add one on the line, drag one away.
+2. Save the gradient as a swatch on the colour card, link it in the Swatches tab, use it on two more shapes and change it.
+3. With several shapes selected, switch "One gradient across all shapes" on and off.
+4. Look for: the handles are easy to hit with the pen and to see on light and dark artwork; the card does not feel crowded.
+
+Result:

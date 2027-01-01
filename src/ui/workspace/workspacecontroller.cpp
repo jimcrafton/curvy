@@ -470,7 +470,8 @@ namespace curvy {
         if (!colorCard_->loaded()) {
             activity_->log().error("color", "Resources/fillStrokeCard.newui did not load: the colour card has no tabs");
         }
-        color_ = frame_.rootView().createOwned<ColorController>(*context_, graphView_->selectionModel(), button, *colorCard_);
+        color_ = frame_.rootView().createOwned<ColorController>(*context_, graphView_->selectionModel(), input_->gradientFocus(), button, *colorCard_);
+        listen(input_->onEditGradientStop, [this]() { color_->editStop(); });
         listen(color_->onFocusReleased, [this]() { focusCanvas(); });
     }
 

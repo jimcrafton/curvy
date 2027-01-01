@@ -75,6 +75,16 @@ class RampEditorGui(CurvyCase):
         self.app.wait_idle()
         self.assertEqual(before, self.read("r.ramp"))
 
+    def test_delete_removes_the_point_that_was_clicked(self):
+        self.open_card()
+        self.app.click_at(self.curve_point(0.5, 0.5))
+        self.app.wait_idle()
+        self.assertEqual(3, len(self.read("r.ramp").split(",")))
+        self.app.click_at(self.curve_point(0.5, 0.5))
+        self.app.key("delete")
+        self.app.wait_idle()
+        self.assertEqual(2, len(self.read("r.ramp").split(",")))
+
     def test_pressing_and_dragging_the_ramp_rows_caption_does_not_crash(self):
         # A ramp is text, so dragging its caption must not scrub it as a number (that threw and ended the app).
         caption = self.app.find("nodeCaption0")

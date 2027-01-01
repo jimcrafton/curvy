@@ -8,11 +8,17 @@
       { key: "O", param: "opacity", name: "Opacity", rate: 0.004, snaps: [0, 0.25, 0.5, 0.75, 1] },
       { key: "H", group: "color", channel: "hue" },
       { key: "W", param: "width", name: "Width", range: [0.5, 40], rate: 0.08, unit: " pt", digits: 1, snaps: [1, 2, 4, 8, 16, 32] },
+      { key: "G", param: "angle", name: "Gradient angle", rate: 0.5, unit: "°", digits: 0, snaps: [-180, -135, -90, -45, 0, 45, 90, 135, 180] },
+      { key: "A", param: "aspect", name: "Gradient aspect", range: [0.01, 100], rate: 0.005, digits: 2, snaps: [0.25, 0.5, 1, 2, 4] },
+      { key: "U", param: "stops", name: "Stop", rate: 0.003, snaps: [0, 0.25, 0.5, 0.75, 1] },
     ],
     curvyFill: [
       { key: "O", param: "opacity", name: "Opacity", rate: 0.004, snaps: [0, 0.25, 0.5, 0.75, 1] },
       { key: "H", group: "color", channel: "hue" },
       { key: "B", group: "color", channel: "brightness" },
+      { key: "G", param: "angle", name: "Gradient angle", rate: 0.5, unit: "°", digits: 0, snaps: [-180, -135, -90, -45, 0, 45, 90, 135, 180] },
+      { key: "A", param: "aspect", name: "Gradient aspect", range: [0.01, 100], rate: 0.005, digits: 2, snaps: [0.25, 0.5, 1, 2, 4] },
+      { key: "U", param: "stops", name: "Stop", rate: 0.003, snaps: [0, 0.25, 0.5, 0.75, 1] },
     ],
     circle: [
       { key: "R", param: "radius", name: "Radius", low: 0.5, rate: 0.5, unit: " pt", digits: 1, part: "both" },

@@ -120,6 +120,23 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
 - Several selected shapes: one gradient across them (user space) or each its own (box fractions), a choice on the card.
 - Gradient swatches: a gradient can be saved as a swatch and applied; tied shapes follow it (AN-23's ties).
 
+**As built (2027-01-01).**
+
+- **The tool** (`GradientTool`, `docs/tool-index.md`) does what is asked above, on the fill or the stroke (an option). Two details: the stops sit
+  13 pixels beside the axis line, so that the first and the last do not cover the end handles, and a press on the line adds a stop. Dragging
+  the centre of a radial gradient moves all of it.
+- **The card** has the kinds (Solid, Linear, Radial), Reverse, Save as a swatch, the gradient bar and, with several shapes, "One gradient across
+  all shapes". The picker below edits the chosen stop. The ring's Fill and Stroke slots open the same card. Kinds are offered only with a shape
+  selected: the next shape's fill stays one colour.
+- **One gradient across several shapes** is in user space, each its own in box fractions. The switch converts the gradients there are at once, as
+  one undo step; the shape selected last leads.
+- **Scrubs:** G angle (while there is no axis of its own), A aspect (radial), U the chosen stop's offset, between its neighbours. A gradient shows
+  these in place of the colour's hue and brightness, which it does not use.
+- **Gradient swatches** hold kind, stops, spread and blend, not the axis: each shape keeps its own. A linked one ties the whole Fill or Stroke node;
+  changing its colour, kind, stops, spread or blend by hand unties it, its axis, angle and aspect do not, and keys untie it as they do a colour. A
+  linked swatch cannot change from a gradient to a colour or back. A gradient swatch cannot be used on one stop or in the Node panel's colour card.
+  Python: `Swatch.gradient`, `Fill.use_swatch`.
+
 ### PN-13 Gradients in imports
 
 - SVG: `linearGradient` and `radialGradient` (objectBoundingBox and userSpaceOnUse, `gradientTransform`, `spreadMethod`, `href`

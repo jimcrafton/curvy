@@ -68,6 +68,7 @@ namespace curvy {
                     return SyncReturn(SyncReturn::Handled);
                 });
             }
+            wirePaintRows();
             content_->themeChanged();
         }
 
@@ -75,11 +76,124 @@ namespace curvy {
         picker_->setName("colorCardPicker");
         picker_->wheel().setName("colorCardWheel");
         addChild(picker_);
-        connect(picker_->swatchStrip().onHeightChanged, [this](SwatchStrip&) {
+        connect(picker_->onSizeChanged, [this](View&, const Size&) {
             layoutCard();
-            return SyncReturn::Handled;
+            return SyncReturn(SyncReturn::Ignored);
         });
         showTabs();
+    }
+
+    void FillStrokeCard::wirePaintRows() {
+        paintRow_ = content_->findView("colorCardPaintRow");
+        barRow_ = content_->findView("colorCardBarRow");
+        acrossRow_ = content_->findView("colorCardAcrossRow");
+        const struct {
+            const char* name;
+            const char* icon;
+            const char* hint;
+        } kinds[] = {{"colorCardSolid", "icons/fill-solid.svg", "One colour"},
+                     {"colorCardLinear", "icons/fill-linear.svg", "Linear gradient"},
+                     {"colorCardRadial", "icons/fill-radial.svg", "Radial gradient"}};
+        for (std::size_t i = 0; i < kinds_.size(); ++i) {
+            kinds_[i] = iconButton(kinds[i].name, kinds[i].icon);
+            if (kinds_[i] != nullptr) {
+                kinds_[i]->setToggleButton(true);
+                hoverText(*kinds_[i], kinds[i].hint);
+                connect(kinds_[i]->onClick, [this, i](Control&) {
+                    onKindChosen.syncCall(*this, Gradient::Kind(int(i)));
+                    return SyncReturn(SyncReturn::Handled);
+                });
+            }
+        }
+        reverse_ = iconButton("colorCardReverse", "icons/gradient-reverse.svg");
+        if (reverse_ != nullptr) {
+            hoverText(*reverse_, "Reverse the gradient");
+            connect(reverse_->onClick, [this](Control&) {
+                onReverse.syncCall(*this);
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+        saveGradient_ = iconButton("colorCardSaveGradient", "icons/graphic-style-new.svg");
+        if (saveGradient_ != nullptr) {
+            hoverText(*saveGradient_, "Save the gradient as a swatch");
+            connect(saveGradient_->onClick, [this](Control&) {
+                onSaveGradient.syncCall(*this);
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+        across_ = dynamic_cast<Toggle*>(content_->findView("colorCardAcross"));
+        if (across_ != nullptr) {
+            connect(across_->onClick, [this](Control&) {
+                onAcross.syncCall(*this, across_->isChecked());
+                return SyncReturn(SyncReturn::Handled);
+            });
+        }
+        if (auto* host = dynamic_cast<SubView*>(content_->findView("colorCardBarHost"))) {
+            bar_ = new GradientBar();
+            bar_->setName("colorCardBar");
+            host->addChild(bar_);
+            connect(host->onSizeChanged, [this](View&, const Size& size) {
+                bar_->setBounds(Rect(0.0f, 0.0f, size.width, size.height));
+                return SyncReturn(SyncReturn::Ignored);
+            });
+            bar_->setBounds(Rect(0.0f, 0.0f, host->bounds().width(), host->bounds().height()));
+        }
+        for (View* row : {paintRow_, barRow_, acrossRow_}) {
+            if (row != nullptr) {
+                row->setVisible(false);
+            }
+        }
+    }
+
+    void FillStrokeCard::showPaint(const std::optional<Gradient>& paint, std::size_t stop, bool several, bool across) {
+        if (paintRow_ == nullptr || barRow_ == nullptr || acrossRow_ == nullptr || bar_ == nullptr) {
+            return;
+        }
+        const bool gradient = paint && paint->kind != Gradient::Kind::Solid;
+        for (std::size_t i = 0; i < kinds_.size(); ++i) {
+            if (kinds_[i] != nullptr) {
+                kinds_[i]->setChecked(paint && std::size_t(paint->kind) == i);
+            }
+        }
+        for (ToolbarButton* button : {reverse_, saveGradient_}) {
+            if (button != nullptr) {
+                button->setVisible(gradient);
+            }
+        }
+        if (across_ != nullptr) {
+            across_->setChecked(across);
+        }
+        if (gradient) {
+            bar_->setStops(paint->stops, paint->blend);
+            if (!bar_->dragging()) {
+                bar_->select(stop);
+            }
+        }
+        const bool rows[] = {paint.has_value(), gradient, gradient && several};
+        View* const views[] = {paintRow_, barRow_, acrossRow_};
+        bool changed = false;
+        for (std::size_t i = 0; i < 3; ++i) {
+            if (views[i]->isVisible() != rows[i]) {
+                views[i]->setVisible(rows[i]);
+                changed = true;
+            }
+        }
+        if (changed) {
+            layoutCard();
+            if (isOpen()) {
+                open(Point(bounds().left(), bounds().top()));   // taller: kept inside the parent
+            }
+        }
+    }
+
+    float FillStrokeCard::contentHeight() const {
+        float height = content_ != nullptr ? kHeadHeight : 0.0f;
+        for (const View* row : {paintRow_, barRow_, acrossRow_}) {   // their bounds are only right after a layout
+            if (row != nullptr && row->isVisible()) {
+                height += row->desiredSize().height;
+            }
+        }
+        return height;
     }
 
     ColorChipTab* FillStrokeCard::makeTab(const char* name, ColorChipTab::Part part) {
@@ -153,9 +267,13 @@ namespace curvy {
 
     void FillStrokeCard::layoutCard() {
         if (content_ != nullptr) {
-            content_->setBounds(Rect(0.0f, 0.0f, kWidth, kHeadHeight));
+            if (View* head = content_->findView("colorCardHead")) {
+                head->setBounds(Rect(0.0f, 0.0f, kWidth, contentHeight()));
+            }
+            content_->setBounds(Rect(0.0f, 0.0f, kWidth, contentHeight()));
+            content_->updateLayout();
         }
-        const float top = content_ != nullptr ? kHeadHeight : 0.0f;
+        const float top = contentHeight();
         picker_->setBounds(Rect(0.0f, top, kWidth, picker_->bounds().height()));
         setBounds(Rect(bounds().left(), bounds().top(), kWidth, top + picker_->bounds().height()));
         if (View* host = parent()) {

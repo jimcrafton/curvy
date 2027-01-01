@@ -22,6 +22,7 @@ namespace curvy {
 
     class ArtworkSnaps;
     class CanvasView;
+    class GradientFocusModel;
     class SelectionModel;
     class SketchDocument;
 
@@ -87,6 +88,9 @@ namespace curvy {
         std::function<void(std::uint32_t vk)> runKey;
         // Edits a text with the Text tool, the caret at the document point; the Select tool is current again afterwards.
         std::function<void(const NodeRef& text, const BLPoint& at)> editText;
+        // The colour of the chosen stop (GradientFocusModel) was asked for: the fill and stroke card opens on it.
+        std::function<void()> editGradientStop;
+        const GradientFocusModel* gradientFocus = nullptr;   // the chosen stop, for a scrub of it
         // Plain text to and from the clipboard; empty when it holds none.
         std::function<void(const std::u16string&)> copyText;
         std::function<std::u16string()> pasteText;
