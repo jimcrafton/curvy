@@ -45,8 +45,7 @@ class Images(FormatsCase):
         return self.app.find("nodePanelImageSection").visible
 
     def place(self, key, path):
-        self.document_ring("i", key)
-        self.type_path(path)
+        self.ring_with_file(path, "i", key)
         self.app.wait_until(lambda: self.hint_keys().startswith("Placed "), "the picture to be placed", timeout=30)
         self.app.wait_idle()
 
@@ -64,8 +63,7 @@ class Images(FormatsCase):
         self.new_document()
         self.place("p", self.picture())
         package = os.path.join(self._dir.name, "one.curvy")
-        self.app.key_raw("ctrl+shift+s")
-        self.type_path(package)
+        self.app.answer_file_dialog(package, lambda: self.app.key_raw("ctrl+shift+s"))
         self.app.wait_until(lambda: os.path.exists(package), "the file", timeout=30)
         self.app.wait_idle()
         with zipfile.ZipFile(package) as z:
@@ -80,16 +78,14 @@ class Images(FormatsCase):
         self.assertEqual("200 \u00d7 100, linked", self.app.prop("imageStore", "text"))
         self.assertFalse(self.app.prop("imageMissingRow", "visible"))
         saved = os.path.join(self._dir.name, "linked.curvy")
-        self.app.key_raw("ctrl+shift+s")
-        self.type_path(saved)
+        self.app.answer_file_dialog(saved, lambda: self.app.key_raw("ctrl+shift+s"))
         self.app.wait_until(lambda: os.path.exists(saved), "the file", timeout=30)
         self.app.wait_idle()
         with open(saved, "rb") as f:
             self.assertNotEqual(b"PK", f.read(2), "a linked picture leaves the file plain text")
         moved = os.path.join(self._dir.name, "moved.png")
         os.rename(path, moved)
-        self.document_ring("o")
-        self.type_path(saved)
+        self.ring_with_file(saved, "o")
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened linked"), "the document to open", timeout=30)
         self.app.wait_idle()
         self.app.click("canvas")                                  # the picture is in the middle of the view
@@ -97,8 +93,7 @@ class Images(FormatsCase):
         self.assertEqual("The file is missing", self.app.prop("imageMissing", "text"))
         tree = self.app.find("outlineTree")
         mark = (tree.x + tree.w - 13, tree.y + 22 + 11)           # the second row, under the layer's; the mark is its last 14 points but 6
-        self.app.double_click(mark, settle=False)
-        self.type_path(moved)
+        self.app.answer_file_dialog(moved, lambda: self.app.double_click(mark, settle=False))
         self.app.wait_until(lambda: self.hint_keys() == "Linked 1 image to moved.png", "the picture to be linked", timeout=30)
         self.app.wait_until(lambda: not self.app.prop("imageMissingRow", "visible"), "the missing row to go")
         self.assertEqual("moved.png", self.app.prop("imageFile", "text"))
@@ -110,8 +105,7 @@ class Images(FormatsCase):
         source = os.path.join(self._dir.name, "with picture.svg")
         with open(source, "w", newline="\n") as f:
             f.write('<svg xmlns="http://www.w3.org/2000/svg" width="300" height="200"><image x="50" y="50" width="200" height="100" href="%s"/></svg>' % href)
-        self.document_ring("o")
-        self.type_path(source)
+        self.ring_with_file(source, "o")
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened with picture.svg"), "the SVG to open", timeout=30)
         self.app.wait_idle()
         self.assertEqual("Opened with picture.svg", self.hint_keys(), "nothing to warn about")

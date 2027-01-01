@@ -126,7 +126,8 @@ class CurvyCase(AppTestCase):
         entry = self.app.wait_until(lambda: next((e for e in (self.app._popup_entries() or []) if self.menu_label(e) == label), None),
                                     "the menu to offer " + label)
         self.app.click_at(entry.box.center, False, False)
-        time.sleep(0.4)
+        if not entry.has_submenu:
+            self.app.wait_until(lambda: self.app._popup_entries() is None, "the menu to close after a click on " + label)
         self.app.wait_idle()
 
     def choose_from(self, button, label):
@@ -136,6 +137,16 @@ class CurvyCase(AppTestCase):
 
     def toggle_graph(self):
         self.choose_from("viewButton", "Graph")
+
+    def graph_shown(self):
+        return self.app.find("graphView").visible                    # the overlay; graphNodes keeps its own flag while it hides
+
+    def set_graph_shown(self, shown):
+        """View > Graph, unless it is so already."""
+        if self.graph_shown() != shown:
+            self.toggle_graph()
+        self.app.wait_until(lambda: self.graph_shown() == shown, "the graph to " + ("show" if shown else "hide"))
+        self.app.wait_idle()
 
     def toggle_timeline(self):
         self.choose_from("viewButton", "Timeline")

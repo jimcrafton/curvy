@@ -3,7 +3,7 @@ proportions lock, Delete) and the Trace select card, driven with the real mouse 
 
     python tests\gui\test_curvy_traceimage.py --exe out\build\x64-release\curvy.exe
 
-The picture is placed from the console (the Place image command opens a native file dialog). Click points come from the document
+The picture is placed from the console (or by the Place image command, which is given the file; the test that clicks its ring slot goes through Windows' file dialog). Click points come from the document
 coordinates and the canvas rectangle, never hard-coded pixels.
 """
 import os
@@ -19,6 +19,7 @@ import curvyPaths
 import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
+from marks import dialog_test
 
 
 DIALOG_PICTURE = os.path.join(curvyPaths.SAMPLES_DIR, "trace", "city-rough-model.jpg")   # the photo the Place image dialog is given
@@ -117,24 +118,24 @@ class TraceImageGui(CurvyCase):
     def image_box(self):
         return [self.number("doc.trace_images[0]." + name) for name in ("x", "y", "width", "height")]
 
-    def place_through_the_dialog(self, by_mouse=False):
+    def place_by_the_command(self, by_mouse=False):
         self.open_layer_ring()
         if by_mouse:
             canvas = self.app.find("canvas")
             hub = (canvas.x + canvas.w // 2, canvas.y + canvas.h // 2)
             self.app._move_to((hub[0] + 51, hub[1] + 106))         # Place image is slot 3 of 7, clockwise from the top
             self.app._send([self.app._mouse(0x0002)])              # left button down: the command runs on the press
-        else:
-            self.app.key_raw("p")                                  # the app blocks inside the modal dialog, so no wait_idle here
-        fileDialog.choose_file(self.app, DIALOG_PICTURE)
-        if by_mouse:
+            fileDialog.choose_file(self.app, DIALOG_PICTURE)
             time.sleep(1.0)
             self.app._send([self.app._mouse(0x0004)])              # the user's button comes up after the dialog is gone
+        else:
+            self.app.answer_file_dialog(DIALOG_PICTURE, lambda: self.app.key("p"))
         self.app.wait_idle()
         self.app.wait_until(lambda: self.read("len(doc.trace_images)") == "1", "the picture to be placed")
 
+    @dialog_test
     def test_place_image_by_clicking_its_ring_slot_then_move_choose_and_leave(self):
-        self.place_through_the_dialog(by_mouse=True)
+        self.place_by_the_command(by_mouse=True)
         x, y, w, h = self.image_box()
         self.app.drag(self.screen(x + w / 2, y + h / 2), self.screen(x + w / 2 + 50, y + h / 2 + 30))
         self.app.wait_idle()
@@ -149,8 +150,8 @@ class TraceImageGui(CurvyCase):
         self.assertLess(self.image_box()[0], moved[0] - 10, "chosen and moved again")
         self.leave_trace()
 
-    def test_place_image_through_the_dialog_then_move_choose_and_leave(self):
-        self.place_through_the_dialog()
+    def test_place_image_by_its_key_then_move_choose_and_leave(self):
+        self.place_by_the_command()
         x, y, w, h = self.image_box()
         self.app.drag(self.screen(x + w / 2, y + h / 2), self.screen(x + w / 2 + 50, y + h / 2 + 30))
         self.app.wait_idle()

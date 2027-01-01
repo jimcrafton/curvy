@@ -17,6 +17,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import curvyPaths
 import fileDialog
 import newui_guitest
+from marks import dialog_test
 from curvyCase import CurvyCase
 import test_curvy_autosave
 from test_curvy_autosave import foreground_title
@@ -54,6 +55,7 @@ class FileNames(CurvyCase):
         self.app.wait_idle()
 
 
+@dialog_test
 class Dialogs(FileNames):
     def test_save_and_open_through_the_file_dialogs(self):
         self.new_a4()

@@ -43,9 +43,6 @@ class TopBar(KeyboardCase):
             return False
         return r.visible and r.w > 0 and r.h > 0 and dock.x <= r.x < dock.x + dock.w
 
-    def graph_shown(self):
-        return self.app.find("graphView").visible                    # the overlay; graphNodes keeps its own flag while it hides
-
     def test_the_view_menu_ticks_the_graph_and_toggles_it(self):
         lines = self.lines("viewButton")
         self.under()

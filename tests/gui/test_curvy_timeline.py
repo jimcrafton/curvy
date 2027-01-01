@@ -57,6 +57,8 @@ class TimelineGui(CurvyCase):
         self.app.click("timelineNext")
         self.app.click("timelineNext")
         self.app.wait_until(lambda: self.frame() == 2, "two frames on")
+        self.app.double_click("timelineNext")
+        self.app.wait_until(lambda: self.frame() == 4, "two more frames for two quick clicks")
         self.app.click("timelineLast")
         self.app.wait_until(lambda: self.frame() == 48, "the last frame")
         self.app.click("timelineFirst")

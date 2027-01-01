@@ -12,7 +12,9 @@ What it checks:
 - git has no untracked file under src, include, tests, Resources, docs or tools (a file that is staged is tracked);
 - each submodule has no uncommitted change, its commit is on its remote, and it is the commit curvy records (staged counts);
 - the step's row is Done, its notes say "built", and its verified field has today's date, the unit test counts ("curvyTests 2903 pass") and
-  the GUI tests' ("GUI OK: symbols, clipboard (2 files, 6 tests)", "GUI: none touched", or "whole GUI suite OK (85 files, 490 tests)");
+  what its GUI run said, the line tools/runGuiTests.py ends with: "GUI one run: OK, 90 files, 513 tests", or
+  "GUI one run: failed test_curvy_pen.py, in T-15" with that file, the step's id and the cause in T-15's notes; "GUI: none touched" for a step
+  that ran none;
 - a plan the row names (docs/...plan....md) has an "As built" under the step's heading.
 """
 import argparse
@@ -146,7 +148,28 @@ def submoduleProblems(root):
 
 # --- the tracker and the plan --------------------------------------------------------------------------------------------------------
 
-def rowProblems(row, today):
+def guiProblems(row, flakyNotes):
+    """The step's GUI run passed in one go, or T-15's notes say of each file that failed what the cause was, in this step."""
+    verified = row["verified"]
+    if re.search(r"\bGUI one run: OK, \d+ files?, \d+ tests?\b", verified):
+        return []
+    failed = re.search(r"\bGUI one run: failed (.+?), in T-15\b", verified)
+    if not failed:
+        if re.search(r"\bGUI: none touched\b", verified):
+            return []
+        return ["%s: verified has no GUI result (\"GUI one run: OK, 90 files, 513 tests\", \"GUI one run: failed <file>, in T-15\" or "
+                "\"GUI: none touched\")" % row["id"]]
+    problems = []
+    if not re.search(r"(?<![\w-])%s(?![\w-])" % re.escape(row["id"]), flakyNotes):
+        problems.append("%s: a GUI test failed, and T-15's notes do not name this step" % row["id"])
+    for name in failed.group(1).split(","):
+        feature = re.sub(r"^test_curvy_|\.py$", "", name.strip())
+        if not re.search(r"\b(?:test_curvy_)?%s\b" % re.escape(feature), flakyNotes):
+            problems.append("%s: %s failed, and T-15's notes do not say why" % (row["id"], feature))
+    return problems
+
+
+def rowProblems(row, today, flakyNotes=""):
     problems = []
     if row["status"] != "Done":
         problems.append("%s: status is %r, not 'Done'" % (row["id"], row["status"]))
@@ -159,9 +182,7 @@ def rowProblems(row, today):
         problems.append("%s: verified does not have today's date (%s)" % (row["id"], today))
     if not re.search(r"\bcurvyTests\s+\d+\s+pass", verified):
         problems.append("%s: verified has no unit test counts (\"curvyTests N pass\")" % row["id"])
-    if not re.search(r"\b(?:whole GUI suite|GUI) OK\b[^;]*?\d+ files?,? (?:and )?\d+ tests?|\bGUI: none touched\b", verified, re.I):
-        problems.append("%s: verified has no GUI result (\"GUI OK: symbols (1 file, 5 tests)\" or \"GUI: none touched\")" % row["id"])
-    return problems
+    return problems + guiProblems(row, flakyNotes)
 
 
 def planSection(text, step):
@@ -225,10 +246,11 @@ def stepProblems(root, step, today):
     import projectTracker
     problems = toolProblems(root) + treeProblems(root)
     try:
-        row = projectTracker.Workbook(os.path.join(root, "docs", "project-tracker.xlsx")).findRow(step)
+        tracker = projectTracker.Workbook(os.path.join(root, "docs", "project-tracker.xlsx"))
+        row, flaky = tracker.findRow(step), tracker.findRow("T-15")
     except projectTracker.TrackerError as error:
         return problems + [str(error)]
-    return problems + rowProblems(row, today) + planProblems(root, row)
+    return problems + rowProblems(row, today, flaky["notes"]) + planProblems(root, row)
 
 
 # --- self test ----------------------------------------------------------------------------------------------------------------------
@@ -309,18 +331,22 @@ def selfTest():
         expect("a staged pointer", treeProblems(root))
 
         good = {"id": "PI-26", "item": "The next one (docs/pen-plan.md, PI-26)", "status": "Done", "notes": "2026-12-29 built: it",
-                "verified": "2026-12-29: curvyTests 2903 pass, 2 skipped; whole GUI suite OK (85 files, 490 tests, 4 skipped)"}
+                "verified": "2026-12-29: curvyTests 2903 pass, 2 skipped; GUI one run: OK, 85 files, 490 tests, 4 skipped"}
         expect("a finished row", rowProblems(good, "2026-12-29"))
-        for gui in ("GUI OK: symbols, clipboard (2 files, 6 tests)", "GUI OK: symbols (1 file, 1 test)", "GUI: none touched"):
+        for gui in ("GUI one run: OK, 1 file, 1 test", "GUI one run: OK, 2 files, 6 tests; flaky, passed on retry: pen Pen.test_a", "GUI: none touched"):
             expect("a row with " + gui, rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; " + gui), "2026-12-29"))
-        expect("a row with failed GUI tests", rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; GUI FAILED: symbols (1 file, 5 tests)"), "2026-12-29"),
-               "no GUI result")
+        for gui in ("GUI FAILED: symbols (1 file, 5 tests)", "GUI OK: symbols (1 file, 5 tests)", "whole GUI suite OK (85 files, 490 tests)"):
+            expect("a row with " + gui, rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; " + gui), "2026-12-29"), "no GUI result")
+        failed = dict(good, verified="2026-12-29: curvyTests 2903 pass; GUI one run: failed test_curvy_pen.py, test_curvy_text.py, in T-15 (85 files, 490 tests)")
+        expect("a failed run not in T-15", rowProblems(failed, "2026-12-29", "PI-2: pencil"), "do not name this step", "pen failed", "text failed")
+        expect("a failed run half in T-15", rowProblems(failed, "2026-12-29", "PI-26: pen, another window in front"), "text failed")
+        expect("a failed run in T-15", rowProblems(failed, "2026-12-29", "PI-26: test_curvy_pen.py and text, another window in front"))
         expect("a row without verified", rowProblems(dict(good, verified=""), "2026-12-29"), "verified is empty")
         expect("an unfinished row", rowProblems(dict(good, status="In Progress", notes="Plan: docs/pen-plan.md"), "2026-12-29"), "status is", "what was built")
         expect("yesterday's row", rowProblems(good, "2026-12-30"), "today's date")
         expect("a row without the GUI suite", rowProblems(dict(good, verified="2026-12-29: curvyTests 2903 pass; whole GUI suite not run"), "2026-12-29"),
                "no GUI result")
-        expect("a row without unit tests", rowProblems(dict(good, verified="2026-12-29: whole GUI suite OK (85 files, 490 tests)"), "2026-12-29"),
+        expect("a row without unit tests", rowProblems(dict(good, verified="2026-12-29: GUI one run: OK, 85 files, 490 tests"), "2026-12-29"),
                "unit test counts")
         write(root, "docs/pen-plan.md", "# Pen\n### PI-25 Pen\n**As built** it is.\n### PI-26 More\nText.\n#### Tests\nMore.\n### PI-27 Last\nAs built.\n")
         expect("a plan without its As built", planProblems(root, good), 'no "As built" under PI-26')

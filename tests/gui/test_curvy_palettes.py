@@ -17,7 +17,6 @@ from ctypes import wintypes
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
-import fileDialog
 import newui_guitest
 import test_curvy_graphview as graphview
 from test_curvy_keyboard import KeyboardCase
@@ -45,7 +44,7 @@ def pick_from_popup(case, label):
     entry = case.app.wait_until(lambda: next((e for e in (case.app._popup_entries() or []) if e.text == label), None),
                                 "the menu to offer " + label)
     case.app.click_at(entry.box.center, False, False)
-    time.sleep(0.3)
+    case.app.wait_until(lambda: case.app._popup_entries() is None, "the menu to close after a click on " + label)
 
 
 def popup_labels(case):
@@ -158,14 +157,10 @@ class PaletteMenus(SwatchesTabCase):
 
 
 class PaletteFiles(SwatchesTabCase):
-    def choose_file(self, path):
-        fileDialog.choose_file(self.app, path)
-
     def test_a_colour_table_file_is_imported_as_a_palette(self):
         path = os.path.join(self._settings_dir.name, "three.aco")
         write_aco(path, [(255, 0, 0), (0, 255, 0), (0, 0, 255)])
-        self.more("Import palette (.ase, .aco)...")
-        self.choose_file(path)
+        self.app.answer_file_dialog(path, lambda: self.more("Import palette (.ase, .aco)..."))
         self.app.wait_idle()
         self.assertEqual(2, len(self.names()))
         self.assertEqual(3, self.sizes()[-1])
@@ -175,8 +170,7 @@ class PaletteFiles(SwatchesTabCase):
     def open_picture_dialog(self, colours):
         path = os.path.join(self._settings_dir.name, "bands.png")
         write_png(path, colours)
-        self.more("New palette from image...")
-        self.choose_file(path)
+        self.app.answer_file_dialog(path, lambda: self.more("New palette from image..."))
         self.app.wait_until(lambda: self.present("newName") and window_title() == self.DIALOG, "the palette dialog")
         self.app.wait_idle()
         time.sleep(0.5)

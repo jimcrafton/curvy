@@ -134,7 +134,10 @@ namespace curvy {
             endRename(false);
             return SyncReturn(SyncReturn::Ignored);
         });
-        connect(tree_->onMouseDblClick, [this](View&, const Point&, std::uint32_t, std::uint32_t) {
+        connect(tree_->onMouseDblClick, [this](View&, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
+            // It is the second press as well: the eye, the lock and the arrow switch again, and pressedPath_ is only a row's.
+            pressedPath_.reset();
+            tree_->onMouseDown(*tree_, pt, buttons, keys);
             const OutlineRow* row = pressedPath_ ? model_->rowAt(*pressedPath_) : nullptr;
             if (row == nullptr) {
                 return SyncReturn(SyncReturn::Ignored);

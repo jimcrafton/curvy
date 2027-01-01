@@ -54,7 +54,6 @@ class UnsavedChanges(Samples):
 
     def open_large(self):
         self.open_sample()
-        self.app.wait_until(lambda: not self.question_is_up(), "the Open dialog to close")
         self.app.wait_until(lambda: self.doc_name() not in ("", "Untitled"), "the document to open", timeout=60)
         self.app.wait_until(lambda: self.app.find("graphNameField").visible, "the graph panel (the file opens with the graph up)", timeout=60)
         self.app.wait_until(lambda: self.app.text_of("graphNameField") == "Layer1", "the first layer to be selected", timeout=60)
@@ -123,7 +122,7 @@ class UnsavedChanges(Samples):
 
     def test_closing_is_refused_while_a_save_runs_and_works_after_it(self):
         self.rename_layer()
-        self.toggle_graph()                      # with the graph up the Space ring is the node ring and swallows S
+        self.set_graph_shown(False)              # with the graph up the Space ring is the node ring and swallows S
         self.app.wait_idle()
         self.key_on_canvas("s", raw=True)
         self.app.wait_until(lambda: "Saving" in self.app.prop("hintKeys", "text"), "the save to start", timeout=10, interval=0.01)

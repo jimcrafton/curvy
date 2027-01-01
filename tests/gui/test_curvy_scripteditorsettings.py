@@ -9,7 +9,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
-import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -103,8 +102,7 @@ class ScriptEditorSettings(CurvyCase):
         path = os.path.join(self._settings_dir.name, "kept.py")
         with open(path, "w") as f:
             f.write("print('first')\n")
-        self.app.click("pyEditorOpen", settle=False)
-        fileDialog.choose_file(self.app, path)
+        self.app.answer_file_dialog(path, lambda: self.app.click("pyEditorOpen"))
         self.app.wait_until(lambda: "first" in self.app.text_of("pyEditorText"), "the file to open")
         self.app.wait_idle()
         self.app.close()

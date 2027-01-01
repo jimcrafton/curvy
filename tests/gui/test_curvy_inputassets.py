@@ -82,7 +82,7 @@ class InputAssetsGui(KeyboardCase):
         self.choose_asset()
         self.click_edit()
         self.expect_hint("Speed to width (subnet)")                # the library's subnet of the asset is selected
-        self.app.wait_until(lambda: self.app.find("graphNodes").visible, "the graph to show")
+        self.app.wait_until(self.graph_shown, "the graph to show")
         self.assertFalse(self.app.find("toolOptionsCard").visible, "Edit closes the card")
 
     def test_the_library_graph_shows_the_test_stroke_strip(self):
@@ -106,7 +106,7 @@ class InputAssetsGui(KeyboardCase):
         self.open_card()
         self.click_edit()                  # shows the library graph with the asset's subnet selected
         self.expect_hint("Speed to width (subnet)")
-        self.app.wait_until(lambda: self.app.find("graphNodes").visible, "the graph to show")
+        self.app.wait_until(self.graph_shown, "the graph to show")
         self.run_command("publish the selected input", "Publish")
         self.expect_hint("Published " + ASSET_NAME)
         self.assertIn("older version", self.hint_keys())

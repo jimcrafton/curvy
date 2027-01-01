@@ -13,6 +13,7 @@ import tempfile
 from curvyCase import CurvyCase
 import fileDialog
 import newui_guitest
+from marks import dialog_test
 
 SAMPLES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Resources", "samples")
 
@@ -56,6 +57,7 @@ class NativeFile(CurvyCase):
         self.assertGreater(os.path.getsize(self.path), 0)
 
 
+@dialog_test
 class SaveAndOpen(NativeFile):
     def test_save_asks_for_a_path_and_writes_a_curvy_file(self):
         self.save_untitled()

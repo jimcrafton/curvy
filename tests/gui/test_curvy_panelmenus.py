@@ -9,7 +9,6 @@ and place. Docking one again uses the Panels menu.
 import ctypes
 import os
 import sys
-import time
 from ctypes import wintypes
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +69,7 @@ class PanelMenus(CurvyCase):
         entry = self.app.wait_until(lambda: next((e for e in (self.app._popup_entries() or []) if e.text == label), None),
                                     "the menu to offer " + label)
         self.app.click_at(entry.box.center, False, False)
-        time.sleep(0.4)
+        self.app.wait_until(lambda: self.app._popup_entries() is None, "the menu to close after a click on " + label)
         self.app.wait_idle()
 
     def panels_menu(self, label):

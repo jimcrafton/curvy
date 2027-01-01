@@ -46,25 +46,18 @@ class GraphViewCase(Samples):
 
     def save(self):
         """With the graph up the canvas is covered and the ring that Space opens is the node ring, which swallows S."""
-        self.toggle_graph()                    # hiding the graph gives the canvas the keyboard
-        self.app.wait_idle()
+        self.set_graph_shown(False)            # hiding the graph gives the canvas the keyboard
         canvas = self.app.find("canvas")
         self.app._move_to((canvas.x + 40, canvas.y + canvas.h - 40))   # only a move: a press on empty canvas would clear the selection the save keeps; on the pasteboard Space opens the Document ring
+        before = self.file_time()
         self.tap_space()
         self.app.key("s")
-        self.wait_until_saved()
-        self.toggle_graph()
-        self.app.wait_idle()
-
-    def graph_shown(self):
-        return self.app.find("graphNodes").visible
+        self.wait_until_saved(before)
+        self.set_graph_shown(True)
 
     def show_graph(self):
         """Shows the graph whatever state it is in (the button flips it). Showing it opens the right dock, which holds the Node panel."""
-        if not self.graph_shown():
-            self.toggle_graph()
-        self.app.wait_until(self.graph_shown, "the graph to show")
-        self.app.wait_idle()
+        self.set_graph_shown(True)
         self.assertTrue(self.app.find("rightArea").visible, "the dock opens with the graph, it holds the node properties")
 
     def open_graph(self):
@@ -178,14 +171,11 @@ class GraphEditing(GraphViewCase):
         self.save()
         with open(self.path, encoding="utf-8") as f:
             self.assertIn("view", f.read())
-        self.toggle_graph()                       # off: the Open below goes through the canvas
-        self.app.wait_idle()
+        self.set_graph_shown(False)               # the Open below goes through the canvas
         self.open_sample()
-        self.app.wait_until(lambda: not self.question_is_up(), "the Open dialog to close")
-        time.sleep(1.0)                                     # the load runs as a task after the dialog closes
+        self.app.wait_until(lambda: self.hint_keys().startswith("Opened " + self.sample), "the file to open")
         self.app.wait_idle()
-        self.toggle_graph()
-        self.app.wait_idle()
+        self.set_graph_shown(True)
         self.assertEqual("circle", self.crumb(), "the level")
         self.assertEqual(zoom, self.app.prop("graphZoom", "text"), "the zoom")
         self.assertEqual("fill", self.app.text_of("graphNameField"), "the selected node")
@@ -452,11 +442,11 @@ class ColourCard(GraphViewCase):
     def pick_from_swatch_menu(self, tile, downs):
         tiles = self.app.find("SwatchTiles")
         self.app.click_at((tiles.x + 9 + 21 * tile, tiles.y + 9), button="right", settle=False)
-        time.sleep(0.6)                                  # the popup runs its own loop: nothing to wait on
+        self.app.wait_until(self.app._popup_entries, "the swatch menu to open")
         for _ in range(downs):
             self.app.key_raw("down")
         self.app.key_raw("enter")
-        time.sleep(0.6)
+        self.app.wait_until(lambda: self.app._popup_entries() is None, "the swatch menu to close")
         self.app.wait_idle()
 
     def tile_point(self, tile):

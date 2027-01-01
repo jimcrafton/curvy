@@ -2,7 +2,7 @@ r"""GUI check of the layer and group sample files: a sound one opens quietly, a 
 
     python tests\gui\test_curvy_samples.py --exe out\build\x64-release\curvy.exe
 
-The app opens copies in a temporary folder through the real Open dialog, with --settings on a temporary file, so neither the samples nor
+The app opens copies in a temporary folder with the Document ring's Open, with --settings on a temporary file, so neither the samples nor
 the user's settings are touched. The repair question is a native message box: Y answers Yes, N answers No.
 """
 import ctypes
@@ -14,7 +14,6 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
-import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -49,8 +48,7 @@ class Samples(CurvyCase):
 
     def open_sample(self):
         """Starts the open and leaves it there: the repair question is modal, so nothing may wait for idle."""
-        self.key_on_canvas("o", raw=True)
-        fileDialog.choose_file(self.app, self.path)
+        self.app.answer_file_dialog(self.path, lambda: self.key_on_canvas("o", raw=True))
 
     def question_is_up(self):
         cls, ours = self.app.foreground_class()
@@ -76,15 +74,20 @@ class Samples(CurvyCase):
         with open(self.path, encoding="utf-8") as f:
             return f.read().count(OBJECT_MERGE)
 
-    def wait_until_saved(self):
+    def file_time(self):
+        return os.stat(self.path).st_mtime_ns if os.path.exists(self.path) else 0
+
+    def wait_until_saved(self, before):
+        """before: file_time() from before the save, as the hint may still show the save before this one."""
         # The file is written on a worker thread, which wait_idle does not wait for.
-        self.app.wait_until(lambda: self.hint_keys() == "Saved " + self.sample, "the save to finish")
+        self.app.wait_until(lambda: self.hint_keys() == "Saved " + self.sample and self.file_time() != before, "the save to finish")
         self.app.wait_idle()
 
     def save(self):
         self.app.wait_idle()
+        before = self.file_time()
         self.key_on_canvas("s")
-        self.wait_until_saved()
+        self.wait_until_saved(before)
 
 
 class SoundSample(Samples):
@@ -92,13 +95,11 @@ class SoundSample(Samples):
 
     def save(self):
         self.app.wait_idle()
-        self.toggle_graph()    # this sample opens with the graph over the canvas, where the node ring ignores S
-        self.app.wait_idle()
+        self.set_graph_shown(False)    # this sample opens with the graph over the canvas, where the node ring ignores S
         super().save()
 
     def test_it_opens_without_a_question(self):
         self.open_sample()
-        self.app.wait_until(lambda: not self.question_is_up(), "the Open dialog to close")
         self.wait_until_open()
         self.assertFalse(self.question_is_up(), "a dialog came up for a sound file")
         self.save()

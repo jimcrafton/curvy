@@ -310,9 +310,9 @@ namespace curvy {
         return SyncReturn::Handled;
     }
 
-    SyncReturn RadialMenu::handleDoubleClick(View&, const Point& pt, std::uint32_t, std::uint32_t) {
+    SyncReturn RadialMenu::handleDoubleClick(View& sender, const Point& pt, std::uint32_t buttons, std::uint32_t keys) {
         if (!open_ || !designing_) {
-            return SyncReturn::Ignored;
+            return handleMouseDown(sender, pt, buttons, keys);   // the second of two quick clicks
         }
         const int hit = hitAt(pt);
         if (hit != radiallayout::outside) {

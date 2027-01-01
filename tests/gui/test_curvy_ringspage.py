@@ -4,7 +4,7 @@ r"""GUI check of the Rings page of the Settings dialog (docs/ring-menu-designer-
 
 The test starts with a ring file of the user's own that makes the no-document context open the View ring instead of the New ring, so what
 the page does can be seen on the canvas: Space with no document says "Ring: View" while the change is there and "Ring: New" once it is gone.
-It exports the change through the page and the native save dialog, resets it and cancels (the change stays), resets it and presses OK (the
+It exports the change through the page, resets it and cancels (the change stays), resets it and presses OK (the
 change goes, and so does the user's ring file), then imports the exported file and presses OK (the change is back).
 """
 import os
@@ -13,7 +13,6 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 import curvyPaths
-import fileDialog
 import newui_guitest
 from curvyCase import CurvyCase
 
@@ -70,17 +69,13 @@ class RingsPageGui(CurvyCase):
     def file_note(self):
         return self.app.prop("ringsFileNote", "text")
 
-    def choose_file(self, path):
-        fileDialog.choose_file(self.app, path)
-
     def test_the_page_exports_resets_and_imports_the_users_ring_changes(self):
         self.assertEqual("Ring: View", self.ring_title(), "the user's ring file makes the no-document context open the View ring")
 
         self.open_rings_page()
         self.assertEqual("0 rings changed, 0 rings of your own, 1 context opening another ring.", self.summary())
         exported = os.path.join(self.settings_dir(), "exported.json5")
-        self.app.click("ringsExport", settle=False)                   # the save dialog's own loop cannot answer idle
-        self.choose_file(exported)
+        self.app.answer_file_dialog(exported, lambda: self.app.click("ringsExport"))
         self.app.wait_until(lambda: self.file_note().startswith("Exported 1 change"), "the export to be reported")
         self.assertTrue(os.path.exists(exported), "Export writes the file chosen")
         with open(exported, encoding="utf-8") as f:
@@ -99,8 +94,7 @@ class RingsPageGui(CurvyCase):
         self.assertFalse(os.path.exists(os.path.join(self.settings_dir(), "rings.json5")), "with no changes left the user's ring file goes")
 
         self.open_rings_page()
-        self.app.click("ringsImport", settle=False)
-        self.choose_file(exported)
+        self.app.answer_file_dialog(exported, lambda: self.app.click("ringsImport"))
         self.app.wait_until(lambda: self.file_note() == "Imported 1 change", "the import to be reported")
         self.close_with("settingsOk")
         self.assertEqual("Ring: View", self.ring_title(), "the imported change is in use")

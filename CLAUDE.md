@@ -65,17 +65,24 @@ before saying a step is done: `python tools/runTests.py` runs the tests the work
   owner cannot use the computer meanwhile. A step runs only the files its change touches. The whole suite (30 minutes or more) runs at the
   end of a block of work (a finished plan, or about five steps) and before a release, at a time the owner picks; never start it otherwise.
   They are the only tests of real input routing: after a UI change, ask to run the feature's scripts, one file at a time
-  (`python tests/gui/test_curvy_<feature>.py --exe out/build/x64-release/curvy.exe`), and read each file's `OK` / `FAILED` line:
-  a script exits with code 0 even when its tests fail. A failed test leaves a picture of the window and what the app said of itself in
-  `out/guiFailures/`: look there before running it again.
+  (`python tools/runGuiTests.py <feature> <feature>`; without names, all of them) and read its last line, `GUI one run: ...`. A failed test
+  leaves a picture of the window and what the app said of itself in `out/guiFailures/`: look there before running it again.
+- A GUI test that only needs a file opened or saved hands the app the path (`self.app.answer_file_dialog(path, open_it)`): Windows' file dialog
+  is not shown. A test about that dialog is marked `@dialog_test` (`tests/gui/marks.py`; `--no-dialogs` leaves those out, for EX-36). A test
+  that cannot be made reliable is marked `@flaky_test("cause")`, with the cause in T-15 too: the runner runs it once more and says so.
+  Tests wait for a condition, never for a time.
 
 ## Finishing a step
 - Run `python tools/stepCheck.py <row id>` (such as `PI-26`) at the end of every step, after the tracker row is set, and show its output.
   It runs the other checks and lists what is left: missing headers, `.newui` files and CMake sources, untracked files, submodules not
   committed or pushed, a row that is not Done with "built" and today's test counts, a plan without its "As built". The user commits, so
   untracked files and submodules are reported until then: say so, and do not work around it.
-- `--verified` says the date, `curvyTests N pass` and the GUI files run: `GUI OK: symbols, clipboard (2 files, 6 tests)`, or `GUI: none touched`
-  when the change reaches no GUI test. The step that ends a block says `whole GUI suite OK (N files, N tests)`.
+- `--verified` says the date, `curvyTests N pass` and the line `python tools/runGuiTests.py` ended with, as it is:
+  `GUI one run: OK, 90 files, 513 tests` (2 files for a step that runs two; the step that ends a block runs them all). A step whose change
+  reaches no GUI test says `GUI: none touched`.
+- When that run failed, the line is `GUI one run: failed test_curvy_pen.py, in T-15`, and T-15's notes say in the same step which step it was
+  (its id), which file failed and the cause. `stepCheck.py` fails without the line, and without those notes. A later run of only the failed
+  files does not make the run OK.
 - A test that passes only when it is run again goes into T-15's notes in the same step (the test, what it said, what was going on), never
   only into the row's verified.
 - What only a person can check goes into `docs/hand-tests.md`.

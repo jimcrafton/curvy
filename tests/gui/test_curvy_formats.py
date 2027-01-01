@@ -14,7 +14,6 @@ import tempfile
 import time
 
 from curvyCase import CurvyCase
-import fileDialog
 import newui_guitest
 
 SVG_DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "svg")
@@ -53,8 +52,9 @@ class FormatsCase(CurvyCase):
             self.app.key(key)
         self.app.key_raw(keys[-1])
 
-    def type_path(self, path):
-        fileDialog.choose_file(self.app, path)
+    def ring_with_file(self, path, *keys):
+        """The Document ring's keys to a command that asks for a file, which gets path."""
+        self.app.answer_file_dialog(path, lambda: self.document_ring(*keys))
 
     def doc_name(self):
         return self.app.prop("documentName", "text")
@@ -67,15 +67,13 @@ class FormatsCase(CurvyCase):
 
     def open_svg(self, name):
         path = self.copy_svg(name)
-        self.document_ring("o")
-        self.type_path(path)
+        self.ring_with_file(path, "o")
         self.app.wait_until(lambda: self.hint_keys().startswith("Opened " + name), "the SVG to open", timeout=30)
         self.app.wait_idle()
 
     def open_options(self, path):
         """Document ring, Export, SVG: the save dialog, then the options dialog."""
-        self.document_ring("e", "s")
-        self.type_path(path)
+        self.ring_with_file(path, "e", "s")
         self.app.wait_until(lambda: self.present("option_structure") and window_title() == OPTIONS_TITLE, "the options dialog")
         self.app.wait_idle()
         time.sleep(0.5)
@@ -98,8 +96,7 @@ class OpenSvg(FormatsCase):
     def test_esc_part_way_through_a_large_svg_keeps_the_open_document(self):
         self.new_a4()
         path = self.copy_svg("colorfulVortex.svg")
-        self.document_ring("o")
-        self.type_path(path)
+        self.ring_with_file(path, "o")
         self.app.wait_until(lambda: self.hint_keys().startswith("Opening colorfulVortex.svg"), "the import to start", interval=0.02)
         self.app.key_raw("escape")
         self.app.wait_until(lambda: self.hint_keys() == "Open cancelled", "the import to stop", timeout=30)
@@ -121,8 +118,7 @@ class ImportPdf(FormatsCase):
             for i in range(pages):
                 f.write("%d 0 obj << /Type /Page /Parent 2 0 R /Contents 3 0 R >> endobj\n" % (4 + i))
             f.write("trailer << /Root 1 0 R >>\n")
-        self.document_ring("i", "f")
-        self.type_path(path)
+        self.ring_with_file(path, "i", "f")
 
     def wait_for_pages(self):
         self.app.wait_until(lambda: self.present("pagesImportButton") and window_title() == "Import PDF Pages", "the page dialog", timeout=30)
@@ -157,8 +153,7 @@ class PlaceSvg(FormatsCase):
     def test_place_adds_the_drawing_to_the_open_document_as_one_step(self):
         self.new_a4()
         path = self.copy_svg("inkscapeLayers.svg")
-        self.document_ring("i", "l")
-        self.type_path(path)
+        self.ring_with_file(path, "i", "l")
         self.app.wait_until(lambda: self.hint_keys().startswith("Placed inkscapeLayers.svg"), "the SVG to be placed", timeout=30)
         self.app.wait_idle()
         self.assertEqual("Placed inkscapeLayers.svg with 2 warnings: see the log", self.hint_keys())
@@ -168,8 +163,7 @@ class PlaceSvg(FormatsCase):
     def test_esc_part_way_through_a_large_place_changes_nothing(self):
         self.new_a4()
         path = self.copy_svg("colorfulVortex.svg")
-        self.document_ring("i", "l")
-        self.type_path(path)
+        self.ring_with_file(path, "i", "l")
         self.app.wait_until(lambda: self.hint_keys().startswith("Placing colorfulVortex.svg"), "the import to start", interval=0.02)
         self.app.key_raw("escape")
         self.app.wait_until(lambda: self.hint_keys() == "Place cancelled", "the import to stop", timeout=30)
@@ -205,8 +199,7 @@ class ExportSvg(FormatsCase):
                     "2 0 obj << /Type /Pages /Kids [3 0 R 4 0 R] /Count 2 /MediaBox [0 0 100 100] >> endobj\n"
                     "3 0 obj << /Type /Page /Parent 2 0 R >> endobj\n4 0 obj << /Type /Page /Parent 2 0 R >> endobj\n"
                     "trailer << /Root 1 0 R >>\n")
-        self.document_ring("i", "f")
-        self.type_path(path)
+        self.ring_with_file(path, "i", "f")
         self.app.wait_until(lambda: self.present("pagesImportButton") and window_title() == "Import PDF Pages", "the page dialog", timeout=30)
         self.app.wait_idle()
         time.sleep(0.5)
@@ -242,8 +235,7 @@ class ExportPdf(FormatsCase):
     def test_the_export_ring_writes_a_pdf_with_the_options_chosen(self):
         self.open_svg("inkscapeLayers.svg")
         out = os.path.join(self._dir.name, "out.pdf")
-        self.document_ring("e", "p")
-        self.type_path(out)
+        self.ring_with_file(out, "e", "p")
         self.app.wait_until(lambda: self.present("option_pageColor") and window_title() == OPTIONS_TITLE, "the options dialog")
         self.app.wait_idle()
         time.sleep(0.5)

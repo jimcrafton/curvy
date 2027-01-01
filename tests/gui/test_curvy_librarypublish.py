@@ -81,9 +81,7 @@ class LibraryPublishCase(KeyboardCase):
         self.app.click("libraryBackLink")
         self.app.wait_until(lambda: not self.app.find("libraryBanner").visible, "the library to close")
         self.app.wait_idle()
-        if self.app.find("canvas").w <= 0 or self.app.find("graphNodes").visible:
-            self.toggle_graph()
-            self.app.wait_idle()
+        self.set_graph_shown(False)
 
     def fast_stroke(self):
         """Draws a fast pen stroke with the Freehand tool and gives (the point index it starts at, its thickness at the middle)."""
@@ -96,10 +94,8 @@ class LibraryPublishCase(KeyboardCase):
     def keys_to_the_canvas(self):
         """A measurement leaves the keys in the console. A click on the canvas would add a dot while a drawing tool is current; showing and
         hiding the graph gives the canvas the keys without a press on it."""
-        self.toggle_graph()
-        self.app.wait_idle()
-        self.toggle_graph()
-        self.app.wait_idle()
+        self.set_graph_shown(True)
+        self.set_graph_shown(False)
 
 
 class BannerPublish(LibraryPublishCase):

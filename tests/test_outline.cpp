@@ -251,6 +251,16 @@ TEST_F(OutlineTest, aPressOnTheEyeTogglesItWithoutSelectingTheRow) {
 
     panel().tree().onMouseDown(panel().tree(), newui::Point(rect->left() + 40.0f, rect->top() + rect->height() * 0.5f), 0, 0);
     EXPECT_EQ(layer, selection().primary());
+
+    // Two quick clicks on the eye: the second press comes as a double click, after a press on the row's name.
+    const newui::Point eye(rect->left() + eyeX, rect->top() + rect->height() * 0.5f);
+    panel().tree().onMouseDown(panel().tree(), eye, 0, 0);
+    EXPECT_TRUE(document().objectVisible(layer));
+    panel().tree().onMouseDblClick(panel().tree(), eye, 0, 0);
+    EXPECT_FALSE(document().objectVisible(layer));
+    EXPECT_FALSE(panel().renaming().has_value());
+    panel().tree().onMouseDblClick(panel().tree(), newui::Point(rect->left() + 40.0f, eye.y), 0, 0);
+    EXPECT_TRUE(panel().renaming().has_value()) << "on the name it still renames";
 }
 
 TEST_F(OutlineTest, newLayerNewGroupAndDeleteAreOneUndoStepEach) {
