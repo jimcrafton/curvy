@@ -262,6 +262,14 @@ the stroke node stores but the canvas does not draw yet (it reads only `stroke.w
 ValueError when it is not finite. It is the parameter `intensity` of the fill or stroke node, so the node's handle reads, sets and keys it too
 (`node.intensity = 2`, `node.set_keyframes('intensity', keys)`).
 
+Gradients (PN-11, `scriptgradients.cpp`): `fill_of(node)` and `stroke_of(node)` give a `curvy.Fill` / `curvy.Stroke`, handles on the shape
+(guarded, in `guardClass`). `gradient` is a `curvy.Gradient` or `None` (one colour, hidden or no node); setting one is one undo step
+(`SketchDocument::setShapeGradient`) and makes or shows the node, `None` paints it with its colour again. `Gradient(kind, stops, spread='pad',
+axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, space='srgb')` and `GradientStop(offset, color, link=0)` are copies
+that touch no document: change one, then set it back. `stops` takes `GradientStop`s or `(offset, (r, g, b, a))` pairs; `color_at(offset)` blends.
+`node` is the jitnodes node, to key or drive `angle`, `startX` and the others; `key_stops(time=None)` keys the list; `tie_stop(stop, link)` ties a
+stop to a linked swatch. `fill(node)` still gives the node's colour, which a gradient does not show, and `set_fill` makes the fill solid.
+
 Scrub keys (the Select tool's hold-key scrubbing, `scrubtags.h`): `scrubs(node, part)` lists what the chip offers on a shape's `'outline'` or
 `'fill'` (a text's `'glyph'` or `'gap'`, TX-13) as dicts (`key`, `label`, `value` and `text` in shown units, `minimum`, `maximum`, `expression`), and `scrub(node, part, key, value)`
 sets one in shown units (percent, degrees, points), kept in its range, as one undo step (`SketchDocument::setScrubValue`). An unknown part or

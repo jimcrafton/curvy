@@ -534,7 +534,8 @@ namespace curvy {
     }
 
     bool isPoseParam(const jitnodes::Node& node, const std::string& name) {
-        return name == jitnodes::EditNode::poseParam && dynamic_cast<const jitnodes::EditNode*>(&node) != nullptr;
+        return (name == jitnodes::EditNode::poseParam && dynamic_cast<const jitnodes::EditNode*>(&node) != nullptr) ||
+               (name == AppearanceNode::stopsKeyParam && dynamic_cast<const AppearanceNode*>(&node) != nullptr);
     }
 
     std::vector<jitnodes::Keyframe> posesByOrder(std::vector<jitnodes::Keyframe> keys) {
@@ -705,6 +706,45 @@ namespace curvy {
         flarepresets::partChanged(net.node(ref.id), name);
     }
 
+    void GraphDocument::setGradientStopsLive(const NodeRef& ref, const Gradient::Stops& stops) {
+        auto* look = dynamic_cast<AppearanceNode*>(&node(ref));
+        if (look == nullptr) {
+            throw std::runtime_error("only a fill or a stroke has gradient stops");
+        }
+        if (!look->keyframes(AppearanceNode::stopsKeyParam).empty() || autoKey_) {
+            look->keyStops(network_->time(), stops);
+        } else {
+            look->setStops(stops);
+        }
+        networkOf(ref.scope).markDirty(ref.id);
+        graphChanged();
+    }
+
+    void GraphDocument::writeGradient(const NodeRef& ref, const Gradient& gradient) {
+        const auto* look = dynamic_cast<const AppearanceNode*>(&node(ref));
+        if (look == nullptr) {
+            throw std::runtime_error("only a fill or a stroke has a gradient");
+        }
+        std::vector<std::pair<std::string, double>> values = {{"paint", double(int(gradient.kind))}};
+        const bool solid = gradient.kind == Gradient::Kind::Solid;
+        if (!solid) {
+            values.insert(values.end(), {{"spread", double(int(gradient.spread))}, {"axis", double(int(gradient.axis))}, {"colorSpace", double(int(gradient.blend))},
+                                         {"startX", gradient.startX}, {"startY", gradient.startY}, {"endX", gradient.endX}, {"endY", gradient.endY},
+                                         {"angle", gradient.angle}, {"aspect", gradient.aspect}, {"skew", gradient.skew}});
+            if (look->hasFloat("alongStroke")) {
+                values.emplace_back("alongStroke", gradient.alongStroke ? 1.0 : 0.0);
+            }
+        }
+        for (const auto& [name, value] : values) {
+            if (networkOf(ref.scope).paramValue(ref.id, name) != float(value)) {
+                writeGraphFloat(ref, name, float(value));
+            }
+        }
+        if (!solid && !gradient.stops.empty() && !(look->stopsAt(network_->time()) == gradient.stops)) {
+            setGradientStopsLive(ref, gradient.stops);
+        }
+    }
+
     std::uint32_t GraphDocument::editLayerOf(const NodeRef& ref, const std::string& name, bool key) const {
         return writeLayer(*network_, node(ref), name, key || autoKey_);
     }
@@ -763,8 +803,12 @@ namespace curvy {
             refuseLockedLayers({layer});
             float value = 0.0f;
             if (isPoseParam(node, name)) {
-                auto& edit = dynamic_cast<jitnodes::EditNode&>(node);
-                value = edit.addPose(jitnodes::EditNode::writeOffsets(edit.offsetsAt(time)));
+                if (auto* look = dynamic_cast<AppearanceNode*>(&node)) {
+                    value = look->addStopList(Gradient::textOf(look->stopsAt(time)));
+                } else {
+                    auto& edit = dynamic_cast<jitnodes::EditNode&>(node);
+                    value = edit.addPose(jitnodes::EditNode::writeOffsets(edit.offsetsAt(time)));
+                }
             } else if (layer == 0) {
                 value = net.paramValueBelowLayer(ref.id, name, 0, time);
             } else if (!own.empty()) {
@@ -926,7 +970,9 @@ namespace curvy {
             throw std::invalid_argument("the node has no number parameter '" + name + "'");
         }
         if (isPoseParam(node, name)) {
-            throw std::runtime_error("a pose has no number to type: move the points at a frame with auto-key on");
+            throw std::runtime_error(dynamic_cast<const AppearanceNode*>(&node) != nullptr
+                                         ? "a gradient's stops have no number to type: change them at a frame with auto-key on"
+                                         : "a pose has no number to type: move the points at a frame with auto-key on");
         }
         if (layer != 0 && network_->findAnimLayer(layer) == nullptr) {
             throw std::runtime_error("no animation layer with id " + std::to_string(layer));
@@ -1108,8 +1154,10 @@ namespace curvy {
             const jitnodes::Keyframe* key = keyAt(keysOnLayer(node(ref.node), ref.param, ref.layer), ref.time);
             if (key != nullptr) {
                 copies.push_back(KeyCopy{ref.node, ref.param, key->time, key->value, key->interp, key->tangent, key->inSlope, key->inInfluence,
-                                         key->outSlope, key->outInfluence, ref.layer, nullptr});
-                if (isPoseParam(node(ref.node), ref.param)) {
+                                         key->outSlope, key->outInfluence, ref.layer, nullptr, {}});
+                if (const auto* look = dynamic_cast<const AppearanceNode*>(&node(ref.node)); look != nullptr && ref.param == AppearanceNode::stopsKeyParam) {
+                    copies.back().stops = look->stopListOf(key->value);
+                } else if (isPoseParam(node(ref.node), ref.param)) {
                     copies.back().pose = dynamic_cast<const jitnodes::EditNode&>(node(ref.node)).poseOf(key->value);
                 }
             }
@@ -1149,8 +1197,12 @@ namespace curvy {
                 continue;
             }
             const double time = std::round((at + copy.offset) * fps) / fps;
-            const bool pose = isPoseParam(target, copy.param);
-            putKey(target, copy.param, time, pose ? dynamic_cast<jitnodes::EditNode&>(target).addPose(copy.pose) : copy.value, layer);
+            float value = copy.value;
+            if (isPoseParam(target, copy.param)) {
+                auto* look = dynamic_cast<AppearanceNode*>(&target);
+                value = look != nullptr ? look->addStopList(copy.stops) : dynamic_cast<jitnodes::EditNode&>(target).addPose(copy.pose);
+            }
+            putKey(target, copy.param, time, value, layer);
             std::vector<jitnodes::Keyframe> list = keysOnLayer(target, copy.param, layer);
             for (jitnodes::Keyframe& key : list) {
                 if (std::abs(key.time - time) < kKeyTolerance) {

@@ -1,6 +1,7 @@
 #include "curvy/document/sketchdocument.h"
 
 #include "curvy/base/base64.h"
+#include "curvy/document/appearancenode.h"
 #include "curvy/document/imagenode.h"
 #include "curvy/document/lightnode.h"
 #include "curvy/document/objectnode.h"
@@ -181,6 +182,17 @@ namespace curvy {
         // Unties the swatch ties of `node` (and of what a subnet holds) that this document cannot honour: no swatch with that link, or one
         // of another colour than the row's.
         void checkSwatchTies(const std::vector<Palette>& palettes, jitnodes::Node& node) {
+            if (auto* look = dynamic_cast<AppearanceNode*>(&node)) {
+                look->editStops([&palettes](GradientStop& stop) {
+                    const auto honours = [&stop](const Swatch& swatch) {
+                        return swatch.link == stop.link && byte(swatch.r) == byte(stop.r) && byte(swatch.g) == byte(stop.g) && byte(swatch.b) == byte(stop.b);
+                    };
+                    const bool honoured = std::any_of(palettes.begin(), palettes.end(), [&honours](const Palette& palette) {
+                        return std::any_of(palette.swatches.begin(), palette.swatches.end(), honours);
+                    });
+                    stop.link = honoured ? stop.link : 0;
+                });
+            }
             const std::vector<std::string> tags = node.tags();
             for (const std::string& tag : tags) {
                 std::uint32_t link = 0;

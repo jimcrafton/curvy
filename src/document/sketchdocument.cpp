@@ -1,5 +1,7 @@
 #include "curvy/document/sketchdocument.h"
 
+#include "curvy/document/appearancenode.h"
+
 #include "curvy/base/base64.h"
 #include "curvy/base/zipfile.h"
 #include "curvy/document/imagenode.h"
@@ -1221,6 +1223,26 @@ namespace curvy {
     void SketchDocument::applyLink(std::uint32_t link, const Swatch* color) {
         forEachNode([&](jitnodes::Network& net, jitnodes::NodeId id) {
             jitnodes::Node& node = net.node(id);
+            if (auto* look = dynamic_cast<AppearanceNode*>(&node)) {
+                bool follows = false;
+                look->editStops([&](GradientStop& stop) {
+                    if (stop.link != link) {
+                        return;
+                    }
+                    follows = true;
+                    if (color == nullptr) {
+                        stop.link = 0;
+                        return;
+                    }
+                    stop.r = color->r;
+                    stop.g = color->g;
+                    stop.b = color->b;
+                    stop.a = color->a;
+                });
+                if (follows) {
+                    net.markDirty(id);
+                }
+            }
             const std::vector<std::string> tags = node.tags();
             for (const std::string& tag : tags) {
                 std::uint32_t tied = 0;
@@ -1348,7 +1370,21 @@ namespace curvy {
             for (const jitnodes::NodeId id : net.nodeIds()) {
                 jitnodes::Node& node = net.node(id);
                 std::vector<std::string> groups;
-                for (const std::string& name : node.floatNames()) {
+                const auto* look = dynamic_cast<const AppearanceNode*>(&node);
+                const bool gradient = look != nullptr && look->hasGradient();
+                if (gradient) {
+                    for (const GradientStop& stop : look->stopsAt(network().time())) {
+                        ColorRow row;
+                        row.node = NodeRef(scope, id);
+                        row.color.r = stop.r;
+                        row.color.g = stop.g;
+                        row.color.b = stop.b;
+                        row.color.a = stop.a;
+                        row.link = stop.link;
+                        rows.push_back(row);
+                    }
+                }
+                for (const std::string& name : gradient ? std::vector<std::string>() : node.floatNames()) {
                     if (node.paramTagValue(name, "kind").value_or("") != "color") {
                         continue;
                     }
@@ -1516,6 +1552,31 @@ namespace curvy {
         target.addTag(swatchlinks::tag(link, group));
         networkOf(ref.scope).markDirty(ref.id);
         commitGraphEdit(before, cleared ? "Clear Animation and Tie Swatch" : "Tie Swatch");
+    }
+
+    void SketchDocument::tieStopSwatch(const NodeRef& ref, std::size_t stop, std::uint32_t link) {
+        requireUnlocked();
+        const auto* look = hasNode(ref) ? dynamic_cast<const AppearanceNode*>(&node(ref)) : nullptr;
+        Gradient::Stops stops = look != nullptr ? look->stopsAt(network().time()) : Gradient::Stops();
+        if (stop >= stops.size()) {
+            throw std::runtime_error("the node has no such gradient stop");
+        }
+        for (const Palette& palette : palettes_) {
+            for (const Swatch& swatch : palette.swatches) {
+                if (link != 0 && swatch.link == link) {
+                    const jitnodes::GraphSnapshot before = snapshotGraph();
+                    stops[stop].r = swatch.r;
+                    stops[stop].g = swatch.g;
+                    stops[stop].b = swatch.b;
+                    stops[stop].a = swatch.a;
+                    stops[stop].link = link;
+                    setGradientStopsLive(ref, stops);
+                    commitGraphEdit(before, "Tie Swatch");
+                    return;
+                }
+            }
+        }
+        throw std::runtime_error("no linked swatch has the link " + std::to_string(link));
     }
 
     std::size_t SketchDocument::duplicatePalette(std::size_t index) {

@@ -5,11 +5,42 @@
 #include <jitnodes/graph/network.h>
 
 #include <algorithm>
+#include <cmath>
+#include <cstdlib>
 #include <memory>
 #include <mutex>
+#include <sstream>
 #include <string>
 
 namespace curvy {
+
+    namespace {
+
+        constexpr double kSameTime = 1e-6;
+
+        // What the transforms right before a node did to the points: a gradient that goes by the shape's box turns with the shape.
+        jitnodes::Matrix2D transformBefore(const jitnodes::CookContext& context) {
+            jitnodes::Matrix2D total;
+            if (context.network == nullptr) {
+                return total;
+            }
+            const jitnodes::Network& network = *context.network;
+            jitnodes::NodeId id = network.inputOf(context.node, 0);
+            while (network.hasNode(id)) {
+                const jitnodes::Node& node = network.node(id);
+                const bool transform = node.typeName() == "transform";
+                if (node.frozen() || node.inputCount() == 0 || (!transform && !node.bypassed() && dynamic_cast<const AppearanceNode*>(&node) == nullptr)) {
+                    break;
+                }
+                if (transform && !node.bypassed()) {
+                    total = jitnodes::transformParamsMatrix(node).then(node.transformOffset()).then(total);
+                }
+                id = network.inputOf(id, 0);
+            }
+            return total.invertible() ? total : jitnodes::Matrix2D();
+        }
+
+    }
 
     AppearanceNode::AppearanceNode(const char* type, Kind kind) : Node(type, 1), kind_(kind) {
         declareFloat("visible", 1.0f);
@@ -51,21 +82,181 @@ namespace curvy {
             declareFloat("join", 0.0f);
             declareFloat("miter", 4.0f);
         }
+
+        const auto choice = [this](const char* name, const char* choices) {
+            declareFloat(name, 0.0f);
+            tagParam(name, std::string("choices:") + choices);
+            tagParam(name, "combine:override");
+            tagParam(name, "keys:hold");
+        };
+        choice("paint", "Solid,Linear,Radial");
+        choice("spread", "Pad,Repeat,Reflect");
+        choice("axis", "Angle,Box,User");
+        choice("colorSpace", "sRGB,Linear");
+        declareString(stopsParam, "");
+        declareString(stopListsParam, "");
+        declareFloat(stopsKeyParam, 0.0f);
+        tagParam(stopsKeyParam, "kind:pose");
+        const std::pair<const char*, float> numbers[] = {{"startX", 0.0f}, {"startY", 0.5f}, {"endX", 1.0f}, {"endY", 0.5f}, {"aspect", 1.0f}, {"skew", 0.0f}};
+        for (const auto& [name, value] : numbers) {
+            declareFloat(name, value);
+            tagParam(name, "unit:0.01");
+        }
+        tagParam("aspect", "min:0.01");
+        tagParam("aspect", "combine:multiply");
+        declareFloat("angle", 0.0f);
+        tagParam("angle", "quantity:angle");
+        if (kind_ == Kind::Stroke) {
+            choice("alongStroke", "Off,On");
+        }
     }
 
-    jitnodes::GeometryHandle AppearanceNode::cook(jitnodes::CookContext&, const std::vector<jitnodes::GeometryHandle>& inputs) {
+    const std::vector<std::string>& AppearanceNode::gradientParams() {
+        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "angle", "alongStroke"};
+        return names;
+    }
+
+    // "1=<stops>|2=<stops>"
+    std::map<int, std::string> AppearanceNode::stopLists() const {
+        std::map<int, std::string> lists;
+        std::istringstream in(getString(stopListsParam));
+        for (std::string one; std::getline(in, one, '|');) {
+            const std::size_t equals = one.find('=');
+            const int number = std::atoi(one.c_str());
+            if (equals != std::string::npos && number > 0) {
+                lists[number] = one.substr(equals + 1);
+            }
+        }
+        return lists;
+    }
+
+    void AppearanceNode::storeStopLists(std::map<int, std::string> lists, bool onlyUsed) {
+        const std::vector<jitnodes::Keyframe>& keys = keyframes(stopsKeyParam);
+        const long base = std::lround(baseFloat(stopsKeyParam));
+        std::string text;
+        for (const auto& [number, stops] : lists) {
+            const bool used = base == number || std::any_of(keys.begin(), keys.end(), [number = number](const jitnodes::Keyframe& key) { return std::lround(key.value) == number; });
+            if (used || !onlyUsed) {
+                text += (text.empty() ? "" : "|") + std::to_string(number) + "=" + stops;
+            }
+        }
+        setString(stopListsParam, text);
+    }
+
+    std::string AppearanceNode::stopListOf(float value) const {
+        const std::map<int, std::string> lists = stopLists();
+        const auto found = lists.find(int(std::lround(value)));
+        return found != lists.end() ? found->second : getString(stopsParam);
+    }
+
+    float AppearanceNode::addStopList(const std::string& stops) {
+        std::map<int, std::string> lists = stopLists();
+        const int number = lists.empty() ? 1 : lists.rbegin()->first + 1;
+        lists[number] = stops;
+        storeStopLists(std::move(lists), false);
+        return float(number);
+    }
+
+    Gradient::Stops AppearanceNode::listStops(float value) const {
+        Gradient::Stops stops = Gradient::stopsFrom(stopListOf(value));
+        return !stops.empty() ? stops : Gradient::startingStops(getFloat("r"), getFloat("g"), getFloat("b"), getFloat("alpha"));
+    }
+
+    Gradient::Stops AppearanceNode::stopsAt(double time) const {
+        std::vector<jitnodes::Keyframe> keys = keyframes(stopsKeyParam);
+        if (keys.empty()) {
+            return listStops(baseFloat(stopsKeyParam));
+        }
+        if (time <= keys.front().time) {
+            return listStops(keys.front().value);
+        }
+        if (time >= keys.back().time) {
+            return listStops(keys.back().value);
+        }
+        const auto next = std::upper_bound(keys.begin(), keys.end(), time, [](double at, const jitnodes::Keyframe& key) { return at < key.time; });
+        const std::size_t index = std::size_t(next - keys.begin()) - 1;
+        const Gradient::Stops from = listStops(keys[index].value), to = listStops(keys[index + 1].value);
+        for (std::size_t i = 0; i < keys.size(); ++i) {
+            keys[i].value = float(i);
+        }
+        return Gradient::between(from, to, double(jitnodes::evaluateKeyframes(keys, time)) - double(index));
+    }
+
+    void AppearanceNode::setStops(const Gradient::Stops& stops) {
+        if (isAnimated(stopsKeyParam)) {
+            clearAnimation(stopsKeyParam);
+        }
+        setFloat(stopsKeyParam, 0.0f);
+        setString(stopListsParam, "");
+        setString(stopsParam, Gradient::textOf(stops));
+    }
+
+    void AppearanceNode::keyStops(double time, const Gradient::Stops& stops) {
+        const float value = addStopList(Gradient::textOf(stops));
+        std::vector<jitnodes::Keyframe> keys = keyframes(stopsKeyParam);
+        const auto found = std::find_if(keys.begin(), keys.end(), [time](const jitnodes::Keyframe& key) { return std::abs(key.time - time) < kSameTime; });
+        if (found != keys.end()) {
+            found->value = value;
+        } else {
+            jitnodes::Keyframe key;
+            key.time = time;
+            key.value = value;
+            keys.push_back(key);
+        }
+        setKeyframes(stopsKeyParam, std::move(keys));
+        storeStopLists(stopLists(), true);
+    }
+
+    void AppearanceNode::editStops(const std::function<void(GradientStop&)>& edit) {
+        if (getString(stopsParam).empty() && getString(stopListsParam).empty()) {
+            return;
+        }
+        const auto edited = [&edit](const std::string& text) {
+            Gradient::Stops stops = Gradient::stopsFrom(text);
+            std::for_each(stops.begin(), stops.end(), edit);
+            return Gradient::textOf(stops);
+        };
+        setString(stopsParam, edited(getString(stopsParam)));
+        std::map<int, std::string> lists = stopLists();
+        for (auto& [number, text] : lists) {
+            text = edited(text);
+        }
+        storeStopLists(std::move(lists), true);
+    }
+
+    Gradient AppearanceNode::gradientAt(double time) const {
+        const auto chosen = [this](const char* name, int most) { return std::clamp(int(std::lround(getFloat(name))), 0, most); };
+        Gradient out;
+        out.kind = Gradient::Kind(chosen("paint", 2));
+        out.spread = Gradient::Spread(chosen("spread", 2));
+        out.axis = Gradient::Axis(chosen("axis", 2));
+        out.blend = Gradient::Blend(chosen("colorSpace", 1));
+        out.startX = getFloat("startX");
+        out.startY = getFloat("startY");
+        out.endX = getFloat("endX");
+        out.endY = getFloat("endY");
+        out.angle = getFloat("angle");
+        out.aspect = getFloat("aspect");
+        out.skew = getFloat("skew");
+        out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f;
+        out.stops = stopsAt(time);
+        return out;
+    }
+
+    jitnodes::GeometryHandle AppearanceNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) {
         const jitnodes::GeometryHandle& input = inputs.front();
         if (getFloat("visible") == 0.0f || input->primitiveCount() == 0) {
             return input;
         }
         auto stamped = std::make_shared<jitnodes::Geometry>(*input);
-        stamp(*stamped);
+        stamp(*stamped, context);
         return stamped;
     }
 
-    void AppearanceNode::stamp(jitnodes::Geometry& geometry) const {
+    void AppearanceNode::stamp(jitnodes::Geometry& geometry, jitnodes::CookContext& context) const {
         const std::string prefix = kind_ == Kind::Fill ? "fill." : "stroke.";
-        const float alpha = getFloat("alpha") * getFloat("opacity");
+        const bool gradient = hasGradient();
+        const float alpha = (gradient ? 1.0f : getFloat("alpha")) * getFloat("opacity");
         const std::pair<const char*, float> values[] = {{"r", getFloat("r")}, {"g", getFloat("g")}, {"b", getFloat("b")}, {"a", alpha}};
         for (const auto& [name, value] : values) {
             fillColumn(geometry, prefix + name, value);
@@ -100,6 +291,32 @@ namespace curvy {
                 continue;
             }
             fillColumn(geometry, prefix + name, getFloat(name));
+        }
+        if (gradient || geometry.hasAttrib(jitnodes::AttribClass::primitive, prefix + "paint")) {
+            stampPaint(geometry, context, prefix);
+        }
+    }
+
+    void AppearanceNode::stampPaint(jitnodes::Geometry& geometry, jitnodes::CookContext& context, const std::string& prefix) const {
+        const bool gradient = hasGradient();
+        const Gradient paint = gradient ? gradientAt(context.time) : Gradient();
+        jitnodes::AttribArray& paints = geometry.attrib(jitnodes::AttribClass::primitive, prefix + "paint", jitnodes::AttribType::string);
+        const std::int32_t id = gradient ? paints.intern(paint.text()) : 0;
+        std::int32_t* ids = paints.ints().data();
+        std::fill(ids, ids + geometry.primitiveCount(), id);
+        if (!gradient || paint.alongStroke || !geometry.hasPointAttrib("x")) {
+            return;
+        }
+        const jitnodes::Matrix2D back = paint.axis == Gradient::Axis::User ? jitnodes::Matrix2D() : transformBefore(context).inverse();
+        float* u = geometry.attrib(jitnodes::AttribClass::point, prefix + "u").floats().data();
+        float* v = geometry.attrib(jitnodes::AttribClass::point, prefix + "v").floats().data();
+        const jitnodes::Geometry& read = geometry;
+        const float* x = read.x();
+        const float* y = read.y();
+        for (std::size_t i = 0; i < geometry.pointCount(); ++i) {
+            const auto [atX, atY] = back.apply(double(x[i]), double(y[i]));
+            u[i] = float(atX);
+            v[i] = float(atY);
         }
     }
 

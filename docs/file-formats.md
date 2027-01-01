@@ -47,6 +47,17 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan of
 ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
 
+## Gradients in `.curvy` and SVG (PN-11)
+
+- **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial),
+  `spread` (pad, repeat, reflect), `axis` (0 angle, 1 box fractions, 2 the object's space), `startX` `startY` `endX` `endY`, `angle`, `aspect`,
+  `skew`, `colorSpace` (sRGB, linear), `alongStroke` (strokes), `stops` as `offset r g b a[ @link]; ...` with numbers in 0..1, and for keyed
+  stops `stopsKey` (whose values are list numbers) with `stopLists` as `1=<stops>|2=<stops>`.
+- **SVG export:** `linearGradient` and `radialGradient`, one for all shapes that need the same. In `objectBoundingBox` units when the axis is in
+  the shape's box and the shape is not turned or leaned on the way to the page, else `userSpaceOnUse`; text always the latter. Aspect, skew and a turn are the
+  `gradientTransform`; `spreadMethod`, `stop-opacity`. A linear-light blend or an intensity is written as more stops. A stroke coloured along its
+  length is short pieces, with a warning.
+
 ## PDF export in v2 (`.pdf`; FF-10, 2026-12-21)
 
 Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportPdf` (Export ring P), `doc.export_file` and
@@ -56,6 +67,10 @@ Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportP
   the trim box is then the artboard. A shape is written on every page it reaches; shapes on no artboard are left out, with a warning.
 - **Drawing:** each shape is a path with its fill, even-odd rule and stroke, in RGB (v2 keeps every colour as RGB). Alphas are graphics states;
   each layer, group or object with an opacity or blend mode is a transparency group, nested as the objects are. Hidden objects are left out.
+- **Gradients** (PN-11): shading patterns, axial (type 2) or radial (type 3), with the stops as stitched exponential functions. Stops with alpha
+  are a soft mask (a form with the same shading in gray), the opacity a graphics state. Repeat and reflect are written out over the shape, up to
+  200 lengths of the axis each way. A linear-light blend or an intensity is written as more stops, clamped at white. A stroke coloured along its
+  length is short pieces of one colour, with a warning.
 - **Splats:** a picture with a soft mask over the shapes, two pixels to the point and at most 4096 pixels a side, with a warning. Additive
   splats are added to each other in it, but laid over the shapes as a normal picture.
 - **Images:** see "Pictures in PDF and SVG" below.

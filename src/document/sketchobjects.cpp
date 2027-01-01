@@ -898,6 +898,9 @@ namespace curvy {
         for (const auto& [name, value] : values) {
             node(look).setFloat(name, value);
         }
+        if (values.count("r") != 0) {
+            node(look).setFloat("paint", 0.0f);
+        }
         commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
     }
 
@@ -966,6 +969,9 @@ namespace curvy {
             document.writeGraphFloat(look, "g", color->g);
             document.writeGraphFloat(look, "b", color->b);
             document.writeGraphFloat(look, "alpha", color->a);
+            Gradient solid;
+            solid.kind = Gradient::Kind::Solid;
+            document.writeGradient(look, solid);
         }
 
     }
@@ -1017,6 +1023,50 @@ namespace curvy {
         commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
     }
 
+    NodeRef SketchDocument::lookNodeOf(const NodeRef& from, LookKind kind) {
+        return findLook(*this, shapeGeneratorOf(*this, from), kind);
+    }
+
+    std::optional<Gradient> SketchDocument::shapeGradient(const NodeRef& from, LookKind kind) {
+        const NodeRef look = findLook(*this, shapeGeneratorOf(*this, from), kind);
+        if (!look.valid() || !shapeColor(from, kind)) {
+            return std::nullopt;
+        }
+        Network& net = networkOf(look.scope);
+        const auto& paint = dynamic_cast<const AppearanceNode&>(net.node(look.id));
+        for (const std::string& name : AppearanceNode::gradientParams()) {
+            if (paint.hasFloat(name)) {
+                net.paramValue(look.id, name);   // getFloat holds the value of the last evaluation
+            }
+        }
+        net.paramValue(look.id, "paint");
+        return paint.hasGradient() ? std::optional<Gradient>(paint.gradientAt(network().time())) : std::nullopt;
+    }
+
+    void SketchDocument::setShapeGradient(const NodeRef& from, LookKind kind, const std::optional<Gradient>& gradient) {
+        const NodeRef shape = shapeGeneratorOf(*this, from);
+        const jitnodes::GraphSnapshot before = snapshotGraph();
+        try {
+            NodeRef look = findLook(*this, shape, kind);
+            if (!look.valid()) {
+                if (!gradient) {
+                    return;
+                }
+                look = insertLook(*this, shape, kind);
+            }
+            Gradient solid;
+            solid.kind = Gradient::Kind::Solid;
+            writeGradient(look, gradient.value_or(solid));
+            if (gradient && gradient->kind != Gradient::Kind::Solid && networkOf(look.scope).paramValue(look.id, "visible") < 0.5f) {
+                writeGraphFloat(look, "visible", 1.0f);
+            }
+        } catch (...) {
+            restoreGraph(before);
+            throw;
+        }
+        commitGraphEdit(before, kind == LookKind::Fill ? "Change Fill" : "Change Stroke");
+    }
+
     void SketchDocument::swapShapesColors(const std::vector<NodeRef>& shapes) {
         const jitnodes::GraphSnapshot before = snapshotGraph();
         try {
@@ -1027,8 +1077,15 @@ namespace curvy {
                 const NodeRef generator = shapeGeneratorOf(*this, shape);
                 const std::optional<newui::Color> fill = shapeColor(generator, LookKind::Fill);
                 const std::optional<newui::Color> stroke = shapeColor(generator, LookKind::Stroke);
+                const std::optional<Gradient> fillGradient = shapeGradient(generator, LookKind::Fill), strokeGradient = shapeGradient(generator, LookKind::Stroke);
                 writeShapeColor(*this, generator, LookKind::Fill, stroke);
                 writeShapeColor(*this, generator, LookKind::Stroke, fill);
+                if (strokeGradient) {
+                    writeGradient(findLook(*this, generator, LookKind::Fill), *strokeGradient);
+                }
+                if (fillGradient) {
+                    writeGradient(findLook(*this, generator, LookKind::Stroke), *fillGradient);
+                }
             }
         } catch (...) {
             restoreGraph(before);

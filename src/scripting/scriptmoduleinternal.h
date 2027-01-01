@@ -387,6 +387,8 @@ namespace curvy {
 
         // The bind functions, in the order registerCurvyModule calls them.
         void bindSwatches(py::module_& module);
+        // Gradient, GradientStop, Fill and Stroke, and Document.fill_of and stroke_of.
+        void bindGradients(py::module_& module);
         void bindSelection(py::module_& module);
         void bindObject(py::module_& module);
         // curvy.Document, made in scriptdocument.cpp; its methods are added by area in the files named after them, in this order.

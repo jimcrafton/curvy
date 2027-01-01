@@ -6,6 +6,7 @@
 #include <pyPythonNode.h>
 
 #include "curvy/base/utf8.h"
+#include "curvy/document/appearancenode.h"
 #include "curvy/document/rendernode.h"
 #include "curvy/ui/scripting/pythonhighlight.h"
 #include "curvy/document/renderjob.h"
@@ -134,6 +135,7 @@ namespace curvy {
         buildImageSection();
         buildPointsSection();
         buildSymbolSection();
+        buildGradientSection();
         makePicker();
         scroll_ =dynamic_cast<ScrollView*>(root_.findView("graphParamScroll"));
         viewport_ = dynamic_cast<SubView*>(root_.findView("graphParamViewport"));
@@ -232,6 +234,48 @@ namespace curvy {
         });
     }
 
+    void NodePanel::buildGradientSection() {
+        gradientSection_ = new GradientSection();
+        placeAfterData(gradientSection_);
+        connect(gradientSection_->onEdited, [this](GradientSection& section) {
+            onEdited(*this);
+            if (!section.bar().dragging() && !pickerBefore_) {
+                show(node_);   // the kind decides which rows there are
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(gradientSection_->onRefused, [this](GradientSection&, const std::string& why) {
+            onRefused(*this, why);
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(gradientSection_->onColourRequested, [this](GradientSection&) {
+            toggleStopPicker();
+            return SyncReturn(SyncReturn::Handled);
+        });
+        connect(gradientSection_->onStopShown, [this](GradientSection&) {
+            if (pickerStop_ && !pickerBefore_) {
+                syncPicker();
+            }
+            return SyncReturn(SyncReturn::Handled);
+        });
+    }
+
+    std::vector<std::string> NodePanel::shownLookNames(const jitnodes::Node& node, std::vector<std::string> names) {
+        std::set<std::string> hidden = {"paint"};   // the gradient section shows it
+        if (!dynamic_cast<const AppearanceNode&>(node).hasGradient()) {
+            hidden.insert(AppearanceNode::gradientParams().begin(), AppearanceNode::gradientParams().end());
+        } else {
+            hidden.insert({"r", "g", "b", "alpha"});
+            const bool byAngle = std::lround(node.getFloat("axis")) == long(Gradient::Axis::Angle);
+            hidden.insert(byAngle ? std::initializer_list<std::string>{"startX", "startY", "endX", "endY"} : std::initializer_list<std::string>{"angle"});
+            if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Linear)) {
+                hidden.insert("aspect");
+            }
+        }
+        names.erase(std::remove_if(names.begin(), names.end(), [&hidden](const std::string& name) { return hidden.count(name) != 0; }), names.end());
+        return names;
+    }
+
     void NodePanel::buildImageSection() {
         imageSection_ = new ImageSection(document_);
         placeAfterData(imageSection_);
@@ -260,14 +304,17 @@ namespace curvy {
         const bool symbolShown = symbolSection_->isVisible();
         const float symbolHeight = symbolSection_->desiredSize().height;
         symbolSection_->show(graph_ == nullptr ? node : kNoNode);
-        if (symbolShown != symbolSection_->isVisible() || symbolHeight != symbolSection_->desiredSize().height || pointsShown != pointsSection_->isVisible() || pointsHeight != pointsSection_->desiredSize().height || wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
+        const bool gradientShown = gradientSection_->isVisible();
+        const float gradientHeight = gradientSection_->desiredSize().height;
+        gradientSection_->show(graph(), node);
+        if (gradientShown != gradientSection_->isVisible() || gradientHeight != gradientSection_->desiredSize().height || symbolShown != symbolSection_->isVisible() || symbolHeight != symbolSection_->desiredSize().height || pointsShown != pointsSection_->isVisible() || pointsHeight != pointsSection_->desiredSize().height || wasShown != textSection_->isVisible() || height != textSection_->desiredSize().height || imageShown != imageSection_->isVisible() ||
             imageHeight != imageSection_->desiredSize().height) {
             layoutContent();
         }
     }
 
     void NodePanel::followTextEdit() {
-        if ((!textSection_->isVisible() && !imageSection_->isVisible() && !pointsSection_->isVisible() && !symbolSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
+        if ((!textSection_->isVisible() && !imageSection_->isVisible() && !pointsSection_->isVisible() && !symbolSection_->isVisible() && !gradientSection_->isVisible()) || !node_.valid() || !graph().hasNode(node_) || sliding_ || scrubBefore_ || pickerBefore_) {
             return;
         }
         updateText(node_);
@@ -637,6 +684,9 @@ namespace curvy {
             if (!RenderNode::drawsFloat() && dynamic_cast<const RenderNode*>(shown) != nullptr) {
                 names.erase(std::remove(names.begin(), names.end(), "renderer"), names.end());
             }
+            if (dynamic_cast<const AppearanceNode*>(shown) != nullptr) {
+                names = shownLookNames(*shown, std::move(names));
+            }
             std::sort(names.begin(), names.end());
             for (const std::string& n : shown->rampNames()) {
                 Entry ramp;
@@ -767,6 +817,7 @@ namespace curvy {
             return;
         }
         symbolSection_->followTime();
+        gradientSection_->followTime();
         jitnodes::Network& net = graph().networkOf(node_.scope);
         const jitnodes::Node& shown = net.node(node_.id);
         bool followed = false;
@@ -1445,11 +1496,17 @@ namespace curvy {
         if (!pickerNode_.valid() || !graph().hasNode(pickerNode_)) {
             return false;
         }
+        if (pickerStop_) {
+            return pickerNode_ == node_ && gradientSection_->gradientShown();
+        }
         const jitnodes::Node& shown = graph().node(pickerNode_);
         return shown.hasFloat(pickerEntry_.r) && shown.hasFloat(pickerEntry_.g) && shown.hasFloat(pickerEntry_.b);
     }
 
     void NodePanel::showPicked() {
+        if (pickerStop_) {
+            return;   // the section shows it
+        }
         for (std::size_t row = 0; pickerNode_ == node_ && row < entries_.size(); ++row) {
             if (entries_[row].isColor() && entries_[row].name == pickerEntry_.name) {
                 fillRow(row);
@@ -1463,12 +1520,32 @@ namespace curvy {
         if (picker_ == nullptr || !node.valid() || !graph().hasNode(node)) {
             return;
         }
-        if (colorPickerOpen() && pickerNode_ == node && pickerEntry_.name == entry.name) {
+        if (colorPickerOpen() && !pickerStop_ && pickerNode_ == node && pickerEntry_.name == entry.name) {
             closeColorPicker();
             return;
         }
         pickerNode_ = node;
         pickerEntry_ = entry;
+        pickerStop_ = false;
+        showPicker();
+    }
+
+    void NodePanel::toggleStopPicker() {
+        if (picker_ == nullptr || !gradientSection_->gradientShown()) {
+            return;
+        }
+        if (colorPickerOpen() && pickerStop_) {
+            closeColorPicker();
+            return;
+        }
+        pickerNode_ = node_;
+        pickerEntry_ = Entry();
+        pickerEntry_.name = "Gradient";
+        pickerStop_ = true;
+        showPicker();
+    }
+
+    void NodePanel::showPicker() {
         if (View* parent = picker_->parent()) {
             const Rect bounds = picker_->bounds();
             picker_->setBounds(Rect((std::max)(10.0f, parent->bounds().width() - bounds.width() - 10.0f), 10.0f, bounds.width(), bounds.height()));
@@ -1485,6 +1562,12 @@ namespace curvy {
         }
         if (!pickerValid()) {
             closeColorPicker();
+            return;
+        }
+        if (pickerStop_) {
+            const GradientStop& stop = gradientSection_->stop();
+            picker_->setColor(stop.r, stop.g, stop.b, stop.a, true);
+            swatches_->setCurrent(Swatch{stop.r, stop.g, stop.b, stop.a, ""});
             return;
         }
         const Entry& entry = pickerEntry_;
@@ -1637,6 +1720,10 @@ namespace curvy {
         if (!pickerValid()) {
             return;
         }
+        if (pickerStop_) {
+            gradientSection_->setStopColorLive(Color(float(picker_->red()), float(picker_->green()), float(picker_->blue()), float(picker_->alpha())));
+            return;
+        }
         const Entry& entry = pickerEntry_;
         swatchlinks::untie(graph().node(pickerNode_), entry.name);   // a linked swatch's use ties the colour again when the gesture ends
         graph().setGraphFloatLive(pickerNode_, entry.r, float(picker_->red()));
@@ -1652,6 +1739,18 @@ namespace curvy {
     // A linked swatch ties the row as plain values (SketchDocument::tieSwatch), never as keys; an animated row asks first.
     void NodePanel::useLinkedSwatch(const Swatch& swatch) {
         if (!pickerValid()) {
+            return;
+        }
+        if (pickerStop_) {
+            try {
+                document_.tieStopSwatch(pickerNode_, gradientSection_->bar().selected(), swatch.link);
+            } catch (const std::exception& error) {
+                onRefused(*this, error.what());
+                return;
+            }
+            document_.noteRecentColor(Swatch{swatch.r, swatch.g, swatch.b, swatch.a, ""});
+            onEdited(*this);
+            show(node_);
             return;
         }
         const Entry& entry = pickerEntry_;

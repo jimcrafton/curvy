@@ -60,6 +60,15 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
 - Python: `doc.output_node`, `doc.ensure_output_node(path)`, `doc.render_output(node=None, *, path, start, end, step, artboard, camera, motion_blur, samples, renderer)`, `doc.render_source` (see
   `docs/py-curvy-module.md`).
 
+## Gradients (PN-11)
+
+- A fill or stroke whose `paint` is Linear or Radial is drawn with a Blend2D gradient, the same in the 8-bit and the float renderer (within 2
+  levels away from edges, `tests/test_gradients.cpp`). Colours blend in sRGB, or in linear light with `colorSpace` Linear.
+- `intensity` brightens every colour of it. The 8-bit renderer clamps at white; the float one keeps the light, drawing such a gradient through a
+  layer of its own.
+- `alongStroke` draws the stroke in at most 400 short pieces; `spread` does not count there.
+- A solid fill goes the way it did.
+
 ## Symbols
 
 An instance is drawn at its own time in every frame rendered (loop, once or one frame: `images-symbols-undo-plan.md`, DG-56). With motion blur it is

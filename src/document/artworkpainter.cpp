@@ -3,6 +3,7 @@
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/imagenode.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/paintcolumns.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 
@@ -345,11 +346,114 @@ namespace curvy {
         return shapes;
     }
 
-    // What the key of a letter of a text (GlyphsNode) has before the letter's number; empty for any other shape.
-    std::string_view textOfLetter(std::string_view key) {
-        const std::size_t mark = key.rfind("#g");
-        const bool letter = mark != std::string_view::npos && mark + 2 < key.size() && key.find_first_not_of("0123456789", mark + 2) == std::string_view::npos;
-        return letter ? key.substr(0, mark) : std::string_view();
+    // Calls `draw` with a context whose pixels are added to `target` in the end, for the part of `reach` it shows; with float pixels their
+    // colours are then multiplied by `brighter`.
+    void drawInLayer(BLContext& target, const BLBox& reach, float brighter, const std::function<void(BLContext&)>& draw) {
+        const BLBox shown = shownOf(target, BLRect(reach.x0, reach.y0, reach.x1 - reach.x0, reach.y1 - reach.y0));
+        const double x0 = std::floor(shown.x0), y0 = std::floor(shown.y0), x1 = std::ceil(shown.x1), y1 = std::ceil(shown.y1);
+        if (!(x1 > x0) || !(y1 > y0)) {
+            return;
+        }
+        BLImage layer(int(x1 - x0), int(y1 - y0), ArtworkPainter::formatOf(target));
+        BLContext inner(layer);
+        inner.clear_all();
+        inner.translate(-x0, -y0);
+        draw(inner);
+        inner.end();
+#ifdef NEWUI_BLEND2D_FLOAT
+        BLImageData data;
+        if (brighter != 1.0f && layer.format() == BL_FORMAT_PRGB128F && layer.make_mutable(&data) == BL_SUCCESS) {
+            for (int y = 0; y < data.size.h; ++y) {
+                float* pixel = reinterpret_cast<float*>(static_cast<std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride);
+                for (int x = 0; x < data.size.w; ++x, pixel += 4) {
+                    pixel[0] *= brighter;
+                    pixel[1] *= brighter;
+                    pixel[2] *= brighter;
+                }
+            }
+        }
+#else
+        (void)brighter;
+#endif
+        target.blit_image(BLPointI(int(x0), int(y0)), layer);
+    }
+
+    // A path filled or stroked with a gradient; `width` is the stroke's in pixels, 0 for a fill, and `toPixels` leads from the geometry's units.
+    // `stops` is the paint's intensity.
+    void drawGradient(BLContext& target, const BLPath& path, const PaintColumns::Placed& placed, const BLMatrix2D& toPixels, float alpha, float stops,
+                      double width, BLFillRule rule) {
+        const bool floats = ArtworkPainter::formatOf(target) != BL_FORMAT_PRGB32;
+        BLBox reach;
+        if (path.get_bounding_box(&reach) != BL_SUCCESS) {
+            return;
+        }
+        reach = BLBox(reach.x0 - 1.0 - width * 2.0, reach.y0 - 1.0 - width * 2.0, reach.x1 + 1.0 + width * 2.0, reach.y1 + 1.0 + width * 2.0);
+        const auto solid = [&](BLContext& ctx, const GradientStop& color) { return ArtworkPainter::styleFor(ctx, color.r, color.g, color.b, color.a * alpha); };
+
+        if (width > 0.0 && placed.gradient.alongStroke) {
+            const auto pieces = [&](BLContext& ctx) {
+                ctx.set_stroke_width(width);
+                for (const Gradient::Piece& piece : placed.gradient.piecesAlong(path, 0.5, 0.35, stops)) {
+                    if (piece.disc) {
+                        ctx.fill_circle(BLCircle(piece.from.x, piece.from.y, width * 0.5), solid(ctx, piece.color));
+                    } else {
+                        ctx.stroke_line(piece.from, piece.to, solid(ctx, piece.color));
+                    }
+                }
+            };
+            const Gradient::Stops& colors = placed.gradient.stops;
+            if (alpha >= 1.0f && std::all_of(colors.begin(), colors.end(), [](const GradientStop& stop) { return stop.a >= 1.0f; })) {
+                pieces(target);
+            } else {
+                // Each piece replaces what it covers of the one before it, or the overlaps would show.
+                drawInLayer(target, reach, 1.0f, [&](BLContext& ctx) {
+                    ctx.set_comp_op(BL_COMP_OP_SRC_COPY);
+                    pieces(ctx);
+                });
+            }
+            return;
+        }
+
+        const auto draw = [&](BLContext& ctx, const auto& style) {
+            if (width > 0.0) {
+                ctx.set_stroke_width(width);
+                ctx.stroke_path(path, style);
+            } else {
+                ctx.set_fill_rule(rule);
+                ctx.fill_path(path, style);
+            }
+        };
+        const Gradient::Stops colors = placed.gradient.drawnStops(stops);
+        if (placed.flat) {
+            draw(target, solid(target, colors.back()));
+            return;
+        }
+        // A gradient's own stops go no higher than white: a brighter one is drawn darker and made brighter afterwards.
+        float peak = 1.0f;
+        for (const GradientStop& color : colors) {
+            peak = floats ? (std::max)({peak, color.r, color.g, color.b}) : peak;
+        }
+        BLGradient style;
+        if (placed.gradient.kind == Gradient::Kind::Radial) {
+            const double radius = std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y);
+            style.create(BLRadialGradientValues(placed.start.x, placed.start.y, placed.start.x, placed.start.y, radius));
+        } else {
+            style.create(BLLinearGradientValues(placed.start.x, placed.start.y, placed.end.x, placed.end.y));
+        }
+        const BLExtendMode modes[] = {BL_EXTEND_MODE_PAD, BL_EXTEND_MODE_REPEAT, BL_EXTEND_MODE_REFLECT};
+        style.set_extend_mode(modes[int(placed.gradient.spread)]);
+        for (const GradientStop& color : colors) {
+            const auto part = [](float value) { return std::uint32_t(std::clamp(value, 0.0f, 1.0f) * 65535.0f + 0.5f); };
+            style.add_stop(color.offset, BLRgba64(part(color.r / peak), part(color.g / peak), part(color.b / peak), part(color.a * alpha)));
+        }
+        BLMatrix2D place = placed.place();
+        place.post_transform(toPixels);
+        style.set_transform(place);
+        if (peak > 1.0f) {
+            drawInLayer(target, reach, peak, [&](BLContext& ctx) { draw(ctx, style); });
+        } else {
+            draw(target, style);
+        }
     }
 
     // A picture in its box: `path` is the box's outline in the target's pixels.
@@ -458,6 +562,8 @@ namespace curvy {
         }
         constexpr double fadedAlpha = 0.3;
         const PictureColumns pictureColumns(geo);
+        PaintColumns fillPaints(geo, "fill"), strokePaints(geo, "stroke");
+        const BLMatrix2D toPixels(scale, 0.0, 0.0, scale, originX, originY);
 
         const auto paintShape = [&](BLContext& target, std::size_t s) {
             const std::size_t i = shapes[s].first;
@@ -469,15 +575,26 @@ namespace curvy {
                 target.set_global_alpha(fadedAlpha);
             }
             if (fillA != nullptr && fillA[i] > 0.0f) {
-                target.set_fill_rule(evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO);
-                target.fill_path(path, fillStyle(i));
+                const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
+                if (fillPaints.on(std::uint32_t(i))) {
+                    drawGradient(target, path, fillPaints.at(shapes[s]), toPixels, fillA[i], fillStops != nullptr ? fillStops[i] : 0.0f, 0.0, rule);
+                } else {
+                    target.set_fill_rule(rule);
+                    target.fill_path(path, fillStyle(i));
+                }
             }
             if (pictureColumns.on(std::uint32_t(i))) {
                 drawPicture(target, pictureColumns, std::uint32_t(i), path, originX, originY, scale, !faded.empty() && faded[s] != 0 ? fadedAlpha : 1.0);
             }
             if (strokeA != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
-                target.set_stroke_width(double(strokeW[i]) * scale);
-                target.stroke_path(path, strokeStyle(i));
+                const double width = double(strokeW[i]) * scale;
+                if (strokePaints.on(std::uint32_t(i))) {
+                    drawGradient(target, path, strokePaints.at(shapes[s]), toPixels, strokeA[i], strokeStops != nullptr ? strokeStops[i] : 0.0f, width,
+                                 BL_FILL_RULE_NON_ZERO);
+                } else {
+                    target.set_stroke_width(width);
+                    target.stroke_path(path, strokeStyle(i));
+                }
             }
             target.set_global_alpha(1.0);
         };
@@ -488,16 +605,16 @@ namespace curvy {
             const auto plain = [&](std::size_t k) {
                 const std::size_t i = shapes[k].first;
                 return fillA != nullptr && fillA[i] >= opaque && (strokeA == nullptr || strokeA[i] <= 0.0f || strokeW[i] <= 0.0f) &&
-                       (evenOdd == nullptr || evenOdd[i] == 0.0f);
+                       (evenOdd == nullptr || evenOdd[i] == 0.0f) && !fillPaints.on(std::uint32_t(i));
             };
             const auto sameFill = [&](std::size_t a, std::size_t b) {
                 const std::size_t i = shapes[a].first, j = shapes[b].first;
                 return fillR[i] == fillR[j] && fillG[i] == fillG[j] && fillB[i] == fillB[j] && (fillStops == nullptr || fillStops[i] == fillStops[j]);
             };
-            const std::string_view text = textOfLetter(shapes[s].key);
+            const std::string_view text = PaintColumns::textOfLetter(shapes[s].key);
             std::size_t end = s + 1;
             if (!text.empty() && plain(s)) {
-                while (end < last && textOfLetter(shapes[end].key) == text && plain(end) && sameFill(s, end) && (faded.empty() || faded[end] == faded[s])) {
+                while (end < last && PaintColumns::textOfLetter(shapes[end].key) == text && plain(end) && sameFill(s, end) && (faded.empty() || faded[end] == faded[s])) {
                     ++end;
                 }
             }

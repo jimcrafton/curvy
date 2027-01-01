@@ -10,6 +10,7 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
 #include "curvy/document/pagesnapshot.h"
+#include "curvy/document/paintcolumns.h"
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textnode.h"
@@ -70,6 +71,9 @@ namespace curvy {
 
         BLMatrix2D toBl(const Matrix2D& m) {
             return BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f);
+        }
+        Matrix2D fromBl(const BLMatrix2D& m) {
+            return Matrix2D{m.m00, m.m01, m.m10, m.m11, m.m20, m.m21};
         }
 
         bool isBlank(const BLImage& image) {
@@ -136,6 +140,10 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(expanded_.size()) +
                                               (expanded_.size() == 1 ? " instance with values of its own written as a copy" : " instances with values of their own written as copies"));
                 }
+                if (strokesInPieces_ > 0) {
+                    result.warnings.push_back(std::to_string(strokesInPieces_) + (strokesInPieces_ == 1 ? " gradient" : " gradients") +
+                                              " along a stroke written as short pieces of one colour");
+                }
                 if (flattenedEffects_) {
                     result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
                 }
@@ -190,11 +198,13 @@ namespace curvy {
                     instances_.emplace(*root_, *page.geometry);
                     symbolIds_.clear();
                     symbols_.clear();
+                    gradients_.clear();
+                    gradientIds_.clear();
                     std::string shapes;
                     writeShapes(*page.geometry, page.effects, 0, instances_->shapes().size(), 0, symbolFrame_, shapes);
                     closeGroups(0, shapes);
-                    if (!symbols_.empty()) {
-                        text += "  <defs>\n" + symbols_ + "  </defs>\n";
+                    if (!symbols_.empty() || !gradients_.empty()) {
+                        text += "  <defs>\n" + gradients_ + symbols_ + "  </defs>\n";
                     }
                     text += shapes;
                     writeSplats(*page.geometry, sheet, text);
@@ -333,6 +343,8 @@ namespace curvy {
                 const std::vector<jitnodes::ShapeRange>& shapes = instances_->shapes();
                 const ShapeGeometry shapeGeometry(geo);
                 const PictureColumns pictures(geo);
+                PaintColumns fillPaints(geo, "fill"), strokePaints(geo, "stroke");
+                const auto stopsAt = [](const float* stops, std::size_t at) { return stops != nullptr ? stops[at] : 0.0f; };
                 const std::size_t outerGroups = open_.size();   // the symbol being written, which no shape opened
                 for (std::size_t s = begin; s < end; ++s) {
                     if (s % 256 == 0) {
@@ -374,7 +386,9 @@ namespace curvy {
                     }
                     BLPath path = place ? BLPath() : shapeGeometry.path(shape, 0.0, 0.0, 1.0);
                     jitnodes::Network* textNetwork = nullptr;
-                    const std::optional<svg::LiveText> live = liveText_ && !place ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
+                    const bool along = !place && strokePaints.on(i) && strokeA != nullptr && strokeA[i] > 0.0f && strokeW != nullptr && strokeW[i] > 0.0f &&
+                                       strokePaints.at(shape).gradient.alongStroke;
+                    const std::optional<svg::LiveText> live = liveText_ && !place && !along ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
                     if (live) {
                         for (std::size_t glyph = s + 1; glyph < s + live->shapes; ++glyph) {
                             path.add_path(shapeGeometry.path(shapes[glyph], 0.0, 0.0, 1.0));
@@ -508,7 +522,8 @@ namespace curvy {
                         }
                     }
                     // A picture is between its box's fill and stroke: a group of them, which has the name and the opacity.
-                    const bool parted = !image.empty();
+                    // So is a stroke in pieces.
+                    const bool parted = !image.empty() || along;
                     std::string element = indent + (parted ? "<g" : (live ? "<text" : "<path"));
                     if (live) {
                         pathMatrix = layers_ ? live->page.then(total.inverse()).then(pathMatrix) : live->page;
@@ -537,8 +552,10 @@ namespace curvy {
                     } else if (!parted) {
                         element += " d=\"" + svg::pathText(path, decimals_) + "\"";
                     }
+                    const Matrix2D toElement = live ? live->page.inverse() : layers_ ? total.inverse() : Matrix2D();
                     if (filled) {
-                        fillText += " fill=\"" + hexAt(fillR, fillG, fillB, fillStops, i) + "\"";
+                        fillText += " fill=\"" + (fillPaints.on(i) ? gradientOf(fillPaints.at(shape), toElement, stopsAt(fillStops, i), !live)
+                                                                  : hexAt(fillR, fillG, fillB, fillStops, i)) + "\"";
                         if (fillA[i] < 1.0f) {
                             fillText += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
                         }
@@ -549,7 +566,8 @@ namespace curvy {
                         fillText += " fill=\"none\"";
                     }
                     if (stroked) {
-                        strokeText += " stroke=\"" + hexAt(strokeR, strokeG, strokeB, strokeStops, i) + "\"";
+                        strokeText += " stroke=\"" + (strokePaints.on(i) && !along ? gradientOf(strokePaints.at(shape), toElement, stopsAt(strokeStops, i), !live)
+                                                                                 : hexAt(strokeR, strokeG, strokeB, strokeStops, i)) + "\"";
                         if (strokeA[i] < 1.0f) {
                             strokeText += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
                         }
@@ -562,13 +580,102 @@ namespace curvy {
                     if (parted) {
                         const std::string part = indent + "  <path d=\"" + svg::pathText(path, decimals_) + "\"";
                         text += element + (filled ? part + fillText + "/>\n" : std::string()) + image +
-                                (stroked ? part + " fill=\"none\"" + strokeText + "/>\n" : std::string()) + indent + "</g>\n";
+                                (along     ? piecesText(strokePaints.at(shape).gradient, path, strokeScale > 0.0 ? double(strokeW[i]) / strokeScale : double(strokeW[i]),
+                                                        strokeA[i], stopsAt(strokeStops, i), indent + "  ")
+                                 : stroked ? part + " fill=\"none\"" + strokeText + "/>\n"
+                                           : std::string()) + indent + "</g>\n";
                         continue;
                     }
                     element += fillText + strokeText + effectAttributes(opacity, blend, css);
                     element += live ? ">" + content + "</text>\n" : std::string("/>\n");
                     text += element;
                 }
+            }
+
+            // What a fill or stroke with this gradient says: url(#id), its definition written when it is the first like it. `toElement` leads from
+            // the page to the element's own space; `boxed` when the element's box is the shape's.
+            std::string gradientOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, bool boxed) {
+                const Gradient& gradient = placed.gradient;
+                const Gradient::Stops stops = gradient.drawnStops(intensity);
+                if (placed.flat) {
+                    return svg::hexColor(stops.back().r, stops.back().g, stops.back().b);
+                }
+                constexpr int kFine = 6;
+                const int fine = (std::max)(decimals_, kFine);
+                const Matrix2D toOwn = fromBl(placed.toPage).then(toElement);
+                const double w = placed.box.x1 - placed.box.x0, h = placed.box.y1 - placed.box.y0, size = (std::max)(w, h);
+                const double slack = 1e-5 * (std::fabs(toOwn.a) + std::fabs(toOwn.d));
+                const bool byBox = boxed && !placed.ofText && gradient.axis != Gradient::Axis::User && w > 1e-6 && h > 1e-6 && toOwn.a > 0.0 && toOwn.d > 0.0 &&
+                                   std::fabs(toOwn.b) <= slack && std::fabs(toOwn.c) <= slack;
+                BLPoint start = placed.start, end = placed.end;
+                Matrix2D transform = fromBl(placed.lean);
+                if (byBox) {
+                    const double dx = std::fabs(end.x - start.x), dy = std::fabs(end.y - start.y);
+                    const bool straight = gradient.kind == Gradient::Kind::Linear && gradient.skew == 0.0 && (std::min)(dx, dy) < 1e-9 * size;
+                    const BLPoint unit = straight ? BLPoint(w, h) : BLPoint(size, size);
+                    const auto share = [&](const BLPoint& p) { return BLPoint((p.x - placed.box.x0) / unit.x, (p.y - placed.box.y0) / unit.y); };
+                    start = share(start);
+                    end = share(end);
+                    // In shares of the longer side, as a box that is not square would lean what lies across the axis.
+                    transform = straight ? Matrix2D()
+                                         : Matrix2D{unit.x, 0.0, 0.0, unit.y, placed.box.x0, placed.box.y0}.then(transform).then(
+                                               Matrix2D{w, 0.0, 0.0, h, placed.box.x0, placed.box.y0}.inverse());
+                } else {
+                    transform = transform.then(toOwn);
+                }
+                const auto number = [fine](const char* name, double value) { return std::string(" ") + name + "=\"" + svg::formatNumber(value, fine) + "\""; };
+                std::string text;
+                const bool radial = gradient.kind == Gradient::Kind::Radial;
+                if (radial) {
+                    text += number("cx", start.x) + number("cy", start.y) + number("r", std::hypot(end.x - start.x, end.y - start.y));
+                } else {
+                    text += number("x1", start.x) + number("y1", start.y) + number("x2", end.x) + number("y2", end.y);
+                }
+                text += byBox ? " gradientUnits=\"objectBoundingBox\"" : " gradientUnits=\"userSpaceOnUse\"";
+                const double off = std::fabs(transform.a - 1.0) + std::fabs(transform.b) + std::fabs(transform.c) + std::fabs(transform.d - 1.0);
+                if (off > 1e-7 || std::fabs(transform.e) + std::fabs(transform.f) > 1e-7) {
+                    std::string matrix;
+                    for (const double value : {transform.a, transform.b, transform.c, transform.d, transform.e, transform.f}) {
+                        matrix += (matrix.empty() ? "" : " ") + svg::formatNumber(value, fine);
+                    }
+                    text += " gradientTransform=\"matrix(" + matrix + ")\"";
+                }
+                if (gradient.spread != Gradient::Spread::Pad) {
+                    text += gradient.spread == Gradient::Spread::Repeat ? " spreadMethod=\"repeat\"" : " spreadMethod=\"reflect\"";
+                }
+                text += ">\n";
+                for (const GradientStop& stop : stops) {
+                    text += "      <stop offset=\"" + svg::formatNumber(stop.offset, 5) + "\" stop-color=\"" + svg::hexColor(stop.r, stop.g, stop.b) + "\"" +
+                            (stop.a < 1.0f ? " stop-opacity=\"" + svg::formatNumber(stop.a, 3) + "\"" : std::string()) + "/>\n";
+                }
+                const std::string element = radial ? "radialGradient" : "linearGradient";
+                std::string& id = gradientIds_[element + text];
+                if (id.empty()) {
+                    id = uniqueId("gradient");
+                    gradients_ += "    <" + element + " id=\"" + id + "\"" + text + "    </" + element + ">\n";
+                }
+                return "url(#" + id + ")";
+            }
+
+            // A stroke coloured along its length, which SVG has nothing for.
+            std::string piecesText(const Gradient& gradient, const BLPath& path, double width, float alpha, float intensity, const std::string& indent) {
+                ++strokesInPieces_;
+                const bool opaque = alpha >= 1.0f && std::all_of(gradient.stops.begin(), gradient.stops.end(), [](const GradientStop& stop) { return stop.a >= 1.0f; });
+                const auto number = [this](double value) { return svg::formatNumber(value, (std::max)(decimals_, 3)); };
+                std::string text = indent + "<g fill=\"none\" stroke-width=\"" + number(width) + "\">\n";
+                for (const Gradient::Piece& piece : gradient.piecesAlong(path, 0.5, opaque ? 0.35 : 0.0, intensity)) {
+                    const std::string color = svg::hexColor(piece.color.r, piece.color.g, piece.color.b);
+                    const float clear = piece.color.a * alpha;
+                    if (piece.disc) {
+                        text += opaque ? indent + "  <circle cx=\"" + number(piece.from.x) + "\" cy=\"" + number(piece.from.y) + "\" r=\"" + number(width * 0.5) +
+                                             "\" fill=\"" + color + "\"/>\n"
+                                       : std::string();
+                        continue;
+                    }
+                    text += indent + "  <path d=\"M" + number(piece.from.x) + " " + number(piece.from.y) + "L" + number(piece.to.x) + " " + number(piece.to.y) +
+                            "\" stroke=\"" + color + "\"" + (clear < 1.0f ? " stroke-opacity=\"" + svg::formatNumber(clear, 3) + "\"" : std::string()) + "/>\n";
+                }
+                return text + indent + "</g>\n";
             }
 
             // The id and label attributes of an object's element.
@@ -744,6 +851,9 @@ namespace curvy {
             double symbolFrame_ = 0.0;
             std::map<std::size_t, std::string> symbolIds_;   // by InstanceShapes::Place::drawing
             std::string symbols_;                            // the <symbol>s written so far
+            std::string gradients_;                          // and the gradients
+            std::map<std::string, std::string> gradientIds_; // by what they say
+            int strokesInPieces_ = 0;
             std::set<const jitnodes::Node*> expanded_;       // the instances with values of their own
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;

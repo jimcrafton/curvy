@@ -1,3 +1,4 @@
+#include "curvy/document/appearancenode.h"
 #include "curvy/ui/graph/graphview.h"
 
 #include "curvy/ui/graph/geometrytable.h"
@@ -467,7 +468,12 @@ TEST_F(GraphOverlayTest, thePanelShowsEveryParameterOfATransformAndFoldsAFillsRg
 
     window().graph().select(fill);
     ASSERT_EQ(panel.paramCaption(0), "color");
-    EXPECT_EQ(panel.paramCount(), document.node(fill).floatNames().size() - 3);   // r, g, b and alpha fold into the one colour row
+    // r, g, b and alpha fold into the one colour row; the gradient section has the kind of paint, and a solid one has no gradient numbers.
+    std::size_t gradient = 1;
+    for (const std::string& name : curvy::AppearanceNode::gradientParams()) {
+        gradient += document.node(fill).hasFloat(name) ? 1 : 0;
+    }
+    EXPECT_EQ(panel.paramCount(), document.node(fill).floatNames().size() - 3 - gradient);
     for (std::size_t row = 0; row < panel.paramCount(); ++row) {
         for (const char* folded : {"r", "g", "b", "alpha"}) {
             EXPECT_NE(panel.paramCaption(row), folded);

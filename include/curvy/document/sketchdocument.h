@@ -364,6 +364,9 @@ namespace curvy {
         // refused unless `clearAnimation`, which clears that animation in the same step. Throws std::runtime_error with the reason (no such
         // linked swatch, no such colour row, animated without `clearAnimation`, animation on a locked layer) and changes nothing.
         void tieSwatch(const NodeRef& node, const std::string& group, std::uint32_t link, bool clearAnimation);
+        // Gives stop `stop` of the gradient of a fill or stroke node the colour of the swatch with this link, which it then follows; on a key
+        // when the stops are keyed (each key's list follows its swatches). One undo step; throws std::runtime_error as tieSwatch does.
+        void tieStopSwatch(const NodeRef& ref, std::size_t stop, std::uint32_t link);
 
         // The colours applied lately, newest first, without repeats (at most kRecentLimit). Held for the session: not saved, not an undo step and
         // not a change of the document.
@@ -949,6 +952,13 @@ namespace curvy {
         void setScrubValue(const ScrubEntry& entry, double value);
         // Swaps the fill and stroke colours (none included) of every shape of `shapes`, as one undo step.
         void swapShapesColors(const std::vector<NodeRef>& shapes);
+        // The shape's fill or stroke node; kNoNode when it has none.
+        NodeRef lookNodeOf(const NodeRef& from, LookKind kind);
+        // The gradient a shape's fill or stroke is painted with at the current time; nothing for a solid, hidden or missing one.
+        std::optional<Gradient> shapeGradient(const NodeRef& from, LookKind kind);
+        // Paints the fill or stroke with this gradient (made and shown when there is none), or with its colour again; one undo step.
+        // setShapeLook and setShapesColor with a colour make it solid too.
+        void setShapeGradient(const NodeRef& from, LookKind kind, const std::optional<Gradient>& gradient);
 
         // ---- Paths: shapes whose points are stored in the graph ----
         struct PathPoint {

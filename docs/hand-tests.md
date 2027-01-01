@@ -111,3 +111,11 @@ Result:
 3. Give a fill `intensity` 2 in the Node panel and add Bloom: it glows more than the same shape at 0.
 
 Result:
+
+**14. Gradients** (PN-11).
+1. Draw a shape, pick its Fill node in the graph view and choose Linear in the Node panel. Add, drag and recolour stops, then try Radial,
+   the angle and the spread.
+2. Look for: the bar and its markers are easy to hit and read in the dark and the light theme, and the shape follows a drag without lag.
+3. Export it as PDF and SVG and open both in the programs you use.
+
+Result:

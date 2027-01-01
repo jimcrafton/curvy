@@ -351,7 +351,8 @@ background and the artwork over them, not clipped, without haze or brightness; w
 `source`: an artboard with the artwork clipped to it, or what a camera sees (`renderCamera`); empty is Auto, the active camera, else the
 active artboard. For a turned camera the points of a copy of the geometry are turned, since the painters only move and scale; a sprite
 longer than wide keeps its own direction. The document gives it the artboards and the active camera in `graphChanged`. It draws the shapes from their fill and stroke attributes, with layer opacity and blend, and supports
-isolation and a preview mode; geometry a jitnodes `render` node set up also has its points drawn as soft sprites (`docs/splats.md`).
+isolation and a preview mode. A gradient fill or stroke is a number in the column `fill.paint` / `stroke.paint`, whose string table is the
+paints, and `PaintColumns` (`paintcolumns.h`) tells the painter and the exporters where it goes; geometry a jitnodes `render` node set up also has its points drawn as soft sprites (`docs/splats.md`).
 The proxy renderer draws outlines only. Tool overlays, guides and the trace layer are painted by the
 canvas and the tools on top; the rulers are views of their own (`RulerView`).
 

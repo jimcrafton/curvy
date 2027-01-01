@@ -44,6 +44,8 @@ target_compile_features(lex PUBLIC cxx_std_17)
 add_library(curvy_core STATIC
     src/ui/canvas/canvasview.cpp
     src/document/artworkpainter.cpp
+    src/document/gradient.cpp
+    src/document/paintcolumns.cpp
     src/services/commandregistry.cpp
     src/ui/dialogs/keyboardpage.cpp
     src/ui/workspace/commandpalette.cpp
@@ -68,6 +70,7 @@ add_library(curvy_core STATIC
     src/document/strokepreview.cpp
     src/ui/assets/generatorpreview.cpp
     src/ui/swatches/rampcurveview.cpp
+    src/ui/swatches/gradientbar.cpp
     src/ui/swatches/rampeditorcard.cpp
     src/ui/widgets/colorwheel.cpp
     src/ui/graph/graphcrumbs.cpp
@@ -159,6 +162,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/symbolbar.cpp
     src/ui/workspace/symbolscontroller.cpp
     src/ui/panels/pointssection.cpp
+    src/ui/panels/gradientsection.cpp
     src/ui/panels/textsection.cpp
     src/ui/timeline/xsheetpanel.cpp
     src/ui/timeline/animlayerlist.cpp
@@ -258,6 +262,7 @@ add_library(curvy_core STATIC
     src/scripting/scriptmodule.cpp
     src/scripting/scriptmoduleinternal.cpp
     src/scripting/scriptswatches.cpp
+    src/scripting/scriptgradients.cpp
     src/scripting/scriptselection.cpp
     src/scripting/scriptobject.cpp
     src/scripting/scriptpath.cpp

@@ -417,6 +417,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | fill_intensity(self: curvy.Document, node: object) -> object
     | 
     | The intensity of the shape's fill node in stops, or None when it has none.
+  curvy.Document.fill_of: instancemethod
+    | fill_of(*args, **kwargs) -> object
+    | 
+    | fill_of(self: curvy.Document, node: object) -> curvy.Fill
+    | 
+    | The Fill of the shape (`node` is any node of its chain), whose gradient can be read and set.
   curvy.Document.fonts: instancemethod
     | fonts(*args, **kwargs) -> object
     | 
@@ -1093,6 +1099,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | stroke_intensity(self: curvy.Document, node: object) -> object
     | 
     | The same of its stroke node.
+  curvy.Document.stroke_of: instancemethod
+    | stroke_of(*args, **kwargs) -> object
+    | 
+    | stroke_of(self: curvy.Document, node: object) -> curvy.Stroke
+    | 
+    | The Stroke of the shape, as fill_of.
   curvy.Document.stroke_width: instancemethod
     | stroke_width(*args, **kwargs) -> object
     | 
@@ -1183,6 +1195,73 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | zero_transforms(self: curvy.Document, items: collections.abc.Iterable, part: str = 'all') -> tuple[int, list[str]]
     | 
     | Zeroes part of each item's transform ('all', 'move', 'rotate' or 'scale', which is scale and skew) as it is at the current time, keeping it as the item's offset, so nothing moves on any frame (keys are rewritten and checked). One undo step. Returns (changed, refused): refused lists each item left as it was, with why.
+class curvy.Fill(pybind11_builtins.pybind11_object)
+    | The fill of a shape (Document.fill_of).
+  curvy.Fill.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Fill._pybind11_conduit_v1_: instancemethod
+  curvy.Fill.gradient: property(get/set)
+    | The Gradient it is painted with at the current time (a copy: change it and set it back), or None for one colour or none. Setting one shows it, making the node when the shape has none; None paints it with its colour again. What is keyed gets a key at the current time. One undo step.
+  curvy.Fill.key_stops: instancemethod
+    | key_stops(*args, **kwargs) -> object
+    | 
+    | key_stops(self: curvy.Fill, time: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Keys the gradient's stops as one list at a time in seconds, by default the current one. Between two keys with as many stops the colours and offsets go from one to the other; a key with another count holds. One undo step.
+  curvy.Fill.node: property(get)
+    | Its node, as a jitnodes node, or None when the shape has none: key its angle, aspect, startX and the others to animate the gradient.
+  curvy.Fill.tie_stop: instancemethod
+    | tie_stop(*args, **kwargs) -> object
+    | 
+    | tie_stop(self: curvy.Fill, stop: typing.SupportsInt | typing.SupportsIndex, link: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Gives a stop (from 0) the colour of the linked swatch with this link, which it follows from then on. One undo step; RuntimeError without such a stop or swatch.
+class curvy.Gradient(pybind11_builtins.pybind11_object)
+    | A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or doc.stroke_of(node).gradient.
+  curvy.Gradient.__init__: instancemethod
+    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb') -> None
+    | 
+    | stops: GradientStop objects or (offset, (r, g, b, a)) pairs.
+  curvy.Gradient.__repr__: instancemethod
+    | __repr__(self: curvy.Gradient) -> str
+  curvy.Gradient._pybind11_conduit_v1_: instancemethod
+  curvy.Gradient.along_stroke: property(get/set)
+    | On a stroke: the colours go by the length along the path.
+  curvy.Gradient.angle: property(get/set)
+    | Degrees, clockwise; used while axis is None.
+  curvy.Gradient.aspect: property(get/set)
+    | How wide a radial gradient is across its axis, in parts of its length: below or above 1 it is an ellipse.
+  curvy.Gradient.axis: property(get/set)
+    | (x0, y0, x1, y1) from its start to its end (a radial one's centre and a place on its rim), or None to go by the angle across the shape's box. In fractions of that box, which it follows, unless axis_space is 'user'.
+  curvy.Gradient.axis_space: property(get/set)
+    | 'box' or 'user': the units of the space the shape's object draws in, where the gradient stays when the shape moves in it.
+  curvy.Gradient.color_at: instancemethod
+    | color_at(self: curvy.Gradient, offset: typing.SupportsFloat | typing.SupportsIndex) -> tuple[float, float, float, float]
+    | 
+    | The colour at an offset, as (r, g, b, a).
+  curvy.Gradient.kind: property(get/set)
+    | 'linear' or 'radial'.
+  curvy.Gradient.skew: property(get/set)
+    | How far it leans along its axis for a step across it.
+  curvy.Gradient.space: property(get/set)
+    | How colours blend between stops: 'srgb', as SVG and PDF do, or 'linear' light.
+  curvy.Gradient.spread: property(get/set)
+    | What is past its ends: 'pad' (the last colours), 'repeat' or 'reflect'.
+  curvy.Gradient.stops: property(get/set)
+    | A list of GradientStop (copies), by offset; set it to such a list or to (offset, (r, g, b, a)) pairs.
+class curvy.GradientStop(pybind11_builtins.pybind11_object)
+    | A colour of a gradient at an offset (0 to 1) along it. A copy, as the Gradient that holds it.
+  curvy.GradientStop.__init__: instancemethod
+    | __init__(self: curvy.GradientStop, offset: typing.SupportsFloat | typing.SupportsIndex, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex], link: typing.SupportsInt | typing.SupportsIndex = 0) -> None
+  curvy.GradientStop.__repr__: instancemethod
+    | __repr__(self: curvy.GradientStop) -> str
+  curvy.GradientStop._pybind11_conduit_v1_: instancemethod
+  curvy.GradientStop.color: property(get/set)
+    | (r, g, b, a) in 0..1. Setting it unties the stop from its swatch.
+  curvy.GradientStop.link: property(get)
+    | The linked swatch it follows (Swatch.link), or 0.
+  curvy.GradientStop.offset: property(get/set)
+    | (arg0: curvy.GradientStop) -> float
 class curvy.Guide(pybind11_builtins.pybind11_object)
     | A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.
   curvy.Guide.__eq__: instancemethod
@@ -1833,6 +1912,27 @@ class curvy.SnapOptions(pybind11_builtins.pybind11_object)
     | (self: curvy.SnapOptions) -> bool
   curvy.SnapOptions.smart_guides: property(get/set)
     | (self: curvy.SnapOptions) -> bool
+class curvy.Stroke(pybind11_builtins.pybind11_object)
+    | The stroke of a shape (Document.stroke_of).
+  curvy.Stroke.__init__: wrapper_descriptor
+    | Initialize self.  See help(type(self)) for accurate signature.
+  curvy.Stroke._pybind11_conduit_v1_: instancemethod
+  curvy.Stroke.gradient: property(get/set)
+    | The Gradient it is painted with at the current time (a copy: change it and set it back), or None for one colour or none. Setting one shows it, making the node when the shape has none; None paints it with its colour again. What is keyed gets a key at the current time. One undo step.
+  curvy.Stroke.key_stops: instancemethod
+    | key_stops(*args, **kwargs) -> object
+    | 
+    | key_stops(self: curvy.Stroke, time: typing.SupportsFloat | typing.SupportsIndex | None = None) -> None
+    | 
+    | Keys the gradient's stops as one list at a time in seconds, by default the current one. Between two keys with as many stops the colours and offsets go from one to the other; a key with another count holds. One undo step.
+  curvy.Stroke.node: property(get)
+    | Its node, as a jitnodes node, or None when the shape has none: key its angle, aspect, startX and the others to animate the gradient.
+  curvy.Stroke.tie_stop: instancemethod
+    | tie_stop(*args, **kwargs) -> object
+    | 
+    | tie_stop(self: curvy.Stroke, stop: typing.SupportsInt | typing.SupportsIndex, link: typing.SupportsInt | typing.SupportsIndex) -> None
+    | 
+    | Gives a stop (from 0) the colour of the linked swatch with this link, which it follows from then on. One undo step; RuntimeError without such a stop or swatch.
 class curvy.Swatch(pybind11_builtins.pybind11_object)
     | A colour (red, green, blue, alpha in 0..1) with an optional name. Changing one changes a copy only; use the document's swatch calls to edit a palette.
   curvy.Swatch.__init__: instancemethod

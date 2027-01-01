@@ -280,6 +280,7 @@ namespace curvy {
         bindSelection(module);
         bindObject(module);
         bindDocument(module);
+        bindGradients(module);
         bindArtboards(module);
         bindCameras(module);
         bindCommands(module);
@@ -380,7 +381,7 @@ namespace curvy {
            "Sets the editor's UI text size, as the Settings dialog does: the open panels and bars resize at once and the choice is saved with the "
            "settings. Not an undo step. Raises ValueError for any other name.");
 
-        for (const char* name : {"Selection", "Object", "Image", "Text", "Light", "Path", "Symbol", "Instance", "Artboard", "Camera", "Metadata", "MetadataFields",
+        for (const char* name : {"Selection", "Object", "Image", "Text", "Light", "Path", "Symbol", "Instance", "Artboard", "Camera", "Fill", "Stroke", "Metadata", "MetadataFields",
                                  "Transaction", "Document", "Assets"}) {
             guardClass(module.attr(name));
         }

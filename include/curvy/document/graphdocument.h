@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
+#include "curvy/document/gradient.h"
 #include "curvy/document/noderef.h"
 #include <newui/models.h>
 #include <newui/undostack.h>
@@ -63,7 +64,8 @@ namespace curvy {
     // A parameter's keys and expression on an animation layer (0: the base, Node::keyframes and Node::expression).
     const std::vector<jitnodes::Keyframe>& keysOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
     const std::string& expressionOnLayer(const jitnodes::Node& node, const std::string& name, std::uint32_t layer);
-    // The parameter of an edit node whose keys hold poses (jitnodes/graph/editNode.h). It is keyed on the base only, whatever layer is active.
+    // The parameter of an edit node whose keys hold poses (jitnodes/graph/editNode.h), or that of a fill or stroke whose keys hold lists of
+    // gradient stops (AppearanceNode::stopsKeyParam). It is keyed on the base only, whatever layer is active.
     bool isPoseParam(const jitnodes::Node& node, const std::string& name);
     // Keys of such a parameter with 0, 1, 2 ... as their values: what may be eased as other keys are.
     std::vector<jitnodes::Keyframe> posesByOrder(std::vector<jitnodes::Keyframe> keys);
@@ -88,6 +90,7 @@ namespace curvy {
         float outInfluence = 1.0f / 3.0f;
         std::uint32_t layer = 0;   // the animation layer it came from
         jitnodes::GeometryHandle pose;   // of a key of an edit node's poses, whose value is only the pose's number there
+        std::string stops;               // of a key of a gradient's stops: the list
     };
 
     // New bezier handles for keys (GraphDocument::setGraphKeyHandles): the parts that are set change, the rest stay. Slopes in value
@@ -408,6 +411,12 @@ namespace curvy {
         // active animation layer cannot take it (refuseGraphFloat) it fires onLayerRefused, writes nothing and returns false; it does not
         // throw, so a drag goes on.
         bool setGraphFloatLive(const NodeRef& ref, const std::string& name, float value);
+        // Sets the gradient stops of a fill or stroke node without an undo step: the key at the current time when they are keyed or auto-key is
+        // on, else the one list. Throws std::runtime_error for another node.
+        void setGradientStopsLive(const NodeRef& ref, const Gradient::Stops& stops);
+        // Makes the paint of a fill or stroke node this gradient (Kind::Solid: its colour again), writing what differs as setGraphFloatLive
+        // does. Throws as that and writeGraphFloat do.
+        void writeGradient(const NodeRef& ref, const Gradient& gradient);
         // Writes the parameter as setGraphFloatLive does (a key at the current time when it is keyed or auto-key is on; an expression is
         // replaced) but fires nothing: for several writes between snapshotGraph and commitGraphEdit, or before one graphChanged.
         // Where it goes (docs/architecture.md, "Animation layers"): with auto-key on, or when the parameter is already animated on the

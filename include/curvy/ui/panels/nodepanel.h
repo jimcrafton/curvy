@@ -4,6 +4,7 @@
 #include "curvy/ui/swatches/colorpickercard.h"
 #include "curvy/ui/widgets/keydiamond.h"
 #include "curvy/document/noderef.h"
+#include "curvy/ui/panels/gradientsection.h"
 #include "curvy/ui/panels/imagesection.h"
 #include "curvy/ui/panels/symbolsection.h"
 #include "curvy/ui/panels/pointssection.h"
@@ -178,6 +179,9 @@ namespace curvy {
         ImageSection& imageSection() { return *imageSection_; }
         PointsSection& pointsSection() { return *pointsSection_; }
         SymbolSection& symbolSection() { return *symbolSection_; }
+        // How a fill or stroke node is painted. Its rows leave out what does not count: a solid one's gradient numbers, a gradient's colour, and
+        // of the axis either the angle or its ends.
+        GradientSection& gradientSection() { return *gradientSection_; }
 
         // The colour card a colour row's swatch opens (a floating box in the node area: wheel, RGB / HSB / CMYK / Gray sliders, alpha when the colour has
         // one, hex); clicking the swatch again closes it. It edits the row's r, g, b (and alpha) live and makes each gesture one undo step. Closed when
@@ -247,6 +251,8 @@ namespace curvy {
         void buildImageSection();
         void buildPointsSection();
         void buildSymbolSection();
+        void buildGradientSection();
+        static std::vector<std::string> shownLookNames(const jitnodes::Node& node, std::vector<std::string> names);
         float preferredHeight() const;
         void placeAfterData(newui::SubView* section);
         // Shows the section for `node`, laying the content out again when its height changed.
@@ -257,6 +263,7 @@ namespace curvy {
         ImageSection* imageSection_ = nullptr;
         PointsSection* pointsSection_ = nullptr;
         SymbolSection* symbolSection_ = nullptr;
+        GradientSection* gradientSection_ = nullptr;
         void layoutCode();
         void updateCode(const jitnodes::Node* shown, bool nodeChanged);
         std::string committedCode() const;
@@ -317,7 +324,10 @@ namespace curvy {
         SwatchPaletteController* swatches_ = nullptr;   // owned by picker_
         NodeRef pickerNode_;      // the colour the card edits: a row here, or one the symbol section shows
         Entry pickerEntry_;
+        bool pickerStop_ = false; // it edits the gradient section's selected stop instead
         bool pickerValid() const;
+        void showPicker();
+        void toggleStopPicker();
         void openColorPicker(const NodeRef& node, const Entry& entry);
         // Shows the colour in its row after the card changed it.
         void showPicked();

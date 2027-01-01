@@ -2,6 +2,7 @@
 
 #include "curvy/document/graphdocument.h"
 #include "curvy/document/imagenode.h"
+#include "curvy/document/paintcolumns.h"
 
 #include <blend2d/blend2d.h>
 
@@ -118,6 +119,7 @@ namespace curvy {
         const float* strokeAlpha = column("stroke.a");
         const float* width = column("stroke.width");
         const PictureColumns pictures(geometry_);
+        PaintColumns fills(geometry_, "fill"), strokes(geometry_, "stroke");
         const auto near = [](const BLPoint& p, const BLPoint& q) {
             const double tolerance = 0.01 + 1e-5 * (std::max)(std::fabs(q.x), std::fabs(q.y));
             return std::fabs(p.x - q.x) <= tolerance && std::fabs(p.y - q.y) <= tolerance;
@@ -136,6 +138,20 @@ namespace curvy {
             if (width != nullptr && strokeAlpha != nullptr && strokeAlpha[i] > 0.0f && width[i] > 0.0f &&
                 (!similar || std::fabs(double(width[i]) * scale - double(width[j])) > 1e-3 * double(width[j]))) {
                 return false;
+            }
+            for (PaintColumns* paints : {&fills, &strokes}) {
+                if (paints->id(i) != paints->id(j)) {
+                    return false;
+                }
+                if (paints->on(i)) {
+                    const PaintColumns::Placed& p = paints->at(one);
+                    const PaintColumns::Placed& q = paints->at(other);
+                    for (const BLPoint corner : {p.start, p.end, BLPoint(p.start.x - p.end.y + p.start.y, p.start.y + p.end.x - p.start.x)}) {
+                        if (!near(moved(p.place().map_point(corner)), q.place().map_point(corner))) {
+                            return false;
+                        }
+                    }
+                }
             }
             if (pictures.on(i) != pictures.on(j)) {
                 return false;

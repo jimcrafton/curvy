@@ -1,5 +1,7 @@
 #include "curvy/document/timelinerows.h"
 
+#include "curvy/document/appearancenode.h"
+
 #include "curvy/document/keystate.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/selectionmodel.h"
@@ -57,7 +59,7 @@ namespace curvy {
     std::string TimelineRowModel::captionOf(const std::string& param) {
         static const char* const captions[][2] = {{"tx", "Move X"}, {"ty", "Move Y"}, {"rot", "Rotate"}, {"sx", "Scale X"}, {"sy", "Scale Y"},
                                                   {"skew", "Skew"}, {"px", "Pivot X"}, {"py", "Pivot Y"}, {"opacity", "Opacity"}, {"blend", "Blend"},
-                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"intensity", "Intensity"}, {"pose", "Poses"}, {"timeMode", "Time"},
+                                                  {"depth", "Depth"}, {"brightness", "Brightness"}, {"intensity", "Intensity"}, {"pose", "Poses"}, {"stopsKey", "Stops"}, {"timeMode", "Time"},
                                                   {"timeOffset", "Offset"}, {"timeSpeed", "Speed"}, {"timeFrame", "Frame"}, {"r", "Red"}, {"g", "Green"}, {"b", "Blue"}};
         for (const auto& caption : captions) {
             if (param == caption[0]) {
@@ -554,7 +556,8 @@ namespace curvy {
                 continue;
             }
             if (row.poses) {
-                values[i].text = std::to_string(row.keys.size()) + (row.keys.size() == 1 ? " pose" : " poses");
+                const std::string one = row.param == AppearanceNode::stopsKeyParam ? " key" : " pose";
+                values[i].text = std::to_string(row.keys.size()) + one + (row.keys.size() == 1 ? "" : "s");
             } else {
                 const float value = document_.networkOf(row.node.scope).paramValue(row.node.id, row.param);
                 char text[32];

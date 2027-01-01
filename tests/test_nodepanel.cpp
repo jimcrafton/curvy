@@ -735,7 +735,8 @@ TEST_F(NodePanelTest, theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph)
     auto* row = dynamic_cast<newui::SubView*>(panel.findView("graphRenderRow"));
     ASSERT_NE(row, nullptr);
     EXPECT_FALSE(row->isVisible());
-    window().graph().selectionModel().set(look_);
+    const curvy::NodeRef plain = document.addGraphNode("merge");   // no section of its own, as the output node
+    window().graph().selectionModel().set(plain);
     const float without = panel.contentHeightFor(3);
 
     // Pressing it is DocumentsControllerTest.theNodePanelsRenderButtonRendersTheShownOutputNodeOnTheBackgroundTask (it needs the run loop).
@@ -745,7 +746,7 @@ TEST_F(NodePanelTest, theRenderRowIsShownOnlyForAnOutputNodeOfTheDocumentsGraph)
     EXPECT_TRUE(panel.rendersToDisk());
     EXPECT_GT(panel.contentHeightFor(3), without) << "the row takes room, so nothing below it is cut off";
 
-    window().graph().selectionModel().set(look_);
+    window().graph().selectionModel().set(plain);
     EXPECT_FALSE(row->isVisible());
     EXPECT_FLOAT_EQ(panel.contentHeightFor(3), without);
 }
