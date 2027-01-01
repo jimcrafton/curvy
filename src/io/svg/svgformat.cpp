@@ -3,6 +3,7 @@
 #include "curvy/document/appearancenode.h"
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/documentmetadata.h"
+#include "curvy/document/gradient.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/document/textpath.h"
@@ -20,6 +21,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -61,7 +63,7 @@ namespace curvy {
                     {"flowed", "flowed text (<flowRoot>)", "flowed texts (<flowRoot>)", "skipped"},
                     {"image", "image on the web or of a kind curvy cannot read", "images on the web or of a kind curvy cannot read", "skipped"},
                     {"missing", "linked image whose file is missing", "linked images whose files are missing", "shown as a crossed box"},
-                    {"gradient", "gradient", "gradients", "drawn as a flat average colour"},
+                    {"gradient", "gradient whose focal circle is not inside it", "gradients whose focal circles are not inside them", "drawn nearly the same"},
                     {"pattern", "pattern", "patterns", "drawn as the fallback colour, or left out without one"},
                     {"dash", "dashed stroke", "dashed strokes", "drawn solid"},
                     {"capjoin", "stroke with round or square caps or joins", "strokes with round or square caps or joins",
@@ -411,53 +413,49 @@ namespace curvy {
             return meta;
         }
 
-        // The average colour of a gradient's stops over its length (stops from the gradient it refers to when it has none of its own).
-        std::optional<newui::Color> averageOfStops(const XmlNode& gradient, const std::map<std::string, const XmlNode*>& byId, int depth) {
-            struct Stop {
-                double offset;
-                newui::Color color;
-            };
-            std::vector<Stop> stops;
-            for (const auto& child : gradient.children) {
-                if (child->name != "stop") {
-                    continue;
+        // A gradient element and those it refers to, nearest first: what one does not say itself, the next one does.
+        std::vector<const XmlNode*> gradientChain(const XmlNode& gradient, const std::map<std::string, const XmlNode*>& byId) {
+            std::vector<const XmlNode*> chain = {&gradient};
+            for (;;) {
+                const std::string* href = hrefOf(*chain.back());
+                const std::string link = href != nullptr ? svg::trim(*href) : std::string();
+                const auto found = link.size() > 1 && link[0] == '#' ? byId.find(link.substr(1)) : byId.end();
+                if (found == byId.end() || (found->second->name != "linearGradient" && found->second->name != "radialGradient") ||
+                    std::find(chain.begin(), chain.end(), found->second) != chain.end()) {
+                    return chain;
                 }
-                const std::string offsetText = ownProperty(*child, "offset");
-                double offset = std::clamp(number(&offsetText, 0.0), 0.0, 1.0);
-                if (!stops.empty()) {
-                    offset = (std::max)(offset, stops.back().offset);
-                }
-                const std::string colorText = ownProperty(*child, "stop-color");
-                newui::Color color = svg::parseColor(colorText).value_or(newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
-                const std::string opacityText = ownProperty(*child, "stop-opacity");
-                color.a *= float(unitNumber(opacityText.empty() ? nullptr : &opacityText, 1.0));
-                stops.push_back(Stop{offset, color});
+                chain.push_back(found->second);
             }
-            if (stops.empty()) {
-                const std::string* href = hrefOf(gradient);
-                if (href != nullptr && href->size() > 1 && (*href)[0] == '#' && depth < 8) {
-                    const auto found = byId.find(href->substr(1));
-                    if (found != byId.end()) {
-                        return averageOfStops(*found->second, byId, depth + 1);
+        }
+
+        Gradient::Stops stopsOf(const std::vector<const XmlNode*>& chain) {
+            Gradient::Stops stops;
+            for (const XmlNode* gradient : chain) {
+                for (const auto& child : gradient->children) {
+                    if (child->name != "stop") {
+                        continue;
                     }
+                    const std::string offsetText = ownProperty(*child, "offset");
+                    GradientStop stop;
+                    stop.offset = (std::max)(unitNumber(&offsetText, 0.0), stops.empty() ? 0.0 : stops.back().offset);
+                    std::string colorText = ownProperty(*child, "stop-color");
+                    if (colorText == "currentColor") {
+                        colorText = ownProperty(*child, "color");
+                        colorText = colorText.empty() ? ownProperty(*gradient, "color") : colorText;
+                    }
+                    const newui::Color color = svg::parseColor(colorText).value_or(newui::Color(0.0f, 0.0f, 0.0f, 1.0f));
+                    const std::string opacityText = ownProperty(*child, "stop-opacity");
+                    stop.r = color.r;
+                    stop.g = color.g;
+                    stop.b = color.b;
+                    stop.a = color.a * float(unitNumber(opacityText.empty() ? nullptr : &opacityText, 1.0));
+                    stops.push_back(stop);
                 }
-                return std::nullopt;
+                if (!stops.empty()) {
+                    break;
+                }
             }
-            double sum[4] = {0.0, 0.0, 0.0, 0.0};
-            const auto add = [&sum](const newui::Color& c, double weight) {
-                sum[0] += c.r * weight;
-                sum[1] += c.g * weight;
-                sum[2] += c.b * weight;
-                sum[3] += c.a * weight;
-            };
-            add(stops.front().color, stops.front().offset);
-            for (std::size_t i = 0; i + 1 < stops.size(); ++i) {
-                const double width = stops[i + 1].offset - stops[i].offset;
-                add(stops[i].color, width / 2.0);
-                add(stops[i + 1].color, width / 2.0);
-            }
-            add(stops.back().color, 1.0 - stops.back().offset);
-            return newui::Color(float(sum[0]), float(sum[1]), float(sum[2]), float(sum[3]));
+            return stops;
         }
 
         bool layerGroup(const XmlNode& node) {
@@ -974,53 +972,149 @@ namespace curvy {
                 applyObjectSettings(holder, node, look);
             }
 
+            // What a fill or stroke is painted with; with a gradient, the colour's alpha is its opacity.
+            struct Paint {
+                newui::Color color{0.0f, 0.0f, 0.0f, 1.0f};
+                std::optional<Gradient> gradient;
+            };
+
+            // The box of what is painted, in its user space; nothing when that is not known.
+            using BoxOf = std::function<std::optional<BLBox>()>;
+
             // A paint ("none", a colour, currentColor, url(#gradient) with an optional fallback); nothing for none.
-            std::optional<newui::Color> paintOf(const Style& style, const char* property, const char* opacityProperty, bool fillByDefault) {
+            std::optional<Paint> paintOf(const Style& style, const char* property, const char* opacityProperty, bool fillByDefault, const BoxOf& boxOf) {
                 const std::string* value = style.get(property);
-                std::optional<newui::Color> color;
+                std::optional<Paint> paint;
+                const auto solid = [&paint](const std::optional<newui::Color>& color) {
+                    if (color) {
+                        paint = Paint{*color, std::nullopt};
+                    }
+                };
                 if (value == nullptr) {
                     if (fillByDefault) {
-                        color = newui::Color(0.0f, 0.0f, 0.0f, 1.0f);
+                        paint = Paint();
                     }
                 } else if (*value == "none" || value->empty()) {
                     return std::nullopt;
                 } else if (*value == "currentColor") {
                     const std::string* current = style.get("color");
-                    color = current != nullptr ? svg::parseColor(*current) : std::nullopt;
-                    if (!color) {
-                        color = newui::Color(0.0f, 0.0f, 0.0f, 1.0f);
-                    }
+                    paint = Paint();
+                    solid(current != nullptr ? svg::parseColor(*current) : std::nullopt);
                 } else if (value->compare(0, 4, "url(") == 0) {
                     const auto found = byId_.find(urlId(*value));
                     const std::size_t close = value->find(')');
                     const std::string fallback = close == std::string::npos ? std::string() : svg::trim(value->substr(close + 1));
                     if (found != byId_.end() && (found->second->name == "linearGradient" || found->second->name == "radialGradient")) {
-                        tally_.add("gradient");
-                        color = averageOfStops(*found->second, byId_, 0);
+                        paint = gradientOf(*found->second, boxOf);
                     } else {
                         if (found != byId_.end() && found->second->name == "pattern") {
                             tally_.add("pattern");
                         }
                         if (!fallback.empty() && fallback != "none") {
-                            color = svg::parseColor(fallback);
+                            solid(svg::parseColor(fallback));
                         }
                     }
                 } else {
-                    color = svg::parseColor(*value);
-                    if (!color) {
+                    solid(svg::parseColor(*value));
+                    if (!paint) {
                         tally_.add("colour");
                     }
                 }
-                if (color) {
-                    color->a *= float(unitNumber(style.get(opacityProperty), 1.0));
+                if (paint) {
+                    paint->color.a *= float(unitNumber(style.get(opacityProperty), 1.0));
                 }
-                return color;
+                return paint;
+            }
+
+            // A linearGradient or radialGradient over what has this box, in the space its points are in. One colour where the gradient has only
+            // one or no length; nothing without stops, or for a box without width or height when it goes by the box.
+            std::optional<Paint> gradientOf(const XmlNode& element, const BoxOf& boxOf) {
+                const std::vector<const XmlNode*> chain = gradientChain(element, byId_);
+                const auto said = [&chain](const char* name) {
+                    for (const XmlNode* each : chain) {
+                        if (const std::string* value = each->attr(name)) {
+                            return svg::trim(*value);
+                        }
+                    }
+                    return std::string();
+                };
+                Gradient gradient;
+                gradient.stops = stopsOf(chain);
+                if (gradient.stops.empty()) {
+                    return std::nullopt;
+                }
+                const bool byBox = said("gradientUnits") != "userSpaceOnUse";
+                const auto place = [&](const char* name, double base, double fallback) {
+                    double value = fallback * (byBox ? 1.0 : base);
+                    const std::string text = said(name);
+                    return !text.empty() && svg::parseLength(text, value, byBox ? 1.0 : base) ? value : fallback * (byBox ? 1.0 : base);
+                };
+                const std::string spread = said("spreadMethod");
+                gradient.spread = spread == "repeat" ? Gradient::Spread::Repeat : spread == "reflect" ? Gradient::Spread::Reflect : Gradient::Spread::Pad;
+                gradient.blend = ownProperty(element, "color-interpolation") == "linearRGB" ? Gradient::Blend::Linear : Gradient::Blend::Srgb;
+                bool flat = gradient.stops.size() < 2;
+                if (element.name == "linearGradient") {
+                    gradient.axis = Gradient::Axis::User;
+                    gradient.startX = place("x1", viewportWidth_, 0.0);
+                    gradient.startY = place("y1", viewportHeight_, 0.0);
+                    gradient.endX = place("x2", viewportWidth_, 1.0);
+                    gradient.endY = place("y2", viewportHeight_, 0.0);
+                    flat = flat || (gradient.startX == gradient.endX && gradient.startY == gradient.endY);
+                } else {
+                    const double across = std::hypot(viewportWidth_, viewportHeight_) / std::sqrt(2.0);
+                    const BLPoint centre(place("cx", viewportWidth_, 0.5), place("cy", viewportHeight_, 0.5));
+                    const double radius = place("r", across, 0.5), focalRadius = (std::max)(place("fr", across, 0.0), 0.0);
+                    const BLPoint focus(said("fx").empty() ? centre.x : place("fx", viewportWidth_, 0.5), said("fy").empty() ? centre.y : place("fy", viewportHeight_, 0.5));
+                    flat = flat || !(radius > 0.0) || focalRadius >= radius;
+                    if (!flat && !gradient.setCircles(focus, focalRadius, centre, radius)) {
+                        tally_.add("gradient");
+                    }
+                }
+                Paint paint;
+                const GradientStop& shown = flat ? gradient.stops.back() : gradient.stops.front();
+                paint.color = newui::Color(shown.r, shown.g, shown.b, flat ? shown.a : 1.0f);
+                if (flat) {
+                    return paint;
+                }
+
+                bool complete = true;
+                Matrix2D m = svg::parseTransform(said("gradientTransform"), &complete);
+                if (!complete) {
+                    tally_.add("transform");
+                }
+                const std::optional<BLBox> box = byBox ? boxOf() : std::nullopt;
+                if (byBox && !box) {
+                    // By the box the text has once it is on its curve.
+                    paint.gradient = gradient.through(BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f)).inBox(BLBox(0.0, 0.0, 1.0, 1.0));
+                    return paint;
+                }
+                if (byBox) {
+                    const double w = box->x1 - box->x0, h = box->y1 - box->y0;
+                    if (!(w > 1e-9) || !(h > 1e-9)) {
+                        return std::nullopt;
+                    }
+                    m = m.then(Matrix2D{w, 0.0, 0.0, h, box->x0, box->y0});
+                }
+                if (units_) {
+                    m = m.then(*units_);
+                }
+                if (!m.invertible()) {
+                    return std::nullopt;
+                }
+                gradient = gradient.through(BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f));
+                if (byBox) {
+                    const BLPoint first = toPoints(box->x0, box->y0), last = toPoints(box->x1, box->y1);
+                    gradient = gradient.inBox(BLBox(first.x, first.y, last.x, last.y));
+                }
+                paint.gradient = gradient;
+                return paint;
             }
 
             struct ShapeSpec {
                 std::string type;                      // a generator; empty for a path
                 std::map<std::string, float> params;
                 std::vector<Subpath> subpaths;
+                BLBox box{0.0, 0.0, 0.0, 0.0};
             };
 
             double length(const XmlNode& node, const char* name, double base, double fallback = 0.0) const {
@@ -1049,6 +1143,7 @@ namespace curvy {
                     if (ry < 0.0) {
                         ry = rx;
                     }
+                    spec.box = BLBox(x, y, x + w, y + h);
                     rx = std::clamp(rx, 0.0, w / 2.0);
                     ry = std::clamp(ry, 0.0, h / 2.0);
                     if (std::fabs(rx - ry) > 1e-9) {
@@ -1074,6 +1169,7 @@ namespace curvy {
                     if (!(rx > 0.0) || !(ry > 0.0)) {
                         return std::nullopt;
                     }
+                    spec.box = BLBox(cx - rx, cy - ry, cx + rx, cy + ry);
                     spec.type = "ellipse";
                     spec.params = {{"cx", float(cx)}, {"cy", float(cy)}, {"rx", float(rx)}, {"ry", float(ry)}};
                     return spec;
@@ -1082,6 +1178,8 @@ namespace curvy {
                     spec.type = "line";
                     spec.params = {{"x1", float(length(node, "x1", viewportWidth_))}, {"y1", float(length(node, "y1", viewportHeight_))},
                                    {"x2", float(length(node, "x2", viewportWidth_))}, {"y2", float(length(node, "y2", viewportHeight_))}};
+                    spec.box = BLBox((std::min)(spec.params["x1"], spec.params["x2"]), (std::min)(spec.params["y1"], spec.params["y2"]),
+                                     (std::max)(spec.params["x1"], spec.params["x2"]), (std::max)(spec.params["y1"], spec.params["y2"]));
                     return spec;
                 }
                 BLPath path;
@@ -1109,6 +1207,7 @@ namespace curvy {
                 if (spec.subpaths.empty()) {
                     return std::nullopt;
                 }
+                path.get_bounding_box(&spec.box);
                 return spec;
             }
 
@@ -1270,7 +1369,7 @@ namespace curvy {
                     net.node(first).setGeometryParam("geometry", geometryOf(subpaths, net.keyPrefix() + net.node(first).uidText()));
                 }
 
-                const SketchDocument::PathLook look = lookOf(style, uniformScale(made.ctm), node.name != "line");
+                const SketchDocument::PathLook look = lookOf(style, uniformScale(made.ctm), node.name != "line", [&spec] { return std::optional<BLBox>(spec->box); });
                 for (const char* marker : {"marker", "marker-start", "marker-mid", "marker-end"}) {
                     if (style.given(marker)) {
                         tally_.add("marker");
@@ -1294,14 +1393,15 @@ namespace curvy {
             }
 
             // The fill and stroke a style asks for; `scale` turns its stroke width into points.
-            SketchDocument::PathLook lookOf(const Style& style, double scale, bool filled) {
+            SketchDocument::PathLook lookOf(const Style& style, double scale, bool filled, const BoxOf& boxOf) {
                 SketchDocument::PathLook look;
-                const std::optional<newui::Color> fill = filled ? paintOf(style, "fill", "fill-opacity", true) : std::nullopt;
+                const std::optional<Paint> fill = filled ? paintOf(style, "fill", "fill-opacity", true, boxOf) : std::nullopt;
                 look.hasFill = fill.has_value();
                 if (fill) {
-                    look.fill = *fill;
+                    look.fill = fill->color;
+                    look.fillGradient = fill->gradient;
                 }
-                const std::optional<newui::Color> stroke = paintOf(style, "stroke", "stroke-opacity", false);
+                const std::optional<Paint> stroke = paintOf(style, "stroke", "stroke-opacity", false, boxOf);
                 double strokeWidth = 1.0;
                 if (const std::string* width = style.get("stroke-width")) {
                     if (!svg::parseLength(*width, strokeWidth, std::hypot(viewportWidth_, viewportHeight_) / std::sqrt(2.0))) {
@@ -1310,7 +1410,8 @@ namespace curvy {
                 }
                 look.hasStroke = stroke.has_value() && strokeWidth > 0.0;
                 if (look.hasStroke) {
-                    look.stroke = *stroke;
+                    look.stroke = stroke->color;
+                    look.strokeGradient = stroke->gradient;
                     look.strokeWidth = float(strokeWidth * scale);
                     if (style.given("stroke-dasharray")) {
                         tally_.add("dash");
@@ -1499,14 +1600,14 @@ namespace curvy {
                         tally_.add("flat");
                         return;
                     }
-                    ObjectNode& holder = addTextBlock(blocks.front(), content, open(target), nameOf(node, "text"), own);
+                    ObjectNode& holder = addTextBlock(blocks.front(), blocks, content, open(target), nameOf(node, "text"), own);
                     writeTransform(holder, values);
                     applyObjectSettings(holder, node, style);
                     return;
                 }
                 if (std::optional<Target> group = addContainer(target, node, groupTag, own, style)) {
                     for (const svg::TextBlock& block : blocks) {
-                        addTextBlock(block, content, *group, "text", Matrix2D());
+                        addTextBlock(block, blocks, content, *group, "text", Matrix2D());
                     }
                 }
             }
@@ -1529,7 +1630,28 @@ namespace curvy {
                 style.tracking += (length - now) / double(letters - 1) / style.size * 1000.0;
             }
 
-            ObjectNode& addTextBlock(const svg::TextBlock& block, const TextContent& content, Target& into, const std::string& name, const Matrix2D& own) {
+            // The box of a whole <text> as SVG has it: the lines at the height of their fonts. Nothing when some of it is on a curve.
+            static std::optional<BLBox> boxOfText(const std::vector<svg::TextBlock>& blocks, const TextContent& content) {
+                std::optional<BLBox> box;
+                for (const svg::TextBlock& block : blocks) {
+                    if (block.path >= 0) {
+                        return std::nullopt;
+                    }
+                    TextStyle style = content.formats[block.format].style;
+                    style.align = block.align;
+                    style.leading = block.leading;
+                    const TextLayout layout = layoutText(block.text, style, block.kerning);
+                    for (const LaidLine& line : layout.lines) {
+                        const double left = block.x - block.align * line.width, y = block.y + line.baseline;
+                        const BLBox own(left, y - layout.ascent, left + line.width, y + layout.descent);
+                        box = !box ? own : BLBox((std::min)(box->x0, own.x0), (std::min)(box->y0, own.y0), (std::max)(box->x1, own.x1), (std::max)(box->y1, own.y1));
+                    }
+                }
+                return box;
+            }
+
+            ObjectNode& addTextBlock(const svg::TextBlock& block, const std::vector<svg::TextBlock>& blocks, const TextContent& content, Target& into, const std::string& name,
+                                     const Matrix2D& own) {
                 const svg::TextFormat& format = content.formats[block.format];
                 const Style& style = content.styles[block.format];
                 ObjectNode& holder = objecttree::makeShapeObject(*into.net, name);
@@ -1551,7 +1673,7 @@ namespace curvy {
                 }
                 const std::string inner = objecttree::geometryNameOf(holder);
                 const NodeId glyphs = addTextNodes(net, inner, text);
-                net.setDisplayNode(SketchDocument::appendLook(net, glyphs, lookOf(style, uniformScale(own.then(into.ctm)), true)));
+                net.setDisplayNode(SketchDocument::appendLook(net, glyphs, lookOf(style, uniformScale(own.then(into.ctm)), true, [&] { return boxOfText(blocks, content); })));
                 if (!textfonts::available(format.style.font)) {
                     tally_.add("font");
                 }

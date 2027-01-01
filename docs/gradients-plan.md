@@ -147,6 +147,20 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
   tallied; PN-15 and PN-16 then import them as function paints and meshes (decision 4).
 - Round trips: an SVG and a PDF with gradients come back with the same look (pixel comparison within a few levels).
 
+**As built (2027-01-01).**
+
+- The details are in `docs/file-formats.md`, "Gradients in imports". Importers fill `PathLook::fillGradient` / `strokeGradient`.
+- `Gradient` has a focus (`focusX`, `focusY`; Node panel, Python, both exports), `through(matrix)` (any transform of a user-space axis as axis,
+  aspect and skew, exact), `inBox`, `offsetAt` and `setCircles`. A gradient swatch does not carry the focus.
+- PDF shadings are read by `pdf::ShadingReader` (`pdfshading.h`), functions by `pdf::ColorReader::evaluate`, now with the calculator's type 4, so spot
+  colours with such a tint are right instead of gray.
+- Two faults of the vendored Blend2D are fixed in `3rdparty/newui/3rdparty/blend2d`, both visible since PN-11: a turned or skewed radial was up to a
+  pixel off (`pipedefs.cpp`; the float fork had this fix), and two stops within one step of the colour table gave it wrong entries, at the end
+  black everywhere past it (`interpolation_avx2.cpp`; fixed in the fork too).
+- Round trips: no pixel away from an edge is more than 2 levels off. The stroke coloured along itself is left out for PDF: its corners are
+  round caps there, which the importer does not read.
+- Left: soft masks of anything but one gradient (dropped with a warning, as before).
+
 ### PN-07 Point gradients
 
 - The points kind (v1's `GradientPoint`: place as box fractions, radius, colour), drawn into a cached picture of the primitive's box (8-bit

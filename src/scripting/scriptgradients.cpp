@@ -110,6 +110,14 @@ namespace curvy {
                 gradient.endY = y1;
             }
 
+            void setFocus(Gradient& gradient, const std::pair<double, double>& focus) {
+                if (std::hypot(finite(focus.first, "a focus's number"), finite(focus.second, "a focus's number")) >= 1.0) {
+                    throw std::invalid_argument("a focus is inside the gradient's circle: less than 1 from its centre");
+                }
+                gradient.focusX = focus.first;
+                gradient.focusY = focus.second;
+            }
+
             NodeRef lookNode(const ScriptLook& look) {
                 return look.document().lookNodeOf(look.shape(), look.kind());
             }
@@ -169,7 +177,8 @@ namespace curvy {
                                  "A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or "
                                  "doc.stroke_of(node).gradient.")
                 .def(py::init([](const std::string& kind, const py::iterable& stops, const std::string& spread, const std::optional<Axis>& axis, const std::string& axisSpace, double angle,
-                                 double aspect, double skew, bool alongStroke, const std::string& space) {
+                                 double aspect, double skew, bool alongStroke, const std::string& space,
+                                 const std::pair<double, double>& focus) {
                          Gradient g;
                          g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1);
                          g.stops = stopsOf(stops);
@@ -181,11 +190,12 @@ namespace curvy {
                          g.skew = finite(skew, "a skew");
                          g.alongStroke = alongStroke;
                          g.blend = fromName<Gradient::Blend>(space, kSpaces, "a gradient's space");
+                         setFocus(g, focus);
                          return g;
                      }),
                      py::arg("kind"), py::arg("stops"), py::arg("spread") = "pad", py::arg("axis") = py::none(), py::arg("axis_space") = "box", py::arg("angle") = 0.0,
                      py::arg("aspect") = 1.0, py::arg("skew") = 0.0, py::arg("along_stroke") = false, py::arg("space") = "srgb",
-                     "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
+                     py::arg("focus") = std::make_pair(0.0, 0.0), "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
                 .def_property("kind", [](const Gradient& g) { return kKinds.at(std::size_t((std::max)(int(g.kind) - 1, 0))); },
                               [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear' or 'radial'.")
                 .def_property("stops", [](const Gradient& g) { return g.stops; }, [](Gradient& g, const py::iterable& stops) { g.stops = stopsOf(stops); },
@@ -209,6 +219,8 @@ namespace curvy {
                               "How wide a radial gradient is across its axis, in parts of its length: below or above 1 it is an ellipse.")
                 .def_property("skew", [](const Gradient& g) { return g.skew; }, [](Gradient& g, double skew) { g.skew = finite(skew, "a skew"); },
                               "How far it leans along its axis for a step across it.")
+                .def_property("focus", [](const Gradient& g) { return std::make_pair(g.focusX, g.focusY); }, &setFocus,
+                              "Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.")
                 .def_readwrite("along_stroke", &Gradient::alongStroke, "On a stroke: the colours go by the length along the path.")
                 .def_property("space", [](const Gradient& g) { return kSpaces.at(std::size_t(g.blend)); },
                               [](Gradient& g, const std::string& space) { g.blend = fromName<Gradient::Blend>(space, kSpaces, "a gradient's space"); },

@@ -39,6 +39,8 @@ namespace curvy {
         double angle = 0.0;    // degrees
         double aspect = 1.0;   // a radial one's size across its axis, in parts of that along it
         double skew = 0.0;     // how far it leans along its axis for a step across it
+        // Where a radial one's colours start, from its centre along and across its axis in parts of the radius; less than 1 away from it.
+        double focusX = 0.0, focusY = 0.0;
         bool alongStroke = false;
         Blend blend = Blend::Srgb;
 
@@ -62,6 +64,18 @@ namespace curvy {
         std::pair<BLPoint, BLPoint> axisOver(const BLBox& box) const;
         // The ellipse and the lean: what the gradient between these ends goes through.
         BLMatrix2D leanOf(const BLPoint& start, const BLPoint& end) const;
+        // The place of the focus between these ends, before the lean.
+        BLPoint focusOver(const BLPoint& start, const BLPoint& end) const;
+        // How far along the gradient between these ends (0 to 1, and past them) the colour at `p` is, a place before the lean.
+        double offsetAt(const BLPoint& start, const BLPoint& end, const BLPoint& p) const;
+
+        // One in user space as it is when what it paints goes through `m`. A linear one comes out without skew.
+        Gradient through(const BLMatrix2D& m) const;
+        // One in user space with its ends as fractions of `box`; as it is when the box has no width or height.
+        Gradient inBox(const BLBox& box) const;
+        // Makes it radial in user space, its first colour on one circle and its last on the other (SVG's focal circle, PDF's two). False when
+        // neither circle holds the other, which comes out only nearly the same.
+        bool setCircles(BLPoint from, double fromRadius, BLPoint to, double toRadius);
 
         // The stops to draw with when stops are blended in sRGB, `intensity` stops brighter (ArtworkPainter::brightened): more of them where
         // linear light or the brightness bends the colours between. Never empty.

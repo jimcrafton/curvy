@@ -461,7 +461,7 @@ TEST_F(PdfImport, ColoursOfEverySpaceBecomeRgb) {
     expectColor(*made[3], 0.5f, 0.5f, 1);
     expectColor(*made[4], 1, 1, 1);
     expectColor(*made[5], 0, 1, 0);
-    expectColor(*made[6], 0.75f, 0.75f, 0.75f);   // a function curvy cannot evaluate: as much gray as there is ink
+    expectColor(*made[6], 0.25f, 0.25f, 0.25f);
 }
 
 TEST_F(PdfImport, RotatedPagesAndFormsAreTurnedAndPlaced) {
@@ -505,15 +505,16 @@ TEST_F(PdfImport, OnlyShapesAClipCutsAreReportedAndHiddenOnesAreLeftOut) {
     EXPECT_EQ(3u, shapes().size());
 }
 
-TEST_F(PdfImport, GradientsAreTheirAverageColour) {
+TEST_F(PdfImport, GradientsStayGradients) {
     const std::string axial = "<< /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 0 100 0] /Function << /FunctionType 2 /Domain [0 1] /C0 [1 0 0] /C1 [0 0 1] /N 1 >> >>";
     open(pdfOf("/Pattern cs /P1 scn 0 0 50 50 re f /P2 scn 0 0 50 50 re f q 10 10 50 50 re W n /S1 sh Q /S2 sh",
                "/Shading << /S1 " + axial + " /S2 << /ShadingType 7 >> >> /Pattern << /P1 << /PatternType 2 /Shading " + axial + " >> /P2 << /PatternType 1 >> >>"),
-         {"2 gradients drawn as a flat average colour", "1 gradient of a kind curvy cannot read, left out", "1 tiling pattern left out"});
+         {"1 gradient of a kind curvy cannot read, left out", "1 tiling pattern left out"});
     const std::vector<ObjectNode*> made = shapes();
     ASSERT_EQ(2u, made.size());
-    expectColor(*made[0], 0.5f, 0, 0.5f);
-    expectColor(*made[1], 0.5f, 0, 0.5f);
+    for (ObjectNode* shape : made) {
+        EXPECT_TRUE(static_cast<curvy::AppearanceNode*>(nodeOfType(*shape, curvy::fillNodeType))->hasGradient());
+    }
     expectBounds(*made[1], 10, 40, 60, 90);   // the sh operator fills what the clip leaves
 }
 

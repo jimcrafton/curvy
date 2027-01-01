@@ -34,14 +34,15 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 - **Files:** objects are found by scanning, so damaged and incrementally updated files open. Filters: Flate, LZW, ASCIIHex, ASCII85, with PNG
   predictors. RC4 and AES-128 encryption with an empty user password; a file that wants a password, or uses AES-256, is refused with the reason.
 - **Metadata:** title, authors, subject (description), keywords and creation date.
-- **Approximated, with a warning:** gradients (axial and radial) are their average colour; a shape cut by a clip path is drawn whole
-  (one wholly outside it is left out); dashes are solid; caps and joins are butt and miter; soft masks are dropped; Hue, Saturation and
+- **Approximated, with a warning:** a shape cut by a clip path is drawn whole
+  (one wholly outside it is left out); dashes are solid; caps and joins are butt and miter; soft masks are dropped
+  (but see "Gradients in imports"); Hue, Saturation and
   the like draw as Normal; layers the file hides are drawn.
 - **Images** (DG-54) are Image objects, inline ones too; see "Pictures in PDF and SVG" below. Left out, with a warning: JPEG 2000 and JBIG2
   pictures, and those with mixed (Group 3, 2-D) fax rows.
-- **Left out, with a warning:** tiling patterns, mesh gradients, Type 3 fonts, shapes outside the page, and streams in other
+- **Left out, with a warning:** tiling patterns, Type 3 fonts, shapes outside the page, and streams in other
   filters (RunLength, JBIG2, JPEG 2000).
-- **Known limits without a warning of their own:** colours through PostScript (type 4) functions become gray; composite fonts are read with the
+- **Known limits without a warning of their own:** composite fonts are read with the
   Identity encodings only.
 
 Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan of
@@ -57,6 +58,27 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
   the shape's box and the shape is not turned or leaned on the way to the page, else `userSpaceOnUse`; text always the latter. Aspect, skew and a turn are the
   `gradientTransform`; `spreadMethod`, `stop-opacity`. A linear-light blend or an intensity is written as more stops. A stroke coloured along its
   length is short pieces, with a warning.
+
+## Gradients in imports (PN-13)
+
+- **SVG:** `linearGradient` and `radialGradient` on fills, strokes and text, with `gradientTransform`, `spreadMethod`, `stop-opacity`, `fx` `fy` `fr`
+  and what `href` refers to. `objectBoundingBox` units come in as fractions of the shape's box, `userSpaceOnUse` in the object's space.
+  `color-interpolation: linearRGB` is the linear-light blend. Without stops nothing is painted; with one stop, or no length, the last colour.
+  A `<text>`'s box is its lines at the height of their fonts.
+- **PDF:** axial and radial shadings (types 2 and 3) in patterns and with `sh`, for fills, strokes and text, in the object's space. Functions of every type,
+  the calculator's (4) too, are looked up at 257 places and where they are joined, and the stops kept that a straight line between the others
+  would miss by more than 0.6 of 255. Where `Extend` is false and the shape goes on, the gradient ends in a clear stop, or in the
+  pattern's `Background`.
+- **PDF soft masks:** one that is only a gradient goes into the stops' alpha, on one colour or on a gradient along the same axis (how curvy and
+  others write see-through gradients). Any other is dropped, with a warning.
+- **Two circles** (PDF type 3, `fr`): one inside the other is a radial gradient with a focus; the larger one may come first. Circles that do not hold
+  each other come out nearly the same, with a warning; so does `fr` with a repeat.
+- **Drawn as a picture, with a warning:** PDF shadings by a function (type 1) and meshes (4 to 7), three pixels to the point and at most two
+  million, cut to the shape, until PN-15 and PN-16. Text painted with one is outlines. A stencil picture painted with a gradient is its middle colour.
+- The **focus** is `focusX` and `focusY` of the Fill and Stroke nodes, from the centre along and across the axis in parts of the radius; exported as `fx`
+  `fy` and as the first circle.
+
+Tests: `tests/test_gradientimport.cpp`; the round trips in `tests/test_gradients.cpp`.
 
 ## PDF export in v2 (`.pdf`; FF-10, 2026-12-21)
 

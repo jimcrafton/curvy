@@ -436,15 +436,17 @@ namespace curvy {
         BLGradient style;
         if (placed.gradient.kind == Gradient::Kind::Radial) {
             const double radius = std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y);
-            style.create(BLRadialGradientValues(placed.start.x, placed.start.y, placed.start.x, placed.start.y, radius));
+            style.create(BLRadialGradientValues(placed.start.x, placed.start.y, placed.focus().x, placed.focus().y, radius));
         } else {
             style.create(BLLinearGradientValues(placed.start.x, placed.start.y, placed.end.x, placed.end.y));
         }
         const BLExtendMode modes[] = {BL_EXTEND_MODE_PAD, BL_EXTEND_MODE_REPEAT, BL_EXTEND_MODE_REFLECT};
         style.set_extend_mode(modes[int(placed.gradient.spread)]);
+        // Of several stops at 1 Blend2D goes on with the first; what is past the end has the last one's colour.
+        constexpr double kBeforeEnd = 1.0 - 1e-4;
         for (const GradientStop& color : colors) {
             const auto part = [](float value) { return std::uint32_t(std::clamp(value, 0.0f, 1.0f) * 65535.0f + 0.5f); };
-            style.add_stop(color.offset, BLRgba64(part(color.r / peak), part(color.g / peak), part(color.b / peak), part(color.a * alpha)));
+            style.add_stop(&color == &colors.back() ? color.offset : (std::min)(color.offset, kBeforeEnd), BLRgba64(part(color.r / peak), part(color.g / peak), part(color.b / peak), part(color.a * alpha)));
         }
         BLMatrix2D place = placed.place();
         place.post_transform(toPixels);

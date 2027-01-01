@@ -445,18 +445,18 @@ TEST_F(SvgImport, WhatCurvyCannotDrawIsCountedOnceForEachKind) {
     };
     EXPECT_EQ(2u, doc_.texts().size());
     EXPECT_EQ(1, mentions("1 image"));
-    EXPECT_EQ(1, mentions("1 gradient"));
+    EXPECT_EQ(0, mentions("1 gradient"));
     EXPECT_EQ(1, mentions("1 pattern"));
     EXPECT_EQ(1, mentions("1 dashed stroke"));
     EXPECT_EQ(1, mentions("1 stroke with round"));
     EXPECT_EQ(1, mentions("1 unknown element"));
     EXPECT_EQ(1, mentions("1 element whose transform flattens it"));
     EXPECT_EQ(1, mentions("1 colour"));
-    EXPECT_EQ(8u, result.warnings.size());
+    EXPECT_EQ(7u, result.warnings.size());
 
     jitnodes::Node* fill = nodeOfType(object("grad", &object("Layer1")->network())->network(), curvy::fillNodeType);
     ASSERT_NE(nullptr, fill);
-    EXPECT_NEAR(0.5f, fill->getFloat("r"), 1e-6f) << "a gradient is drawn as the average of its stops";
+    EXPECT_TRUE(static_cast<curvy::AppearanceNode*>(fill)->hasGradient());
 }
 
 TEST_F(SvgImport, NamesAreMadeUniqueIdentifiersAndKeepUtf8Labels) {
@@ -498,8 +498,7 @@ TEST_F(SvgImport, AnInkscapeFileOpensThroughTheRegistry) {
     const std::filesystem::path file = std::filesystem::path(__FILE__).parent_path() / "data" / "svg" / "inkscapeLayers.svg";
     const IoResult result = registry.importFile(file.u8string(), doc_, curvy::FormatOptions(), progress_);
     ASSERT_TRUE(result.ok) << result.problem;
-    EXPECT_EQ((std::vector<std::string>{"1 gradient drawn as a flat average colour",
-                                        "1 stroke with round or square caps or joins drawn with butt caps and miter joins"}),
+    EXPECT_EQ((std::vector<std::string>{"1 stroke with round or square caps or joins drawn with butt caps and miter joins"}),
               result.warnings);
     EXPECT_NEAR(595.276, doc_.pageWidth(), 0.01) << "210 mm in points";
     EXPECT_EQ("Lighthouse", doc_.metadata().title);
@@ -828,7 +827,7 @@ namespace {
 // The bounds may pass the page edge by 1%: the files' own art does (chinesePaintings' first path bulges to x = -3.6).
 TEST_F(SvgImport, RealFilesOpenWithTheirWarningsAndStayOnTheirPage) {
     const RealFile files[] = {
-        {"floralLineArt.svg", {"936 gradients drawn as a flat average colour"}, 2, 936, 1321.48, 1255.91},
+        {"floralLineArt.svg", {}, 2, 936, 1321.48, 1255.91},
         {"colorfulVortex.svg", {}, 2, 30171, 3838.0, 2700.0},
         {"chinesePaintings.svg", {}, 1, 826, 375.0, 480.0},
     };

@@ -30,6 +30,7 @@ namespace curvy {
             bool ofText = false;
             bool flat = false;               // an axis without a length, or one stop: its last colour everywhere
 
+            BLPoint focus() const { return gradient.focusOver(start, end); }
             BLMatrix2D place() const {
                 BLMatrix2D m = lean;
                 m.post_transform(toPage);

@@ -46,6 +46,8 @@ namespace curvy {
         static constexpr const char* stopListsParam = "stopLists";
         static constexpr const char* stopsKeyParam = "stopsKey";
         Gradient::Stops stopsAt(double time) const;
+        // Paints with the gradient, as plain values.
+        void setGradient(const Gradient& gradient);
         // Replaces the one list that holds at all times; the keys go.
         void setStops(const Gradient::Stops& stops);
         // Puts the stops in the key at `time`, which keeps its ease, or in a new linear one.

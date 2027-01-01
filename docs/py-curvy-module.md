@@ -265,8 +265,9 @@ ValueError when it is not finite. It is the parameter `intensity` of the fill or
 Gradients (PN-11, `scriptgradients.cpp`): `fill_of(node)` and `stroke_of(node)` give a `curvy.Fill` / `curvy.Stroke`, handles on the shape
 (guarded, in `guardClass`). `gradient` is a `curvy.Gradient` or `None` (one colour, hidden or no node); setting one is one undo step
 (`SketchDocument::setShapeGradient`) and makes or shows the node, `None` paints it with its colour again. `Gradient(kind, stops, spread='pad',
-axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, space='srgb')` and `GradientStop(offset, color, link=0)` are copies
+axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, space='srgb', focus=(0, 0))` and `GradientStop(offset, color, link=0)` are copies
 that touch no document: change one, then set it back. `stops` takes `GradientStop`s or `(offset, (r, g, b, a))` pairs; `color_at(offset)` blends.
+`focus` is where a radial one's colours start, `(along, across)` its axis from the centre in parts of the radius (ValueError at 1 or more).
 `node` is the jitnodes node, to key or drive `angle`, `startX` and the others; `key_stops(time=None)` keys the list; `tie_stop(stop, link)` ties a
 stop to a linked swatch. `fill(node)` still gives the node's colour, which a gradient does not show, and `set_fill` makes the fill solid.
 `Swatch.gradient` (PN-12) is the `Gradient` of a gradient swatch or `None`; setting one keeps its kind, stops, spread and blend, not its axis, and

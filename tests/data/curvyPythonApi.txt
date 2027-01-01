@@ -1225,7 +1225,7 @@ class curvy.Fill(pybind11_builtins.pybind11_object)
 class curvy.Gradient(pybind11_builtins.pybind11_object)
     | A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or doc.stroke_of(node).gradient.
   curvy.Gradient.__init__: instancemethod
-    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb') -> None
+    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb', focus: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0)) -> None
     | 
     | stops: GradientStop objects or (offset, (r, g, b, a)) pairs.
   curvy.Gradient.__repr__: instancemethod
@@ -1245,6 +1245,8 @@ class curvy.Gradient(pybind11_builtins.pybind11_object)
     | color_at(self: curvy.Gradient, offset: typing.SupportsFloat | typing.SupportsIndex) -> tuple[float, float, float, float]
     | 
     | The colour at an offset, as (r, g, b, a).
+  curvy.Gradient.focus: property(get/set)
+    | Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.
   curvy.Gradient.kind: property(get/set)
     | 'linear' or 'radial'.
   curvy.Gradient.skew: property(get/set)

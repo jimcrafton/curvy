@@ -607,7 +607,7 @@ namespace curvy {
                 const double slack = 1e-5 * (std::fabs(toOwn.a) + std::fabs(toOwn.d));
                 const bool byBox = boxed && !placed.ofText && gradient.axis != Gradient::Axis::User && w > 1e-6 && h > 1e-6 && toOwn.a > 0.0 && toOwn.d > 0.0 &&
                                    std::fabs(toOwn.b) <= slack && std::fabs(toOwn.c) <= slack;
-                BLPoint start = placed.start, end = placed.end;
+                BLPoint start = placed.start, end = placed.end, focus = placed.focus();
                 Matrix2D transform = fromBl(placed.lean);
                 if (byBox) {
                     const double dx = std::fabs(end.x - start.x), dy = std::fabs(end.y - start.y);
@@ -616,6 +616,7 @@ namespace curvy {
                     const auto share = [&](const BLPoint& p) { return BLPoint((p.x - placed.box.x0) / unit.x, (p.y - placed.box.y0) / unit.y); };
                     start = share(start);
                     end = share(end);
+                    focus = share(focus);
                     // In shares of the longer side, as a box that is not square would lean what lies across the axis.
                     transform = straight ? Matrix2D()
                                          : Matrix2D{unit.x, 0.0, 0.0, unit.y, placed.box.x0, placed.box.y0}.then(transform).then(
@@ -628,6 +629,7 @@ namespace curvy {
                 const bool radial = gradient.kind == Gradient::Kind::Radial;
                 if (radial) {
                     text += number("cx", start.x) + number("cy", start.y) + number("r", std::hypot(end.x - start.x, end.y - start.y));
+                    text += gradient.focusX != 0.0 || gradient.focusY != 0.0 ? number("fx", focus.x) + number("fy", focus.y) : std::string();
                 } else {
                     text += number("x1", start.x) + number("y1", start.y) + number("x2", end.x) + number("y2", end.y);
                 }

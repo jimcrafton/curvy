@@ -127,3 +127,10 @@ Result:
 4. Look for: the handles are easy to hit with the pen and to see on light and dark artwork; the card does not feel crowded.
 
 Result:
+
+**16. Gradients in imports** (PN-13).
+1. Open a few of your own SVG and PDF files with gradients (Illustrator, Inkscape, Affinity), next to the program that made them.
+2. Look for: the same colours in the same places, also on strokes, text and turned shapes; the import message names only what really looks different.
+3. Pick a shape and press G: the gradient's handles are where its colours are.
+
+Result:

@@ -120,6 +120,9 @@ namespace curvy {
         for (const double value : {startX, startY, endX, endY, angle, aspect, skew}) {
             out += " " + shortest(value);
         }
+        if (focusX != 0.0 || focusY != 0.0) {
+            out += " " + shortest(focusX) + " " + shortest(focusY);
+        }
         return out + "|" + textOf(stops);
     }
 
@@ -131,7 +134,7 @@ namespace curvy {
         for (std::string word; in >> word;) {
             numbers.push_back(numberFrom(word).value_or(0.0));
         }
-        if (bar == std::string::npos || numbers.size() != 12) {
+        if (bar == std::string::npos || (numbers.size() != 12 && numbers.size() != 14)) {
             out.kind = Kind::Solid;
             return out;
         }
@@ -143,6 +146,10 @@ namespace curvy {
         double* const values[] = {&out.startX, &out.startY, &out.endX, &out.endY, &out.angle, &out.aspect, &out.skew};
         for (std::size_t i = 0; i < 7; ++i) {
             *values[i] = numbers[5 + i];
+        }
+        if (numbers.size() == 14) {
+            out.focusX = numbers[12];
+            out.focusY = numbers[13];
         }
         out.stops = stopsFrom(text.substr(bar + 1));
         return out;
@@ -229,6 +236,116 @@ namespace curvy {
         m.post_rotate(turn);
         m.post_translate(start.x, start.y);
         return m;
+    }
+
+    BLPoint Gradient::focusOver(const BLPoint& start, const BLPoint& end) const {
+        constexpr double kMost = 0.99;   // on the rim the colours would have no room on that side
+        const double away = std::hypot(focusX, focusY), fit = away > kMost ? kMost / away : 1.0;
+        const double dx = end.x - start.x, dy = end.y - start.y, x = focusX * fit, y = focusY * fit;
+        return BLPoint(start.x + dx * x - dy * y, start.y + dy * x + dx * y);
+    }
+
+    double Gradient::offsetAt(const BLPoint& start, const BLPoint& end, const BLPoint& p) const {
+        const double dx = end.x - start.x, dy = end.y - start.y, length = dx * dx + dy * dy;
+        if (!(length > 0.0)) {
+            return 1.0;
+        }
+        if (kind != Kind::Radial) {
+            return ((p.x - start.x) * dx + (p.y - start.y) * dy) / length;
+        }
+        // The circle at t has its centre t of the way from the focus to the centre, and t of the radius.
+        const BLPoint focus = focusOver(start, end);
+        const double cx = start.x - focus.x, cy = start.y - focus.y, x = p.x - focus.x, y = p.y - focus.y;
+        const double room = length - cx * cx - cy * cy, toward = x * cx + y * cy;
+        return (std::sqrt(toward * toward + room * (x * x + y * y)) - toward) / room;
+    }
+
+    Gradient Gradient::through(const BLMatrix2D& m) const {
+        Gradient out = *this;
+        const BLPoint start(startX, startY), end(endX, endY);
+        BLMatrix2D whole = leanOf(start, end);
+        whole.post_transform(m);
+        const BLPoint along = whole.map_vector(end.x - start.x, end.y - start.y), across = whole.map_vector(start.y - end.y, end.x - start.x);
+        const BLPoint at = whole.map_point(start);
+        out.axis = Axis::User;
+        out.skew = 0.0;
+        out.startX = at.x;
+        out.startY = at.y;
+        out.endX = at.x + along.x;
+        out.endY = at.y + along.y;
+        const double length = std::hypot(along.x, along.y), wide = std::hypot(across.x, across.y);
+        if (!(length > 0.0) || !(wide > 0.0)) {
+            return out;
+        }
+        if (kind != Kind::Radial) {
+            // Its colours are in bands along `across`: the axis goes straight over them.
+            const BLPoint over(-across.y / wide, across.x / wide);
+            const double far = along.x * over.x + along.y * over.y;
+            out.endX = at.x + over.x * far;
+            out.endY = at.y + over.y * far;
+            return out;
+        }
+        const double leaned = (across.x * along.x + across.y * along.y) / length, upright = (across.y * along.x - across.x * along.y) / length;
+        out.aspect = (std::max)(std::fabs(upright) / length, 1e-4);
+        out.skew = std::fabs(upright) > 1e-9 * length && std::fabs(leaned) > 1e-9 * length ? leaned / upright : 0.0;
+        out.focusY = upright < 0.0 ? -focusY : focusY;
+        return out;
+    }
+
+    Gradient Gradient::inBox(const BLBox& box) const {
+        Gradient out = *this;
+        const double w = box.x1 - box.x0, h = box.y1 - box.y0;
+        if (w > 1e-9 && h > 1e-9) {
+            out.axis = Axis::Box;
+            out.startX = (startX - box.x0) / w;
+            out.startY = (startY - box.y0) / h;
+            out.endX = (endX - box.x0) / w;
+            out.endY = (endY - box.y0) / h;
+        }
+        return out;
+    }
+
+    bool Gradient::setCircles(BLPoint from, double fromRadius, BLPoint to, double toRadius) {
+        kind = Kind::Radial;
+        axis = Axis::User;
+        aspect = 1.0;
+        skew = focusX = focusY = 0.0;
+        if (fromRadius > toRadius) {
+            std::swap(from, to);
+            std::swap(fromRadius, toRadius);
+            std::reverse(stops.begin(), stops.end());
+            for (GradientStop& stop : stops) {
+                stop.offset = 1.0 - stop.offset;
+            }
+        }
+        startX = to.x;
+        startY = to.y;
+        endX = to.x + toRadius;
+        endY = to.y;
+        const double grown = toRadius - fromRadius, apart = std::hypot(to.x - from.x, to.y - from.y);
+        if (grown < 1e-9 * (std::max)(toRadius, 1e-9)) {
+            kind = apart > 0.0 ? Kind::Linear : kind;
+            startX = from.x;
+            startY = from.y;
+            endX = apart > 0.0 ? to.x : endX;
+            endY = to.y;
+            return !(toRadius > 0.0);
+        }
+        // Back from the smaller circle to where it has no size: the focus, with all colours from there on.
+        const double back = fromRadius / grown;
+        focusX = (from.x - back * (to.x - from.x) - to.x) / toRadius;
+        focusY = (from.y - back * (to.y - from.y) - to.y) / toRadius;
+        const double first = fromRadius / toRadius;
+        for (GradientStop& stop : stops) {
+            stop.offset = first + (1.0 - first) * stop.offset;
+        }
+        const double away = std::hypot(focusX, focusY);
+        if (away >= 1.0) {
+            focusX *= 0.99 / away;
+            focusY *= 0.99 / away;
+            return false;
+        }
+        return first == 0.0 || spread == Spread::Pad;
     }
 
     Gradient::Stops Gradient::drawnStops(float intensity) const {

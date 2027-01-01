@@ -1407,22 +1407,26 @@ namespace curvy {
             net.connect(art, scatter, 1);
             last = scatter;
         }
-        const auto appearance = [&](const char* type, const newui::Color& color) {
+        const auto appearance = [&](const char* type, const newui::Color& color, const std::optional<Gradient>& gradient) {
             const NodeId id = net.addNode(type, net.uniqueName(type == std::string(fillNodeType) ? "fill" : "stroke"));
             jitnodes::Node& appearanceNode = net.node(id);
             appearanceNode.setFloat("r", color.r);
             appearanceNode.setFloat("g", color.g);
             appearanceNode.setFloat("b", color.b);
-            appearanceNode.setFloat("alpha", color.a);
+            appearanceNode.setFloat("alpha", gradient ? 1.0f : color.a);
+            if (gradient) {
+                appearanceNode.setFloat("opacity", color.a);
+                static_cast<AppearanceNode&>(appearanceNode).setGradient(*gradient);
+            }
             net.connect(last, id);
             last = id;
             return id;
         };
         if (look.hasFill) {
-            appearance(fillNodeType, look.fill);
+            appearance(fillNodeType, look.fill, look.fillGradient);
         }
         if (look.hasStroke) {
-            const NodeId stroke = appearance(strokeNodeType, look.stroke);
+            const NodeId stroke = appearance(strokeNodeType, look.stroke, look.strokeGradient);
             net.node(stroke).setFloat("width", look.strokeWidth);
         }
         return last;

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 
 namespace curvy::pdf {
 
@@ -156,6 +157,9 @@ namespace curvy::pdf {
         if (type == 0) {
             return evaluateSampled(function, f, inputs, out);
         }
+        if (type == 4) {
+            return evaluateProgram(function, f, inputs, out);
+        }
         const std::vector<double> domain = numbersOf(file_, file_.get(f, "Domain"));
         const double d0 = at(domain, 0, 0.0), d1 = at(domain, 1, 1.0);
         const double x = std::clamp(inputs[0], (std::min)(d0, d1), (std::max)(d0, d1));
@@ -191,7 +195,7 @@ namespace curvy::pdf {
         return false;
     }
 
-    // One input is interpolated between its samples; of several, the nearest sample is taken.
+    // One input or two are interpolated between their samples; of more, the nearest sample is taken.
     bool ColorReader::evaluateSampled(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out) {
         const std::vector<double> domain = numbersOf(file_, file_.get(dict, "Domain"));
         const std::vector<double> range = numbersOf(file_, file_.get(dict, "Range"));
@@ -226,28 +230,32 @@ namespace curvy::pdf {
             }
             return double(value) / top;
         };
-        double index = 0.0, stride = 1.0, fraction = 0.0;
+        double index = 0.0, stride = 1.0;
+        double fractions[2] = {0.0, 0.0}, strides[2] = {0.0, 0.0};
         for (std::size_t i = 0; i < inputs.size(); ++i) {
             const double last = (std::max)(0.0, size[i] - 1.0);
             const double d0 = at(domain, 2 * i, 0.0), d1 = at(domain, 2 * i + 1, 1.0);
             const double e0 = at(encode, 2 * i, 0.0), e1 = at(encode, 2 * i + 1, last);
             const double x = std::clamp(inputs[i], (std::min)(d0, d1), (std::max)(d0, d1));
             const double e = std::clamp(d1 == d0 ? e0 : e0 + (x - d0) / (d1 - d0) * (e1 - e0), 0.0, last);
-            if (inputs.size() == 1) {
-                index = std::floor(e);
-                fraction = index < last ? e - index : 0.0;
-            } else {
-                index += std::round(e) * stride;
-                stride *= (std::max)(1.0, size[i]);
+            if (inputs.size() <= 2) {
+                fractions[i] = std::floor(e) < last ? e - std::floor(e) : 0.0;
+                strides[i] = stride;
             }
+            index += (inputs.size() <= 2 ? std::floor(e) : std::round(e)) * stride;
+            stride *= (std::max)(1.0, size[i]);
         }
         if (data.empty() || !std::isfinite(index)) {
             return false;
         }
         for (std::size_t k = 0; k < outputs; ++k) {
-            double value = sample(index, k);
-            if (fraction > 0.0) {
-                value += fraction * (sample(index + 1.0, k) - value);
+            const auto along = [&](double from) {
+                const double value = sample(from, k);
+                return fractions[0] > 0.0 ? value + fractions[0] * (sample(from + strides[0], k) - value) : value;
+            };
+            double value = along(index);
+            if (fractions[1] > 0.0) {
+                value += fractions[1] * (along(index + strides[1]) - value);
             }
             const double low = at(decode, 2 * k, range[2 * k]), high = at(decode, 2 * k + 1, range[2 * k + 1]);
             out.push_back(low + value * (high - low));
@@ -255,29 +263,231 @@ namespace curvy::pdf {
         return true;
     }
 
-    std::optional<newui::Color> ColorReader::averageOf(const Object& shading, const Object& resources) {
-        const int type = int(numberOf(&file_.get(shading, "ShadingType"), 0.0));
-        const Object* function = shading.find("Function");
-        const Object* written = shading.find("ColorSpace");
-        if ((type != 2 && type != 3) || function == nullptr || written == nullptr) {
-            return std::nullopt;
+    namespace {
+
+        enum class Calc { Abs, Add, And, Atan, Bitshift, Ceiling, Copy, Cos, Cvi, Cvr, Div, Dup, Eq, Exch, Exp, False, Floor, Ge, Gt, Idiv, If, Ifelse, Index, Le, Ln, Log,
+                          Lt, Mod, Mul, Ne, Neg, Not, Or, Pop, Roll, Round, Sin, Sqrt, Sub, True, Truncate, Xor };
+
+        const std::map<std::string, Calc>& calcNames() {
+            static const std::map<std::string, Calc> names = {
+                {"abs", Calc::Abs}, {"add", Calc::Add}, {"and", Calc::And}, {"atan", Calc::Atan}, {"bitshift", Calc::Bitshift}, {"ceiling", Calc::Ceiling}, {"copy", Calc::Copy},
+                {"cos", Calc::Cos}, {"cvi", Calc::Cvi}, {"cvr", Calc::Cvr}, {"div", Calc::Div}, {"dup", Calc::Dup}, {"eq", Calc::Eq}, {"exch", Calc::Exch}, {"exp", Calc::Exp},
+                {"false", Calc::False}, {"floor", Calc::Floor}, {"ge", Calc::Ge}, {"gt", Calc::Gt}, {"idiv", Calc::Idiv}, {"if", Calc::If}, {"ifelse", Calc::Ifelse},
+                {"index", Calc::Index}, {"le", Calc::Le}, {"ln", Calc::Ln}, {"log", Calc::Log}, {"lt", Calc::Lt}, {"mod", Calc::Mod}, {"mul", Calc::Mul}, {"ne", Calc::Ne},
+                {"neg", Calc::Neg}, {"not", Calc::Not}, {"or", Calc::Or}, {"pop", Calc::Pop}, {"roll", Calc::Roll}, {"round", Calc::Round}, {"sin", Calc::Sin},
+                {"sqrt", Calc::Sqrt}, {"sub", Calc::Sub}, {"true", Calc::True}, {"truncate", Calc::Truncate}, {"xor", Calc::Xor}};
+            return names;
         }
-        const ColorSpace space = spaceOf(*written, resources);
-        const std::vector<double> domain = numbersOf(file_, file_.get(shading, "Domain"));
-        const double t0 = at(domain, 0, 0.0), t1 = at(domain, 1, 1.0);
-        constexpr int steps = 32;
-        double r = 0.0, g = 0.0, b = 0.0;
-        for (int i = 0; i < steps; ++i) {
-            std::vector<double> components;
-            if (!evaluate(*function, {t0 + (t1 - t0) * (i + 0.5) / steps}, components, 0)) {
-                return std::nullopt;
+
+        constexpr std::size_t kMaxStack = 100;
+        constexpr double kDegrees = 3.14159265358979323846 / 180.0;
+
+    }
+
+    // From after a "{" to past its "}".
+    bool ColorReader::parseProgram(const std::string& text, std::size_t& at, Program& out, int depth) {
+        if (depth > 32) {
+            return false;
+        }
+        while (at < text.size()) {
+            const char c = text[at];
+            if (isSpace(c)) {
+                ++at;
+            } else if (c == '%') {
+                while (at < text.size() && text[at] != '\n' && text[at] != '\r') {
+                    ++at;
+                }
+            } else if (c == '}') {
+                ++at;
+                return true;
+            } else if (c == '{') {
+                Step step;
+                step.kind = Step::Block;
+                if (!parseProgram(text, ++at, step.block, depth + 1)) {
+                    return false;
+                }
+                out.push_back(std::move(step));
+            } else {
+                const std::size_t from = at;
+                while (at < text.size() && !isSpace(text[at]) && text[at] != '{' && text[at] != '}' && text[at] != '%') {
+                    ++at;
+                }
+                const std::string word = text.substr(from, at - from);
+                Step step;
+                if (const auto known = calcNames().find(word); known != calcNames().end()) {
+                    step.kind = Step::Operator;
+                    step.operation = int(known->second);
+                } else {
+                    char* end = nullptr;
+                    step.value = std::strtod(word.c_str(), &end);
+                    if (end != word.c_str() + word.size() || !std::isfinite(step.value)) {
+                        return false;
+                    }
+                }
+                out.push_back(std::move(step));
             }
-            const newui::Color color = colorOf(space, components);
-            r += color.r;
-            g += color.g;
-            b += color.b;
         }
-        return newui::Color(float(r / steps), float(g / steps), float(b / steps), 1.0f);
+        return false;
+    }
+
+    // True and false are 1 and 0 on the stack.
+    bool ColorReader::runProgram(const Program& program, std::vector<double>& stack) {
+        const auto pop = [&stack]() {
+            const double value = stack.back();
+            stack.pop_back();
+            return value;
+        };
+        for (std::size_t i = 0; i < program.size(); ++i) {
+            const Step& step = program[i];
+            if (stack.size() > kMaxStack) {
+                return false;
+            }
+            if (step.kind == Step::Number) {
+                stack.push_back(step.value);
+                continue;
+            }
+            if (step.kind == Step::Block) {
+                continue;   // the if or ifelse after it runs it
+            }
+            const Calc calc = Calc(step.operation);
+            if (calc == Calc::True || calc == Calc::False) {
+                stack.push_back(calc == Calc::True ? 1.0 : 0.0);
+                continue;
+            }
+            if (stack.empty()) {
+                return false;
+            }
+            if (calc == Calc::If || calc == Calc::Ifelse) {
+                const std::size_t blocks = calc == Calc::If ? 1 : 2;
+                if (i < blocks || program[i - 1].kind != Step::Block || program[i - blocks].kind != Step::Block) {
+                    return false;
+                }
+                const bool yes = pop() != 0.0;
+                if ((yes || calc == Calc::Ifelse) && !runProgram(program[yes ? i - blocks : i - 1].block, stack)) {
+                    return false;
+                }
+                continue;
+            }
+            const double b = pop();
+            bool alone = true;
+            switch (calc) {
+                case Calc::Abs: stack.push_back(std::fabs(b)); break;
+                case Calc::Ceiling: stack.push_back(std::ceil(b)); break;
+                case Calc::Cos: stack.push_back(std::cos(b * kDegrees)); break;
+                case Calc::Cvi:
+                case Calc::Truncate: stack.push_back(std::trunc(b)); break;
+                case Calc::Cvr: stack.push_back(b); break;
+                case Calc::Dup: stack.insert(stack.end(), {b, b}); break;
+                case Calc::Floor: stack.push_back(std::floor(b)); break;
+                case Calc::Ln: stack.push_back(std::log((std::max)(b, 1e-300))); break;
+                case Calc::Log: stack.push_back(std::log10((std::max)(b, 1e-300))); break;
+                case Calc::Neg: stack.push_back(-b); break;
+                case Calc::Not: stack.push_back(b == 0.0 ? 1.0 : 0.0); break;
+                case Calc::Pop: break;
+                case Calc::Round: stack.push_back(std::floor(b + 0.5)); break;
+                case Calc::Sin: stack.push_back(std::sin(b * kDegrees)); break;
+                case Calc::Sqrt: stack.push_back(std::sqrt((std::max)(b, 0.0))); break;
+                case Calc::Copy: {
+                    const std::size_t count = b >= 0.0 && b <= double(stack.size()) ? std::size_t(b) : kMaxStack + 1;
+                    if (count > kMaxStack) {
+                        return false;
+                    }
+                    const std::vector<double> copied(stack.end() - std::ptrdiff_t(count), stack.end());
+                    stack.insert(stack.end(), copied.begin(), copied.end());
+                    break;
+                }
+                case Calc::Index:
+                    if (!(b >= 0.0) || !(b < double(stack.size()))) {
+                        return false;
+                    }
+                    stack.push_back(double(stack[stack.size() - 1 - std::size_t(b)]));
+                    break;
+                default: alone = false; break;
+            }
+            if (alone) {
+                continue;
+            }
+            if (stack.empty()) {
+                return false;
+            }
+            const double a = pop();
+            const auto whole = [](double value) { return std::int64_t(std::clamp(value, -2147483648.0, 2147483647.0)); };
+            switch (calc) {
+                case Calc::Add: stack.push_back(a + b); break;
+                case Calc::Sub: stack.push_back(a - b); break;
+                case Calc::Mul: stack.push_back(a * b); break;
+                case Calc::Div: stack.push_back(b != 0.0 ? a / b : 0.0); break;
+                case Calc::Idiv: stack.push_back(whole(b) != 0 ? double(whole(a) / whole(b)) : 0.0); break;
+                case Calc::Mod: stack.push_back(whole(b) != 0 ? double(whole(a) % whole(b)) : 0.0); break;
+                case Calc::Exp: {
+                    const double power = std::pow(a, b);
+                    stack.push_back(std::isfinite(power) ? power : 0.0);
+                    break;
+                }
+                case Calc::Atan: {
+                    const double angle = std::atan2(a, b) / kDegrees;
+                    stack.push_back(angle < 0.0 ? angle + 360.0 : angle);
+                    break;
+                }
+                case Calc::Exch: stack.insert(stack.end(), {b, a}); break;
+                case Calc::Eq: stack.push_back(a == b ? 1.0 : 0.0); break;
+                case Calc::Ne: stack.push_back(a != b ? 1.0 : 0.0); break;
+                case Calc::Gt: stack.push_back(a > b ? 1.0 : 0.0); break;
+                case Calc::Ge: stack.push_back(a >= b ? 1.0 : 0.0); break;
+                case Calc::Lt: stack.push_back(a < b ? 1.0 : 0.0); break;
+                case Calc::Le: stack.push_back(a <= b ? 1.0 : 0.0); break;
+                case Calc::And: stack.push_back(double(whole(a) & whole(b))); break;
+                case Calc::Or: stack.push_back(double(whole(a) | whole(b))); break;
+                case Calc::Xor: stack.push_back(double(whole(a) ^ whole(b))); break;
+                case Calc::Bitshift: {
+                    const double moved = std::floor(std::ldexp(double(whole(a)), int(std::clamp(b, -32.0, 32.0))));
+                    stack.push_back(double(whole(moved)));
+                    break;
+                }
+                case Calc::Roll: {
+                    const double count = a, by = b;
+                    if (!(count >= 0.0) || !(count <= double(stack.size()))) {
+                        return false;
+                    }
+                    if (const std::int64_t n = std::int64_t(count); n > 0) {
+                        const std::int64_t turn = ((whole(by) % n) + n) % n;
+                        std::rotate(stack.end() - n, stack.end() - turn, stack.end());
+                    }
+                    break;
+                }
+                default: return false;
+            }
+        }
+        return true;
+    }
+
+    bool ColorReader::evaluateProgram(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out) {
+        if (function.type != Object::Ref) {
+            return false;
+        }
+        const auto [found, fresh] = programs_.try_emplace(int(function.n));
+        if (fresh) {
+            std::string text, rest;
+            std::size_t at = 0;
+            if (file_.streamOf(function, text, rest) && rest.empty() && (at = text.find('{')) != std::string::npos && !parseProgram(text, ++at, found->second, 0)) {
+                found->second.clear();
+            }
+        }
+        const std::vector<double> domain = numbersOf(file_, file_.get(dict, "Domain")), range = numbersOf(file_, file_.get(dict, "Range"));
+        std::vector<double> stack;
+        for (std::size_t i = 0; i < inputs.size(); ++i) {
+            const double low = at(domain, 2 * i, 0.0), high = at(domain, 2 * i + 1, 1.0);
+            stack.push_back(std::clamp(inputs[i], (std::min)(low, high), (std::max)(low, high)));
+        }
+        const std::size_t outputs = range.size() / 2;
+        if (found->second.empty() || outputs == 0 || !runProgram(found->second, stack) || stack.size() < outputs) {
+            return false;
+        }
+        for (std::size_t i = 0; i < outputs; ++i) {
+            const double value = stack[stack.size() - outputs + i], low = range[2 * i], high = range[2 * i + 1];
+            out.push_back(std::isfinite(value) ? std::clamp(value, (std::min)(low, high), (std::max)(low, high)) : low);
+        }
+        return true;
     }
 
 }

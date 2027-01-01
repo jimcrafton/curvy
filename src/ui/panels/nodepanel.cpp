@@ -269,7 +269,7 @@ namespace curvy {
             const bool byAngle = std::lround(node.getFloat("axis")) == long(Gradient::Axis::Angle);
             hidden.insert(byAngle ? std::initializer_list<std::string>{"startX", "startY", "endX", "endY"} : std::initializer_list<std::string>{"angle"});
             if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Linear)) {
-                hidden.insert("aspect");
+                hidden.insert({"aspect", "focusX", "focusY"});
             }
         }
         names.erase(std::remove_if(names.begin(), names.end(), [&hidden](const std::string& name) { return hidden.count(name) != 0; }), names.end());

@@ -4,7 +4,9 @@
 #include "curvy/document/artboardnode.h"
 #include "curvy/document/blendmodes.h"
 #include "curvy/document/documentmetadata.h"
+#include "curvy/document/gradient.h"
 #include "curvy/document/objectnode.h"
+#include "curvy/document/pagesnapshot.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/imageobject.h"
 #include "curvy/io/pathgeometry.h"
@@ -12,6 +14,7 @@
 #include "curvy/io/pdf/pdffont.h"
 #include "curvy/io/pdf/pdfimage.h"
 #include "curvy/io/pdf/pdfobjects.h"
+#include "curvy/io/pdf/pdfshading.h"
 #include "curvy/io/textobject.h"
 
 #include <jitnodes/core/matrix2d.h>
@@ -81,7 +84,10 @@ namespace curvy {
                     {"type3", "run of text in a Type 3 font, left out", "runs of text in Type 3 fonts, left out"},
                     {"glyph", "character missing from its embedded font", "characters missing from their embedded fonts"},
                     {"image", "image left out", "images left out"},
-                    {"gradient", "gradient drawn as a flat average colour", "gradients drawn as a flat average colour"},
+                    {"gradient", "gradient between two circles that do not hold each other, drawn nearly the same",
+                     "gradients between two circles that do not hold each other, drawn nearly the same"},
+                    {"picture", "gradient by a function or a mesh, drawn as a picture", "gradients by a function or a mesh, drawn as pictures"},
+                    {"stencil", "stencil picture painted with a gradient, drawn in one colour", "stencil pictures painted with a gradient, drawn in one colour"},
                     {"mesh", "gradient of a kind curvy cannot read, left out", "gradients of a kind curvy cannot read, left out"},
                     {"pattern", "tiling pattern left out", "tiling patterns left out"},
                     {"dash", "dashed stroke drawn solid", "dashed strokes drawn solid"},
@@ -335,6 +341,21 @@ namespace curvy {
             pdf::ColorSpace space;
             newui::Color color{0.0f, 0.0f, 0.0f, 1.0f};
             const Object* pattern = nullptr;
+            Matrix2D base;   // from the space patterns are in to the page
+        };
+
+        // What something is painted with: a colour, a gradient (the colour's alpha is then its opacity), or a shading curvy draws as a picture.
+        struct Ink {
+            newui::Color color{0.0f, 0.0f, 0.0f, 1.0f};
+            std::optional<Gradient> gradient;
+            pdf::Shading picture;
+        };
+
+        // A soft mask that is one gradient and nothing else.
+        struct GradientMask {
+            const Object* shading = nullptr;
+            const Object* resources = nullptr;
+            BLMatrix2D toPage = BLMatrix2D::make_identity();
         };
 
         // The box of a form drawn turned, and the way back from the page into it.
@@ -351,6 +372,7 @@ namespace curvy {
             double fillAlpha = 1.0;
             double strokeAlpha = 1.0;
             std::size_t blend = 0;
+            std::shared_ptr<const GradientMask> mask;
             double lineWidth = 1.0;
             int cap = 0;
             int join = 0;
@@ -375,7 +397,7 @@ namespace curvy {
         class PdfReader {
         public:
             PdfReader(SketchDocument& document, TaskProgress& progress, bool liveText, bool paragraphs)
-                : document_(document), progress_(progress), colors_(file_), images_(file_), liveText_(liveText), paragraphs_(paragraphs) {}
+                : document_(document), progress_(progress), colors_(file_), shadings_(file_, colors_), images_(file_), liveText_(liveText), paragraphs_(paragraphs) {}
 
             IoResult read(std::string_view data, std::vector<int> chosen) {
                 IoResult result;
@@ -508,6 +530,7 @@ namespace curvy {
                 state_ = State();
                 state_.ctm = page.toDocument();
                 state_.ctm.e += left;
+                patternBase_ = state_.ctm;
                 state_.container = std::make_shared<Container>();
                 state_.container->net = &layer.network();
                 state_.container->merge = layer.mergeId();
@@ -570,9 +593,20 @@ namespace curvy {
                 });
             }
 
-            void addPath(const BLPath& path, const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke, bool evenOdd,
-                         const std::string& label) {
+            void addPath(const BLPath& path, std::optional<Ink> fill, std::optional<Ink> stroke, bool evenOdd, const std::string& label) {
                 finishText();
+                if (fill && fill->picture) {
+                    addShadingPicture(path, *fill, evenOdd);
+                    fill.reset();
+                }
+                if (stroke && stroke->picture) {
+                    BLPath drawn;
+                    BLStrokeOptions options;
+                    options.width = strokeWidth();
+                    drawn.add_stroked_path(path, options, bl_default_approximation_options);
+                    addShadingPicture(drawn, *stroke, false);
+                    stroke.reset();
+                }
                 const SketchDocument::PathLook look = lookOf(fill, stroke);
                 if ((!look.hasFill && !look.hasStroke) || !visible(path, look.hasStroke ? look.strokeWidth / 2.0 : 0.0)) {
                     return;
@@ -608,8 +642,14 @@ namespace curvy {
 
             // ---- paints
 
-            std::optional<newui::Color> colorFor(const Paint& paint, double alpha) {
-                newui::Color color = paint.color;
+            static BLMatrix2D blOf(const Matrix2D& m) { return BLMatrix2D(m.a, m.b, m.c, m.d, m.e, m.f); }
+
+            double strokeWidth() const { return (std::max)(0.05, state_.lineWidth * std::sqrt(std::fabs(state_.ctm.determinant()))); }
+
+            // `reach` is the box of what is painted, on the page.
+            std::optional<Ink> inkOf(const Paint& paint, double alpha, const BLBox& reach) {
+                Ink ink;
+                ink.color = paint.color;
                 if (paint.space.kind == pdf::ColorSpace::Pattern) {
                     if (paint.pattern == nullptr) {
                         return std::nullopt;
@@ -618,20 +658,188 @@ namespace curvy {
                         tally_.add("pattern");
                         return std::nullopt;
                     }
-                    const std::optional<newui::Color> average = gradientColor(file_.get(*paint.pattern, "Shading"));
-                    if (!average) {
-                        return std::nullopt;
-                    }
-                    color = *average;
+                    const std::vector<Object>& m = file_.get(*paint.pattern, "Matrix").a;
+                    pdf::Shading shading;
+                    shading.reference = paint.pattern->find("Shading");
+                    shading.resources = resources_;
+                    shading.toPage = blOf(m.size() >= 6 ? matrixOf(m).then(paint.base) : paint.base);
+                    shading.pattern = true;
+                    return shadingInk(shading, alpha, reach);
                 }
-                color.a = float(alpha);
-                return color;
+                ink.color.a = float(alpha);
+                return masked(ink, reach);
             }
 
-            std::optional<newui::Color> gradientColor(const Object& shading) {
-                const std::optional<newui::Color> average = colors_.averageOf(shading, *resources_);
-                tally_.add(average ? "gradient" : "mesh");
-                return average;
+            std::optional<Ink> shadingInk(const pdf::Shading& shading, double alpha, const BLBox& reach) {
+                if (!shading || file_.resolve(*shading.reference).type != Object::Dict) {
+                    return std::nullopt;
+                }
+                Ink ink;
+                const int type = shadings_.typeOf(shading);
+                if (type == 1 || (type >= 4 && type <= 7)) {
+                    ink.color.a = float(alpha);
+                    ink.picture = shading;
+                    return masked(ink, reach);
+                }
+                bool exact = true;
+                ink.gradient = shadings_.gradientOf(shading, reach, exact);
+                if (!ink.gradient) {
+                    tally_.add("mesh");
+                    return std::nullopt;
+                }
+                tally_.add("gradient", exact ? 0 : 1);
+                const GradientStop& first = ink.gradient->stops.front();
+                ink.color = newui::Color(first.r, first.g, first.b, float(alpha));
+                return masked(ink, reach);
+            }
+
+            // Puts the soft mask into the stops: of a colour, or of a gradient along the same axis, which is how see-through gradients are written.
+            Ink masked(Ink ink, const BLBox& reach) {
+                if (state_.mask == nullptr) {
+                    return ink;
+                }
+                pdf::Shading shading;
+                shading.reference = state_.mask->shading;
+                shading.resources = state_.mask->resources;
+                shading.toPage = state_.mask->toPage;
+                bool exact = true;
+                std::optional<Gradient> clear = ink.picture ? std::nullopt : shadings_.gradientOf(shading, reach, exact);
+                if (!clear || !exact || (ink.gradient && !sameAxis(*ink.gradient, *clear))) {
+                    tally_.add("mask");
+                    return ink;
+                }
+                for (GradientStop& stop : clear->stops) {
+                    stop.a *= 0.3f * stop.r + 0.59f * stop.g + 0.11f * stop.b;
+                    stop.r = ink.color.r;
+                    stop.g = ink.color.g;
+                    stop.b = ink.color.b;
+                }
+                if (!ink.gradient) {
+                    ink.gradient = clear;
+                    return ink;
+                }
+                // Each list's places, with what the other has there; where one jumps, both sides of it.
+                const auto sides = [](const Gradient::Stops& stops, double offset) {
+                    const auto same = [offset](const GradientStop& stop) { return std::fabs(stop.offset - offset) < 1e-7; };
+                    const auto first = std::find_if(stops.begin(), stops.end(), same);
+                    if (first == stops.end()) {
+                        const GradientStop between = Gradient::colorAt(stops, offset, Gradient::Blend::Srgb);
+                        return std::make_pair(between, between);
+                    }
+                    return std::make_pair(*first, *std::find_if(stops.rbegin(), stops.rend(), same));
+                };
+                std::vector<double> places;
+                for (const Gradient::Stops* stops : {&ink.gradient->stops, &clear->stops}) {
+                    for (const GradientStop& stop : *stops) {
+                        places.push_back(stop.offset);
+                    }
+                }
+                std::sort(places.begin(), places.end());
+                places.erase(std::unique(places.begin(), places.end(), [](double a, double b) { return std::fabs(a - b) < 1e-7; }), places.end());
+                Gradient::Stops both;
+                for (const double place : places) {
+                    auto [before, after] = sides(ink.gradient->stops, place);
+                    const auto [clearBefore, clearAfter] = sides(clear->stops, place);
+                    before.a *= clearBefore.a;
+                    after.a *= clearAfter.a;
+                    before.offset = after.offset = place;
+                    both.push_back(before);
+                    if (!(before == after)) {
+                        both.push_back(after);
+                    }
+                }
+                ink.gradient->stops = both;
+                return ink;
+            }
+
+            static bool sameAxis(const Gradient& a, const Gradient& b) {
+                const double length = std::hypot(a.endX - a.startX, a.endY - a.startY), slack = 2e-3 * length;
+                const auto near = [](double x, double y, double by) { return std::fabs(x - y) <= by; };
+                return a.kind == b.kind && near(a.startX, b.startX, slack) && near(a.startY, b.startY, slack) && near(a.endX, b.endX, slack) && near(a.endY, b.endY, slack) &&
+                       near(a.aspect, b.aspect, 2e-3) && near(a.skew, b.skew, 2e-3) && near(a.focusX, b.focusX, 2e-3) && near(a.focusY, b.focusY, 2e-3);
+            }
+
+            // The gradient a luminosity mask consists of: its form draws one shading and nothing else. Null for any other mask.
+            std::shared_ptr<const GradientMask> gradientMaskOf(const Object& dict) {
+                const Object* reference = dict.find("G");
+                const Object& form = file_.get(dict, "G");
+                const Object& transfer = file_.get(dict, "TR");
+                std::string content, rest;
+                if (!file_.get(dict, "S").isName("Luminosity") || reference == nullptr || form.type != Object::Dict ||
+                    (transfer.type != Object::Null && !transfer.isName("Identity")) || !file_.streamOf(*reference, content, rest) || !rest.empty()) {
+                    return nullptr;
+                }
+                const std::vector<Object>& m = file_.get(form, "Matrix").a;
+                Matrix2D ctm = m.size() >= 6 ? matrixOf(m).then(state_.ctm) : state_.ctm;
+                const Object& own = file_.get(form, "Resources");
+                const Object& resources = own.type == Object::Dict ? own : *resources_;
+                auto mask = std::make_shared<GradientMask>();
+                std::vector<Matrix2D> saved;
+                std::vector<Object> operands;
+                pdf::Lexer lexer(content);
+                while (!lexer.atEnd()) {
+                    Object object = lexer.parse(false);
+                    if (object.type != Object::Op) {
+                        operands.push_back(std::move(object));
+                        if (operands.size() > 64) {
+                            return nullptr;
+                        }
+                        continue;
+                    }
+                    static const std::set<std::string> harmless = {"re", "W", "W*", "n", "gs", "m", "l", "h", "g", "rg", "k", "cs"};
+                    if (object.s == "q") {
+                        saved.push_back(ctm);
+                    } else if (object.s == "Q" && !saved.empty()) {
+                        ctm = saved.back();
+                        saved.pop_back();
+                    } else if (object.s == "cm" && operands.size() >= 6) {
+                        ctm = matrixOf(operands, operands.size() - 6).then(ctm);
+                    } else if (object.s == "sh" && !operands.empty() && mask->shading == nullptr) {
+                        mask->shading = file_.get(resources, "Shading").find(operands.back().s);
+                        mask->resources = &resources;
+                        mask->toPage = blOf(ctm);
+                        if (mask->shading == nullptr) {
+                            return nullptr;
+                        }
+                    } else if (harmless.count(object.s) == 0) {
+                        return nullptr;
+                    }
+                    operands.clear();
+                }
+                return mask->shading != nullptr ? mask : nullptr;
+            }
+
+            // What is left of `area` in a shading without axis, as an Image object.
+            void addShadingPicture(const BLPath& area, const Ink& ink, bool evenOdd) {
+                BLBox box;
+                if (!visible(area, 0.0) || !boxOf(area, box)) {
+                    return;
+                }
+                box = overlap(box, pageBox_);
+                constexpr double kPixelsPerPoint = 3.0, kMostPixels = 2000000.0;
+                const double size = (box.x1 - box.x0) * (box.y1 - box.y0);
+                if (!(size > 0.0)) {
+                    return;
+                }
+                progress_.check();
+                const double scale = (std::min)(kPixelsPerPoint, std::sqrt(kMostPixels / size));
+                const BLImage drawn = shadings_.drawn(ink.picture, area, evenOdd ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO, box, scale);
+                NewImage made;
+                made.picture = drawn.is_empty() ? nullptr : pictures::add(encodePng(drawn), "gradient");
+                if (made.picture == nullptr) {
+                    tally_.add("mesh");
+                    return;
+                }
+                tally_.add("picture");
+                made.box = BLRect(box.x0, box.y0, drawn.width() / scale, drawn.height() / scale);
+                made.opacity = ink.color.a;
+                Container& into = open(*state_.container);
+                ObjectNode& holder = objecttree::makeShapeObject(*into.net, "gradient");
+                queueWire(*into.net, into.merge, holder.id());
+                if (state_.blend != 0) {
+                    holder.setFloat("blend", float(state_.blend));
+                }
+                addImageNode(holder.network(), objecttree::geometryNameOf(holder), made);
             }
 
             void setSpace(Paint& paint, const pdf::ColorSpace& space) {
@@ -648,6 +856,7 @@ namespace curvy {
                     } else if (operand.type == Object::Name) {
                         const Object& pattern = file_.get(file_.get(*resources_, "Pattern"), operand.s);
                         paint.pattern = pattern.type == Object::Dict ? &pattern : nullptr;
+                        paint.base = patternBase_;
                     }
                 }
                 if (paint.space.kind != pdf::ColorSpace::Pattern && !components.empty()) {
@@ -685,15 +894,23 @@ namespace curvy {
                 path_.cubic_to(a, b, c);
             }
 
+            BLBox reachOf(const BLPath& path, bool stroked) const {
+                BLBox box(0.0, 0.0, 0.0, 0.0);
+                boxOf(path, box);
+                const double by = stroked ? strokeWidth() / 2.0 : 0.0;
+                return BLBox(box.x0 - by, box.y0 - by, box.x1 + by, box.y1 + by);
+            }
+
             void paint(bool fill, bool stroke, bool close, bool evenOdd = false) {
                 if (!path_.is_empty() && close) {
                     path_.close();
                 }
                 if (!path_.is_empty() && (fill || stroke)) {
-                    const std::optional<newui::Color> fillColor = fill ? colorFor(state_.fill, state_.fillAlpha) : std::nullopt;
-                    const std::optional<newui::Color> strokeColor = stroke ? colorFor(state_.stroke, state_.strokeAlpha) : std::nullopt;
+                    const BLBox reach = reachOf(path_, stroke);
+                    const std::optional<Ink> fillInk = fill ? inkOf(state_.fill, state_.fillAlpha, reach) : std::nullopt;
+                    const std::optional<Ink> strokeInk = stroke ? inkOf(state_.stroke, state_.strokeAlpha, reach) : std::nullopt;
                     // A fill closes every subpath; under a stroke they stay as drawn.
-                    addPath(stroke ? path_ : closedSubpaths(path_), fillColor, strokeColor, evenOdd, std::string());
+                    addPath(stroke ? path_ : closedSubpaths(path_), fillInk, strokeInk, evenOdd, std::string());
                 }
                 if (pendingClip_) {
                     pendingClip_ = false;
@@ -726,10 +943,7 @@ namespace curvy {
             }
 
             // The sh operator: the gradient over everything the clip leaves.
-            void fillShading(const Object& shading) {
-                if (shading.type != Object::Dict) {
-                    return;
-                }
+            void fillShading(const Object* written) {
                 BLPath area;
                 bool wholeClip = false;
                 if (state_.clipped && !state_.clipIsBox) {
@@ -742,14 +956,17 @@ namespace curvy {
                     }
                     area.add_box(box);
                 }
-                std::optional<newui::Color> color = gradientColor(shading);
-                if (!color) {
+                pdf::Shading shading;
+                shading.reference = written;
+                shading.resources = resources_;
+                shading.toPage = blOf(state_.ctm);
+                const std::optional<Ink> ink = shadingInk(shading, state_.fillAlpha, reachOf(area, false));
+                if (!ink) {
                     return;
                 }
-                color->a = float(state_.fillAlpha);
                 const bool clipped = state_.clipped;
                 state_.clipped = clipped && !wholeClip;   // the area is the clip itself: nothing is left to cut
-                addPath(area, color, std::nullopt, false, std::string());
+                addPath(area, ink, std::nullopt, false, std::string());
                 state_.clipped = clipped;
             }
 
@@ -788,8 +1005,9 @@ namespace curvy {
                 if (blend.type != Object::Null) {
                     state_.blend = blendOf(blend);
                 }
-                if (file_.get(dict, "SMask").type == Object::Dict) {
-                    tally_.add("mask");
+                if (const Object& mask = file_.get(dict, "SMask"); mask.type != Object::Null) {
+                    state_.mask = mask.type == Object::Dict ? gradientMaskOf(mask) : nullptr;
+                    tally_.add("mask", mask.type == Object::Dict && state_.mask == nullptr ? 1 : 0);
                 }
                 const Object& dash = file_.get(dict, "D");
                 if (!dash.a.empty()) {
@@ -846,6 +1064,7 @@ namespace curvy {
                 NewImage made;
                 made.picture = picture;
                 made.opacity = state_.fillAlpha;
+                tally_.add("mask", state_.mask != nullptr ? 1 : 0);
                 const Object* interpolate = image.find("Interpolate");
                 made.smooth = interpolate == nullptr || file_.resolve(*interpolate).n != 0.0 || width < kCoarsePixel * picture->width();
 
@@ -906,7 +1125,22 @@ namespace curvy {
 
             // What a stencil is painted in; nothing for a pattern curvy cannot draw.
             std::optional<newui::Color> inkFor(const Object& image) {
-                return file_.get(image, "ImageMask").n != 0.0 ? colorFor(state_.fill, 1.0) : newui::Color();
+                if (file_.get(image, "ImageMask").n == 0.0) {
+                    return newui::Color();
+                }
+                const std::shared_ptr<const GradientMask> mask = std::move(state_.mask);   // drawImage counts it
+                const std::optional<Ink> ink = inkOf(state_.fill, 1.0, pageBox_);
+                state_.mask = mask;
+                if (!ink || ink->picture) {
+                    tally_.add("mesh", ink ? 1 : 0);
+                    return std::nullopt;
+                }
+                if (!ink->gradient) {
+                    return ink->color;
+                }
+                tally_.add("stencil");
+                const GradientStop middle = ink->gradient->colorAt(0.5);
+                return newui::Color(middle.r, middle.g, middle.b, 1.0f);
             }
 
             void drawImageObject(const Object& reference, const Object& image) {
@@ -999,7 +1233,7 @@ namespace curvy {
                 const std::vector<State> savedStack = std::move(stack_);
                 const BLPath savedPath = path_;
                 const Object* const savedResources = resources_;
-                const Matrix2D savedText = textMatrix_, savedLine = lineMatrix_;
+                const Matrix2D savedText = textMatrix_, savedLine = lineMatrix_, savedBase = patternBase_;
                 stack_.clear();
                 path_.reset();
 
@@ -1007,6 +1241,7 @@ namespace curvy {
                 if (m.size() >= 6) {
                     state_.ctm = matrixOf(m).then(state_.ctm);
                 }
+                patternBase_ = state_.ctm;
                 const std::vector<Object>& box = file_.get(form, "BBox").a;
                 if (box.size() >= 4) {
                     double v[4];
@@ -1036,6 +1271,7 @@ namespace curvy {
                 resources_ = savedResources;
                 textMatrix_ = savedText;
                 lineMatrix_ = savedLine;
+                patternBase_ = savedBase;
                 path_ = savedPath;
                 stack_ = savedStack;
                 state_ = savedState;
@@ -1131,8 +1367,8 @@ namespace curvy {
                 }
                 const SketchDocument::PathLook &a = line.look, &b = next.look;
                 return line.font == next.font && line.container == next.container && line.blend == next.blend && a.hasFill == b.hasFill &&
-                       a.hasStroke == b.hasStroke && (!a.hasFill || sameColor(a.fill, b.fill)) &&
-                       (!a.hasStroke || (sameColor(a.stroke, b.stroke) && a.strokeWidth == b.strokeWidth));
+                       a.hasStroke == b.hasStroke && (!a.hasFill || (sameColor(a.fill, b.fill) && a.fillGradient == b.fillGradient)) &&
+                       (!a.hasStroke || (sameColor(a.stroke, b.stroke) && a.strokeGradient == b.strokeGradient && a.strokeWidth == b.strokeWidth));
             }
 
             bool continues(const Line& next) const {
@@ -1405,6 +1641,12 @@ namespace curvy {
                 if (!upright && !jitnodes::decomposeTransform(m, 0.0, 0.0, 0.0, values)) {
                     return;
                 }
+                SketchDocument::PathLook look = line.look;
+                for (std::optional<Gradient>* gradient : {&look.fillGradient, &look.strokeGradient}) {
+                    if (*gradient && !upright) {
+                        *gradient = (*gradient)->through(blOf(m.inverse()));
+                    }
+                }
                 Container& into = open(*line.container);
                 ObjectNode& holder = objecttree::makeShapeObject(*into.net, "text");
                 queueWire(*into.net, into.merge, holder.id());
@@ -1418,7 +1660,7 @@ namespace curvy {
                     setTransform(holder, values);
                 }
                 Network& net = holder.network();
-                net.setDisplayNode(SketchDocument::appendLook(net, addTextNodes(net, objecttree::geometryNameOf(holder), text), line.look));
+                net.setDisplayNode(SketchDocument::appendLook(net, addTextNodes(net, objecttree::geometryNameOf(holder), text), look));
                 tally_.add("substitute", line.font->installed() ? 0 : done.lines.size());
             }
 
@@ -1483,13 +1725,19 @@ namespace curvy {
                 return path;
             }
 
-            SketchDocument::PathLook lookOf(const std::optional<newui::Color>& fill, const std::optional<newui::Color>& stroke) const {
+            SketchDocument::PathLook lookOf(const std::optional<Ink>& fill, const std::optional<Ink>& stroke) const {
                 SketchDocument::PathLook look;
                 look.hasFill = fill.has_value();
-                look.fill = fill.value_or(look.fill);
+                if (fill) {
+                    look.fill = fill->color;
+                    look.fillGradient = fill->gradient;
+                }
                 look.hasStroke = stroke.has_value();
-                look.stroke = stroke.value_or(look.stroke);
-                look.strokeWidth = float((std::max)(0.05, state_.lineWidth * std::sqrt(std::fabs(state_.ctm.determinant()))));
+                if (stroke) {
+                    look.stroke = stroke->color;
+                    look.strokeGradient = stroke->gradient;
+                }
+                look.strokeWidth = float(strokeWidth());
                 return look;
             }
 
@@ -1561,14 +1809,22 @@ namespace curvy {
                 if (mode == 3 || !inked) {   // invisible text (under a scan) and spaces
                     return;
                 }
-                const bool live = liveText_ && !font.type3() && told && (font.installed() || !font.embedded());
+                // Letters a shading is drawn over as a picture have to be outlines.
+                const auto pictured = [&](const Paint& paint) {
+                    const Object* pattern = paint.space.kind == pdf::ColorSpace::Pattern ? paint.pattern : nullptr;
+                    const int type = pattern != nullptr ? int(pdf::numberOf(&file_.get(file_.get(*pattern, "Shading"), "ShadingType"), 0.0)) : 0;
+                    return type == 1 || type > 3;
+                };
+                const bool flat = (mode == 1 || !pictured(state_.fill)) && (mode == 0 || !pictured(state_.stroke));
+                const bool live = flat && liveText_ && !font.type3() && told && (font.installed() || !font.embedded());
                 if (font.type3() || (!font.embedded() && !live)) {
                     tally_.add(font.type3() ? "type3" : (liveText_ ? "untold" : "font"));
                     return;
                 }
                 const auto paints = [&]() {
-                    const std::optional<newui::Color> fill = mode != 1 ? colorFor(state_.fill, state_.fillAlpha) : std::nullopt;
-                    return std::make_pair(fill, mode != 0 ? colorFor(state_.stroke, state_.strokeAlpha) : std::nullopt);
+                    const BLBox reach = reachOf(outlines.is_empty() ? boxAround(line) : outlines, mode != 0);
+                    const std::optional<Ink> fill = mode != 1 ? inkOf(state_.fill, state_.fillAlpha, reach) : std::nullopt;
+                    return std::make_pair(fill, mode != 0 ? inkOf(state_.stroke, state_.strokeAlpha, reach) : std::nullopt);
                 };
                 if (live) {
                     const auto [fill, stroke] = paints();
@@ -1752,7 +2008,7 @@ namespace curvy {
                         pendingClip_ = true;
                         break;
                     case opcode("sh"):
-                        fillShading(named("Shading"));
+                        fillShading(operands.empty() ? nullptr : file_.get(*resources_, "Shading").find(operands.back().s));
                         break;
 
                     case opcode("g"):
@@ -1871,6 +2127,7 @@ namespace curvy {
             TaskProgress& progress_;
             pdf::File file_;
             pdf::ColorReader colors_;
+            pdf::ShadingReader shadings_;
             pdf::ImageReader images_;
             std::map<int, PictureHandle> pictures_;   // by object number
             std::map<std::tuple<int, float, float, float>, PictureHandle> stencils_;   // and by the colour they are painted in
@@ -1881,6 +2138,7 @@ namespace curvy {
             std::map<std::pair<Network*, NodeId>, std::vector<NodeId>> wires_;
 
             BLBox pageBox_{0.0, 0.0, 0.0, 0.0};
+            Matrix2D patternBase_;   // of the page or form being drawn
             State state_;
             std::vector<State> stack_;
             BLPath path_;

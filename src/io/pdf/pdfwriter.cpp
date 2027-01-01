@@ -616,13 +616,10 @@ namespace curvy {
                     return {0, 1};
                 }
                 constexpr double kMost = 200.0;
-                const double dx = placed.end.x - placed.start.x, dy = placed.end.y - placed.start.y, length = dx * dx + dy * dy;
                 const bool radial = placed.gradient.kind == Gradient::Kind::Radial;
                 double low = 0.0, high = 1.0;
                 for (const BLPoint corner : {BLPoint(box.x0, box.y0), BLPoint(box.x1, box.y0), BLPoint(box.x0, box.y1), BLPoint(box.x1, box.y1)}) {
-                    const BLPoint p = back.map_point(corner);
-                    const double x = p.x - placed.start.x, y = p.y - placed.start.y;
-                    const double t = radial ? std::sqrt((x * x + y * y) / length) : (x * dx + y * dy) / length;
+                    const double t = placed.gradient.offsetAt(placed.start, placed.end, back.map_point(corner));
                     low = radial ? 0.0 : (std::min)(low, t);
                     high = (std::max)(high, t);
                 }
@@ -677,8 +674,10 @@ namespace curvy {
                 });
                 const double dx = placed.end.x - placed.start.x, dy = placed.end.y - placed.start.y;
                 const bool radial = placed.gradient.kind == Gradient::Kind::Radial;
+                const BLPoint focus = placed.focus();
                 const std::vector<double> coords =
-                    radial ? std::vector<double>{placed.start.x, placed.start.y, 0.0, placed.start.x, placed.start.y, std::hypot(dx, dy) * last}
+                    radial ? std::vector<double>{focus.x, focus.y, 0.0, focus.x + (placed.start.x - focus.x) * last, focus.y + (placed.start.y - focus.y) * last,
+                                                 std::hypot(dx, dy) * last}
                            : std::vector<double>{placed.start.x + dx * first, placed.start.y + dy * first, placed.start.x + dx * last, placed.start.y + dy * last};
                 return add(std::string("<< /ShadingType ") + (radial ? "3" : "2") + " /ColorSpace " + (alphas ? "/DeviceGray" : "/DeviceRGB") + " /Coords " + numbersText(coords) +
                            " /Domain " + numbersText({double(first), double(last)}) + " /Function " + reference(function) + " /Extend [true true] >>");

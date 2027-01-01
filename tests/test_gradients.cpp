@@ -134,6 +134,85 @@ namespace {
             }
         }
 
+        void makeAllKinds() {
+            document_.newBlank("All", 400.0f, 300.0f);
+            layer_ = document_.addLayer();
+            int cell = 0;
+            const auto add = [&](const Gradient& g, LookKind kind = LookKind::Fill, float turn = 0.0f) {
+                const float x = 10.0f + float(cell % 4) * 98.0f, y = 10.0f + float(cell / 4) * 72.0f;
+                ++cell;
+                const NodeRef one = rect(x, y, 80.0f, 50.0f);
+                if (kind == LookKind::Stroke) {
+                    document_.setShapesColor({one}, LookKind::Fill, std::nullopt);
+                    document_.setShapeLook(one, LookKind::Stroke, {{"width", 10.0f}, {"visible", 1.0f}});
+                }
+                document_.setShapeGradient(one, kind, g);
+                if (turn != 0.0f) {
+                    document_.setObjectTransform(document_.itemOf(one), {{"px", x + 40.0f}, {"py", y + 25.0f}, {"rot", turn}, {"sx", 0.8f}});
+                }
+                return one;
+            };
+            Gradient g = redToBlue();
+            g.stops.insert(g.stops.begin() + 1, stop(0.3, 1.0f, 1.0f, 0.0f));
+            add(g);
+            g.angle = 30.0;
+            add(g, LookKind::Fill, 25.0f);
+            g.kind = Gradient::Kind::Radial;
+            g.aspect = 0.6;
+            add(g);
+            add(g, LookKind::Fill, 25.0f);
+            g = redToBlue();
+            g.axis = Gradient::Axis::Box;
+            g.startX = 0.3;
+            g.startY = 0.3;
+            g.endX = 0.5;
+            g.endY = 0.5;
+            g.spread = Gradient::Spread::Repeat;
+            add(g);
+            g.spread = Gradient::Spread::Reflect;
+            g.skew = 0.5;
+            add(g, LookKind::Fill, -20.0f);
+            g.kind = Gradient::Kind::Radial;
+            add(g);
+            g.spread = Gradient::Spread::Pad;
+            g.stops.back().a = 0.1f;
+            add(g);
+            g = redToBlue();
+            add(g, LookKind::Stroke);
+            g.alongStroke = true;
+            add(g, LookKind::Stroke);
+            g.alongStroke = false;
+            g.stops.front().a = 0.2f;
+            document_.setShapeLook(add(g, LookKind::Fill, 15.0f), LookKind::Fill, {{"opacity", 0.7f}});
+            g.blend = Gradient::Blend::Linear;
+            g.stops = {stop(0.0, 0.0f, 0.0f, 0.0f), stop(1.0, 1.0f, 1.0f, 1.0f)};
+            add(g);
+            SketchDocument::PathLook look;
+            const NodeRef text = document_.addText(layer_, "Gradient", 20.0f, 285.0f, "", 50.0f, look, "");
+            document_.setShapeGradient(document_.itemOf(text), LookKind::Fill, redToBlue());
+        }
+
+        // How far the page is from itself after going out and in again, without what is in `except`.
+        rendererpair::Difference after(const std::string& text, curvy::FileFormat& format, const BLBoxI& except) {
+            TestOwner owner;
+            SketchDocument& back = *owner.make<SketchDocument>();
+            curvy::TaskProgress progress;
+            const curvy::IoResult result = format.importer()->read(text, back, curvy::FormatOptions(), progress);
+            EXPECT_TRUE(result.ok) << result.problem;
+            for (const std::string& warning : result.warnings) {
+                EXPECT_EQ(std::string::npos, warning.find("gradient")) << warning;
+            }
+            jitnodes::Image one = drawn(), two = rendererpair::bytes(rendererpair::drawn(back, RenderPixels::Bits8));
+            for (jitnodes::Image* image : {&one, &two}) {
+                for (int y = except.y0; y < except.y1; ++y) {
+                    for (int x = except.x0; x < except.x1; ++x) {
+                        image->pixels[std::size_t(y) * std::size_t(image->width) + std::size_t(x)] = 0xFFFFFFFFu;
+                    }
+                }
+            }
+            return rendererpair::compare(one, two);
+        }
+
         TestOwner owner_;
         SketchDocument& document_ = *owner_.make<SketchDocument>();
         NodeRef layer_, shape_;
@@ -596,63 +675,52 @@ TEST_F(Gradients, pdfWritesAxialAndRadialShadings) {
     EXPECT_EQ(masks, 1);
 }
 
+TEST_F(Gradients, aPageOfThemComesBackTheSame) {
+    makeAllKinds();
+    // A focus too.
+    const NodeRef one = rect(108.0f, 226.0f, 80.0f, 50.0f);
+    Gradient g = redToBlue(Gradient::Kind::Radial);
+    g.focusX = 0.5;
+    g.focusY = -0.3;
+    g.aspect = 0.7;
+    document_.setShapeGradient(one, LookKind::Fill, g);
+    sameInBoth("with a focus");
+    curvy::SvgFormat svgFormat;
+    curvy::PdfFormat pdfFormat;
+    const std::string svgText = svg(), pdfText = pdf();
+    EXPECT_GT(countOf(svgText, " fx="), 0);
+    // The stroke coloured along itself has its corners as round caps in a PDF, which are not read yet.
+    const BLBoxI nothing(0, 0, 0, 0), alongItself(100, 146, 200, 218);
+    for (const auto& [name, off] : {std::make_pair("SVG", after(svgText, svgFormat, nothing)), std::make_pair("PDF", after(pdfText, pdfFormat, alongItself))}) {
+        EXPECT_EQ(0u, off.inside) << name << ": the worst is " << off.worst << " levels off";
+        EXPECT_LT(off.mean, 0.1) << name;
+    }
+}
+
+// Blend2D's table of colours had none for stops this near each other, nor for two at the end, and past the end its last one holds.
+TEST_F(Gradients, stopsAtOnePlaceKeepTheirColours) {
+    for (const double gap : {0.0, 0.0001, 0.003}) {
+        Gradient g;
+        g.axis = Gradient::Axis::Box;
+        g.startX = 0.2;
+        g.startY = 0.5;
+        g.endX = 0.8;
+        g.endY = 0.5;
+        g.stops = {stop(0.0, 1.0f, 0.0f, 0.0f), stop(0.5 - gap, 1.0f, 0.0f, 0.0f), stop(0.5, 0.0f, 1.0f, 0.0f), stop(1.0 - gap, 0.0f, 1.0f, 0.0f), stop(1.0, 0.0f, 0.0f, 1.0f)};
+        paint(g);
+        const jitnodes::Image image = drawn();
+        for (int x = 21; x < 119; ++x) {
+            const Color3 colour = at(image, x, 50);
+            EXPECT_GE(colour[0] + colour[1] + colour[2], 250) << "a dark line at " << x << ", stops " << gap << " apart";
+        }
+        colourNear({0, 0, 255}, at(image, 110, 50), 1, "past the end");
+        sameInBoth("stops gap each other");
+    }
+}
+
 // Every kind at once, for looking at in other programs (CURVY_KEEP_EXPORTS=<folder>); here only that both are written.
 TEST_F(Gradients, aPageOfThemIsExported) {
-    document_.newBlank("All", 400.0f, 300.0f);
-    layer_ = document_.addLayer();
-    int cell = 0;
-    const auto add = [&](const Gradient& g, LookKind kind = LookKind::Fill, float turn = 0.0f) {
-        const float x = 10.0f + float(cell % 4) * 98.0f, y = 10.0f + float(cell / 4) * 72.0f;
-        ++cell;
-        const NodeRef one = rect(x, y, 80.0f, 50.0f);
-        if (kind == LookKind::Stroke) {
-            document_.setShapesColor({one}, LookKind::Fill, std::nullopt);
-            document_.setShapeLook(one, LookKind::Stroke, {{"width", 10.0f}, {"visible", 1.0f}});
-        }
-        document_.setShapeGradient(one, kind, g);
-        if (turn != 0.0f) {
-            document_.setObjectTransform(document_.itemOf(one), {{"px", x + 40.0f}, {"py", y + 25.0f}, {"rot", turn}, {"sx", 0.8f}});
-        }
-        return one;
-    };
-    Gradient g = redToBlue();
-    g.stops.insert(g.stops.begin() + 1, stop(0.3, 1.0f, 1.0f, 0.0f));
-    add(g);
-    g.angle = 30.0;
-    add(g, LookKind::Fill, 25.0f);
-    g.kind = Gradient::Kind::Radial;
-    g.aspect = 0.6;
-    add(g);
-    add(g, LookKind::Fill, 25.0f);
-    g = redToBlue();
-    g.axis = Gradient::Axis::Box;
-    g.startX = 0.3;
-    g.startY = 0.3;
-    g.endX = 0.5;
-    g.endY = 0.5;
-    g.spread = Gradient::Spread::Repeat;
-    add(g);
-    g.spread = Gradient::Spread::Reflect;
-    g.skew = 0.5;
-    add(g, LookKind::Fill, -20.0f);
-    g.kind = Gradient::Kind::Radial;
-    add(g);
-    g.spread = Gradient::Spread::Pad;
-    g.stops.back().a = 0.1f;
-    add(g);
-    g = redToBlue();
-    add(g, LookKind::Stroke);
-    g.alongStroke = true;
-    add(g, LookKind::Stroke);
-    g.alongStroke = false;
-    g.stops.front().a = 0.2f;
-    document_.setShapeLook(add(g, LookKind::Fill, 15.0f), LookKind::Fill, {{"opacity", 0.7f}});
-    g.blend = Gradient::Blend::Linear;
-    g.stops = {stop(0.0, 0.0f, 0.0f, 0.0f), stop(1.0, 1.0f, 1.0f, 1.0f)};
-    add(g);
-    SketchDocument::PathLook look;
-    const NodeRef text = document_.addText(layer_, "Gradient", 20.0f, 285.0f, "", 50.0f, look, "");
-    document_.setShapeGradient(document_.itemOf(text), LookKind::Fill, redToBlue());
+    makeAllKinds();
     const std::string svgText = svg(), pdfText = pdf();
     EXPECT_GT(countOf(svgText, "Gradient id="), 9);
     EXPECT_GT(countOf(pdfText, "/PatternType 2"), 9);

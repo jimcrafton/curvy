@@ -981,6 +981,8 @@ namespace curvy {
             bool hasStroke = false;
             newui::Color stroke{0.0f, 0.0f, 0.0f, 1.0f};
             float strokeWidth = 1.0f;
+            // Paints them with a gradient; the colour's alpha is then their opacity.
+            std::optional<Gradient> fillGradient, strokeGradient;
             // A calligraphic pen: a `calligraphy` node after the points sweeps the path with a nib, and the outlines take the fill (`hasFill`,
             // `fill`) in place of a stroke. The nib's long diameter, its tilt in degrees and its thickness as a percentage of its length.
             bool calligraphy = false;

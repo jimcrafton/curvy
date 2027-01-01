@@ -40,16 +40,29 @@ namespace curvy::pdf {
         ColorSpace spaceOf(const Object& space, const Object& resources, int depth = 0) const;
         newui::Color colorOf(const ColorSpace& space, const std::vector<double>& components);
 
-        // The colour halfway along everything an axial or radial shading runs through; nothing for the other kinds (meshes).
-        std::optional<newui::Color> averageOf(const Object& shading, const Object& resources);
+        // Any function (sampled, exponential, stitched or a calculator's), or an array of them, one for each component: its outputs go after what
+        // is in `out`. False for one that cannot be read.
+        bool evaluate(const Object& function, const std::vector<double>& inputs, std::vector<double>& out, int depth = 0);
 
     private:
-        // Function types 0 (sampled), 2 and 3, or an array of them, one for each component. False for a PostScript function (type 4).
-        bool evaluate(const Object& function, const std::vector<double>& inputs, std::vector<double>& out, int depth);
+        // A step of a calculator function: a number, an operator, or a block for the if or ifelse after it.
+        struct Step {
+            enum Kind { Number, Operator, Block };
+            Kind kind = Number;
+            double value = 0.0;
+            int operation = 0;
+            std::vector<Step> block;
+        };
+        using Program = std::vector<Step>;
+
+        static bool parseProgram(const std::string& text, std::size_t& at, Program& out, int depth);
+        static bool runProgram(const Program& program, std::vector<double>& stack);
+        bool evaluateProgram(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out);
         bool evaluateSampled(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out);
 
         const File& file_;
         std::map<int, std::string> samples_;
+        std::map<int, Program> programs_;   // empty for one that cannot be read
     };
 
 }

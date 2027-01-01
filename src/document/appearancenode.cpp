@@ -97,7 +97,8 @@ namespace curvy {
         declareString(stopListsParam, "");
         declareFloat(stopsKeyParam, 0.0f);
         tagParam(stopsKeyParam, "kind:pose");
-        const std::pair<const char*, float> numbers[] = {{"startX", 0.0f}, {"startY", 0.5f}, {"endX", 1.0f}, {"endY", 0.5f}, {"aspect", 1.0f}, {"skew", 0.0f}};
+        const std::pair<const char*, float> numbers[] = {{"startX", 0.0f}, {"startY", 0.5f}, {"endX", 1.0f}, {"endY", 0.5f}, {"aspect", 1.0f}, {"skew", 0.0f},
+                                                         {"focusX", 0.0f}, {"focusY", 0.0f}};
         for (const auto& [name, value] : numbers) {
             declareFloat(name, value);
             tagParam(name, "unit:0.01");
@@ -112,7 +113,7 @@ namespace curvy {
     }
 
     const std::vector<std::string>& AppearanceNode::gradientParams() {
-        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "angle", "alongStroke"};
+        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "focusX", "focusY", "angle", "alongStroke"};
         return names;
     }
 
@@ -191,6 +192,21 @@ namespace curvy {
         setString(stopsParam, Gradient::textOf(stops));
     }
 
+    void AppearanceNode::setGradient(const Gradient& gradient) {
+        const std::pair<const char*, double> values[] = {{"paint", double(int(gradient.kind))}, {"spread", double(int(gradient.spread))},
+                                                         {"axis", double(int(gradient.axis))}, {"colorSpace", double(int(gradient.blend))},
+                                                         {"startX", gradient.startX}, {"startY", gradient.startY}, {"endX", gradient.endX}, {"endY", gradient.endY},
+                                                         {"angle", gradient.angle}, {"aspect", gradient.aspect}, {"skew", gradient.skew},
+                                                         {"focusX", gradient.focusX}, {"focusY", gradient.focusY}};
+        for (const auto& [name, value] : values) {
+            setFloat(name, float(value));
+        }
+        if (hasFloat("alongStroke")) {
+            setFloat("alongStroke", gradient.alongStroke ? 1.0f : 0.0f);
+        }
+        setStops(gradient.stops);
+    }
+
     void AppearanceNode::keyStops(double time, const Gradient::Stops& stops) {
         const float value = addStopList(Gradient::textOf(stops));
         std::vector<jitnodes::Keyframe> keys = keyframes(stopsKeyParam);
@@ -238,6 +254,8 @@ namespace curvy {
         out.angle = getFloat("angle");
         out.aspect = getFloat("aspect");
         out.skew = getFloat("skew");
+        out.focusX = getFloat("focusX");
+        out.focusY = getFloat("focusY");
         out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f;
         out.stops = stopsAt(time);
         return out;
