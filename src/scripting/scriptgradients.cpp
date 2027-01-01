@@ -48,7 +48,7 @@ namespace curvy {
                 }
                 throw py::value_error(std::string(what) + " is one of " + all);
             }
-            const std::vector<std::string> kKinds = {"linear", "radial"};
+            const std::vector<std::string> kKinds = {"linear", "radial", "points"};
             const std::vector<std::string> kSpreads = {"pad", "repeat", "reflect"};
             const std::vector<std::string> kSpaces = {"srgb", "linear"};
             const std::vector<std::string> kAxisSpaces = {"box", "user"};
@@ -70,6 +70,23 @@ namespace curvy {
                 stop.a = float(share(std::get<3>(color)));
                 stop.link = link;
                 return stop;
+            }
+
+            void setPlace(GradientStop& stop, const std::optional<std::pair<double, double>>& place) {
+                if (!place) {
+                    stop.x = stop.y = stop.radius = 0.0;
+                    return;
+                }
+                stop.x = std::clamp(finite(place->first, "a place's number"), -10.0, 10.0);
+                stop.y = std::clamp(finite(place->second, "a place's number"), -10.0, 10.0);
+                stop.radius = stop.radius > 0.0 ? stop.radius : Gradient::kStartRadius;
+            }
+            void setRadius(GradientStop& stop, double radius) {
+                if (!(finite(radius, "a radius") > 0.0)) {
+                    throw py::value_error("a radius is more than 0");
+                }
+                stop = Gradient::pointOf(stop);
+                stop.radius = std::clamp(radius, 1e-3, 10.0);
             }
 
             // GradientStop objects, or pairs of an offset and a colour.
@@ -162,12 +179,30 @@ namespace curvy {
         }
 
         void bindGradients(py::module_& module) {
-            py::class_<GradientStop>(module, "GradientStop", "A colour of a gradient at an offset (0 to 1) along it. A copy, as the Gradient that holds it.")
+            py::class_<GradientStop>(module, "GradientStop", "A colour of a gradient at an offset (0 to 1) along it, or of a point gradient at a place. A copy, as the Gradient "
+                                                             "that holds it.")
                 .def(py::init([](double offset, const Rgba& color, std::uint32_t link) { return stopOf(offset, color, link); }), py::arg("offset"), py::arg("color"),
                      py::arg("link") = 0)
+                .def_static("point", [](const std::pair<double, double>& place, const Rgba& color, double radius, std::uint32_t link) {
+                                GradientStop stop = stopOf(place.first + place.second - 0.5, color, link);
+                                setPlace(stop, place);
+                                setRadius(stop, radius);
+                                return stop;
+                            }, py::arg("place"), py::arg("color"), py::arg("radius") = Gradient::kStartRadius, py::arg("link") = 0,
+                            "One of a point gradient, at (x, y) in fractions of the shape's box; the radius, in parts of the box's longer side, is how far its colour reaches.")
+                .def_property("place", [](const GradientStop& s) { return s.radius > 0.0 ? std::optional<std::pair<double, double>>(std::make_pair(s.x, s.y)) : std::nullopt; }, &setPlace,
+                              "(x, y) in a point gradient, in fractions of the shape's box. None: by its offset, from a quarter into the box to three quarters.")
+                .def_property("radius", [](const GradientStop& s) { return Gradient::pointOf(s).radius; }, &setRadius,
+                              "How far its colour reaches in a point gradient, in parts of the longer side of the shape's box. Setting it gives the stop a place of its own.")
                 .def_property("offset", [](const GradientStop& s) { return s.offset; }, [](GradientStop& s, double offset) { s.offset = stopOf(offset, Rgba()).offset; })
                 .def_property("color", [](const GradientStop& s) { return Rgba(s.r, s.g, s.b, s.a); },
-                              [](GradientStop& s, const Rgba& color) { s = stopOf(s.offset, color); }, "(r, g, b, a) in 0..1. Setting it unties the stop from its swatch.")
+                              [](GradientStop& s, const Rgba& color) {
+                                  GradientStop changed = stopOf(s.offset, color);
+                                  changed.x = s.x;
+                                  changed.y = s.y;
+                                  changed.radius = s.radius;
+                                  s = changed;
+                              }, "(r, g, b, a) in 0..1. Setting it unties the stop from its swatch.")
                 .def_readonly("link", &GradientStop::link, "The linked swatch it follows (Swatch.link), or 0.")
                 .def("__repr__", [](const GradientStop& s) {
                     return "GradientStop(" + Gradient::textOf({s}) + ")";
@@ -197,7 +232,7 @@ namespace curvy {
                      py::arg("aspect") = 1.0, py::arg("skew") = 0.0, py::arg("along_stroke") = false, py::arg("space") = "srgb",
                      py::arg("focus") = std::make_pair(0.0, 0.0), "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
                 .def_property("kind", [](const Gradient& g) { return kKinds.at(std::size_t((std::max)(int(g.kind) - 1, 0))); },
-                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear' or 'radial'.")
+                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear', 'radial' or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.")
                 .def_property("stops", [](const Gradient& g) { return g.stops; }, [](Gradient& g, const py::iterable& stops) { g.stops = stopsOf(stops); },
                               "A list of GradientStop (copies), by offset; set it to such a list or to (offset, (r, g, b, a)) pairs.")
                 .def_property("spread", [](const Gradient& g) { return kSpreads.at(std::size_t(g.spread)); },

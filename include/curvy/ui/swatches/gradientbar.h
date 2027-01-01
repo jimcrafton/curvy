@@ -14,6 +14,7 @@ namespace curvy {
     // outlined. A click on a marker selects it and a drag moves it, past its neighbours too; a click on the bar adds a stop coloured as the
     // gradient is there; dragging a stop well off the bar, or Delete, removes it (two always stay). A user's gesture is announced as
     // onDragStarted, onChanged (as often as the stops change) and onDragFinished, so the owner can make it one undo step.
+    // The points of a point gradient have no place along it: each is a field of its own, side by side, only chosen and deleted here.
     // @reflect ignore=true
     class GradientBar : public newui::SubView {
     public:
@@ -24,7 +25,8 @@ namespace curvy {
 
         const Gradient::Stops& stops() const { return stops_; }
         // What it shows, without an event. Ignored while a stop is dragged, as the owner then follows the bar.
-        void setStops(const Gradient::Stops& stops, Gradient::Blend blend);
+        void setStops(const Gradient::Stops& stops, Gradient::Blend blend, bool points);
+        bool points() const { return points_; }
         std::size_t selected() const { return selected_; }
         void select(std::size_t index);
         // False when only two are left.
@@ -57,6 +59,7 @@ namespace curvy {
 
         Gradient::Stops stops_;
         Gradient::Blend blend_ = Gradient::Blend::Srgb;
+        bool points_ = false;
         std::size_t selected_ = 0;
         std::optional<GradientStop> dragged_;
         Gradient::Stops others_;   // while one is dragged

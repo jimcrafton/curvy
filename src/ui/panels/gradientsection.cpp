@@ -64,7 +64,7 @@ namespace curvy {
             field->caret().setColor(Theme::current().textColor());
         }
         auto* kinds = new StringListModel();
-        for (const char* name : {"Solid", "Linear", "Radial"}) {
+        for (const char* name : {"Solid", "Linear", "Radial", "Points"}) {
             kinds->addItem(name);
         }
         kind_->setModel(kinds);
@@ -155,7 +155,7 @@ namespace curvy {
             return;
         }
         const auto& look = dynamic_cast<const AppearanceNode&>(graph_->node(node_));
-        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 2));
+        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 3));
         filling_ = true;
         kind_->setSelectedIndex(std::size_t(kind));
         filling_ = false;
@@ -163,7 +163,7 @@ namespace curvy {
         barRow_->setVisible(gradient);
         stopRow_->setVisible(gradient);
         if (gradient) {
-            bar_->setStops(look.stopsAt(graph_->time()), look.gradientAt(graph_->time()).blend);
+            bar_->setStops(look.stopsAt(graph_->time()), look.gradientAt(graph_->time()).blend, kind == Gradient::Kind::Points);
             showKeyState(*key_, *graph_, node_, AppearanceNode::stopsKeyParam);
             showStop();
         }
@@ -194,7 +194,7 @@ namespace curvy {
 
     std::string GradientSection::stopOffsetText() const {
         char text[32];
-        std::snprintf(text, sizeof(text), "%g%%", std::round(stop().offset * 1000.0) / 10.0);
+        std::snprintf(text, sizeof(text), "%g%%", std::round((bar_->points() ? Gradient::pointOf(stop()).radius : stop().offset) * 1000.0) / 10.0);
         return text;
     }
 
@@ -255,7 +255,8 @@ namespace curvy {
         changed.a = color.a;
         changed.link = 0;
         writeStops(stops);
-        bar_->setStops(stops, graph_->hasNode(node_) ? dynamic_cast<const AppearanceNode&>(graph_->node(node_)).gradientAt(graph_->time()).blend : Gradient::Blend::Srgb);
+        bar_->setStops(stops, graph_->hasNode(node_) ? dynamic_cast<const AppearanceNode&>(graph_->node(node_)).gradientAt(graph_->time()).blend : Gradient::Blend::Srgb,
+                       bar_->points());
         showStop();
         onEdited(*this);
     }
@@ -289,7 +290,12 @@ namespace curvy {
         const double percent = std::strtod(text.c_str(), &end);
         const std::string rest = end != nullptr ? std::string(end) : std::string();
         if (end == text.c_str() || !std::isfinite(percent) || rest.find_first_not_of(" %") != std::string::npos) {
-            onRefused(*this, "'" + text + "' is not a place along the gradient (0% to 100%)");
+            onRefused(*this, "'" + text + "' is not a " + (bar_->points() ? "reach in parts of the shape (2% to 200%)" : "place along the gradient (0% to 100%)"));
+        } else if (bar_->points() && text != stopOffsetText()) {
+            GradientStop& changed = stops[bar_->selected()];
+            changed = Gradient::pointOf(changed);
+            changed.radius = std::clamp(percent / 100.0, Gradient::kLeastRadius, Gradient::kMostRadius);
+            commitStops(stops, "Change Point Reach");
         } else if (text != stopOffsetText()) {
             moved.offset = std::clamp(percent / 100.0, 0.0, 1.0);
             stops.erase(stops.begin() + std::ptrdiff_t(bar_->selected()));

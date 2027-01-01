@@ -542,7 +542,8 @@ Node panel, and untie the part from a linked swatch; a selected layer or group s
 snapshot, `place` finds each shape's gradient on the page from the artwork, the `set...` calls write live, `finish` makes one undo step and
 `cancel` puts everything back. `GradientTool` and `ColorController` (the card) both use it. `GradientFocusModel`, owned by
 `CanvasInputController`, holds what they share: fill or stroke, the chosen stop, and whether several shapes get one gradient (user space) or
-each its own (box fractions). The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
+each its own (box fractions). A point gradient's points (PN-07) are its stops, each with a place; `Gradient::pointsPicture` draws them for the painter
+and the exporters and keeps the last ones drawn. The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
 with `gradient` set; `SketchDocument::applyGradientSwatch` paints with it, and a linked one ties the whole Fill or Stroke node with the group
 `swatchlinks::paintGroup`. The tie covers kind, stops, spread and blend; changing one of these by hand or keying it unties the node.
 

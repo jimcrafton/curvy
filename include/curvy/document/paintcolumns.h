@@ -36,6 +36,10 @@ namespace curvy {
                 m.post_transform(toPage);
                 return m;
             }
+            // How many of the geometry's units one of its space is, on average; 0 when it is squeezed flat.
+            double pageScale() const;
+            // How far around the box a picture of it reaches, for a stroke of this width in the geometry's units (0 for a fill) and its miters.
+            double marginFor(double width) const;
         };
 
         // `part` is "fill" or "stroke".

@@ -170,6 +170,24 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
 - Exports (decision 3): SVG and PDF get the drawn picture, clipped to the shape (it looks right everywhere); PNG and EXR through the
   renderer.
 
+**As built (2027-01-01).**
+
+- **The model:** a point is a stop with a place (`GradientStop::x`, `y`, `radius`), so keys, swatch ties, undo, swatches and Python work on points as
+  on stops. Its text is `offset r g b a x y radius`. Switching between the kinds loses nothing: a stop without a place has one by its offset, from
+  a quarter into the box to three quarters with a reach of 0.45, which is v1's starting gradient; the offset stays for a linear one.
+- **The colour** at a place is the mean of the points' colours, each weighing exp(-2 d²) with d its distance in units of its radius; the radius is
+  in parts of the box's longer side. Past all points the nearest one's colour goes on. Linear light and intensity as for the other kinds.
+- **Drawing** (`src/document/gradientpoints.cpp`): a picture of the box, with room for a stroke, filled as a pattern. It has only as many pixels as
+  the smallest reach needs, stretched smoothly; the last ones drawn are kept (64 MB).
+- **The tool:** dots with a ring at their reach; the chosen one's ring has a handle. A point goes when it is dragged more than 32 pixels off the
+  box, two stay. Alt-click on the shape adds one in the colour that is there, Alt-drag on a point copies it. A plain drag draws no axis.
+- **The card and the Node panel:** the bar shows the points as fields side by side, to choose and delete; the Node panel's second field is the
+  reach. Reverse swaps the colours between the places. "One gradient across all shapes" is not offered: points go by each shape's box. The scrub U
+  is the chosen point's reach. The colour button and the swatch tiles show the points' colours from left to right, not their places.
+- **Exports:** SVG as a `<pattern>` of one tile, which works on strokes and text too, with the mean colour for programs without patterns; PDF as a
+  picture cut to a fill's path, and as a tiling pattern on a stroke. Two pixels to the point, at most 2048 a side, with a warning. Checked in Edge and
+  MuPDF. curvy's own import brings an upright rectangle's back as a picture; others come in uncut (PDF) or in the mean colour (SVG), with a warning.
+
 ### PN-14 Conic gradients, gradients along strokes, gradients on text
 
 - **Conic** (sweep) gradients: centre and start angle; SVG export as a picture (SVG has none), PDF as a function-based shading or a picture.

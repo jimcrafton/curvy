@@ -46,6 +46,12 @@ namespace curvy {
             out.g = channel(a.g, b.g);
             out.b = channel(a.b, b.b);
             out.a = plain(a.a, b.a);
+            if (a.radius > 0.0 || b.radius > 0.0) {
+                const GradientStop from = Gradient::pointOf(a), to = Gradient::pointOf(b);
+                out.x = from.x + (to.x - from.x) * t;
+                out.y = from.y + (to.y - from.y) * t;
+                out.radius = std::clamp(from.radius + (to.radius - from.radius) * t, 1e-3, 10.0);
+            }
             return out;
         }
 
@@ -64,6 +70,9 @@ namespace curvy {
         std::string text;
         for (const GradientStop& stop : stops) {
             text += (text.empty() ? "" : "; ") + shortest(stop.offset) + " " + shortest(stop.r) + " " + shortest(stop.g) + " " + shortest(stop.b) + " " + shortest(stop.a);
+            if (stop.radius > 0.0) {
+                text += " " + shortest(stop.x) + " " + shortest(stop.y) + " " + shortest(stop.radius);
+            }
             if (stop.link != 0) {
                 text += " @" + std::to_string(stop.link);
             }
@@ -85,7 +94,7 @@ namespace curvy {
             std::vector<double> numbers;
             GradientStop stop;
             for (std::string word; words >> word;) {
-                if (word[0] == '@' && numbers.size() == 5) {
+                if (word[0] == '@' && (numbers.size() == 5 || numbers.size() == 8)) {
                     const std::optional<double> link = numberFrom(word.substr(1));
                     stop.link = link && *link > 0.0 && *link < 1e9 ? std::uint32_t(*link) : 0;
                     continue;
@@ -99,8 +108,8 @@ namespace curvy {
             if (numbers.empty()) {
                 continue;
             }
-            if (numbers.size() != 5) {
-                return refuse("a stop is an offset, red, green, blue and alpha");
+            if (numbers.size() != 5 && numbers.size() != 8) {
+                return refuse("a stop is an offset, red, green, blue and alpha, and a point's x, y and radius");
             }
             const auto share = [&numbers](std::size_t i) { return std::clamp(numbers[i], 0.0, 1.0); };
             stop.offset = share(0);
@@ -108,6 +117,11 @@ namespace curvy {
             stop.g = float(share(2));
             stop.b = float(share(3));
             stop.a = float(share(4));
+            if (numbers.size() == 8 && numbers[7] > 0.0) {
+                stop.x = std::clamp(numbers[5], -10.0, 10.0);
+                stop.y = std::clamp(numbers[6], -10.0, 10.0);
+                stop.radius = std::clamp(numbers[7], 1e-3, 10.0);
+            }
             stops.push_back(stop);
         }
         sort(stops);
@@ -200,6 +214,7 @@ namespace curvy {
         }
         out.offset = offset;
         out.link = 0;
+        out.x = out.y = out.radius = 0.0;
         return out;
     }
 

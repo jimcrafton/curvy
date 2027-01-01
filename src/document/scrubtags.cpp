@@ -343,6 +343,12 @@ namespace curvy {
             return;
         }
         stop = (std::min)(index, stops.size() - 1);
+        if (look->gradientAt(document.time()).kind == Gradient::Kind::Points) {
+            label = "Reach";
+            minimum = Gradient::kLeastRadius * scale;
+            maximum = Gradient::kMostRadius * scale;
+            return;
+        }
         minimum = stop > 0 ? stops[stop - 1].offset * scale : 0.0;
         maximum = stop + 1 < stops.size() ? stops[stop + 1].offset * scale : scale;
     }
@@ -573,7 +579,8 @@ namespace curvy {
             }
             const bool along = look->hasFloat("alongStroke") && look->getFloat("alongStroke") >= 0.5f;
             if (entry.param == "angle") {
-                return gradient && !along && Gradient::Axis(int(std::lround(look->getFloat("axis")))) == Gradient::Axis::Angle;
+                return gradient && !along && Gradient::Kind(int(std::lround(look->getFloat("paint")))) != Gradient::Kind::Points &&
+                       Gradient::Axis(int(std::lround(look->getFloat("axis")))) == Gradient::Axis::Angle;
             }
             if (entry.param == "aspect") {
                 return gradient && !along && Gradient::Kind(int(std::lround(look->getFloat("paint")))) == Gradient::Kind::Radial;
@@ -724,7 +731,11 @@ namespace curvy {
             case ScrubEntry::Channel::Stop: {
                 const auto* look = dynamic_cast<const AppearanceNode*>(&document.node(entry.node));
                 const Gradient::Stops stops = look != nullptr ? look->stopsAt(document.time()) : Gradient::Stops();
-                return entry.stop < stops.size() ? stops[entry.stop].offset * entry.scale : 0.0;
+                if (entry.stop >= stops.size()) {
+                    return 0.0;
+                }
+                const bool points = look->gradientAt(document.time()).kind == Gradient::Kind::Points;
+                return (points ? Gradient::pointOf(stops[entry.stop]).radius : stops[entry.stop].offset) * entry.scale;
             }
             case ScrubEntry::Channel::Kerning:
                 return entry.character ? kerningAt(kerningFromText(document.node(entry.node).getString(entry.param)), *entry.character) : 0.0;
@@ -760,7 +771,13 @@ namespace curvy {
             const auto* look = dynamic_cast<const AppearanceNode*>(&document.node(entry.node));
             Gradient::Stops stops = look != nullptr ? look->stopsAt(document.time()) : Gradient::Stops();
             if (entry.stop < stops.size()) {
-                stops[entry.stop].offset = std::clamp(value / entry.scale, 0.0, 1.0);
+                GradientStop& changed = stops[entry.stop];
+                if (look->gradientAt(document.time()).kind == Gradient::Kind::Points) {
+                    changed = Gradient::pointOf(changed);
+                    changed.radius = std::clamp(value / entry.scale, Gradient::kLeastRadius, Gradient::kMostRadius);
+                } else {
+                    changed.offset = std::clamp(value / entry.scale, 0.0, 1.0);
+                }
                 document.setGradientStopsLive(entry.node, stops);
             }
             return;

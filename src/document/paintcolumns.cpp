@@ -22,6 +22,13 @@ namespace curvy {
         }
     }
 
+    double PaintColumns::Placed::pageScale() const { return std::sqrt(std::fabs(toPage.m00 * toPage.m11 - toPage.m01 * toPage.m10)); }
+
+    double PaintColumns::Placed::marginFor(double width) const {
+        const double scale = pageScale();
+        return scale > 0.0 ? (width * 2.0 + 2.0) / scale : 0.0;
+    }
+
     std::string_view PaintColumns::textOfLetter(std::string_view key) {
         const std::size_t mark = key.rfind("#g");
         const bool letter = mark != std::string_view::npos && mark + 2 < key.size() && key.find_first_not_of("0123456789", mark + 2) == std::string_view::npos;
@@ -146,7 +153,8 @@ namespace curvy {
         }
         std::tie(placed.start, placed.end) = placed.gradient.axisOver(placed.box);
         placed.lean = placed.gradient.leanOf(placed.start, placed.end);
-        placed.flat = placed.gradient.stops.size() < 2 || std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y) < 1e-9;
+        placed.flat = placed.gradient.stops.size() < 2 || (placed.gradient.kind != Gradient::Kind::Points &&
+                                                            std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y) < 1e-9);
         return placed;
     }
 

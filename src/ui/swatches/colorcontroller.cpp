@@ -394,7 +394,7 @@ namespace curvy {
             changed.a = color.a;
             changed.link = 0;
             gradientEdit_.setStops(stops);
-            card_.bar().setStops(stops, gradientEdit_.gradient().blend);
+            card_.bar().setStops(stops, gradientEdit_.gradient().blend, gradientEdit_.gradient().kind == Gradient::Kind::Points);
         } else if (before_) {
             context_.document.setShapesColorLive(gestureShapes_, kindOf(card_.target()), color);
         } else {

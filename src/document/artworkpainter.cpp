@@ -423,6 +423,24 @@ namespace curvy {
                 ctx.fill_path(path, style);
             }
         };
+        if (placed.gradient.kind == Gradient::Kind::Points && !placed.flat) {
+            BLMatrix2D place = placed.toPage;
+            place.post_transform(toPixels);
+            const double density = std::sqrt(std::fabs(place.m00 * place.m11 - place.m01 * place.m10));
+            if (!(density > 0.0)) {
+                return;
+            }
+            const Gradient::PointsPicture picture =
+                placed.gradient.pointsPicture(placed.box, width * 2.0 / density, density, false, stops, ArtworkPainter::formatOf(target));
+            BLMatrix2D whole = picture.place();
+            whole.post_transform(place);
+            target.save();
+            target.set_global_alpha(target.global_alpha() * alpha);
+            target.set_hint(BL_CONTEXT_HINT_PATTERN_QUALITY, BL_PATTERN_QUALITY_BILINEAR);
+            draw(target, BLPattern(picture.image, BL_EXTEND_MODE_PAD, whole));
+            target.restore();
+            return;
+        }
         const Gradient::Stops colors = placed.gradient.drawnStops(stops);
         if (placed.flat) {
             draw(target, solid(target, colors.back()));

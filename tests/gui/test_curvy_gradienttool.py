@@ -12,6 +12,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from curvyCase import CurvyCase
 import newui_guitest
 
+VK_MENU = 0x12
+
 
 class GradientToolGui(CurvyCase):
     def setUp(self):
@@ -73,6 +75,32 @@ class GradientToolGui(CurvyCase):
         self.app.click("colorCardRadial")
         self.app.wait_idle()
         self.assertEqual("radial", self.read("f.gradient.kind"))
+
+    def test_points_are_moved_added_and_deleted(self):
+        self.run_line("P = curvy.GradientStop.point; f.gradient = curvy.Gradient('points', [P((0.3, 0.5), (1, 0, 0, 1)), P((0.7, 0.5), (0, 0, 1, 1))])")
+        self.app.wait_idle()
+        places = "[tuple(round(v, 1) for v in s.place) for s in f.gradient.stops]"
+        self.app.click_at(self.at(0))
+        self.app.wait_idle()
+        # The rectangle is 400 points wide, and the page (595 x 842) is shown as large as fits.
+        canvas = self.app.find("canvas")
+        unit = 40.0 * min((canvas.w - 80.0) / 595.0, (canvas.h - 80.0) / 842.0, 1.0)   # a tenth of it
+        self.app.drag(self.at(-2 * unit), self.at(-2 * unit, 2 * unit), steps=8)
+        self.app.wait_idle()
+        self.assertEqual("[(0.3, 0.7), (0.7, 0.5)]", self.read(places))
+        self.app.bring_to_front()
+        self.app._send([self.app._key(VK_MENU)])
+        try:
+            self.app.click_at(self.at(0, -2 * unit))
+        finally:
+            self.app._send([self.app._key(VK_MENU, up=True)])
+        self.app.wait_idle()
+        self.assertEqual("3", self.read("len(f.gradient.stops)"))
+        # The console has the keyboard: a click on the new point gives it back to the canvas.
+        self.app.click_at(self.at(0, -2 * unit))
+        self.app.key("delete")
+        self.app.wait_idle()
+        self.assertEqual("[(0.3, 0.7), (0.7, 0.5)]", self.read(places))
 
 
 if __name__ == "__main__":

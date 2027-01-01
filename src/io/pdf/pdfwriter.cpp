@@ -191,6 +191,10 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(strokesInPieces_) + (strokesInPieces_ == 1 ? " gradient" : " gradients") +
                                               " along a stroke written as short pieces of one colour");
                 }
+                if (!pointGradients_.empty()) {
+                    result.warnings.push_back(std::to_string(pointGradients_.size()) + (pointGradients_.size() == 1 ? " point gradient" : " point gradients") +
+                                              " drawn into a picture");
+                }
                 if (missingPictures_ > 0) {
                     result.warnings.push_back(std::to_string(missingPictures_) +
                                               (missingPictures_ == 1 ? " image whose picture is missing left out" : " images whose pictures are missing left out"));
@@ -691,6 +695,10 @@ namespace curvy {
                     writePieces(shape, text);
                     return;
                 }
+                if (placed.gradient.kind == Gradient::Kind::Points && !placed.flat) {
+                    writePoints(shape, stroke, text);
+                    return;
+                }
                 const std::pair<int, int> periods = periodsOver(placed, shape.box);
                 BLMatrix2D matrix = placed.place();
                 matrix.post_transform(patternBase_);
@@ -720,6 +728,54 @@ namespace curvy {
                 text += stroke ? "/Pattern CS /" + name + " SCN\n" + num(shape.width) + " w\n" : "/Pattern cs /" + name + " scn\n";
                 writePath(shape.path, text);
                 text += stroke ? "S\nQ\n" : shape.evenOdd ? "f*\nQ\n" : "f\nQ\n";
+            }
+
+            // A point gradient, which PDF has nothing for: a picture, cut to a fill's path or as the one tile of a stroke's pattern.
+            void writePoints(const Shape& shape, bool stroke, std::string& text) {
+                const PaintColumns::Placed& placed = stroke ? *shape.strokePaint : *shape.fillPaint;
+                const double alpha = stroke ? shape.stroke[3] : shape.fill[3];
+                const float intensity = stroke ? shape.strokeStops : shape.fillStops;
+                const Gradient::PointsPicture drawn =
+                    placed.gradient.pointsPicture(placed.box, placed.marginFor(stroke ? shape.width : 0.0), 2.0 * placed.pageScale(), true, intensity, BL_FORMAT_PRGB32);
+                const BLBox& area = drawn.area;
+                const std::string key = placed.gradient.text() + " " + numbersText({area.x0, area.y0, area.x1, area.y1, double(intensity)}) + " " +
+                                        std::to_string(drawn.image.width()) + " " + std::to_string(drawn.image.height());
+                pointGradients_.insert(key + " " + matrixText(placed.toPage));
+                const auto [found, fresh] = pointPictures_.try_emplace(key, 0);
+                if (fresh) {
+                    progress_.check();
+                    bool clear = false;
+                    found->second = addPixels(drawn.image, " /Interpolate true", clear);
+                }
+                if (found->second == 0) {
+                    return;   // all see-through
+                }
+                // A picture fills the unit square with its top at y = 1.
+                const BLMatrix2D square(area.x1 - area.x0, 0.0, 0.0, area.y0 - area.y1, area.x0, area.y1);
+                text += "q\n";
+                if (alpha < 1.0) {
+                    text += "/" + stateOf(alpha, alpha, 0) + " gs\n";
+                }
+                if (!stroke) {
+                    BLMatrix2D onPage = square;
+                    onPage.post_transform(placed.toPage);
+                    writePath(shape.path, text);
+                    text += std::string(shape.evenOdd ? "W*" : "W") + " n\n" + matrixText(onPage) + " cm\n/" + addXObject(found->second) + " Do\nQ\n";
+                    return;
+                }
+                BLMatrix2D matrix = placed.toPage;
+                matrix.post_transform(patternBase_);
+                std::string& name = patternNames_["points " + key + " " + matrixText(matrix)];
+                if (name.empty()) {
+                    name = "P" + std::to_string(patternNames_.size());
+                    const int tile = addStream("/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox " + boxText(area) + " /XStep " + num(area.x1 - area.x0) + " /YStep " +
+                                                   num(area.y1 - area.y0) + " /Matrix [" + matrixText(matrix) + "] /Resources << /XObject << /I " + reference(found->second) + " >> >>",
+                                               matrixText(square) + " cm\n/I Do\n");
+                    patterns_ += "/" + name + " " + reference(tile) + " ";
+                }
+                text += "/Pattern CS /" + name + " SCN\n" + num(shape.width) + " w\n";
+                writePath(shape.path, text);
+                text += "S\nQ\n";
             }
 
             // A stroke coloured along its length, which PDF has nothing for.
@@ -1083,6 +1139,8 @@ namespace curvy {
             BLMatrix2D patternBase_{1.0, 0.0, 0.0, 1.0, 0.0, 0.0};   // from the space the shapes are in to the one patterns go by
             int maskCount_ = 0;
             std::size_t strokesInPieces_ = 0;
+            std::set<std::string> pointGradients_;       // one for all letters of a text
+            std::map<std::string, int> pointPictures_;   // the objects of those drawn
             std::string xobjects_;
             int xobjectCount_ = 0;
             std::size_t written_ = 0;

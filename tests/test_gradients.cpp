@@ -737,6 +737,236 @@ TEST_F(Gradients, aPageOfThemIsExported) {
     }
 }
 
+namespace {
+
+    GradientStop point(double x, double y, double radius, float r, float g, float b, float a = 1.0f) {
+        GradientStop s = stop(0.0, r, g, b, a);
+        s.x = x;
+        s.y = y;
+        s.radius = radius;
+        return s;
+    }
+
+    Gradient threePoints(double radius = 0.45) {
+        Gradient g;
+        g.kind = Gradient::Kind::Points;
+        g.stops = {point(0.2, 0.3, radius, 1.0f, 0.0f, 0.0f), point(0.8, 0.2, radius * 0.7, 0.0f, 1.0f, 0.0f), point(0.5, 0.9, radius * 1.3, 0.0f, 0.0f, 1.0f)};
+        return g;
+    }
+
+    // The colour as the plan words it: the mean by nearness in units of the radius, in parts of the longer side.
+    Color3 meant(const Gradient& gradient, double x, double y, double w, double h) {
+        double sum[3] = {0.0, 0.0, 0.0}, total = 0.0;
+        for (const GradientStop& s : gradient.stops) {
+            const double away = std::hypot(x - s.x * w, y - s.y * h) / (s.radius * std::max(w, h)), weight = std::exp(-2.0 * away * away);
+            total += weight;
+            sum[0] += weight * s.r;
+            sum[1] += weight * s.g;
+            sum[2] += weight * s.b;
+        }
+        return {int(std::lround(sum[0] / total * 255.0)), int(std::lround(sum[1] / total * 255.0)), int(std::lround(sum[2] / total * 255.0))};
+    }
+
+}
+
+// PN-07.
+TEST(GradientModel, pointsAreTextAndBack) {
+    GradientStop linked = point(0.25, -0.5, 0.3, 1.0f, 0.5f, 0.0f, 0.5f);
+    linked.link = 7;
+    GradientStop later = point(0.75, 0.75, 0.45, 0.0f, 0.0f, 1.0f);
+    later.offset = 1.0;
+    const Gradient::Stops stops = {linked, later};
+    std::string problem;
+    EXPECT_EQ(stops, Gradient::stopsFrom(Gradient::textOf(stops), &problem)) << Gradient::textOf(stops) << problem;
+    EXPECT_EQ("0 1 0 0 1", Gradient::textOf({stop(0.0, 1.0f, 0.0f, 0.0f)})) << "a stop without a place is as before";
+
+    const Gradient::Stops between = Gradient::between(stops, {stop(0.0, 0.0f, 0.5f, 0.0f), later}, 0.5);
+    ASSERT_EQ(2u, between.size());
+    EXPECT_NEAR(0.25, between[0].x, 1e-9) << "one without a place has it a quarter into the box";
+    EXPECT_NEAR(-0.125, between[0].y, 1e-9);
+    EXPECT_NEAR(0.375, between[0].radius, 1e-9);
+    EXPECT_NEAR(0.5, between[0].r, 1e-6);
+}
+
+TEST_F(Gradients, pointsHaveTheMeanOfTheirColoursByNearness) {
+    for (const double radius : {0.06, 0.2, 0.45, 1.5}) {
+        const Gradient g = threePoints(radius);
+        paint(g);
+        const jitnodes::Image image = drawn();
+        int worst = 0;
+        for (int y = 0; y < 60; ++y) {
+            for (int x = 0; x < 100; ++x) {
+                const Color3 expected = meant(g, x + 0.5, y + 0.5, 100.0, 60.0), actual = at(image, 20 + x, 20 + y);
+                for (int c = 0; c < 3; ++c) {
+                    worst = std::max(worst, std::abs(expected[c] - actual[c]));
+                }
+            }
+        }
+        EXPECT_LE(worst, 2) << "radius " << radius;
+        sameInBoth("points");
+    }
+    colourNear({255, 255, 255}, at(drawn(), 15, 50), 0, "beside the shape");
+}
+
+TEST_F(Gradients, pointsStartFromTheColourAtTheTopLeftToWhite) {
+    Gradient g;
+    g.kind = Gradient::Kind::Points;
+    g.stops = Gradient::startingStops(1.0f, 0.0f, 0.0f, 1.0f);
+    paint(g);
+    const jitnodes::Image image = drawn();
+    Gradient same = g;
+    same.stops = {point(0.25, 0.25, 0.45, 1.0f, 0.0f, 0.0f), point(0.75, 0.75, 0.45, 1.0f, 1.0f, 1.0f)};
+    for (const auto& [x, y] : {std::make_pair(22, 22), std::make_pair(70, 50), std::make_pair(117, 77)}) {
+        colourNear(meant(same, x - 19.5, y - 19.5, 100.0, 60.0), at(image, x, y), 2, "at " + std::to_string(x));
+    }
+    g.stops.pop_back();
+    paint(g);
+    colourNear({255, 0, 0}, at(drawn(), 100, 60), 0, "one point is its colour");
+}
+
+TEST_F(Gradients, pointsTurnWithTheShapeAndPaintStrokesAndTexts) {
+    const Gradient g = threePoints();
+    paint(g);
+    document_.setObjectTransform(document_.itemOf(shape_), {{"px", 70.0f}, {"py", 50.0f}, {"rot", 90.0f}});
+    // A quarter turn about the middle: what was (dx, dy) from it is at (-dy, dx).
+    colourNear(meant(g, 50.0 + 30.5, 30.0 - 15.5, 100.0, 60.0), at(drawn(), 85, 80), 2, "turned");
+    sameInBoth("turned");
+    document_.undoStack().undo();
+
+    Gradient halfClear = g;
+    halfClear.stops[0].a = 0.3f;
+    halfClear.blend = Gradient::Blend::Linear;
+    document_.setShapeLook(shape_, LookKind::Stroke, {{"width", 12.0f}, {"visible", 1.0f}});
+    document_.setShapeGradient(shape_, LookKind::Stroke, halfClear);
+    // Below it nothing brighter than white, which only the float renderer keeps.
+    document_.setShapeLook(shape_, LookKind::Fill, {{"opacity", 0.6f}});
+    sameInBoth("a stroke in linear light, half clear");
+    const NodeRef bright = rect(140.0f, 20.0f, 50.0f, 50.0f);
+    document_.setShapeGradient(bright, LookKind::Fill, g);
+    const Color3 dim = at(drawn(), 165, 40);
+    document_.setShapeLook(bright, LookKind::Fill, {{"intensity", 0.8f}});
+    EXPECT_GT(at(drawn(), 165, 40)[0], dim[0] + 10);
+    sameInBoth("brightened");
+    const NodeRef text = document_.addText(layer_, "Points", 20.0f, 115.0f, "", 30.0f, SketchDocument::PathLook(), "");
+    document_.setShapeGradient(document_.itemOf(text), LookKind::Fill, g);
+    sameInBoth("a text");
+}
+
+TEST_F(Gradients, aPointPictureIsKeptUntilSomethingChanges) {
+    Gradient g = threePoints();
+    const auto pixels = [&](const Gradient& gradient, BLFormat format) {
+        BLImageData data;
+        const Gradient::PointsPicture picture = gradient.pointsPicture(BLBox(5.0, 5.0, 105.0, 65.0), 0.0, 2.0, false, 0.0f, format);
+        EXPECT_EQ(BL_SUCCESS, picture.image.get_data(&data));
+        EXPECT_LT(picture.image.width(), 200) << "soft colours need fewer pixels";
+        return data.pixel_data;
+    };
+    const void* const first = pixels(g, BL_FORMAT_PRGB32);
+    EXPECT_EQ(first, pixels(g, BL_FORMAT_PRGB32));
+    g.stops[0].x += 0.1;
+    EXPECT_NE(first, pixels(g, BL_FORMAT_PRGB32));
+}
+
+TEST_F(Gradients, pointsAreKeyedSavedAndUsedAsASwatch) {
+    Gradient g = threePoints();
+    paint(g);
+    const NodeRef node = fill(shape_);
+    document_.keyGraphParams({{node, AppearanceNode::stopsKeyParam}}, "Key Stops");
+    document_.setTime(1.0);
+    Gradient moved = g;
+    moved.stops[1].x = 0.4;
+    moved.stops[1].radius = 0.515;
+    paint(moved);
+    document_.setTime(0.5);
+    const Gradient half = *document_.shapeGradient(shape_, LookKind::Fill);
+    EXPECT_NEAR(0.6, half.stops[1].x, 1e-3);
+    EXPECT_NEAR((0.315 + 0.515) / 2.0, half.stops[1].radius, 1e-3);
+
+    TestOwner owner;
+    SketchDocument& back = *owner.make<SketchDocument>();
+    const std::filesystem::path file = std::filesystem::temp_directory_path() / "curvyPointGradients.curvy";
+    document_.save(file.u8string());
+    back.load(file.u8string());
+    std::filesystem::remove(file);
+    back.setTime(0.5);
+    const rendererpair::Difference d = rendererpair::compare(drawn(), rendererpair::bytes(rendererpair::drawn(back, RenderPixels::Bits8)));
+    EXPECT_EQ(0u, d.inside + d.edges);
+
+    const NodeRef other = rect(130.0f, 20.0f, 50.0f, 50.0f);
+    document_.applyGradientSwatch({other}, LookKind::Fill, curvy::Swatch::ofGradient(g));
+    EXPECT_EQ(Gradient::Kind::Points, document_.shapeGradient(other, LookKind::Fill)->kind);
+    EXPECT_EQ(g.stops, document_.shapeGradient(other, LookKind::Fill)->stops);
+}
+
+TEST_F(Gradients, pointsAreExportedAsPictures) {
+    Gradient g = threePoints();
+    g.stops[1].a = 0.5f;
+    paint(g);
+    curvy::PdfFormat pdfFormat;
+    const rendererpair::Difference off = after(pdf(), pdfFormat, BLBoxI(0, 0, 0, 0));
+    EXPECT_EQ(0u, off.inside) << "PDF: the worst is " << off.worst << " levels off";
+    EXPECT_LT(off.mean, 0.2);
+
+    document_.setObjectTransform(document_.itemOf(shape_), {{"px", 70.0f}, {"py", 50.0f}, {"rot", 20.0f}});
+    TestOwner owner;
+    curvy::TaskProgress progress;
+    const curvy::IoResult turned = pdfFormat.importer()->read(pdf(), *owner.make<SketchDocument>(), curvy::FormatOptions(), progress);
+    EXPECT_TRUE(turned.ok) << turned.problem;
+    EXPECT_FALSE(turned.warnings.empty()) << "a picture cut to anything but an upright box comes in whole";
+
+    const NodeRef other = rect(140.0f, 20.0f, 50.0f, 50.0f);
+    document_.setShapesColor({other}, LookKind::Fill, std::nullopt);
+    document_.setShapeLook(other, LookKind::Stroke, {{"width", 12.0f}, {"visible", 1.0f}});
+    document_.setShapeGradient(other, LookKind::Stroke, threePoints());
+    const NodeRef text = document_.addText(layer_, "Points", 20.0f, 115.0f, "", 26.0f, SketchDocument::PathLook(), "");
+    document_.setShapeGradient(document_.itemOf(text), LookKind::Fill, threePoints());
+    std::vector<std::string> warnings;
+    const std::string svgText = svg(&warnings), pdfText = pdf();
+    EXPECT_EQ(3, countOf(svgText, "<pattern id="));
+    EXPECT_EQ(3, countOf(svgText, "data:image/png"));
+    EXPECT_EQ(3, countOf(svgText, "<image width=")) << "a tile's picture is at the tile's corner";
+    EXPECT_EQ(1, countOf(svgText, "stroke=\"url(#"));
+    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "3 point gradients drawn into a picture"))) << ::testing::PrintToString(warnings);
+    EXPECT_EQ(1, countOf(pdfText, "/PatternType 1"));
+    TestOwner svgOwner;
+    SketchDocument& plain = *svgOwner.make<SketchDocument>();
+    curvy::SvgFormat svgFormat;
+    EXPECT_TRUE(svgFormat.importer()->read(svgText, plain, curvy::FormatOptions(), progress).ok);
+    colourNear({85, 85, 85}, at(rendererpair::bytes(rendererpair::drawn(plain, RenderPixels::Bits8)), 70, 50), 1, "the mean colour where patterns are not read");
+    keep("points.svg", svgText);
+    keep("points.pdf", pdfText);
+    if (const char* folder = std::getenv("CURVY_KEEP_EXPORTS")) {
+        BLImage image(400, 240, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.fill_all(BLRgba32(0xFFFFFFFFu));
+        curvy::ArtworkPainter::paint(ctx, *artwork(), BLRect(0, 0, 200, 120), 0.0, 0.0, 2.0, curvy::ArtworkPainter::EffectMap());
+        ctx.end();
+        image.write_to_file((std::filesystem::u8path(folder) / "points.png").u8string().c_str());
+    }
+}
+
+TEST_F(Gradients, pythonPoints) {
+    const curvy::ScriptResult result = curvytest::sharedConsole().run(
+        "import curvy\n"
+        "fill = doc.fill_of(doc.layers[0].items[0])\n"
+        "P = curvy.GradientStop.point\n"
+        "fill.gradient = curvy.Gradient('points', [P((0.25, 0.25), (1, 0, 0, 1)), P((0.75, 0.5), (0, 0, 1, 1), radius=0.25)])\n"
+        "g = fill.gradient\n"
+        "print(g.kind, [(s.place, s.radius) for s in g.stops])\n"
+        "s = g.stops[1]\n"
+        "s.color = (0, 1, 0, 1)\n"
+        "print(s.place, s.radius, s.color)\n"
+        "s.place = None\n"
+        "print(s.place, curvy.GradientStop(0, (0, 0, 0, 1)).place)\n"
+        "try:\n"
+        "    s.radius = 0\n"
+        "except ValueError as e:\n"
+        "    print(e)\n",
+        &document_);
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "points [((0.25, 0.25), 0.45), ((0.75, 0.5), 0.25)]\n(0.75, 0.5) 0.25 (0.0, 1.0, 0.0, 1.0)\nNone None\na radius is more than 0\n");
+}
+
 TEST_F(Gradients, pythonUsesAGradientSwatch) {
     const curvy::ScriptResult result = curvytest::sharedConsole().run(
         "import curvy\n"
@@ -790,7 +1020,7 @@ TEST_F(Gradients, python) {
                  "        print(e)\n");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
-              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial'\na gradient has at least one stop\nan angle is a finite number\n");
+              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial', 'points'\na gradient has at least one stop\nan angle is a finite number\n");
 }
 
 namespace {
@@ -974,4 +1204,27 @@ TEST_F(GradientPanel, theListChoosesTheKind) {
     panel().show(curvy::kNoNode);
     section().kindList().setSelectedIndex(2);
     EXPECT_EQ(depth(), before + 3);
+}
+
+TEST_F(GradientPanel, pointsAreFieldsOfTheBarWithAReach) {
+    section().kindList().setSelectedIndex(3);
+    EXPECT_TRUE(section().gradientShown());
+    EXPECT_TRUE(hasRow("colorSpace"));
+    EXPECT_FALSE(hasRow("spread") || hasRow("axis") || hasRow("startX") || hasRow("angle") || hasRow("aspect") || hasRow("skew") || hasRow("focusX"));
+    bar().setBounds(newui::Rect(0.0f, 0.0f, 212.0f, 34.0f));
+    ASSERT_EQ(bar().stops().size(), 2u);
+    std::size_t before = depth();
+    press(bar().barPosition(0.7));
+    moveTo(bar().barPosition(0.1));
+    release(bar().barPosition(0.1));
+    EXPECT_EQ(bar().selected(), 1u);
+    EXPECT_EQ(stops().size(), 2u) << "a click only chooses";
+    EXPECT_EQ(depth(), before);
+    EXPECT_EQ(section().stopOffsetText(), "45%");
+    section().setStopOffset("30%");
+    EXPECT_EQ(depth(), before + 1);
+    EXPECT_NEAR(stops()[1].radius, 0.3, 1e-6);
+    EXPECT_NEAR(stops()[1].x, 0.75, 1e-6);
+    section().setStopColor("#0000FF");
+    EXPECT_NEAR(stops()[1].radius, 0.3, 1e-6) << "a colour keeps the place";
 }

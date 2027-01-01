@@ -122,7 +122,7 @@ namespace curvy {
     }
 
     void GradientEdit::setAxis(const BLPoint& start, const BLPoint& end, bool across) {
-        if (!active() || !targets_.front().placed) {
+        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points) {
             return;
         }
         const Placed& first = *targets_.front().placed;
@@ -201,6 +201,19 @@ namespace curvy {
             return;
         }
         const auto turned = [](Gradient& gradient) {
+            if (gradient.kind == Gradient::Kind::Points) {   // the colours change places
+                Gradient::Stops stops = gradient.stops;
+                for (std::size_t i = 0; i < stops.size(); ++i) {
+                    const GradientStop &place = gradient.stops[i], &color = gradient.stops[stops.size() - 1 - i];
+                    stops[i] = color;
+                    stops[i].offset = place.offset;
+                    stops[i].x = place.x;
+                    stops[i].y = place.y;
+                    stops[i].radius = place.radius;
+                }
+                gradient.stops = stops;
+                return;
+            }
             for (GradientStop& stop : gradient.stops) {
                 stop.offset = 1.0 - stop.offset;
             }
@@ -214,7 +227,7 @@ namespace curvy {
     }
 
     void GradientEdit::share(bool across) {
-        if (!active() || !targets_.front().placed) {
+        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points) {
             return;
         }
         const Placed& first = *targets_.front().placed;

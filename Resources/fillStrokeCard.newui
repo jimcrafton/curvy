@@ -69,7 +69,7 @@
                 type: "LabelStyle",
                 text: "Colour",
                 wordWrap: true,
-                font: { type: "Font", name: "", bold: true },
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: true, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#f0f0f0",
                 textAlignment: "Left"
               }
@@ -160,6 +160,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#f0f0f0",
                 textAlignment: "Left"
               }
@@ -241,13 +242,24 @@
               desiredSizeOverride: true
             },
             {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 94, y: 3 },
+                size: { type: "Size", width: 26, height: 26 }
+              },
+              name: "colorCardPoints",
+              desiredSize: { type: "Size", width: 26, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
               type: "Label",
               text: "",
               textAlignment: "Left",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 94, y: 7 },
-                size: { type: "Size", width: 72, height: 17 }
+                pos: { type: "Point", x: 124, y: 7 },
+                size: { type: "Size", width: 42, height: 17 }
               },
               name: "colorCardPaintSpace",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },
@@ -255,6 +267,7 @@
                 type: "LabelStyle",
                 text: "",
                 wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#f0f0f0",
                 textAlignment: "Left"
               }
@@ -362,6 +375,7 @@
                 type: "LabelStyle",
                 text: "One gradient across all shapes",
                 wordWrap: true,
+                font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
                 textColor: "#a0a0a0",
                 textAlignment: "Left"
               }

@@ -45,6 +45,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/canvasview.cpp
     src/document/artworkpainter.cpp
     src/document/gradient.cpp
+    src/document/gradientpoints.cpp
     src/document/gradientedit.cpp
     src/document/paintcolumns.cpp
     src/services/commandregistry.cpp

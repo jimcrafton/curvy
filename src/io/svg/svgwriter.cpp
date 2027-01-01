@@ -144,6 +144,10 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(strokesInPieces_) + (strokesInPieces_ == 1 ? " gradient" : " gradients") +
                                               " along a stroke written as short pieces of one colour");
                 }
+                if (!pointGradients_.empty()) {
+                    result.warnings.push_back(std::to_string(pointGradients_.size()) + (pointGradients_.size() == 1 ? " point gradient" : " point gradients") +
+                                              " drawn into a picture");
+                }
                 if (flattenedEffects_) {
                     result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
                 }
@@ -554,7 +558,7 @@ namespace curvy {
                     }
                     const Matrix2D toElement = live ? live->page.inverse() : layers_ ? total.inverse() : Matrix2D();
                     if (filled) {
-                        fillText += " fill=\"" + (fillPaints.on(i) ? gradientOf(fillPaints.at(shape), toElement, stopsAt(fillStops, i), !live)
+                        fillText += " fill=\"" + (fillPaints.on(i) ? gradientOf(fillPaints.at(shape), toElement, stopsAt(fillStops, i), !live, 0.0)
                                                                   : hexAt(fillR, fillG, fillB, fillStops, i)) + "\"";
                         if (fillA[i] < 1.0f) {
                             fillText += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
@@ -566,7 +570,7 @@ namespace curvy {
                         fillText += " fill=\"none\"";
                     }
                     if (stroked) {
-                        strokeText += " stroke=\"" + (strokePaints.on(i) && !along ? gradientOf(strokePaints.at(shape), toElement, stopsAt(strokeStops, i), !live)
+                        strokeText += " stroke=\"" + (strokePaints.on(i) && !along ? gradientOf(strokePaints.at(shape), toElement, stopsAt(strokeStops, i), !live, double(strokeW[i]))
                                                                                  : hexAt(strokeR, strokeG, strokeB, strokeStops, i)) + "\"";
                         if (strokeA[i] < 1.0f) {
                             strokeText += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
@@ -593,12 +597,15 @@ namespace curvy {
             }
 
             // What a fill or stroke with this gradient says: url(#id), its definition written when it is the first like it. `toElement` leads from
-            // the page to the element's own space; `boxed` when the element's box is the shape's.
-            std::string gradientOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, bool boxed) {
+            // the page to the element's own space; `boxed` when the element's box is the shape's; `width` is a stroke's, on the page.
+            std::string gradientOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, bool boxed, double width) {
                 const Gradient& gradient = placed.gradient;
                 const Gradient::Stops stops = gradient.drawnStops(intensity);
                 if (placed.flat) {
                     return svg::hexColor(stops.back().r, stops.back().g, stops.back().b);
+                }
+                if (gradient.kind == Gradient::Kind::Points) {
+                    return pointsOf(placed, toElement, intensity, width);
                 }
                 constexpr int kFine = 6;
                 const int fine = (std::max)(decimals_, kFine);
@@ -657,6 +664,45 @@ namespace curvy {
                     gradients_ += "    <" + element + " id=\"" + id + "\"" + text + "    </" + element + ">\n";
                 }
                 return "url(#" + id + ")";
+            }
+
+            // A point gradient, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
+            // mean of its colours is for programs that draw no patterns.
+            std::string pointsOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, double width) {
+                const double scale = placed.pageScale();
+                const Gradient::PointsPicture drawn =
+                    placed.gradient.pointsPicture(placed.box, placed.marginFor(width), 2.0 * scale, true, intensity, BL_FORMAT_PRGB32);
+                const auto number = [this](double value) { return svg::formatNumber(value, (std::max)(decimals_, 6)); };
+                const Matrix2D toOwn = fromBl(placed.toPage).then(toElement);
+                // What is in a tile goes by the tile's corner.
+                const std::string size = " width=\"" + number(drawn.area.x1 - drawn.area.x0) + "\" height=\"" + number(drawn.area.y1 - drawn.area.y0) + "\"";
+                const std::string place = " x=\"" + number(drawn.area.x0) + "\" y=\"" + number(drawn.area.y0) + "\"" + size;
+                std::string matrix;
+                for (const double value : {toOwn.a, toOwn.b, toOwn.c, toOwn.d, toOwn.e, toOwn.f}) {
+                    matrix += (matrix.empty() ? "" : " ") + number(value);
+                }
+                float mean[3] = {0.0f, 0.0f, 0.0f};
+                for (const GradientStop& stop : placed.gradient.stops) {
+                    const float channels[3] = {stop.r, stop.g, stop.b};
+                    for (int c = 0; c < 3; ++c) {
+                        mean[c] += ArtworkPainter::brightened(channels[c], intensity) / float(placed.gradient.stops.size());
+                    }
+                }
+                const std::string fallback = svg::hexColor(mean[0], mean[1], mean[2]);
+                const std::string key = "pattern" + place + matrix + " " + std::to_string(intensity) + " " + placed.gradient.text();
+                pointGradients_.insert(key);
+                std::string& id = gradientIds_[key];
+                if (id.empty()) {
+                    progress_.check();
+                    const std::string png = encodePng(drawn.image);
+                    if (png.empty()) {
+                        return fallback;
+                    }
+                    id = uniqueId("points");
+                    gradients_ += "    <pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\"" + place + " patternTransform=\"matrix(" + matrix + ")\">\n      <image" + size +
+                                  " preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," + encodeBase64(png) + "\"/>\n    </pattern>\n";
+                }
+                return "url(#" + id + ") " + fallback;
             }
 
             // A stroke coloured along its length, which SVG has nothing for.
@@ -856,6 +902,7 @@ namespace curvy {
             std::string gradients_;                          // and the gradients
             std::map<std::string, std::string> gradientIds_; // by what they say
             int strokesInPieces_ = 0;
+            std::set<std::string> pointGradients_;   // one for all letters of a text
             std::set<const jitnodes::Node*> expanded_;       // the instances with values of their own
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;

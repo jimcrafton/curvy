@@ -72,7 +72,12 @@ namespace curvy {
             return std::nullopt;
         }
         Handles shown;
+        shown.placed = *placed_;
         shown.gradient = placed_->gradient;
+        if (shown.points()) {
+            showPoints(shown);
+            return shown;
+        }
         shown.start = context_.canvas.toView(placed_->toPage.map_point(placed_->start));
         shown.end = context_.canvas.toView(placed_->toPage.map_point(placed_->end));
         if (shown.gradient.kind == Gradient::Kind::Radial) {
@@ -85,6 +90,61 @@ namespace curvy {
                                      shown.start.y + (shown.end.y - shown.start.y) * stop.offset + across.y * kMarkerOffset);
         }
         return shown;
+    }
+
+    void GradientTool::showPoints(Handles& shown) const {
+        const GradientEdit::Placed& placed = shown.placed;
+        const auto toView = [&](const BLPoint& p) { return context_.canvas.toView(placed.toPage.map_point(p)); };
+        const BLPoint origin = toView(BLPoint(0.0, 0.0)), right = toView(BLPoint(1.0, 0.0)), down = toView(BLPoint(0.0, 1.0));
+        const BLMatrix2D onView(right.x - origin.x, right.y - origin.y, down.x - origin.x, down.y - origin.y, origin.x, origin.y);
+        for (std::size_t i = 0; i < shown.gradient.stops.size(); ++i) {
+            const BLPoint at = Gradient::placeIn(placed.box, shown.gradient.stops[i]);
+            const double reach = Gradient::reachIn(placed.box, shown.gradient.stops[i]);
+            shown.stops.push_back(toView(at));
+            BLPath ring;
+            ring.add_circle(BLCircle(at.x, at.y, reach));
+            ring.transform(onView);
+            shown.rings.push_back(std::move(ring));
+            if (i == focus_.stop()) {
+                shown.reach = toView(BLPoint(at.x + reach, at.y));
+            }
+        }
+    }
+
+    BLPoint GradientTool::placeOf(const Handles& handles, const BLPoint& document) {
+        const BLBox& box = handles.placed.box;
+        BLMatrix2D back = handles.placed.toPage;
+        const BLPoint p = back.invert() == BL_SUCCESS ? back.map_point(document) : document;
+        const double w = box.x1 - box.x0, h = box.y1 - box.y0;
+        return BLPoint((p.x - box.x0) / (w < 1e-9 ? 1.0 : w), (p.y - box.y0) / (h < 1e-9 ? 1.0 : h));
+    }
+
+    bool GradientTool::isOff(const ToolEvent& event) const {
+        if (!line_->points()) {
+            return distanceTo(*line_, event.view) > kDropPixels;
+        }
+        const BLPoint place = placeOf(*line_, event.document);
+        GradientStop nearest;
+        nearest.x = std::clamp(place.x, 0.0, 1.0);
+        nearest.y = std::clamp(place.y, 0.0, 1.0);
+        nearest.radius = 1.0;
+        return distance(pointOf(event.view), context_.canvas.toView(line_->placed.toPage.map_point(Gradient::placeIn(line_->placed.box, nearest)))) > kDropPixels;
+    }
+
+    void GradientTool::dragReach(const ToolEvent& event) {
+        Gradient::Stops stops = line_->gradient.stops;
+        if (focus_.stop() >= stops.size()) {
+            return;
+        }
+        GradientStop& changed = stops[focus_.stop()];
+        changed = Gradient::pointOf(changed);
+        const BLPoint from = Gradient::placeIn(line_->placed.box, changed), fraction = placeOf(*line_, event.document);
+        GradientStop to = changed;
+        to.x = fraction.x;
+        to.y = fraction.y;
+        to.radius = 1.0;
+        changed.radius = std::clamp(distance(from, Gradient::placeIn(line_->placed.box, to)) / Gradient::reachIn(line_->placed.box, to), Gradient::kLeastRadius, Gradient::kMostRadius);
+        edit_.setStops(stops);
     }
 
     double GradientTool::offsetAt(const Handles& handles, const Point& view) {
@@ -107,6 +167,9 @@ namespace curvy {
             if (distance(at, handles.stops[i - 1]) <= kReach) {
                 return {Drag::Stop, i - 1};
             }
+        }
+        if (handles.points()) {
+            return {handles.reach && distance(at, *handles.reach) <= kReach ? Drag::Reach : Drag::None};
         }
         if (distance(at, handles.end) <= kReach) {
             return {Drag::End};
@@ -143,6 +206,22 @@ namespace curvy {
         pressChose_ = false;
         if (const std::optional<Handles> shown = handles()) {
             const Part part = partAt(*shown, event.view);
+            const bool adds = shown->points() && part.drag == Drag::None && (event.keys & kmAlt) != 0 && (event.keys & kmShift) == 0;
+            if (adds) {
+                const std::optional<ShapeHit> on = pickableShapeAt(context_, event.view);
+                const NodeRef under = on && !on->key.empty() ? context_.selection.pickInnermostShapeKey(on->key) : NodeRef();
+                const std::vector<NodeRef> pressed = context_.document.shapesAmong({under});
+                if (!pressed.empty() && pressed.front() == shapes().front() && startEdit()) {
+                    const BLPoint place = placeOf(*shown, event.document);
+                    drag_ = Drag::Stop;
+                    line_ = shown;
+                    others_ = shown->gradient.stops;
+                    moved_ = shown->gradient.pointAt(place.x, place.y, shown->placed.box);
+                    moveStop(event);
+                    context_.canvas.style().markDirty();
+                    return true;
+                }
+            }
             if (part.drag != Drag::None || part.line) {
                 if (!startEdit()) {
                     return true;
@@ -150,6 +229,9 @@ namespace curvy {
                 from_ = context_.canvas.toDocument(Point(float(shown->start.x), float(shown->start.y)));
                 to_ = context_.canvas.toDocument(Point(float(shown->end.x), float(shown->end.y)));
                 drag_ = part.line ? Drag::Stop : part.drag;
+                if (drag_ == Drag::Reach) {
+                    line_ = shown;
+                }
                 if (drag_ == Drag::Stop) {
                     line_ = shown;
                     others_ = shown->gradient.stops;
@@ -212,12 +294,19 @@ namespace curvy {
     }
 
     void GradientTool::moveStop(const ToolEvent& event) {
-        const bool off = others_.size() >= 2 && distanceTo(*line_, event.view) > kDropPixels;
+        const bool off = others_.size() >= 2 && isOff(event);
         Gradient::Stops now = others_;
         std::size_t index = (std::min)(focus_.stop(), now.size() - 1);
         if (!off) {
             GradientStop moved = *moved_;
-            moved.offset = offsetAt(*line_, event.view);
+            if (line_->points()) {
+                const BLPoint place = placeOf(*line_, event.document);
+                moved = Gradient::pointOf(moved);
+                moved.x = place.x;
+                moved.y = place.y;
+            } else {
+                moved.offset = offsetAt(*line_, event.view);
+            }
             const auto after = std::upper_bound(now.begin(), now.end(), moved.offset, [](double offset, const GradientStop& stop) { return offset < stop.offset; });
             index = std::size_t(after - now.begin());
             now.insert(after, moved);
@@ -238,6 +327,12 @@ namespace curvy {
             if (!startEdit()) {
                 drag_ = Drag::None;
                 context_.say("This shape takes no gradient here");
+                return;
+            }
+            if (edit_.gradient().kind == Gradient::Kind::Points) {
+                edit_.cancel();
+                drag_ = Drag::None;
+                context_.say("A point gradient has no axis: drag its points, or Alt-click to add one");
                 return;
             }
             from_ = context_.canvas.toDocument(pressedAt_);
@@ -266,6 +361,9 @@ namespace curvy {
             case Drag::Stop:
                 moveStop(event);
                 break;
+            case Drag::Reach:
+                dragReach(event);
+                break;
             case Drag::Pressed:
             case Drag::None:
                 break;
@@ -283,7 +381,7 @@ namespace curvy {
             context_.say(std::string("The ") + partName(focus_.part()) + " is one colour: drag on the shape to make it a gradient");
         }
         if (edit_.active()) {
-            edit_.finish(ended == Drag::Stop ? "Change Gradient Stops" : ended == Drag::Aspect ? "Gradient Aspect" : "Gradient Axis");
+            edit_.finish(ended == Drag::Reach ? "Change Point Reach" : ended == Drag::Stop ? (line_ && line_->points() ? "Change Gradient Points" : "Change Gradient Stops") : ended == Drag::Aspect ? "Gradient Aspect" : "Gradient Axis");
         }
         moved_.reset();
         others_.clear();
@@ -298,7 +396,7 @@ namespace curvy {
         }
         Gradient::Stops stops = shown->gradient.stops;
         if (stops.size() <= 2 || focus_.stop() >= stops.size()) {
-            context_.say("A gradient keeps two stops");
+            context_.say(shown->points() ? "A point gradient keeps two points" : "A gradient keeps two stops");
             return;
         }
         if (!startEdit()) {
@@ -306,7 +404,7 @@ namespace curvy {
         }
         stops.erase(stops.begin() + std::ptrdiff_t(focus_.stop()));
         edit_.setStops(stops);
-        edit_.finish("Delete Gradient Stop");
+        edit_.finish(shown->points() ? "Delete Gradient Point" : "Delete Gradient Stop");
         focus_.setStop((std::min)(focus_.stop(), stops.size() - 1));
     }
 
@@ -335,7 +433,7 @@ namespace curvy {
 
     std::optional<CursorKind> GradientTool::cursorAt(const ToolEvent& event) const {
         if (busy()) {
-            return drag_ == Drag::Stop ? CursorKind::Hand : CursorKind::Cross;
+            return drag_ == Drag::Stop || drag_ == Drag::Reach ? CursorKind::Hand : CursorKind::Cross;
         }
         if (const std::optional<Handles> shown = handles()) {
             const Part part = partAt(*shown, event.view);
@@ -379,23 +477,36 @@ namespace curvy {
             ctx.stroke_line(a, b, tone);
         };
         ctx.save();
-        if (shown->aspect) {
-            line(shown->start, *shown->aspect);
-        }
-        line(shown->start, shown->end);
         const auto disc = [&](const BLPoint& at, double radius, const BLRgba32& inside) {
             ctx.fill_circle(at.x, at.y, radius, inside);
             ctx.set_stroke_width(1.5);
             ctx.stroke_circle(at.x, at.y, radius, tone);
         };
-        disc(shown->start, 5.0, white);
-        if (shown->aspect) {
-            disc(*shown->aspect, 4.0, white);
+        if (shown->points()) {
+            for (std::size_t i = 0; i < shown->rings.size(); ++i) {
+                const bool chosen = i == focus_.stop();
+                ctx.set_stroke_width(chosen ? 3.0 : 2.0);
+                ctx.stroke_path(shown->rings[i], BLRgba32(chosen ? 0x80000000u : 0x30000000u));
+                ctx.set_stroke_width(chosen ? 1.5 : 1.0);
+                ctx.stroke_path(shown->rings[i], BLRgba32(tone.r(), tone.g(), tone.b(), chosen ? 255u : 110u));
+            }
+            if (shown->reach) {
+                disc(*shown->reach, 4.0, white);
+            }
+        } else {
+            if (shown->aspect) {
+                line(shown->start, *shown->aspect);
+            }
+            line(shown->start, shown->end);
+            disc(shown->start, 5.0, white);
+            if (shown->aspect) {
+                disc(*shown->aspect, 4.0, white);
+            }
+            const double half = boxhandles::kHandlePixels * 0.5;
+            ctx.fill_rect(BLRect(shown->end.x - half, shown->end.y - half, half * 2.0, half * 2.0), white);
+            ctx.set_stroke_width(1.5);
+            ctx.stroke_rect(BLRect(shown->end.x - half, shown->end.y - half, half * 2.0, half * 2.0), tone);
         }
-        const double half = boxhandles::kHandlePixels * 0.5;
-        ctx.fill_rect(BLRect(shown->end.x - half, shown->end.y - half, half * 2.0, half * 2.0), white);
-        ctx.set_stroke_width(1.5);
-        ctx.stroke_rect(BLRect(shown->end.x - half, shown->end.y - half, half * 2.0, half * 2.0), tone);
         const auto marker = [&](std::size_t i) {
             const GradientStop& stop = shown->gradient.stops[i];
             const bool chosen = i == focus_.stop();

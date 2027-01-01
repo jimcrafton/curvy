@@ -17,6 +17,8 @@ namespace curvy {
     // stroke's). A click on a shape selects it; a drag on one draws a new axis, which makes a solid paint a gradient first. The ends, a radial
     // one's size across (a third handle) and the stops, beside the line in their own colour, are dragged; Shift keeps the axis to 45 degrees,
     // Alt-drag copies a stop, a stop dragged off the line or Delete goes, a click on the line adds one, a double-click asks for its colour.
+    // A point gradient (PN-07) has no axis: its points are dots with a ring at their reach, dragged, copied, deleted (off the shape's box) and
+    // coloured alike; the chosen one's ring has a handle, and an Alt-click on the shape adds a point.
     // @reflect ignore=true
     class GradientTool : public Tool {
     public:
@@ -38,20 +40,25 @@ namespace curvy {
         std::optional<newui::CursorKind> cursorAt(const ToolEvent& event) const override;
         std::vector<ToolOption> options() override;
 
-        // The handles in view pixels, as they are drawn; nothing when the first selected shape has no gradient with an axis.
+        // The handles in view pixels, as they are drawn; nothing when the first selected shape has no gradient to handle. A point gradient has only
+        // `stops`, `rings` and `reach`, the handle on the chosen one's ring.
         // @reflect ignore=true
         struct Handles {
             BLPoint start, end;
             std::optional<BLPoint> aspect;
             std::vector<BLPoint> stops;
+            std::vector<BLPath> rings;
+            std::optional<BLPoint> reach;
+            GradientEdit::Placed placed;
             Gradient gradient;
+            bool points() const { return gradient.kind == Gradient::Kind::Points; }
         };
         std::optional<Handles> handles() const;
         // The selected shapes, the first one leading.
         std::vector<NodeRef> shapes() const;
 
     private:
-        enum class Drag { None, Pressed, NewAxis, Start, End, Aspect, Stop };
+        enum class Drag { None, Pressed, NewAxis, Start, End, Aspect, Stop, Reach };
         // @reflect ignore=true
         struct Part {
             Drag drag = Drag::None;
@@ -66,6 +73,12 @@ namespace curvy {
         bool startEdit();
         BLPoint axisPoint(const ToolEvent& event, const BLPoint& from) const;
         void moveStop(const ToolEvent& event);
+        void showPoints(Handles& shown) const;
+        // A place on the page as fractions of the gradient's box.
+        static BLPoint placeOf(const Handles& handles, const BLPoint& document);
+        // Whether a dragged stop is so far from the line, or a point from the box, that it goes.
+        bool isOff(const ToolEvent& event) const;
+        void dragReach(const ToolEvent& event);
         void removeStop();
 
         ToolContext context_;
@@ -79,7 +92,7 @@ namespace curvy {
         bool pressChose_ = false;     // the press selected the shape, so the release leaves the selection
         std::optional<GradientStop> moved_;
         Gradient::Stops others_;
-        std::optional<Handles> line_;   // as they were when a stop's drag began
+        std::optional<Handles> line_;   // as they were when a stop's or reach's drag began
 
         mutable std::shared_ptr<const jitnodes::Geometry> seen_;
         mutable NodeRef seenShape_;

@@ -447,3 +447,121 @@ TEST_F(GradientToolTest, anotherKindOrKeyedStopsUntieTheGradientSwatch) {
     document().undoStack().undo();
     EXPECT_EQ(1u, tied());
 }
+
+// PN-07. Where a point is on the first shape: fractions of (20, 20) 100 x 60.
+TEST_F(GradientToolTest, pointsAreMovedAddedCopiedAndDroppedEachInOneStep) {
+    Gradient g;
+    g.kind = Gradient::Kind::Points;
+    g.stops = Gradient::startingStops(1.0f, 0.0f, 0.0f, 1.0f);
+    document().setShapeGradient(first_, LookKind::Fill, g);
+    selection().set(first_);
+    ASSERT_EQ(2u, handles().stops.size());
+    ASSERT_EQ(2u, handles().rings.size());
+    expectAt(handles().stops[0], at(45.0, 35.0));
+    expectAt(handles().stops[1], at(95.0, 65.0));
+    std::size_t steps = depth();
+
+    drag(point(handles().stops[0]), at(40.0, 50.0));
+    EXPECT_NEAR(0.2, fill(first_).stops[0].x, 1e-3);
+    EXPECT_NEAR(0.5, fill(first_).stops[0].y, 1e-3);
+    EXPECT_EQ(++steps, depth());
+
+    // The chosen one's reach, in parts of the longer side.
+    ASSERT_TRUE(handles().reach.has_value());
+    expectAt(*handles().reach, at(85.0, 50.0));
+    drag(point(*handles().reach), at(70.0, 50.0));
+    EXPECT_NEAR(0.3, fill(first_).stops[0].radius, 1e-3);
+    EXPECT_NEAR(0.2, fill(first_).stops[0].x, 1e-3);
+    EXPECT_EQ(++steps, depth());
+
+    drag(at(60.0, 72.0), at(100.0, 72.0));
+    EXPECT_EQ(steps, depth()) << "there is no axis to draw";
+    click(at(70.0, 30.0), newui::kmAlt);
+    EXPECT_EQ(++steps, depth());
+    ASSERT_EQ(3u, fill(first_).stops.size());
+    const curvy::GradientStop added = fill(first_).stops[focus().stop()];
+    EXPECT_NEAR(0.5, added.x, 1e-3);
+    EXPECT_NEAR(1.0 / 6.0, added.y, 1e-3);
+    EXPECT_NEAR(0.375, added.radius, 1e-3) << "the mean of the others";
+    EXPECT_GT(added.g, 0.02f);
+    EXPECT_LT(added.g, 0.98f) << "the colour the gradient has there";
+
+    // Just outside the box it stays, far off it goes, and back again before the release it is there.
+    const newui::Point there = point(handles().stops[focus().stop()]);
+    press(there);
+    moveTo(at(70.0, 10.0));
+    EXPECT_EQ(3u, fill(first_).stops.size());
+    moveTo(at(70.0, -30.0));
+    EXPECT_EQ(2u, fill(first_).stops.size());
+    moveTo(at(70.0, 40.0));
+    EXPECT_EQ(3u, fill(first_).stops.size());
+    moveTo(at(70.0, -30.0));
+    release(at(70.0, -30.0));
+    EXPECT_EQ(2u, fill(first_).stops.size());
+    EXPECT_EQ(++steps, depth());
+    drag(point(handles().stops[0]), at(70.0, -30.0));
+    EXPECT_EQ(2u, fill(first_).stops.size()) << "two stay";
+    document().undoStack().undo();
+
+    drag(point(handles().stops[1]), at(60.0, 60.0), newui::kmAlt);
+    EXPECT_EQ(3u, fill(first_).stops.size()) << "Alt-drag copies one";
+    component<curvy::CanvasInputController>().toolKeyDown(newui::vkDelete, 0);
+    EXPECT_EQ(2u, fill(first_).stops.size());
+
+    window().doubleClicked(pen_, point(handles().stops[1]), newui::mbmLeftButton, 0);
+    ASSERT_TRUE(card().isOpen());
+    const curvy::GradientStop place = fill(first_).stops[1];
+    card().picker().applyColor(0.0, 1.0, 0.0, 1.0);
+    EXPECT_NEAR(1.0, fill(first_).stops[1].g, 1e-3);
+    EXPECT_EQ(place.x, fill(first_).stops[1].x);
+    EXPECT_EQ(place.radius, fill(first_).stops[1].radius);
+}
+
+TEST_F(GradientToolTest, pointsOfATurnedShapeAndOfSeveralShapes) {
+    document().setObjectTransform(document().itemOf(first_), {{"px", 70.0f}, {"py", 50.0f}, {"rot", 90.0f}});
+    selection().set(first_);
+    window().runCommand("card.color");
+    frame_.rootView().updateLayout();
+    auto& button = dynamic_cast<newui::ToolbarButton&>(*frame_.rootView().findView("colorCardPoints"));
+    button.onClick.syncCall(button);
+    ASSERT_EQ(Gradient::Kind::Points, fill(first_).kind);
+    expectAt(handles().stops[0], at(85.0, 25.0));
+    drag(point(handles().stops[0]), at(70.0, 20.0));
+    EXPECT_NEAR(0.2, fill(first_).stops[0].x, 1e-3);
+    EXPECT_NEAR(0.5, fill(first_).stops[0].y, 1e-3);
+
+    selection().add(second_);
+    EXPECT_FALSE(frame_.rootView().findView("colorCardAcrossRow")->isVisible()) << "points go by each shape's box";
+    button.onClick.syncCall(button);
+    EXPECT_EQ(Gradient::Kind::Points, fill(second_).kind);
+    const std::size_t before = depth();
+    window().runCommand("card.color");
+    auto& reverse = dynamic_cast<newui::ToolbarButton&>(*frame_.rootView().findView("colorCardReverse"));
+    const Gradient was = fill(first_);
+    reverse.onClick.syncCall(reverse);
+    EXPECT_EQ(before + 1, depth());
+    EXPECT_EQ(was.stops[0].x, fill(first_).stops[0].x);
+    EXPECT_EQ(was.stops[1].r, fill(first_).stops[0].r);
+}
+
+TEST_F(GradientToolTest, theChipScrubsAPointsReach) {
+    Gradient g;
+    g.kind = Gradient::Kind::Points;
+    g.stops = Gradient::startingStops(1.0f, 0.0f, 0.0f, 1.0f);
+    document().setShapeGradient(first_, LookKind::Fill, g);
+    std::string keys;
+    for (curvy::ScrubEntry entry : curvy::scrubEntries(document(), first_, curvy::ShapePart::Fill)) {
+        keys += entry.key;
+        if (entry.key == 'U') {
+            entry.chooseStop(document(), 1);
+            EXPECT_EQ("Reach", entry.label);
+            EXPECT_NEAR(45.0, curvy::scrubValue(document(), entry), 1e-6);
+            document().setScrubValue(entry, 80.0);
+            EXPECT_NEAR(0.8, fill(first_).stops[1].radius, 1e-6);
+            EXPECT_NEAR(0.75, fill(first_).stops[1].x, 1e-6);
+            EXPECT_EQ(1.0, fill(first_).stops[1].offset);
+        }
+    }
+    EXPECT_NE(std::string::npos, keys.find('U')) << keys;
+    EXPECT_EQ(std::string::npos, keys.find_first_of("GAH")) << keys;
+}

@@ -25,12 +25,13 @@ namespace curvy {
         });
     }
 
-    void GradientBar::setStops(const Gradient::Stops& stops, Gradient::Blend blend) {
-        if (dragging() || (stops == stops_ && blend == blend_)) {
+    void GradientBar::setStops(const Gradient::Stops& stops, Gradient::Blend blend, bool points) {
+        if (dragging() || (stops == stops_ && blend == blend_ && points == points_)) {
             return;
         }
         stops_ = stops;
         blend_ = blend;
+        points_ = points;
         selected_ = stops_.empty() ? 0 : (std::min)(selected_, stops_.size() - 1);
         style().markDirty();
     }
@@ -72,7 +73,8 @@ namespace curvy {
 
     Point GradientBar::markerPosition(std::size_t index) const {
         const Metrics m = metrics();
-        return Point(float(m.barLeft + stops_.at(index).offset * m.barWidth), float(m.markerTop + kMarkerSize * 0.5));
+        const double offset = points_ ? (double(index) + 0.5) / double(stops_.size()) : stops_.at(index).offset;
+        return Point(float(m.barLeft + offset * m.barWidth), float(m.markerTop + kMarkerSize * 0.5));
     }
 
     Point GradientBar::barPosition(double offset) const {
@@ -109,6 +111,10 @@ namespace curvy {
         }
         if (RootView* root = rootView()) {
             root->setFocusedSubView(this);
+        }
+        if (points_) {
+            select((std::min)(std::size_t(offsetAt(pt) * double(stops_.size())), stops_.size() - 1));
+            return SyncReturn::Handled;
         }
         if (const std::optional<std::size_t> marker = markerAt(pt)) {
             select(*marker);
@@ -190,15 +196,22 @@ namespace curvy {
         shown.blend = blend_;
         BLGradient gradient(BLLinearGradientValues(bar.x, 0.0, bar.x + bar.w, 0.0));
         const auto rgba = [](const GradientStop& stop) { return Color(stop.r, stop.g, stop.b, stop.a).toBLRgba32(); };
-        for (const GradientStop& stop : shown.drawnStops()) {
-            gradient.add_stop(stop.offset, rgba(stop));
+        if (points_) {
+            const double field = bar.w / double(stops_.size());
+            for (std::size_t i = 0; i < stops_.size(); ++i) {
+                ctx.fill_rect(BLRect(bar.x + field * double(i), bar.y, field, bar.h), rgba(stops_[i]));
+            }
+        } else {
+            for (const GradientStop& stop : shown.drawnStops()) {
+                gradient.add_stop(stop.offset, rgba(stop));
+            }
+            ctx.fill_rect(bar, gradient);
         }
-        ctx.fill_rect(bar, gradient);
         ctx.set_stroke_width(1.0);
         ctx.stroke_rect(BLRect(bar.x - 0.5, bar.y - 0.5, bar.w + 1.0, bar.h + 1.0), UIColorManager::colorFor(UIColorRole::ControlBorder).toBLRgba32());
         for (std::size_t i = 0; i < stops_.size(); ++i) {
             const bool outlined = i == selected_;
-            const BLRect marker(m.barLeft + stops_[i].offset * m.barWidth - kMarkerSize * 0.5, m.markerTop, kMarkerSize, kMarkerSize);
+            const BLRect marker(double(markerPosition(i).x) - kMarkerSize * 0.5, m.markerTop, kMarkerSize, kMarkerSize);
             GradientStop solid = stops_[i];
             solid.a = 1.0f;
             ctx.fill_rect(marker, rgba(solid));

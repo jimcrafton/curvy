@@ -134,3 +134,11 @@ Result:
 3. Pick a shape and press G: the gradient's handles are where its colours are.
 
 Result:
+
+**17. Point gradients** (PN-07).
+1. Choose the point gradient on the colour card, press G and arrange four or five points on a large shape: dragging feels immediate, also with a
+   small reach and zoomed in.
+2. Play an animation with keyed points: the colours flow without steps.
+3. Open an SVG and a PDF export in Illustrator, Inkscape or Affinity: fills, strokes and texts look as on the canvas.
+
+Result:

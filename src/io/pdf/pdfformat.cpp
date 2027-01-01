@@ -311,9 +311,21 @@ namespace curvy {
             BLPoint first, last;
             const auto along = [](const BLPoint& a, const BLPoint& b) { return std::fabs(a.x - b.x) < 0.01 || std::fabs(a.y - b.y) < 0.01; };
             for (std::size_t i = 0; i < view.size; ++i) {
-                const std::uint8_t command = view.command_data[i];
+                std::uint8_t command = view.command_data[i];
                 if (command == BL_PATH_CMD_CLOSE) {
                     continue;
+                }
+                if (command == BL_PATH_CMD_CUBIC && i + 2 < view.size) {   // a side may be written as a straight curve
+                    const BLPoint& end = view.vertex_data[i + 2];
+                    for (std::size_t c = i; c < i + 2; ++c) {
+                        const BLPoint& p = view.vertex_data[c];
+                        if (p.x < (std::min)(last.x, end.x) - 0.01 || p.x > (std::max)(last.x, end.x) + 0.01 || p.y < (std::min)(last.y, end.y) - 0.01 ||
+                            p.y > (std::max)(last.y, end.y) + 0.01) {
+                            return false;
+                        }
+                    }
+                    i += 2;
+                    command = BL_PATH_CMD_ON;
                 }
                 const BLPoint& v = view.vertex_data[i];
                 const bool onX = std::fabs(v.x - box.x0) < 0.01 || std::fabs(v.x - box.x1) < 0.01;

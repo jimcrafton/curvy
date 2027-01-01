@@ -1248,7 +1248,7 @@ class curvy.Gradient(pybind11_builtins.pybind11_object)
   curvy.Gradient.focus: property(get/set)
     | Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.
   curvy.Gradient.kind: property(get/set)
-    | 'linear' or 'radial'.
+    | 'linear', 'radial' or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.
   curvy.Gradient.skew: property(get/set)
     | How far it leans along its axis for a step across it.
   curvy.Gradient.space: property(get/set)
@@ -1258,7 +1258,7 @@ class curvy.Gradient(pybind11_builtins.pybind11_object)
   curvy.Gradient.stops: property(get/set)
     | A list of GradientStop (copies), by offset; set it to such a list or to (offset, (r, g, b, a)) pairs.
 class curvy.GradientStop(pybind11_builtins.pybind11_object)
-    | A colour of a gradient at an offset (0 to 1) along it. A copy, as the Gradient that holds it.
+    | A colour of a gradient at an offset (0 to 1) along it, or of a point gradient at a place. A copy, as the Gradient that holds it.
   curvy.GradientStop.__init__: instancemethod
     | __init__(self: curvy.GradientStop, offset: typing.SupportsFloat | typing.SupportsIndex, color: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex], link: typing.SupportsInt | typing.SupportsIndex = 0) -> None
   curvy.GradientStop.__repr__: instancemethod
@@ -1270,6 +1270,27 @@ class curvy.GradientStop(pybind11_builtins.pybind11_object)
     | The linked swatch it follows (Swatch.link), or 0.
   curvy.GradientStop.offset: property(get/set)
     | (arg0: curvy.GradientStop) -> float
+  curvy.GradientStop.place: property(get/set)
+    | (x, y) in a point gradient, in fractions of the shape's box. None: by its offset, from a quarter into the box to three quarters.
+  curvy.GradientStop.point: staticmethod
+    | Convert a function to be a static method.
+    | 
+    | A static method does not receive an implicit first argument.
+    | To declare a static method, use this idiom:
+    | 
+    |      class C:
+    |          @staticmethod
+    |          def f(arg1, arg2, argN):
+    |              ...
+    | 
+    | It can be called either on the class (e.g. C.f()) or on an instance
+    | (e.g. C().f()). Both the class and the instance are ignored, and
+    | neither is passed implicitly as the first argument to the method.
+    | 
+    | Static methods in Python are similar to those found in Java or C++.
+    | For a more advanced concept, see the classmethod builtin.
+  curvy.GradientStop.radius: property(get/set)
+    | How far its colour reaches in a point gradient, in parts of the longer side of the shape's box. Setting it gives the stop a place of its own.
 class curvy.Guide(pybind11_builtins.pybind11_object)
     | A ruler guide (a copy: edit through the document). `vertical` is True for a line at x = position, False for y = position; position is in document points.
   curvy.Guide.__eq__: instancemethod

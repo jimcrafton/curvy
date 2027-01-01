@@ -89,7 +89,7 @@ namespace curvy {
             tagParam(name, "combine:override");
             tagParam(name, "keys:hold");
         };
-        choice("paint", "Solid,Linear,Radial");
+        choice("paint", "Solid,Linear,Radial,Points");
         choice("spread", "Pad,Repeat,Reflect");
         choice("axis", "Angle,Box,User");
         choice("colorSpace", "sRGB,Linear");
@@ -243,7 +243,7 @@ namespace curvy {
     Gradient AppearanceNode::gradientAt(double time) const {
         const auto chosen = [this](const char* name, int most) { return std::clamp(int(std::lround(getFloat(name))), 0, most); };
         Gradient out;
-        out.kind = Gradient::Kind(chosen("paint", 2));
+        out.kind = Gradient::Kind(chosen("paint", 3));
         out.spread = Gradient::Spread(chosen("spread", 2));
         out.axis = Gradient::Axis(chosen("axis", 2));
         out.blend = Gradient::Blend(chosen("colorSpace", 1));
@@ -256,7 +256,7 @@ namespace curvy {
         out.skew = getFloat("skew");
         out.focusX = getFloat("focusX");
         out.focusY = getFloat("focusY");
-        out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f;
+        out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f && out.kind != Gradient::Kind::Points;
         out.stops = stopsAt(time);
         return out;
     }

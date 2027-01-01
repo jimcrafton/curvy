@@ -93,7 +93,8 @@ namespace curvy {
             const char* hint;
         } kinds[] = {{"colorCardSolid", "icons/fill-solid.svg", "One colour"},
                      {"colorCardLinear", "icons/fill-linear.svg", "Linear gradient"},
-                     {"colorCardRadial", "icons/fill-radial.svg", "Radial gradient"}};
+                     {"colorCardRadial", "icons/fill-radial.svg", "Radial gradient"},
+                     {"colorCardPoints", "icons/fill-points.svg", "Point gradient"}};
         for (std::size_t i = 0; i < kinds_.size(); ++i) {
             kinds_[i] = iconButton(kinds[i].name, kinds[i].icon);
             if (kinds_[i] != nullptr) {
@@ -164,12 +165,12 @@ namespace curvy {
             across_->setChecked(across);
         }
         if (gradient) {
-            bar_->setStops(paint->stops, paint->blend);
+            bar_->setStops(paint->stops, paint->blend, paint->kind == Gradient::Kind::Points);
             if (!bar_->dragging()) {
                 bar_->select(stop);
             }
         }
-        const bool rows[] = {paint.has_value(), gradient, gradient && several};
+        const bool rows[] = {paint.has_value(), gradient, gradient && several && paint->kind != Gradient::Kind::Points};
         View* const views[] = {paintRow_, barRow_, acrossRow_};
         bool changed = false;
         for (std::size_t i = 0; i < 3; ++i) {

@@ -59,6 +59,11 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
   `gradientTransform`; `spreadMethod`, `stop-opacity`. A linear-light blend or an intensity is written as more stops. A stroke coloured along its
   length is short pieces, with a warning.
 
+- **Point gradients** (PN-07): `paint` is 3, and each stop has a place: `offset r g b a x y radius`, in fractions of the box and of its longer side; a
+  stop without them has its place by its offset. Neither SVG nor PDF has them: both get a drawn picture (two pixels to the point, at most 2048 a
+  side), with the warning "N point gradients drawn into a picture". SVG: a `<pattern>` with the picture as its one tile, and the mean colour after
+  it (`url(#points) #555555`). PDF: the picture cut to the path of a fill, a tiling pattern for a stroke.
+
 ## Gradients in imports (PN-13)
 
 - **SVG:** `linearGradient` and `radialGradient` on fills, strokes and text, with `gradientTransform`, `spreadMethod`, `stop-opacity`, `fx` `fy` `fr`

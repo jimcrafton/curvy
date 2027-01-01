@@ -62,7 +62,7 @@ namespace curvy {
         // The size across the axis that puts the handle at this point.
         void setAspect(const BLPoint& handle);
         void setStops(const Gradient::Stops& stops);
-        // Linear or radial; the axis stays.
+        // Any but solid; the axis and the places of points stay.
         void setKind(Gradient::Kind kind);
         void reverse();
         // One gradient across the shapes, along the first one's direction over the box around them all, or again each its own, over its own box at

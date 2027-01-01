@@ -15,14 +15,21 @@ namespace curvy {
         double offset = 0.0;
         float r = 0.0f, g = 0.0f, b = 0.0f, a = 1.0f;
         std::uint32_t link = 0;   // the linked swatch it follows (Swatch::link), 0 for none
+        // In a point gradient: its place as fractions of the box, and its reach in parts of the box's longer side. 0: none of its own
+        // (Gradient::pointOf).
+        double x = 0.0, y = 0.0, radius = 0.0;
 
-        bool operator==(const GradientStop& o) const { return offset == o.offset && r == o.r && g == o.g && b == o.b && a == o.a && link == o.link; }
+        bool operator==(const GradientStop& o) const {
+            return offset == o.offset && r == o.r && g == o.g && b == o.b && a == o.a && link == o.link && x == o.x && y == o.y && radius == o.radius;
+        }
     };
 
     // The paint of a fill or a stroke that is not one colour (docs/gradients-plan.md). The numbers of the enums are the parameters' values.
     // @reflect ignore=true
     struct Gradient {
-        enum class Kind { Solid, Linear, Radial };
+        // Points: each stop is a colour at a place in the box, and every other place has the mean of them, those near it in parts of their reach
+        // counting most.
+        enum class Kind { Solid, Linear, Radial, Points };
         enum class Spread { Pad, Repeat, Reflect };
         // Where the axis is: by the angle across the shape's box; its start and end as fractions of the box; or in the object's own space.
         enum class Axis { Angle, Box, User };
@@ -44,7 +51,7 @@ namespace curvy {
         bool alongStroke = false;
         Blend blend = Blend::Srgb;
 
-        // "offset r g b a[ @link]; ...": what the parameter holds. A text that is not stops gives none, and the reason.
+        // "offset r g b a[ x y radius][ @link]; ...": what the parameter holds. A text that is not stops gives none, and the reason.
         static std::string textOf(const Stops& stops);
         static Stops stopsFrom(const std::string& text, std::string* problem = nullptr);
         // All of it as one text, which the geometry carries to what draws it (PaintColumns).
@@ -59,6 +66,27 @@ namespace curvy {
         // The colour at an offset, by `blend`.
         static GradientStop colorAt(const Stops& stops, double offset, Blend blend);
         GradientStop colorAt(double offset) const { return colorAt(stops, offset, blend); }
+
+        static constexpr double kStartRadius = 0.45, kLeastRadius = 0.02, kMostRadius = 2.0;
+        // The stop with a place: its own, or by its offset on the way from a quarter into the box to three quarters.
+        static GradientStop pointOf(GradientStop stop);
+        // A stop at a place of a point gradient over `box`, in the colour it has there and with the mean of the others' reach.
+        GradientStop pointAt(double x, double y, const BLBox& box) const;
+        // A point gradient's place in the units of `box`, and the reach.
+        static BLPoint placeIn(const BLBox& box, const GradientStop& stop);
+        static double reachIn(const BLBox& box, const GradientStop& stop);
+
+        // A point gradient drawn over `area`.
+        // @reflect ignore=true
+        struct PointsPicture {
+            BLImage image;
+            BLBox area{0.0, 0.0, 0.0, 0.0};
+            // From the image's pixels to the box's units.
+            BLMatrix2D place() const;
+        };
+        // Over `box` and `margin` around it, at most `density` pixels to the unit: fewer where stretching them smoothly shows the same colours,
+        // unless `exact`. The last ones drawn are kept.
+        PointsPicture pointsPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const;
 
         // The ends of the axis over `box`; a radial one's start is its centre and its length the radius.
         std::pair<BLPoint, BLPoint> axisOver(const BLBox& box) const;
