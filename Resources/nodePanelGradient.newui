@@ -1,0 +1,203 @@
+{
+  meta: {
+    author: "",
+    date: "2027-01-01",
+    copyright: "",
+    version: "0.1.0.900"
+  },
+  type: "SubView",
+  bounds: {
+    type: "Rect",
+    pos: { type: "Point", x: 0, y: 0 },
+    size: { type: "Size", width: 300, height: 200 }
+  },
+  visible: true,
+  name: "nodePanelGradient",
+  layout: { type: "FlexLayout", orientation: "Vertical" },
+  style: {
+    type: "ViewStyle",
+    backgroundFill: { type: "Fill", kind: "Color", color: "#1e1e1e" }
+  },
+  childViews: [
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 0 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "gradientPaintRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "Label",
+          text: "Paint",
+          textAlignment: "Left",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 5 },
+            size: { type: "Size", width: 70, height: 17 }
+          },
+          style: {
+            type: "LabelStyle",
+            text: "Paint",
+            wordWrap: true,
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+            textColor: "#a0a0a0",
+            textAlignment: "Left"
+          },
+          desiredSize: { type: "Size", width: 70, height: 17 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "DropDownList",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 78, y: 2 },
+            size: { type: "Size", width: 220, height: 24 }
+          },
+          name: "gradientKind",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 28 },
+        size: { type: "Size", width: 300, height: 40 }
+      },
+      visible: true,
+      name: "gradientBarRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 40 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 10 },
+            size: { type: "Size", width: 14, height: 20 }
+          },
+          visible: true,
+          name: "gradientKeyHost",
+          desiredSize: { type: "Size", width: 14, height: 20 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 22, y: 3 },
+            size: { type: "Size", width: 276, height: 34 }
+          },
+          visible: true,
+          name: "gradientBarHost",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 },
+          desiredSize: { type: "Size", width: 276, height: 34 },
+          desiredSizeOverride: true,
+          childViews: []
+        }
+      ]
+    },
+    {
+      type: "SubView",
+      bounds: {
+        type: "Rect",
+        pos: { type: "Point", x: 0, y: 68 },
+        size: { type: "Size", width: 300, height: 28 }
+      },
+      visible: true,
+      name: "gradientStopRow",
+      layout: {
+        type: "FlexLayout",
+        orientation: "Horizontal",
+        crossAxisAlignment: "Center",
+        spacing: 6,
+        padding: 2
+      },
+      desiredSize: { type: "Size", width: 300, height: 28 },
+      desiredSizeOverride: true,
+      childViews: [
+        {
+          type: "SubView",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 2, y: 6 },
+            size: { type: "Size", width: 22, height: 16 }
+          },
+          visible: true,
+          name: "gradientStopSwatch",
+          style: {
+            type: "ViewStyle",
+            backgroundFill: { type: "Fill", kind: "Color", color: "#e8452c" }
+          },
+          desiredSize: { type: "Size", width: 22, height: 16 },
+          desiredSizeOverride: true,
+          childViews: []
+        },
+        {
+          type: "TextField",
+          text: "#E8452C",
+          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+          textColor: "#f0f0f0",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 30, y: 2 },
+            size: { type: "Size", width: 146, height: 24 }
+          },
+          name: "gradientStopColor",
+          layoutParams: { type: "FlexLayoutParams", weight: 1 }
+        },
+        {
+          type: "TextField",
+          text: "55%",
+          font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false },
+          textColor: "#f0f0f0",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 182, y: 2 },
+            size: { type: "Size", width: 52, height: 24 }
+          },
+          name: "gradientStopOffset",
+          desiredSize: { type: "Size", width: 52, height: 24 },
+          desiredSizeOverride: true
+        },
+        {
+          type: "Button",
+          text: "Delete",
+          bounds: {
+            type: "Rect",
+            pos: { type: "Point", x: 240, y: 1 },
+            size: { type: "Size", width: 58, height: 26 }
+          },
+          name: "gradientStopDelete",
+          style: {
+            type: "ThemedButtonStyle",
+            font: { type: "Font", name: "Segoe UI", size: 12, bold: false, italic: false, strikeThrough: false, underlined: false }
+          },
+          desiredSize: { type: "Size", width: 58, height: 26 },
+          desiredSizeOverride: true
+        }
+      ]
+    }
+  ]
+}
