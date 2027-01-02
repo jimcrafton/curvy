@@ -1,7 +1,7 @@
 # Gradients plan (PN-11 to PN-17, with PN-07 and GD-06)
 
 Status: **decided 2027-01-01** (section 6: all as recommended, except decision 4, changed to full support of PDF's function and mesh
-shadings; steps PN-15 to PN-17 added the same day). Written against curvy `v2` at `0e84280`. A working brief for
+shadings; steps PN-15 to PN-17 added the same day; mesh gradients rewritten 2027-01-02, decisions 9 to 14 open). Written against curvy `v2` at `0e84280`. A working brief for
 Claude. **The owner makes all commits: Claude never commits or pushes.** One step per session; each ends with `tools/stepCheck.py`.
 Tracker rows in section 8; GD-06 ("Gradient fills and strokes, and their rows in the Node panel"), PN-07 (point gradients) and PN-08
 (perspective paints, later) are this plan.
@@ -258,21 +258,77 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
 - **Viewers:** MuPDF works a function shading out on a 32 x 32 grid and blends between, so fine patterns look soft there and only there.
 - **Not offered:** the Gradient tool and the colour card's buttons (a program has no axis and no stops); along the stroke. The card shows no kind for it.
 
-### PN-16 Mesh gradients
+### PN-16, PN-18, PN-19 Mesh gradients
 
-- **Mesh geometry:** points with a colour attribute (and alpha), joined into patches: triangles (PDF types 4 and 5), Coons patches (type
-  6, twelve control points) and tensor-product patches (type 7, sixteen); a mesh paint on a shape (the mesh clipped to it), or a mesh
-  object of its own.
-- **Drawing:** patches cut into small triangles (finer where they curve or their colours change fast), colours blended across each
-  triangle, drawn into a picture with no seams between triangles, clipped to the shape with its coverage; 8-bit and float agree; cached by
-  the mesh's revision and size.
-- **Editing and animating:** Direct Select moves mesh points and their handles (PI-24), the point ring works on them, a point's colour
-  in the Node panel and on double-click; edit-node poses key the points (PI-27) and keys or an upstream node set colours. A Mesh tool for
-  adding mesh lines by hand (Illustrator's) is later.
-- **Files:** PDF import of types 4 to 7 as meshes (decision 4) and export of meshes as the same types (a round trip keeps them exactly);
-  SVG import of Inkscape's `meshgradient` (SVG 2) as a mesh; SVG export as a picture (browsers do not draw `meshgradient`), listed by the
-  export check.
-- Python: `Mesh` (points, colours, patches).
+Status: **rewritten 2027-01-02 on indexed geometry** (DG-59 to DG-61, `indexed-primitives-plan.md`); **proposed, not decided**: decisions 9 to 14 in
+section 6. It was one step; it is three now, each useful by itself.
+
+**The model** (all three steps)
+
+- **A mesh is geometry**, not a list in a parameter: one indexed primitive of `triangles`, `coons` or `tensor` cells (PDF's types 4 and 5, 6, 7) whose
+  corners are shared points. Colours are the point attributes `Cd.x`, `Cd.y`, `Cd.z` and `alpha`, which wrangle, `colorRamp`, noise and the Python node
+  already write. Only a patch's four corners count; its handles' colours are not read. Where neighbours have different colours on one edge, they
+  do not share its points.
+- **Two uses:**
+  - **A paint:** the Fill and Stroke nodes get a second, optional input, the mesh, and the paint kind "Mesh". The mesh is clipped to the fill or the
+    stroke.
+  - **An object:** a shape whose own geometry has a mesh draws it. With `Cd` it has its own colours, without it the fill's; with neither it stays an
+    outline, as since DG-61.
+- **Where a paint's mesh is:** in the units of the shape's points before its transforms. The Fill node takes it through the transforms between the
+  shape's source and itself, as it does a gradient's box, so the mesh moves, turns and scales with the shape.
+- **How it reaches the painter:** the Fill node adds the mesh to the geometry it hands on, as a primitive marked as a paint (`paint.mesh`, a string column),
+  and `fill.paint` names it. Everything after the node (group transforms, copies, symbols) then moves the mesh with the shape without knowing it. What
+  reads shapes leaves marked primitives out: `ShapeGeometry`, `PathPoints`, the snapper, dimensions, the exporters' mesh warning.
+  The cost: a node behind the fill that refuses meshes (`offset`, `resample`) fails there, with its message. Looks go last, so that takes wiring by hand.
+
+#### PN-16 The paint: drawing, the node, the panel
+
+- **`MeshPainter`** (`document/`, beside the point gradient's drawing) draws any mesh into a picture, 8-bit or float, which the painter clips with the shape's coverage:
+  - Patches are cut into triangles, finer where they are large on the screen or curve. Cells that share an edge cut it at the same places, or cracks show.
+  - Triangles are filled without antialiasing by one rule for shared edges, so each pixel belongs to one of them: no seams, and no double cover with alpha.
+    The mesh's outer edge is softened by clipping to its outline.
+  - Colours blend in sRGB or linear light by the node's `blend`; `intensity` scales them. Where a patch folds over itself, PDF's order decides what is on top.
+  - Kept until the points, colours, size or blend change. Zoomed in, only what shows is drawn, as for function paints.
+  - `ShadingReader::drawn` uses it from then on, so there is one mesh rasterizer.
+- **The `meshGrid` node** (jitnodes): `rows` by `columns` Coons patches over the box of its input, with shared points. Each corner's colour is a parameter list
+  like the stops. Choosing "Mesh" on a fill puts one in the shape object, wired from the shape's source to the fill, 3 by 3 patches, in the colours the fill
+  had at those places (a gradient keeps its look, roughly).
+- **The Node panel:** "Mesh" in the paint list, rows and columns. The colour card shows the kind. Without a wired mesh the fill paints its plain colour and says why.
+- **The canvas** outlines only meshes that are not drawn; `meshHint` says so only for those.
+- **The export check** gets the kind "mesh gradient": until PN-19 a picture in PDF as well as in SVG.
+- **Python:** `Fill.set_mesh(rows, columns)`, `Fill.mesh` (the node that makes it, for `doc.connect` and parameters), `Fill.kind == "mesh"`. No `Mesh` class: a
+  mesh is the geometry that `geo.add_indexed_primitive` makes. Snapshot, `py-curvy-module.md` and a sample script.
+- **Tests:** a patch with straight edges against the formula, pixel by pixel; no seams (a mesh in one colour is that colour, also with alpha); 8-bit and
+  float agree; a shared corner moved moves all its patches; the mesh follows transforms, groups and symbols; a marked mesh changes no bounds, picks or snaps;
+  undo; save and load; a time for a million pixels (function paints take 45 ms), and the old timings for shapes without meshes.
+
+#### PN-18 Editing and animating
+
+- **The Gradient tool (G)** on a shape with a mesh paint shows its corners in their colours, its edges, and the handles of the chosen corners. Corners and handles are
+  dragged, several at once; Shift keeps to 45 degrees; a double-click asks for the colour; the colour card changes the chosen corners. Direct Select
+  stays with the shape's own points. For a mesh that is an object, both tools work.
+- **Handles:** a corner inside the grid has up to four. Dragging one turns the one opposite on the same grid line, as at a smooth point; Alt breaks them.
+- **The moves go into an edit node** behind `meshGrid`, made at the first drag as for live shapes. So they are poses, keyed with auto-key, and shown in the timeline
+  like any point edit (PI-27).
+- **Colours are in the poses too:** jitnodes' `EditNode` keeps, for a point, an optional change of colour and alpha beside its move. One key then holds the
+  whole look of the mesh. Files without them load and save as before.
+- **Rows and columns** change freely before the first point edit. Afterwards the edits would land on other points, so the panel asks, and drops them.
+- **Python:** `Object.edit_points` takes the mesh of a fill, and colours. **Tests:** real tool input on the canvas, poses between keys, undo, and a GUI test.
+
+#### PN-19 Files
+
+- **PDF import:** types 4 to 7 become meshes, as a paint of what they fill, or as an object for the `sh` operator without a clip. Points are shared as the file's
+  edge flags and lattice rows say. A soft mask that is the same mesh becomes `alpha`; any other stays as it is today.
+  - Meshes with a `Function` have one number at each corner, and the function makes the colours. They are cut finer until blending between corners
+    shows the same; one that would need more than the limit stays a picture, tallied as now.
+- **PDF export:** the same types back: `triangles` as type 4, `coons` as 6, `tensor` as 7, alpha as a soft mask in gray, as conic gradients do it. Linear light and
+  `intensity` are not PDF's: cut finer, with the colours worked out at the new corners.
+  - **What "exactly" means** (decision 4): the same cells, shared points and corner colours, to the file's 32 bits a coordinate and 16 a colour. Colours other
+    than RGB become RGB, as everywhere in curvy.
+- **SVG import:** Inkscape's `meshgradient` (rows of Coons patches, `gradientUnits`, `gradientTransform`). Its bicubic smoothing is read as the plain blend, and tallied.
+- **SVG export:** a picture, listed by the export check.
+- **Tests:** PDF there and back compares cells and colours for all four types and every edge flag; files of our own against MuPDF's drawing; the files in
+  the PDF test set that have meshes; a mesh in Inkscape's own output.
 
 ### PN-17 The export check
 
@@ -304,7 +360,8 @@ With the warp node (ED-08): a paint warped with the shape's perspective, as v1's
 
 ## 5. Order
 
-PN-11 → PN-12 → PN-13 → PN-07 → PN-14 → PN-17 → PN-15 → PN-16. PN-13 can come right after PN-11 if imports matter sooner; PN-17 comes
+PN-11 → PN-12 → PN-13 → PN-07 → PN-14 → PN-17 → PN-15 → PN-16 → PN-19 → PN-18 (the last two
+proposed 2027-01-02). PN-13 can come right after PN-11 if imports matter sooner; PN-17 comes
 before PN-15 and PN-16 so their fallbacks are listed from the start.
 
 ## 6. Decisions (owner, 2027-01-01: all as recommended, except 4)
@@ -316,7 +373,7 @@ before PN-15 and PN-16 so their fallbacks are listed from the start.
 3. **Point gradients export as a drawn picture** (clipped to the shape) in SVG and PDF, since neither format has them (v1's exports showed
    only the first colour). Recommended: a picture.
 4. **PDF mesh and function shadings get full support** (owner, 2027-01-01): function shadings become function paints (wrangle, PN-15),
-   mesh shadings become mesh gradients (PN-16), both exported back to PDF exactly where the format allows. (The draft recommended drawing
+   mesh shadings become mesh gradients (PN-16 and PN-19), both exported back to PDF exactly where the format allows. (The draft recommended drawing
    them into a picture.)
 8. **No PostScript node** (owner, 2027-01-01): PDF's calculator language is only translated to and from wrangle (PN-15); as a language to
    write in it is worse than wrangle, and Python nodes already generate geometry. EPS import, which needs a real PostScript interpreter,
@@ -326,9 +383,23 @@ before PN-15 and PN-16 so their fallbacks are listed from the start.
    paint and light). Recommended: sRGB, with the option.
 7. **Stops keyed as one list** (colours and offsets interpolate when the counts agree, a key with another count holds). Recommended: yes.
 
+**Proposed 2027-01-02, for the owner to decide** (mesh gradients, rewritten):
+
+9. **Three steps** instead of one: the paint (PN-16), files (PN-19), editing (PN-18). Recommended: yes, in that order; imported meshes then show what
+   editing has to cope with.
+10. **The mesh comes in through a second input of the Fill and Stroke nodes**, made by a `meshGrid` node or any node that makes a mesh. This is an exception to
+    decision 1: a mesh is geometry, and its points are edited and keyed like other points. Recommended: yes.
+11. **The Fill node hands the mesh on inside the shape's geometry**, marked as a paint, so that transforms, groups and symbols move it. The other way is a text in
+    the paint table, as gradients have; it would be written and read again at every frame that moves the mesh. Recommended: in the geometry.
+12. **G edits a mesh paint, Direct Select the shape's own points.** Recommended: yes; with one tool for both, points on top of each other could not be told apart.
+13. **Colours in the edit node's poses** (a change in jitnodes), so that one key holds places and colours. Without it colours are animated only by nodes before
+    the fill, such as a wrangle. Recommended: yes.
+14. **Changing rows or columns after point edits drops the edits**, after a question. Keeping them means splitting patches, which belongs to the later Mesh
+    tool. Recommended: yes, for now.
+
 ## 7. Not in this plan
 
-A Mesh tool for drawing mesh lines by hand (PN-16 edits meshes point by point), freeform gradients with lines, a PostScript node and EPS
+A Mesh tool for drawing mesh lines by hand (PN-18 edits meshes point by point), freeform gradients with lines, a PostScript node and EPS
 import (EX-04), gradient annotations on strokes beyond
 along-stroke, HDR stops above 1 (waiting for the fork's 32-bit stops; `intensity` lifts a whole gradient until then), dithering of gradients
 in 8-bit renders beyond EX-27's output dither, PN-08.
@@ -338,6 +409,7 @@ in 8-bit renders beyond EX-27's output dither, PN-08.
 - New: PN-11 linear and radial gradients; PN-12 editing gradients on the canvas; PN-13 gradients in imports; PN-14 conic, along-stroke and
   text gradients; PN-15 function paints and PDF functions; PN-16 mesh gradients; PN-17 the export check. Ids checked with `nextId` on
   2026-12-31 (PN-11 is next).
+- PN-16 rewritten 2027-01-02. When decision 9 is made: PN-16 becomes the paint; new rows PN-18 (editing and animating meshes) and PN-19 (meshes in PDF and SVG).
 - EX-04 (EPS): notes that it needs its own PostScript interpreter and is a separate project (decision 8).
 - GD-06: item "Gradient fills and strokes and their Node panel rows (docs/gradients-plan.md, PN-11 and PN-12)"; Done with PN-12.
 - PN-07: notes pointing to this plan's PN-07 step. PN-08: notes that it waits for ED-08.
