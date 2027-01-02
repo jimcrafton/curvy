@@ -320,7 +320,7 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | 
     | check_export(self: curvy.Document, path: str, format: str = '', **kwargs) -> list
     | 
-    | What export_file with the same arguments would draw as a picture because the format has nothing for it, without writing a file: a list of dicts with object (None for splats), name, what ('conic gradient', 'point gradient' or 'splats') and part ('fill', 'stroke' or ''). Empty when everything stays vectors.
+    | What export_file with the same arguments would draw as a picture because the format has nothing for it, without writing a file: a list of dicts with object (None for splats), name, what ('conic gradient', 'point gradient', 'function paint' or 'splats') and part ('fill', 'stroke' or ''). Empty when everything stays vectors.
   curvy.Document.clear_guides: instancemethod
     | clear_guides(*args, **kwargs) -> object
     | 
@@ -1206,6 +1206,10 @@ class curvy.Fill(pybind11_builtins.pybind11_object)
   curvy.Fill.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Fill._pybind11_conduit_v1_: instancemethod
+  curvy.Fill.function: property(get/set)
+    | The wrangle program of a function paint, or None. It reads x and y (0 to 1 over the shape's box), a, b, c, d (Gradient.numbers), time and number attributes of the shape, and sets Cd.x, Cd.y, Cd.z and alpha, which start as the plain colour. Setting one paints with it, as one undo step; ValueError, with the line, for a program that cannot run.
+  curvy.Fill.function_note: property(get)
+    | Why its function paint cannot run or goes to PDF as a picture, with the line; empty when neither.
   curvy.Fill.gradient: property(get/set)
     | The Gradient it is painted with at the current time (a copy: change it and set it back), or None for one colour or none. Setting one shows it, making the node when the shape has none; None paints it with its colour again. What is keyed gets a key at the current time. One undo step.
   curvy.Fill.key_stops: instancemethod
@@ -1231,9 +1235,9 @@ class curvy.Fill(pybind11_builtins.pybind11_object)
 class curvy.Gradient(pybind11_builtins.pybind11_object)
     | A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or doc.stroke_of(node).gradient.
   curvy.Gradient.__init__: instancemethod
-    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb', focus: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0), per_letter: bool = False) -> None
+    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable = (), spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb', focus: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0), per_letter: bool = False, function: str | None = None, numbers: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0, 0.0, 0.0)) -> None
     | 
-    | stops: GradientStop objects or (offset, (r, g, b, a)) pairs.
+    | stops: GradientStop objects or (offset, (r, g, b, a)) pairs; a 'function' needs none but a program (Fill.function).
   curvy.Gradient.__repr__: instancemethod
     | __repr__(self: curvy.Gradient) -> str
   curvy.Gradient._pybind11_conduit_v1_: instancemethod
@@ -1253,8 +1257,12 @@ class curvy.Gradient(pybind11_builtins.pybind11_object)
     | The colour at an offset, as (r, g, b, a).
   curvy.Gradient.focus: property(get/set)
     | Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.
+  curvy.Gradient.function: property(get/set)
+    | The wrangle program of the kind 'function' (Fill.function). With axis_space 'user' its x and y are the units of the space the shape's object draws in, not fractions of the box.
   curvy.Gradient.kind: property(get/set)
-    | 'linear', 'radial', 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.
+    | 'linear', 'radial', 'function' (a wrangle program: function), 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.
+  curvy.Gradient.numbers: property(get/set)
+    | What the program reads as a, b, c and d: the parameters functionA to functionD of the node, which can be keyed.
   curvy.Gradient.per_letter: property(get/set)
     | On a text: over the box of each letter, not of the whole text.
   curvy.Gradient.skew: property(get/set)
@@ -1954,6 +1962,10 @@ class curvy.Stroke(pybind11_builtins.pybind11_object)
   curvy.Stroke.__init__: wrapper_descriptor
     | Initialize self.  See help(type(self)) for accurate signature.
   curvy.Stroke._pybind11_conduit_v1_: instancemethod
+  curvy.Stroke.function: property(get/set)
+    | The wrangle program of a function paint, or None. It reads x and y (0 to 1 over the shape's box), a, b, c, d (Gradient.numbers), time and number attributes of the shape, and sets Cd.x, Cd.y, Cd.z and alpha, which start as the plain colour. Setting one paints with it, as one undo step; ValueError, with the line, for a program that cannot run.
+  curvy.Stroke.function_note: property(get)
+    | Why its function paint cannot run or goes to PDF as a picture, with the line; empty when neither.
   curvy.Stroke.gradient: property(get/set)
     | The Gradient it is painted with at the current time (a copy: change it and set it back), or None for one colour or none. Setting one shows it, making the node when the shape has none; None paints it with its colour again. What is keyed gets a key at the current time. One undo step.
   curvy.Stroke.key_stops: instancemethod

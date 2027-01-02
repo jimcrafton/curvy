@@ -44,7 +44,9 @@ namespace curvy::pdf {
         // is in `out`. False for one that cannot be read.
         bool evaluate(const Object& function, const std::vector<double>& inputs, std::vector<double>& out, int depth = 0);
 
-    private:
+        // The operators of a calculator function.
+        enum class Calc { Abs, Add, And, Atan, Bitshift, Ceiling, Copy, Cos, Cvi, Cvr, Div, Dup, Eq, Exch, Exp, False, Floor, Ge, Gt, Idiv, If, Ifelse, Index, Le, Ln, Log,
+                          Lt, Mod, Mul, Ne, Neg, Not, Or, Pop, Roll, Round, Sin, Sqrt, Sub, True, Truncate, Xor };
         // A step of a calculator function: a number, an operator, or a block for the if or ifelse after it.
         struct Step {
             enum Kind { Number, Operator, Block };
@@ -54,11 +56,15 @@ namespace curvy::pdf {
             std::vector<Step> block;
         };
         using Program = std::vector<Step>;
+        // The program of a calculator function; null for one that cannot be read.
+        const Program* programOf(const Object& function);
+        // A sampled function before its Range cuts it off, which is done between the samples and not at them.
+        bool evaluateSampled(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out);
 
+    private:
         static bool parseProgram(const std::string& text, std::size_t& at, Program& out, int depth);
         static bool runProgram(const Program& program, std::vector<double>& stack);
         bool evaluateProgram(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out);
-        bool evaluateSampled(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out);
 
         const File& file_;
         std::map<int, std::string> samples_;

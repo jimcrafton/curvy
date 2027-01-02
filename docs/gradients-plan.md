@@ -237,6 +237,27 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
 - SVG export: a picture (SVG has no function paints), listed by the export check (PN-17). Python: `Fill.function` (the program, a, b, c,
   d).
 
+**As built (2027-01-01).**
+
+- **The paint:** `paint` 5 ("Function") on the Fill and Stroke nodes; the program is the parameter `function`, its a, b, c, d are `functionA` to
+  `functionD` (`b` is the fill's blue), which are keyed like any number. `FunctionPaint` (`document/functionpaint.h`) compiles a program once. `x`, `y`
+  are fractions of the box, or the object's units with the axis "the object's space". `Cd.x`, `Cd.y`, `Cd.z` and `alpha` start as the node's plain colour.
+  Any other name it reads is a number attribute of the shape, 0 where there is none. Ramps and parameters declared between bars work, with their defaults.
+- **Drawing:** four places a pixel, 45 ms for a million pixels (four million places); kept until the program, numbers, attributes, time or size change.
+  A shape much larger than the window is drawn only where it shows, so it stays sharp zoomed in. A program that does not compile paints the plain colour.
+- **PDF export:** `pdf::Calculator` translates the compiled program's expression graph, not its text, into a type 4 function for a shading of type 1; an
+  alpha that changes is a soft mask made the same way. Everything wrangle has can be said, so, **other than planned, attributes do not make it a picture**:
+  they are one number for each shape and are written as numbers. Two things do: a comparison used inside sums or functions (`min(x < 0.5, y)`), and
+  a program over 100 KB or deeper than PDF's stack (a ramp is about 8 KB).
+- **The warning:** a triangle on the node in the graph and a line under the code in the Node panel, naming the line; also for a program that cannot run.
+- **PDF import:** `pdf::WrangleBuilder` holds what a function works out as expressions and prints them as wrangle. Types 0 (one input, or two up to 12288
+  samples), 2, 3 and 4; gray, RGB, CMYK and tint colour spaces; `Domain`, `Matrix`, `Background`; also as a soft mask on a colour or on another function
+  shading. Operators on bits, `if`s that leave stacks of different heights, samples of three inputs and Lab stay pictures, with the warning as before.
+- **Checked** with `ColorReader`'s own interpreter at sample points, both ways and back again. It did not cut results to a function's `Range` except in type 4;
+  it does now.
+- **Viewers:** MuPDF works a function shading out on a 32 x 32 grid and blends between, so fine patterns look soft there and only there.
+- **Not offered:** the Gradient tool and the colour card's buttons (a program has no axis and no stops); along the stroke. The card shows no kind for it.
+
 ### PN-16 Mesh gradients
 
 - **Mesh geometry:** points with a colour attribute (and alpha), joined into patches: triangles (PDF types 4 and 5), Coons patches (type

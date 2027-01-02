@@ -746,6 +746,19 @@ namespace curvy {
                 writeGraphFloat(ref, name, float(value));
             }
         }
+        if (gradient.kind == Gradient::Kind::Function) {
+            for (std::size_t i = 0; i < gradient.numbers.size(); ++i) {
+                const char* const name = AppearanceNode::numberParams[i];
+                if (networkOf(ref.scope).paramValue(ref.id, name) != float(gradient.numbers[i])) {
+                    writeGraphFloat(ref, name, float(gradient.numbers[i]));
+                }
+            }
+            if (look->getString(AppearanceNode::functionParam) != gradient.function) {
+                node(ref).setString(AppearanceNode::functionParam, gradient.function);
+                networkOf(ref.scope).markDirty(ref.id);
+                graphChanged();
+            }
+        }
         if (!solid && !gradient.stops.empty() && !(look->stopsAt(network_->time()) == gradient.stops)) {
             setGradientStopsLive(ref, gradient.stops);
         }

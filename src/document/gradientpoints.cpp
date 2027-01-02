@@ -1,4 +1,5 @@
 #include "curvy/document/artworkpainter.h"
+#include "curvy/document/functionpaint.h"
 #include "curvy/document/gradient.h"
 
 #include <jitnodes/geo/floatImage.h>
@@ -13,7 +14,8 @@
 #include <string>
 #include <vector>
 
-// The gradients drawn into a picture (docs/gradients-plan.md): point gradients (PN-07), and conic ones for SVG (PN-14).
+// The gradients drawn into a picture (docs/gradients-plan.md): point gradients (PN-07), conic ones for SVG (PN-14), and function paints
+// (PN-15).
 
 namespace curvy {
 
@@ -82,6 +84,48 @@ namespace curvy {
             }
         }
 
+        // The program at the middle of each quarter of each pixel.
+        void drawFunction(const Gradient& gradient, const BLBox& box, const BLBox& area, float intensity, BLFormat format, int across, int down, const BLImageData& data) {
+            constexpr int kParts = 2;
+            const std::size_t count = std::size_t(across) * kParts * kParts;
+            FunctionPaint::Sampler sampler(FunctionPaint::of(gradient.function), gradient, count);
+            const bool user = gradient.axis == Gradient::Axis::User;
+            const double fromX = user ? 0.0 : box.x0, fromY = user ? 0.0 : box.y0;
+            const double wide = user ? 1.0 : sideOf(box.x0, box.x1), high = user ? 1.0 : sideOf(box.y0, box.y1);
+            const double stepX = (area.x1 - area.x0) / across, stepY = (area.y1 - area.y0) / down;
+            const auto known = [](float value) { return std::isfinite(value) ? value : value > 0.0f ? 1.0f : 0.0f; };
+            for (int y = 0; y < down; ++y) {
+                float* const xs = sampler.x();
+                float* const ys = sampler.y();
+                for (std::size_t i = 0; i < count; ++i) {
+                    const int part = int(i % (kParts * kParts)), x = int(i / (kParts * kParts));
+                    xs[i] = float((area.x0 + (x + (part % kParts + 0.5) / kParts) * stepX - fromX) / wide);
+                    ys[i] = float((area.y0 + (y + (part / kParts + 0.5) / kParts) * stepY - fromY) / high);
+                }
+                sampler.run(count);
+                void* row = static_cast<std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride;
+                for (int x = 0; x < across; ++x) {
+                    float sum[3] = {0.0f, 0.0f, 0.0f}, alpha = 0.0f;
+                    for (std::size_t i = std::size_t(x) * kParts * kParts; i < std::size_t(x + 1) * kParts * kParts; ++i) {
+                        const float a = std::clamp(known(sampler.channel(3)[i]), 0.0f, 1.0f);
+                        for (std::size_t c = 0; c < 3; ++c) {
+                            const float value = ArtworkPainter::brightened((std::max)(known(sampler.channel(c)[i]), 0.0f), intensity);
+                            sum[c] += a * (format == BL_FORMAT_PRGB32 ? (std::min)(value, 1.0f) : value);
+                        }
+                        alpha += a;
+                    }
+                    GradientStop color;
+                    if (alpha > 0.0f) {
+                        color.r = sum[0] / alpha;
+                        color.g = sum[1] / alpha;
+                        color.b = sum[2] / alpha;
+                    }
+                    color.a = alpha / float(kParts * kParts);
+                    writePixel(row, x, format, color);
+                }
+            }
+        }
+
         // @reflect ignore=true
         struct Kept {
             std::string key;
@@ -133,8 +177,31 @@ namespace curvy {
         return m;
     }
 
-    Gradient::DrawnPicture Gradient::drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const {
-        const double most = exact ? 4096.0 : 2048.0;
+    GradientStop Gradient::DrawnPicture::mean() const {
+        constexpr int kParts = 16;
+        GradientStop out;
+        out.a = 0.0f;
+        BLImageData data;
+        if (image.format() != BL_FORMAT_PRGB32 || image.get_data(&data) != BL_SUCCESS) {
+            return out;
+        }
+        for (int i = 0; i < kParts * kParts; ++i) {
+            const int x = (2 * (i % kParts) + 1) * image.width() / (2 * kParts), y = (2 * (i / kParts) + 1) * image.height() / (2 * kParts);
+            const std::uint32_t pixel = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride)[x];
+            out.a += float(pixel >> 24);
+            out.r += float((pixel >> 16) & 255u);
+            out.g += float((pixel >> 8) & 255u);
+            out.b += float(pixel & 255u);
+        }
+        for (float* channel : {&out.r, &out.g, &out.b}) {
+            *channel = out.a > 0.0f ? *channel / out.a : 0.0f;
+        }
+        out.a /= 255.0f * kParts * kParts;
+        return out;
+    }
+
+    Gradient::DrawnPicture Gradient::drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format, const BLBox* only) const {
+        const double most = exact || only != nullptr ? 4096.0 : 2048.0;
         DrawnPicture out;
         double w = sideOf(box.x0, box.x1) + 2.0 * margin, h = sideOf(box.y0, box.y1) + 2.0 * margin;
         if (!exact && kind == Kind::Points) {
@@ -147,19 +214,28 @@ namespace curvy {
             }
             density = (std::min)(density, (std::max)(10.0 * steepest, 16.0 / (std::max)(w, h)));
         }
+        BLBox whole(box.x0 - margin, box.y0 - margin, box.x0 - margin + w, box.y0 - margin + h);
+        if (only != nullptr) {
+            whole = BLBox((std::max)(whole.x0, only->x0), (std::max)(whole.y0, only->y0), (std::min)(whole.x1, only->x1), (std::min)(whole.y1, only->y1));
+            w = sideOf(whole.x0, whole.x1);
+            h = sideOf(whole.y0, whole.y1);
+        }
         density = (std::min)(density, most / (std::max)(w, h));
         // Half a pixel in from its rim a stretched picture has one colour: that is kept off the box.
         const double rim = (std::max)(0.0, 1.0 / density - margin);
         margin += rim;
         w += 2.0 * rim;
         h += 2.0 * rim;
-        out.area = BLBox(box.x0 - margin, box.y0 - margin, box.x0 - margin + w, box.y0 - margin + h);
+        out.area = BLBox(whole.x0 - rim, whole.y0 - rim, whole.x0 - rim + w, whole.y0 - rim + h);
         const int across = (std::max)(1, int(std::ceil(w * density))), down = (std::max)(1, int(std::ceil(h * density)));
 
         std::ostringstream key;
         key.precision(9);
         key << text() << ' ' << (kind == Kind::Points ? 0.0 : box.x0) << ' ' << (kind == Kind::Points ? 0.0 : box.y0) << ' ' << box.x1 - box.x0 << ' ' << box.y1 - box.y0 << ' ' << margin << ' ' << across << ' ' << down << ' ' << intensity << ' '
             << int(format);
+        if (only != nullptr) {
+            key << ' ' << out.area.x0 << ' ' << out.area.y0 << ' ' << w << ' ' << h;
+        }
         {
             const std::lock_guard<std::mutex> lock(keptGuard);
             const auto found = std::find_if(kept.begin(), kept.end(), [&key = key.str()](const Kept& one) { return one.key == key; });
@@ -174,6 +250,9 @@ namespace curvy {
         if (out.image.create(across, down, format) != BL_SUCCESS || out.image.make_mutable(&data) != BL_SUCCESS) {
             out.image = BLImage(1, 1, format);
             return out;
+        }
+        if (kind == Kind::Function) {
+            drawFunction(*this, box, out.area, intensity, format, across, down, data);
         }
         if (kind == Kind::Conic) {
             const auto [start, end] = axisOver(box);
@@ -206,7 +285,7 @@ namespace curvy {
             }
         }
         PointBlend colors(*this, BLBox(margin, margin, margin + box.x1 - box.x0, margin + box.y1 - box.y0));
-        for (int y = 0; y < down && kind != Kind::Conic; ++y) {
+        for (int y = 0; y < down && kind == Kind::Points; ++y) {
             void* row = static_cast<std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride;
             for (int x = 0; x < across; ++x) {
                 GradientStop color = colors.at((x + 0.5) * w / across, (y + 0.5) * h / down);

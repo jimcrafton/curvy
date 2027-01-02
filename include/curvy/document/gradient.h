@@ -2,6 +2,7 @@
 
 #include <blend2d/blend2d.h>
 
+#include <array>
 #include <cstdint>
 #include <string>
 #include <utility>
@@ -30,7 +31,8 @@ namespace curvy {
         // Points: each stop is a colour at a place in the box, and every other place has the mean of them, those near it in parts of their reach
         // counting most.
         // Conic: once round its start, clockwise from the direction of its end.
-        enum class Kind { Solid, Linear, Radial, Points, Conic };
+        // Function: the colour at each place is what a program makes of it (FunctionPaint).
+        enum class Kind { Solid, Linear, Radial, Points, Conic, Function };
         enum class Spread { Pad, Repeat, Reflect };
         // Where the axis is: by the angle across the shape's box; its start and end as fractions of the box; or in the object's own space.
         enum class Axis { Angle, Box, User };
@@ -52,6 +54,13 @@ namespace curvy {
         bool alongStroke = false;
         bool perLetter = false;   // on a text: over each letter's box, not the whole text's
         Blend blend = Blend::Srgb;
+
+        // Of a function paint: its wrangle code, whose x and y go from 0 to 1 over the box, or are those of the object's space with the axis
+        // `User`; its a, b, c and d; the time in seconds; and the values of what else it reads, by name.
+        std::string function;
+        std::array<double, 4> numbers{};
+        double time = 0.0;
+        std::vector<std::pair<std::string, float>> inputs;
 
         // "offset r g b a[ x y radius][ @link]; ...": what the parameter holds. A text that is not stops gives none, and the reason.
         static std::string textOf(const Stops& stops);
@@ -78,17 +87,19 @@ namespace curvy {
         static BLPoint placeIn(const BLBox& box, const GradientStop& stop);
         static double reachIn(const BLBox& box, const GradientStop& stop);
 
-        // A point or conic gradient drawn over `area`.
+        // A point or conic gradient, or a function paint, drawn over `area`.
         // @reflect ignore=true
         struct DrawnPicture {
             BLImage image;
             BLBox area{0.0, 0.0, 0.0, 0.0};
             // From the image's pixels to the box's units.
             BLMatrix2D place() const;
+            // The mean of its colours.
+            GradientStop mean() const;
         };
         // Over `box` and `margin` around it, at most `density` pixels to the unit: fewer where stretching them smoothly shows the same colours,
-        // unless `exact`. A conic one is always exact. The last ones drawn are kept.
-        DrawnPicture drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const;
+        // unless `exact`. A conic one and a function are always exact; of a function only what is in `only` can be drawn. The last ones drawn are kept.
+        DrawnPicture drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format, const BLBox* only = nullptr) const;
 
         // The ends of the axis over `box`; a radial one's start is its centre and its length the radius.
         std::pair<BLPoint, BLPoint> axisOver(const BLBox& box) const;

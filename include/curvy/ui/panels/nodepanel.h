@@ -269,13 +269,18 @@ namespace curvy {
         std::string committedCode() const;
         void useEditor(CodeEditorView* editor);
         static bool hasCode(const jitnodes::Node* node);
+        // A fill or stroke with a function paint, whose program is the code.
+        static bool paintsByCode(const jitnodes::Node& node);
+        static std::string codeParam(const jitnodes::Node& node);
         void sliderChanged(std::size_t row);
         newui::SubView* codeRow_ = nullptr;
         newui::SubView* codeSection_ = nullptr;
         newui::SubView* editorHost_ = nullptr;
         newui::Button* codeToggle_ = nullptr;
+        newui::View* classLabel_ = nullptr;
         newui::Button* classButton_ = nullptr;
         newui::Label* cookErrorLabel_ = nullptr;
+        std::string notedProgram_, programNote_;   // a function paint's, and what there is to say of it
         newui::Button* allowButton_ = nullptr;
         newui::SubView* renderRow_ = nullptr;
         CodeEditorView* editor_ = nullptr;          // the one on show: wrangleEditor_ or pythonEditor_

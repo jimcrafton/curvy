@@ -1,5 +1,7 @@
 #include "curvy/ui/graph/graphview.h"
 
+#include "curvy/document/appearancenode.h"
+#include "curvy/io/pdf/pdfcalculator.h"
 #include "curvy/base/utf8.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/ui/graph/graphoverviews.h"
@@ -913,6 +915,23 @@ namespace curvy {
         return SyncReturn::Ignored;
     }
 
+    std::string GraphView::paintNote(const NodeRef& ref) const {
+        const auto* look = document_ != nullptr && document_->hasNode(ref) ? dynamic_cast<const AppearanceNode*>(&document_->node(ref)) : nullptr;
+        if (look == nullptr || !look->hasFunction()) {
+            return "";
+        }
+        constexpr std::size_t kMost = 200;
+        const std::string& program = look->getString(AppearanceNode::functionParam);
+        if (paintNotes_.size() > kMost) {
+            paintNotes_.clear();
+        }
+        const auto [found, fresh] = paintNotes_.try_emplace(program);
+        if (fresh) {
+            found->second = pdf::Calculator::noteOf(program);
+        }
+        return found->second;
+    }
+
     void GraphView::paintNode(BLContext& ctx, const jitnodes::Network& network, const Box& box) const {
         const Theme& theme = Theme::current();
         const jitnodes::Node& node = network.node(box.id);
@@ -935,6 +954,15 @@ namespace curvy {
             const BLPoint port = toView(box.x, box.y + kPortTop + kPortStep * i);
             ctx.set_fill_style(BLRgba32(Theme::argb(wired ? theme.accent : theme.textMuted)));
             ctx.fill_circle(BLCircle(port.x, port.y, 3.5 * zoom_));
+        }
+        if (!paintNote(self).empty()) {   // a warning triangle over the corner
+            const BLPoint at = toView(box.x + box.w - 4.0, box.y);
+            const double size = 8.0 * zoom_;
+            ctx.set_fill_style(BLRgba32(Theme::argb(theme.danger, alpha)));
+            ctx.fill_triangle(BLTriangle(at.x, at.y - size, at.x + size, at.y + size * 0.75, at.x - size, at.y + size * 0.75));
+            ctx.set_fill_style(BLRgba32(Theme::argb(theme.bgSurface, alpha)));
+            ctx.fill_rect(BLRect(at.x - size * 0.1, at.y - size * 0.4, size * 0.2, size * 0.6));
+            ctx.fill_rect(BLRect(at.x - size * 0.1, at.y + size * 0.35, size * 0.2, size * 0.2));
         }
         const BLPoint out = toView(box.x + box.w, box.y + box.h * 0.5);
         ctx.set_fill_style(BLRgba32(Theme::argb(theme.accent)));

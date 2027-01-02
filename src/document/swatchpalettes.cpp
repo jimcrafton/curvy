@@ -14,6 +14,10 @@ namespace curvy {
         kept.stops = gradient.stops;
         kept.spread = gradient.spread;
         kept.blend = gradient.blend;
+        if (gradient.kind == Gradient::Kind::Function) {
+            kept.function = gradient.function;
+            kept.numbers = gradient.numbers;
+        }
         for (GradientStop& stop : kept.stops) {
             stop.link = 0;
         }
@@ -36,6 +40,10 @@ namespace curvy {
             out.stops = gradient->stops;
             out.spread = gradient->spread;
             out.blend = gradient->blend;
+            if (gradient->kind == Gradient::Kind::Function) {
+                out.function = gradient->function;
+                out.numbers = gradient->numbers;
+            }
         }
         return out;
     }
@@ -99,7 +107,8 @@ namespace curvy {
 
     bool swatchlinks::ofPaint(const jitnodes::Node& node, const std::string& param) {
         return dynamic_cast<const AppearanceNode*>(&node) != nullptr &&
-               (param == "paint" || param == "spread" || param == "colorSpace" || param == AppearanceNode::stopsKeyParam);
+               (param == "paint" || param == "spread" || param == "colorSpace" || param == AppearanceNode::stopsKeyParam ||
+                param == AppearanceNode::functionParam || std::find(std::begin(AppearanceNode::numberParams), std::end(AppearanceNode::numberParams), param) != std::end(AppearanceNode::numberParams));
     }
 
     bool swatchlinks::animated(const jitnodes::Node& node, const std::string& group) {

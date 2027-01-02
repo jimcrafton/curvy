@@ -154,8 +154,16 @@ namespace curvy::pdf {
             return !out.empty();
         }
         const int type = int(numberOf(&file_.get(f, "FunctionType"), -1.0));
+        const std::vector<double> range = numbersOf(file_, file_.get(f, "Range"));
+        const auto clipped = [&range](double value, std::size_t output) {
+            return 2 * output + 1 < range.size() ? std::clamp(value, (std::min)(range[2 * output], range[2 * output + 1]), (std::max)(range[2 * output], range[2 * output + 1])) : value;
+        };
         if (type == 0) {
-            return evaluateSampled(function, f, inputs, out);
+            const bool found = evaluateSampled(function, f, inputs, out);
+            for (std::size_t i = 0; i < out.size(); ++i) {
+                out[i] = clipped(out[i], i);
+            }
+            return found;
         }
         if (type == 4) {
             return evaluateProgram(function, f, inputs, out);
@@ -171,7 +179,7 @@ namespace curvy::pdf {
             const std::size_t count = (std::max)({c0.size(), c1.size(), std::size_t(1)});
             for (std::size_t i = 0; i < count; ++i) {
                 const double a = at(c0, i, 0.0);
-                out.push_back(a + k * (at(c1, i, 1.0) - a));
+                out.push_back(clipped(a + k * (at(c1, i, 1.0) - a), i));
             }
             return true;
         }
@@ -190,7 +198,13 @@ namespace curvy::pdf {
             const double high = at(bounds, piece, d1);
             const double e0 = at(encode, 2 * piece, 0.0), e1 = at(encode, 2 * piece + 1, 1.0);
             const double mapped = high - low <= 1e-12 ? e0 : e0 + (x - low) / (high - low) * (e1 - e0);
-            return evaluate(functions.a[piece], {mapped}, out, depth + 1);
+            if (!evaluate(functions.a[piece], {mapped}, out, depth + 1)) {
+                return false;
+            }
+            for (std::size_t i = 0; i < out.size(); ++i) {
+                out[i] = clipped(out[i], i);
+            }
+            return true;
         }
         return false;
     }
@@ -265,8 +279,7 @@ namespace curvy::pdf {
 
     namespace {
 
-        enum class Calc { Abs, Add, And, Atan, Bitshift, Ceiling, Copy, Cos, Cvi, Cvr, Div, Dup, Eq, Exch, Exp, False, Floor, Ge, Gt, Idiv, If, Ifelse, Index, Le, Ln, Log,
-                          Lt, Mod, Mul, Ne, Neg, Not, Or, Pop, Roll, Round, Sin, Sqrt, Sub, True, Truncate, Xor };
+        using Calc = ColorReader::Calc;
 
         const std::map<std::string, Calc>& calcNames() {
             static const std::map<std::string, Calc> names = {
@@ -461,9 +474,9 @@ namespace curvy::pdf {
         return true;
     }
 
-    bool ColorReader::evaluateProgram(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out) {
+    const ColorReader::Program* ColorReader::programOf(const Object& function) {
         if (function.type != Object::Ref) {
-            return false;
+            return nullptr;
         }
         const auto [found, fresh] = programs_.try_emplace(int(function.n));
         if (fresh) {
@@ -473,6 +486,11 @@ namespace curvy::pdf {
                 found->second.clear();
             }
         }
+        return found->second.empty() ? nullptr : &found->second;
+    }
+
+    bool ColorReader::evaluateProgram(const Object& function, const Object& dict, const std::vector<double>& inputs, std::vector<double>& out) {
+        const Program* const program = programOf(function);
         const std::vector<double> domain = numbersOf(file_, file_.get(dict, "Domain")), range = numbersOf(file_, file_.get(dict, "Range"));
         std::vector<double> stack;
         for (std::size_t i = 0; i < inputs.size(); ++i) {
@@ -480,7 +498,7 @@ namespace curvy::pdf {
             stack.push_back(std::clamp(inputs[i], (std::min)(low, high), (std::max)(low, high)));
         }
         const std::size_t outputs = range.size() / 2;
-        if (found->second.empty() || outputs == 0 || !runProgram(found->second, stack) || stack.size() < outputs) {
+        if (program == nullptr || outputs == 0 || !runProgram(*program, stack) || stack.size() < outputs) {
             return false;
         }
         for (std::size_t i = 0; i < outputs; ++i) {

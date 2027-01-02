@@ -42,6 +42,8 @@ namespace curvy {
                 return "point gradient";
             case Kind::ConicGradient:
                 return "conic gradient";
+            case Kind::FunctionPaint:
+                return "function paint";
             case Kind::Splats:
                 break;
         }
@@ -58,7 +60,7 @@ namespace curvy {
     std::vector<std::string> DrawnPictures::warnings() const {
         constexpr std::size_t kMostNames = 10;
         std::vector<std::string> lines;
-        for (const Kind kind : {Kind::PointGradient, Kind::ConicGradient, Kind::Splats}) {
+        for (const Kind kind : {Kind::PointGradient, Kind::ConicGradient, Kind::FunctionPaint, Kind::Splats}) {
             std::size_t count = 0;
             std::vector<std::string> names;
             for (const Entry& entry : entries_) {

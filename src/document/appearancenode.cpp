@@ -1,5 +1,6 @@
 #include "curvy/document/appearancenode.h"
 
+#include "curvy/document/functionpaint.h"
 #include "curvy/document/textnode.h"
 
 #include <jitnodes/graph/network.h>
@@ -89,7 +90,7 @@ namespace curvy {
             tagParam(name, "combine:override");
             tagParam(name, "keys:hold");
         };
-        choice("paint", "Solid,Linear,Radial,Points,Conic");
+        choice("paint", "Solid,Linear,Radial,Points,Conic,Function");
         choice("spread", "Pad,Repeat,Reflect");
         choice("axis", "Angle,Box,User");
         choice("colorSpace", "sRGB,Linear");
@@ -108,13 +109,19 @@ namespace curvy {
         declareFloat("angle", 0.0f);
         tagParam("angle", "quantity:angle");
         choice("perLetter", "Whole text,Each letter");
+        declareString(functionParam, FunctionPaint::kStarting);
+        for (const char* name : numberParams) {
+            declareFloat(name, 0.0f);
+            tagParam(name, "unit:0.01");
+        }
         if (kind_ == Kind::Stroke) {
             choice("alongStroke", "Off,On");
         }
     }
 
     const std::vector<std::string>& AppearanceNode::gradientParams() {
-        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "focusX", "focusY", "angle", "alongStroke", "perLetter"};
+        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "focusX", "focusY", "angle", "alongStroke", "perLetter",
+                                                       numberParams[0], numberParams[1], numberParams[2], numberParams[3]};
         return names;
     }
 
@@ -207,6 +214,12 @@ namespace curvy {
         if (hasFloat("alongStroke")) {
             setFloat("alongStroke", gradient.alongStroke ? 1.0f : 0.0f);
         }
+        if (gradient.kind == Gradient::Kind::Function) {
+            setString(functionParam, gradient.function);
+            for (std::size_t i = 0; i < gradient.numbers.size(); ++i) {
+                setFloat(numberParams[i], float(gradient.numbers[i]));
+            }
+        }
         setStops(gradient.stops);
     }
 
@@ -246,7 +259,7 @@ namespace curvy {
     Gradient AppearanceNode::gradientAt(double time) const {
         const auto chosen = [this](const char* name, int most) { return std::clamp(int(std::lround(getFloat(name))), 0, most); };
         Gradient out;
-        out.kind = Gradient::Kind(chosen("paint", 4));
+        out.kind = Gradient::Kind(chosen("paint", 5));
         out.spread = Gradient::Spread(chosen("spread", 2));
         out.axis = Gradient::Axis(chosen("axis", 2));
         out.blend = Gradient::Blend(chosen("colorSpace", 1));
@@ -259,10 +272,22 @@ namespace curvy {
         out.skew = getFloat("skew");
         out.focusX = getFloat("focusX");
         out.focusY = getFloat("focusY");
-        out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f && out.kind != Gradient::Kind::Points;
+        out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f && out.kind != Gradient::Kind::Points && out.kind != Gradient::Kind::Function;
         out.perLetter = getFloat("perLetter") >= 0.5f;
         out.stops = stopsAt(time);
+        if (out.kind == Gradient::Kind::Function) {
+            out.function = getString(functionParam);
+            for (std::size_t i = 0; i < out.numbers.size(); ++i) {
+                out.numbers[i] = getFloat(numberParams[i]);
+            }
+            out.time = FunctionPaint::of(out.function)->usesTime() ? time : 0.0;
+            out.inputs = {{"Cd.x", getFloat("r")}, {"Cd.y", getFloat("g")}, {"Cd.z", getFloat("b")}, {"alpha", getFloat("alpha")}};
+        }
         return out;
+    }
+
+    bool AppearanceNode::dependsOnPlayhead() const {
+        return !keyframes(stopsKeyParam).empty() || (hasFunction() && FunctionPaint::of(getString(functionParam))->usesTime());
     }
 
     jitnodes::GeometryHandle AppearanceNode::cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) {
@@ -277,7 +302,7 @@ namespace curvy {
 
     void AppearanceNode::stamp(jitnodes::Geometry& geometry, jitnodes::CookContext& context) const {
         const std::string prefix = kind_ == Kind::Fill ? "fill." : "stroke.";
-        const bool gradient = hasGradient();
+        const bool gradient = paintsWithMore();
         const float alpha = (gradient ? 1.0f : getFloat("alpha")) * getFloat("opacity");
         const std::pair<const char*, float> values[] = {{"r", getFloat("r")}, {"g", getFloat("g")}, {"b", getFloat("b")}, {"a", alpha}};
         for (const auto& [name, value] : values) {
@@ -319,14 +344,52 @@ namespace curvy {
         }
     }
 
+    bool AppearanceNode::paintsWithMore() const {
+        return hasGradient() && !(hasFunction() && FunctionPaint::of(getString(functionParam))->problem());
+    }
+
+    // Each shape has its own values of the attributes the program reads, and a letter a text animator's colour, which the program ends with.
+    void AppearanceNode::stampInputs(jitnodes::Geometry& geometry, const Gradient& paint, jitnodes::AttribArray& paints) const {
+        std::vector<std::pair<std::string, const jitnodes::AttribArray*>> read;
+        const auto add = [&](const std::string& name, const char* attribute) {
+            const jitnodes::AttribArray* found = geometry.findAttrib(jitnodes::AttribClass::primitive, attribute);
+            if (found != nullptr && found->type() != jitnodes::AttribType::string) {
+                read.emplace_back(name, found);
+            }
+        };
+        for (const std::string& name : FunctionPaint::of(paint.function)->reads()) {
+            add(name, name.c_str());
+        }
+        const bool tinted = kind_ == Kind::Fill && geometry.hasAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint);
+        if (tinted) {
+            add("tint.x", textattribs::glyphTintR);
+            add("tint.y", textattribs::glyphTintG);
+            add("tint.z", textattribs::glyphTintB);
+            add("tint.amount", textattribs::glyphTint);
+        }
+        std::int32_t* ids = paints.ints().data();
+        for (std::size_t i = 0; !read.empty() && i < geometry.primitiveCount(); ++i) {
+            Gradient own = paint;
+            for (const auto& [name, values] : read) {
+                own.inputs.emplace_back(name, values->at(i));
+            }
+            if (tinted) {
+                own.function += "\nCd.x = lerp(Cd.x, tint.x, tint.amount); Cd.y = lerp(Cd.y, tint.y, tint.amount); Cd.z = lerp(Cd.z, tint.z, tint.amount);";
+            }
+            ids[i] = paints.intern(own.text());
+        }
+    }
+
     void AppearanceNode::stampPaint(jitnodes::Geometry& geometry, jitnodes::CookContext& context, const std::string& prefix) const {
-        const bool gradient = hasGradient();
+        const bool gradient = paintsWithMore();
         const Gradient paint = gradient ? gradientAt(context.time) : Gradient();
         jitnodes::AttribArray& paints = geometry.attrib(jitnodes::AttribClass::primitive, prefix + "paint", jitnodes::AttribType::string);
         const std::int32_t id = gradient ? paints.intern(paint.text()) : 0;
         std::int32_t* ids = paints.ints().data();
         std::fill(ids, ids + geometry.primitiveCount(), id);
-        if (const jitnodes::AttribArray* tint = geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint); gradient && kind_ == Kind::Fill && tint != nullptr) {
+        if (gradient && paint.kind == Gradient::Kind::Function) {
+            stampInputs(geometry, paint, paints);
+        } else if (const jitnodes::AttribArray* tint = geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint); gradient && kind_ == Kind::Fill && tint != nullptr) {
             // A text animator's colour: each letter has the gradient with its stops on the way to it.
             const jitnodes::AttribArray* const channels[] = {geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTintR),
                                                              geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTintG),

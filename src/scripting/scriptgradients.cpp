@@ -1,6 +1,8 @@
 #include "scriptmoduleinternal.h"
 
 #include "curvy/document/appearancenode.h"
+#include "curvy/document/functionpaint.h"
+#include "curvy/io/pdf/pdfcalculator.h"
 
 #include <cmath>
 #include <stdexcept>
@@ -48,7 +50,7 @@ namespace curvy {
                 }
                 throw py::value_error(std::string(what) + " is one of " + all);
             }
-            const std::vector<std::string> kKinds = {"linear", "radial", "points", "conic"};
+            const std::vector<std::string> kKinds = {"linear", "radial", "points", "conic", "function"};
             const std::vector<std::string> kSpreads = {"pad", "repeat", "reflect"};
             const std::vector<std::string> kSpaces = {"srgb", "linear"};
             const std::vector<std::string> kAxisSpaces = {"box", "user"};
@@ -135,6 +137,20 @@ namespace curvy {
                 gradient.focusY = focus.second;
             }
 
+            using Numbers = std::tuple<double, double, double, double>;
+            void setNumbers(Gradient& gradient, const Numbers& numbers) {
+                const auto [a, b, c, d] = numbers;
+                gradient.numbers = {finite(a, "a"), finite(b, "b"), finite(c, "c"), finite(d, "d")};
+            }
+
+            // A program that cannot run is refused.
+            void setFunction(Gradient& gradient, const std::string& program) {
+                if (const std::optional<SyntaxProblem>& problem = FunctionPaint(program).problem()) {
+                    throw py::value_error("line " + std::to_string(problem->line) + ": " + problem->message);
+                }
+                gradient.function = program;
+            }
+
             NodeRef lookNode(const ScriptLook& look) {
                 return look.document().lookNodeOf(look.shape(), look.kind());
             }
@@ -149,6 +165,23 @@ namespace curvy {
                                   "The Gradient it is painted with at the current time (a copy: change it and set it back), or None for one colour or none. "
                                   "Setting one shows it, making the node when the shape has none; None paints it with its colour again. What is keyed gets a "
                                   "key at the current time. One undo step.")
+                    .def_property("function", [](const Look& look) -> std::optional<std::string> {
+                                      const std::optional<Gradient> own = look.document().shapeGradient(look.shape(), look.kind());
+                                      return own && own->kind == Gradient::Kind::Function ? std::optional<std::string>(own->function) : std::nullopt;
+                                  },
+                                  [](const Look& look, const std::string& program) {
+                                      Gradient gradient = look.document().shapeGradient(look.shape(), look.kind()).value_or(Gradient());
+                                      gradient.kind = Gradient::Kind::Function;
+                                      setFunction(gradient, program);
+                                      look.document().setShapeGradient(look.shape(), look.kind(), gradient);
+                                  },
+                                  "The wrangle program of a function paint, or None. It reads x and y (0 to 1 over the shape's box), a, b, c, d (Gradient.numbers), "
+                                  "time and number attributes of the shape, and sets Cd.x, Cd.y, Cd.z and alpha, which start as the plain colour. Setting one "
+                                  "paints with it, as one undo step; ValueError, with the line, for a program that cannot run.")
+                    .def_property_readonly("function_note", [](const Look& look) {
+                                               const std::optional<Gradient> own = look.document().shapeGradient(look.shape(), look.kind());
+                                               return own && own->kind == Gradient::Kind::Function ? pdf::Calculator::noteOf(own->function) : std::string();
+                                           }, "Why its function paint cannot run or goes to PDF as a picture, with the line; empty when neither.")
                     .def_property_readonly("node", [](const Look& look) -> py::object {
                                                const NodeRef ref = lookNode(look);
                                                return ref.valid() ? wrapNode(look.document(), ref) : py::none();
@@ -213,10 +246,16 @@ namespace curvy {
                                  "doc.stroke_of(node).gradient.")
                 .def(py::init([](const std::string& kind, const py::iterable& stops, const std::string& spread, const std::optional<Axis>& axis, const std::string& axisSpace, double angle,
                                  double aspect, double skew, bool alongStroke, const std::string& space,
-                                 const std::pair<double, double>& focus, bool perLetter) {
+                                 const std::pair<double, double>& focus, bool perLetter, const std::optional<std::string>& function, const Numbers& numbers) {
                          Gradient g;
                          g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1);
-                         g.stops = stopsOf(stops);
+                         if (g.kind == Gradient::Kind::Function) {
+                             setFunction(g, function.value_or(FunctionPaint::kStarting));
+                         }
+                         setNumbers(g, numbers);
+                         if (g.kind != Gradient::Kind::Function || py::len_hint(stops) > 0) {
+                             g.stops = stopsOf(stops);
+                         }
                          g.spread = fromName<Gradient::Spread>(spread, kSpreads, "a gradient's spread");
                          g.axis = fromName<Gradient::Axis>(axisSpace, kAxisSpaces, "axis_space", 1);
                          setAxis(g, axis);
@@ -229,11 +268,13 @@ namespace curvy {
                          g.perLetter = perLetter;
                          return g;
                      }),
-                     py::arg("kind"), py::arg("stops"), py::arg("spread") = "pad", py::arg("axis") = py::none(), py::arg("axis_space") = "box", py::arg("angle") = 0.0,
+                     py::arg("kind"), py::arg("stops") = py::tuple(), py::arg("spread") = "pad", py::arg("axis") = py::none(), py::arg("axis_space") = "box", py::arg("angle") = 0.0,
                      py::arg("aspect") = 1.0, py::arg("skew") = 0.0, py::arg("along_stroke") = false, py::arg("space") = "srgb",
-                     py::arg("focus") = std::make_pair(0.0, 0.0), py::arg("per_letter") = false, "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
+                     py::arg("focus") = std::make_pair(0.0, 0.0), py::arg("per_letter") = false, py::arg("function") = py::none(),
+                     py::arg("numbers") = std::make_tuple(0.0, 0.0, 0.0, 0.0),
+                     "stops: GradientStop objects or (offset, (r, g, b, a)) pairs; a 'function' needs none but a program (Fill.function).")
                 .def_property("kind", [](const Gradient& g) { return kKinds.at(std::size_t((std::max)(int(g.kind) - 1, 0))); },
-                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear', 'radial', 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its "
+                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear', 'radial', 'function' (a wrangle program: function), 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its "
                               "place, and everywhere else their mean by nearness in units of their radius.")
                 .def_property("stops", [](const Gradient& g) { return g.stops; }, [](Gradient& g, const py::iterable& stops) { g.stops = stopsOf(stops); },
                               "A list of GradientStop (copies), by offset; set it to such a list or to (offset, (r, g, b, a)) pairs.")
@@ -258,6 +299,11 @@ namespace curvy {
                               "How far it leans along its axis for a step across it.")
                 .def_property("focus", [](const Gradient& g) { return std::make_pair(g.focusX, g.focusY); }, &setFocus,
                               "Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.")
+                .def_property("function", [](const Gradient& g) { return g.function; }, &setFunction,
+                              "The wrangle program of the kind 'function' (Fill.function). With axis_space 'user' its x and y are the units of the space the "
+                              "shape's object draws in, not fractions of the box.")
+                .def_property("numbers", [](const Gradient& g) { return std::make_tuple(g.numbers[0], g.numbers[1], g.numbers[2], g.numbers[3]); }, &setNumbers,
+                              "What the program reads as a, b, c and d: the parameters functionA to functionD of the node, which can be keyed.")
                 .def_readwrite("per_letter", &Gradient::perLetter, "On a text: over the box of each letter, not of the whole text.")
                 .def_readwrite("along_stroke", &Gradient::alongStroke, "On a stroke: the colours go by the length along the path.")
                 .def_property("space", [](const Gradient& g) { return kSpaces.at(std::size_t(g.blend)); },

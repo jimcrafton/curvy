@@ -423,15 +423,31 @@ namespace curvy {
                 ctx.fill_path(path, style);
             }
         };
-        if (placed.gradient.kind == Gradient::Kind::Points && !placed.flat) {
+        const bool function = placed.gradient.kind == Gradient::Kind::Function;
+        if (function || (placed.gradient.kind == Gradient::Kind::Points && !placed.flat)) {
             BLMatrix2D place = placed.toPage;
             place.post_transform(toPixels);
             const double density = std::sqrt(std::fabs(place.m00 * place.m11 - place.m01 * place.m10));
             if (!(density > 0.0)) {
                 return;
             }
-            const Gradient::DrawnPicture picture =
-                placed.gradient.drawnPicture(placed.box, width * 2.0 / density, density, false, stops, ArtworkPainter::formatOf(target));
+            // A function larger than a picture can be is drawn where the target shows it.
+            const BLBox& box = placed.box;
+            std::optional<BLBox> shown;
+            if (BLMatrix2D back = place; function && (std::max)(box.x1 - box.x0, box.y1 - box.y0) * density > 2000.0 && back.invert() == BL_SUCCESS) {
+                const BLSize size = target.target_size();
+                const double x0 = (std::max)(reach.x0, -1.0), y0 = (std::max)(reach.y0, -1.0), x1 = (std::min)(reach.x1, size.w + 1.0), y1 = (std::min)(reach.y1, size.h + 1.0);
+                if (x0 >= x1 || y0 >= y1) {
+                    return;
+                }
+                shown = BLBox(1e300, 1e300, -1e300, -1e300);
+                for (const BLPoint corner : {BLPoint(x0, y0), BLPoint(x1, y0), BLPoint(x0, y1), BLPoint(x1, y1)}) {
+                    const BLPoint p = back.map_point(corner);
+                    *shown = BLBox((std::min)(shown->x0, p.x), (std::min)(shown->y0, p.y), (std::max)(shown->x1, p.x), (std::max)(shown->y1, p.y));
+                }
+            }
+            const Gradient::DrawnPicture picture = placed.gradient.drawnPicture(box, width * 2.0 / density, density, false, stops, ArtworkPainter::formatOf(target),
+                                                                                shown ? &*shown : nullptr);
             BLMatrix2D whole = picture.place();
             whole.post_transform(place);
             target.save();

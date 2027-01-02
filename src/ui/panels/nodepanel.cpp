@@ -13,6 +13,8 @@
 #include "curvy/document/scrubtags.h"
 #include "curvy/ui/widgets/referencemenu.h"
 #include "curvy/ui/workspace/theme.h"
+#include "curvy/document/functionpaint.h"
+#include "curvy/io/pdf/pdfcalculator.h"
 #include "curvy/scripting/wranglecheck.h"
 #include "curvy/ui/scripting/wranglehighlight.h"
 
@@ -279,6 +281,14 @@ namespace curvy {
             if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Conic)) {
                 hidden.insert({"spread", "aspect", "focusX", "focusY"});
             }
+            if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Function)) {   // the starting colour and alpha are what it reads
+                for (const char* name : {"r", "g", "b", "alpha"}) {
+                    hidden.erase(name);
+                }
+                hidden.insert({"spread", "colorSpace", "startX", "startY", "endX", "endY", "angle", "aspect", "skew", "focusX", "focusY", "alongStroke", AppearanceNode::stopsKeyParam});
+            } else {
+                hidden.insert(std::begin(AppearanceNode::numberParams), std::end(AppearanceNode::numberParams));
+            }
             if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Linear)) {
                 hidden.insert({"aspect", "focusX", "focusY"});
             }
@@ -365,11 +375,12 @@ namespace curvy {
         editorHost_ = dynamic_cast<SubView*>(section->findView("wrangleEditorHost"));
         codeToggle_ = dynamic_cast<Button*>(section->findView("wrangleCodeToggle"));
         classButton_ = dynamic_cast<Button*>(section->findView("wrangleClassButton"));
+        classLabel_ = section->findView("wrangleClassLabel");
         cookErrorLabel_ = dynamic_cast<Label*>(section->findView("wrangleProblem"));
         allowButton_ = dynamic_cast<Button*>(section->findView("wrangleAllow"));
         auto* commit = dynamic_cast<Button*>(section->findView("wrangleCommit"));
         auto* revert = dynamic_cast<Button*>(section->findView("wrangleRevert"));
-        if (codeSection_ == nullptr || editorHost_ == nullptr || codeToggle_ == nullptr || classButton_ == nullptr || cookErrorLabel_ == nullptr || allowButton_ == nullptr || commit == nullptr ||
+        if (codeSection_ == nullptr || editorHost_ == nullptr || codeToggle_ == nullptr || classButton_ == nullptr || classLabel_ == nullptr || cookErrorLabel_ == nullptr || allowButton_ == nullptr || commit == nullptr ||
             revert == nullptr) {
             throw std::runtime_error("NodePanel: Resources/nodePanelCode.newui lacks a view");
         }
@@ -397,8 +408,9 @@ namespace curvy {
             return editor;
         };
         wrangleEditor_ = makeEditor(WrangleLanguage::instance(), "wrangleEditor");
-        connect(wrangleEditor_->onCheckSyntax, [](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
-            problem = checkWrangle(code);
+        connect(wrangleEditor_->onCheckSyntax, [this](CodeEditorView&, const std::string& code, std::optional<SyntaxProblem>& problem) {
+            const bool paint = node_.valid() && graph().hasNode(node_) && dynamic_cast<const AppearanceNode*>(&graph().node(node_)) != nullptr;
+            problem = paint ? FunctionPaint(code).problem() : checkWrangle(code);
             return SyncReturn(SyncReturn::Handled);
         });
         pythonEditor_ = makeEditor(PythonLanguage::instance(), "pythonNodeEditor");
@@ -478,15 +490,25 @@ namespace curvy {
         wrangleEditor_->setVisible(editor == wrangleEditor_);
         pythonEditor_->setVisible(editor == pythonEditor_);
         classButton_->setVisible(!pythonShown_);   // a python node has no point/primitive class
+        classLabel_->setVisible(!pythonShown_);
     }
 
     bool NodePanel::hasCode(const jitnodes::Node* node) {
-        return node != nullptr && (node->typeName() == "wrangle" || node->typeName() == "python");
+        return node != nullptr && (node->typeName() == "wrangle" || node->typeName() == "python" || paintsByCode(*node));
+    }
+
+    bool NodePanel::paintsByCode(const jitnodes::Node& node) {
+        const auto* look = dynamic_cast<const AppearanceNode*>(&node);
+        return look != nullptr && look->hasFunction();
+    }
+
+    std::string NodePanel::codeParam(const jitnodes::Node& node) {
+        return paintsByCode(node) ? AppearanceNode::functionParam : "code";
     }
 
     std::string NodePanel::committedCode() const {
         if (node_.valid() && graph().hasNode(node_) && hasCode(&graph().node(node_))) {
-            return graph().node(node_).getString("code");
+            return graph().node(node_).getString(codeParam(graph().node(node_)));
         }
         return "";
     }
@@ -516,7 +538,7 @@ namespace curvy {
                 onPythonCodeCommitted(*this, text);   // before the edit, whose cook would otherwise ask whether this code may run
             }
             try {
-                graph().setGraphString(node_, "code", text);
+                graph().setGraphString(node_, codeParam(graph().node(node_)), text);
             } catch (const std::exception& error) {
                 onRefused(*this, error.what());
                 return;
@@ -590,10 +612,13 @@ namespace curvy {
                 nodeChanged = true;
             }
             if (nodeChanged || editor_->text() == loadedCode_) {
-                loadedCode_ = shown->getString("code");
+                loadedCode_ = shown->getString(codeParam(*shown));
                 setCodeText(loadedCode_);
             }
-            if (!pythonShown_) {
+            const bool paint = paintsByCode(*shown);
+            classButton_->setVisible(!pythonShown_ && !paint);
+            classLabel_->setVisible(!pythonShown_ && !paint);
+            if (!pythonShown_ && !paint) {
                 classButton_->setText(shown->getString("class") == "primitive" ? "Primitives" : "Points");
             }
             std::string error;
@@ -601,6 +626,13 @@ namespace curvy {
                 graph().cook(node_);
             } catch (const std::exception& caught) {
                 error = caught.what();
+            }
+            if (paint && error.empty()) {
+                if (const std::string& program = shown->getString(AppearanceNode::functionParam); program != notedProgram_) {
+                    notedProgram_ = program;
+                    programNote_ = pdf::Calculator::noteOf(program);
+                }
+                error = programNote_;
             }
             if (pythonShown_) {
                 // pybind's message is the exception line followed by "At:" and the frames; the first line is the one worth showing.

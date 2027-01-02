@@ -1,3 +1,4 @@
+#include "curvy/io/pdf/pdfcalculator.h"
 #include "curvy/io/pdf/pdfformat.h"
 
 #include "curvy/base/utf8.h"
@@ -752,6 +753,22 @@ namespace curvy {
                            " /Domain " + numbersText({double(first), double(last)}) + " /Function " + reference(function) + " /Extend [true true] >>");
             }
 
+            // A shading by a function of the place, over the box and a stroke's width round it.
+            int functionShading(const PaintColumns::Placed& placed, const pdf::Calculator& calculator, double width, bool alphas) {
+                const bool user = placed.gradient.axis == Gradient::Axis::User;
+                const BLBox& box = placed.box;
+                const auto side = [user](double from, double to) { return user || to - from < 1e-9 ? 1.0 : to - from; };
+                const double wide = side(box.x0, box.x1), high = side(box.y0, box.y1), margin = placed.marginFor(width);
+                const double fromX = user ? 0.0 : box.x0, fromY = user ? 0.0 : box.y0;
+                const std::vector<double> domain = {(box.x0 - margin - fromX) / wide, (box.x1 + margin - fromX) / wide, (box.y0 - margin - fromY) / high, (box.y1 + margin - fromY) / high};
+                int& function = functions_[alphas ? calculator.alphas() + numbersText(domain) : calculator.colors() + numbersText(domain)];
+                if (function == 0) {
+                    function = addStream("/FunctionType 4 /Domain " + numbersText(domain) + " /Range " + (alphas ? "[0 1]" : "[0 1 0 1 0 1]"), alphas ? calculator.alphas() : calculator.colors());
+                }
+                return add(std::string("<< /ShadingType 1 /ColorSpace ") + (alphas ? "/DeviceGray" : "/DeviceRGB") + " /Domain " + numbersText(domain) + " /Matrix [" +
+                           matrixText(BLMatrix2D(wide, 0.0, 0.0, high, fromX, fromY)) + "] /Function " + reference(function) + " >>");
+            }
+
             void writeGradient(const Shape& shape, bool stroke, std::string& text) {
                 const PaintColumns::Placed& placed = stroke ? *shape.strokePaint : *shape.fillPaint;
                 const Gradient::Stops stops = placed.gradient.drawnStops(stroke ? shape.strokeStops : shape.fillStops);
@@ -764,40 +781,54 @@ namespace curvy {
                     writePoints(shape, stroke, text);
                     return;
                 }
-                const std::pair<int, int> periods = periodsOver(placed, shape.box);
+                const bool function = placed.gradient.kind == Gradient::Kind::Function;
+                const pdf::Calculator* calculator = nullptr;
+                if (function) {
+                    const float intensity = stroke ? shape.strokeStops : shape.fillStops;
+                    calculator = &calculators_.try_emplace(placed.gradient.text() + " " + num(intensity), placed.gradient, intensity).first->second;
+                    if (!calculator->problem().empty()) {
+                        writePoints(shape, stroke, text);
+                        return;
+                    }
+                }
+                const std::pair<int, int> periods = function ? std::make_pair(0, 1) : periodsOver(placed, shape.box);
                 const double width = stroke ? shape.width : 0.0;
-                BLMatrix2D matrix = placed.place();
+                const BLMatrix2D place = function ? placed.toPage : placed.place();
+                const auto shading = [&](bool alphas) { return function ? functionShading(placed, *calculator, width, alphas) : shadingOf(placed, stops, periods, width, alphas); };
+                BLMatrix2D matrix = place;
                 matrix.post_transform(patternBase_);
                 const std::string key = placed.gradient.text() + " " + matrixText(matrix) + " " + numbersText({placed.start.x, placed.start.y, placed.end.x, placed.end.y}) + " " +
                                         std::to_string(periods.first) + " " + std::to_string(periods.second) + " " + num(stroke ? shape.strokeStops : shape.fillStops) +
-                                        (placed.gradient.kind == Gradient::Kind::Conic ? " " + num(fanReach(placed, width)) : std::string());
+                                        (placed.gradient.kind == Gradient::Kind::Conic ? " " + num(fanReach(placed, width)) : std::string()) +
+                                        (function ? " " + boxText(placed.box) + num(placed.marginFor(width)) : std::string());
                 std::string& name = patternNames_[key];
                 if (name.empty()) {
                     name = "P" + std::to_string(patternNames_.size());
                     patterns_ += "/" + name + " " +
-                                 reference(add("<< /Type /Pattern /PatternType 2 /Shading " + reference(shadingOf(placed, stops, periods, width, false)) + " /Matrix [" + matrixText(matrix) + "] >>")) + " ";
+                                 reference(add("<< /Type /Pattern /PatternType 2 /Shading " + reference(shading(false)) + " /Matrix [" + matrixText(matrix) + "] >>")) + " ";
                 }
-                const bool even = std::all_of(stops.begin(), stops.end(), [&stops](const GradientStop& stop) { return stop.a == stops.front().a; });
+                const double opaque = function ? calculator->alpha().value_or(1.0) : double(stops.front().a);
+                const bool even = function ? calculator->alpha().has_value() : std::all_of(stops.begin(), stops.end(), [&stops](const GradientStop& stop) { return stop.a == stops.front().a; });
                 text += "q\n";
                 if (!even) {
                     // The mask is in the space the state is set in, which is the one the shapes are in.
-                    const std::string content = matrixText(placed.place()) + " cm\n/S sh\n";
+                    const std::string content = matrixText(place) + " cm\n/S sh\n";
                     const int form = addStream("/Type /XObject /Subtype /Form /BBox " + boxText(shape.box) + " /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /S " +
-                                                   reference(shadingOf(placed, stops, periods, width, true)) + " >> >>",
+                                                   reference(shading(true)) + " >> >>",
                                                content);
                     const std::string state = "M" + std::to_string(++maskCount_);
                     states_ += "/" + state + " " +
                                reference(add("<< /Type /ExtGState /ca " + num(alpha) + " /CA " + num(alpha) + " /BM /Normal /SMask << /Type /Mask /S /Luminosity /G " + reference(form) + " >> >>")) + " ";
                     text += "/" + state + " gs\n";
-                } else if (alpha * stops.front().a < 1.0) {
-                    text += "/" + stateOf(alpha * stops.front().a, alpha * stops.front().a, 0) + " gs\n";
+                } else if (alpha * opaque < 1.0) {
+                    text += "/" + stateOf(alpha * opaque, alpha * opaque, 0) + " gs\n";
                 }
                 text += stroke ? "/Pattern CS /" + name + " SCN\n" + num(shape.width) + " w\n" : "/Pattern cs /" + name + " scn\n";
                 writePath(shape.path, text);
                 text += stroke ? "S\nQ\n" : shape.evenOdd ? "f*\nQ\n" : "f\nQ\n";
             }
 
-            // A point gradient, which PDF has nothing for: a picture, cut to a fill's path or as the one tile of a stroke's pattern.
+            // A point gradient, which PDF has nothing for, or a function paint no calculator function can say: a picture, cut to a fill's path or as the one tile of a stroke's pattern.
             void writePoints(const Shape& shape, bool stroke, std::string& text) {
                 const PaintColumns::Placed& placed = stroke ? *shape.strokePaint : *shape.fillPaint;
                 const double alpha = stroke ? shape.stroke[3] : shape.fill[3];
@@ -817,7 +848,7 @@ namespace curvy {
                     return;   // all see-through
                 }
                 const std::string shapeKey(instances_->shapes()[shape.range].key);
-                asPictures_.add(DrawnPictures::Kind::PointGradient, stroke ? DrawnPictures::Part::Stroke : DrawnPictures::Part::Fill, instances_->nodesOf(shapeKey),
+                asPictures_.add(placed.gradient.kind == Gradient::Kind::Function ? DrawnPictures::Kind::FunctionPaint : DrawnPictures::Kind::PointGradient, stroke ? DrawnPictures::Part::Stroke : DrawnPictures::Part::Fill, instances_->nodesOf(shapeKey),
                                    shapeKey);
                 // A picture fills the unit square with its top at y = 1.
                 const BLMatrix2D square(area.x1 - area.x0, 0.0, 0.0, area.y0 - area.y1, area.x0, area.y1);
@@ -1209,6 +1240,8 @@ namespace curvy {
             int maskCount_ = 0;
             std::size_t strokesInPieces_ = 0;
             DrawnPictures asPictures_;
+            std::map<std::string, pdf::Calculator> calculators_;   // by the paint
+            std::map<std::string, int> functions_;                 // the objects of its functions, by what they say
             double pixelsPerPoint_ = 2.0;                // of what is drawn as a picture
             std::optional<InstanceShapes> instances_;    // of the page's geometry
             std::map<std::string, int> pointPictures_;   // the objects of those drawn

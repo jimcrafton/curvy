@@ -170,7 +170,7 @@ namespace curvy {
                          return found;
                      }, py::arg("path"), py::arg("format") = "",
                      "What export_file with the same arguments would draw as a picture because the format has nothing for it, without writing a file: a list "
-                     "of dicts with object (None for splats), name, what ('conic gradient', 'point gradient' or 'splats') and part ('fill', 'stroke' or ''). "
+                     "of dicts with object (None for splats), name, what ('conic gradient', 'point gradient', 'function paint' or 'splats') and part ('fill', 'stroke' or ''). "
                      "Empty when everything stays vectors.");
         }
 

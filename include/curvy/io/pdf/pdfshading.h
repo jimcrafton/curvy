@@ -1,7 +1,7 @@
 #pragma once
 
-// PDF shadings (docs/gradients-plan.md, PN-13): axial and radial ones as gradients; those by a function of the place and the meshes (types 1
-// and 4 to 7) drawn into a picture, until curvy has paints for them (PN-15, PN-16).
+// PDF shadings (docs/gradients-plan.md, PN-13): axial and radial ones as gradients; those by a function of the place (type 1) as
+// function paints (PN-15); the meshes (types 4 to 7) drawn into a picture, until curvy has paints for them (PN-16).
 
 #include "curvy/document/gradient.h"
 #include "curvy/io/pdf/pdfcolor.h"
@@ -35,6 +35,9 @@ namespace curvy::pdf {
         // An axial or radial one in user space on the page. Where it does not go on past an end that `reach` has places beyond, it ends in a
         // clear stop. Nothing for the other types, or when its colours cannot be read. `exact` is false for circles that do not hold each other.
         std::optional<Gradient> gradientOf(const Shading& shading, const BLBox& reach, bool& exact);
+        // One by a function of the place, or `plain` where there is none, as a function paint on the page; a soft mask's shading of that kind is its
+        // alpha. Nothing when its functions cannot be said in wrangle code.
+        std::optional<Gradient> functionOf(const Shading* shading, const newui::Color& plain, const Shading* mask, const BLBox& reach);
         // Any other one over `area` of the page, `scale` pixels to the point; the image is that of `box`. Empty when it cannot be read.
         BLImage drawn(const Shading& shading, const BLPath& area, BLFillRule rule, const BLBox& box, double scale);
 

@@ -45,6 +45,7 @@ add_library(curvy_core STATIC
     src/ui/canvas/canvasview.cpp
     src/document/artworkpainter.cpp
     src/document/gradient.cpp
+    src/document/functionpaint.cpp
     src/document/gradientpoints.cpp
     src/document/gradientedit.cpp
     src/document/paintcolumns.cpp
@@ -143,6 +144,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/workspacemodel.cpp
     src/ui/dialogs/newdocumentmodel.cpp
     src/base/contenthash.cpp
+    src/base/syntaxproblem.cpp
     src/base/units.cpp
     src/base/rulers.cpp
     src/ui/canvas/rulerview.cpp
@@ -225,7 +227,9 @@ add_library(curvy_core STATIC
     src/io/pdf/pdffont.cpp
     src/io/pdf/pdfformat.cpp
     src/io/pdf/pdfobjects.cpp
+    src/io/pdf/pdfcalculator.cpp
     src/io/pdf/pdfshading.cpp
+    src/io/pdf/pdfwrangle.cpp
     src/io/pdf/pdfwriter.cpp
     src/io/svg/svgformat.cpp
     src/io/svg/svgimage.cpp

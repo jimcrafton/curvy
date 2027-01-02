@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <string>
 
 namespace curvy {
@@ -12,6 +13,11 @@ namespace curvy {
         int endLine = 1;
         int endColumn = 1;
         std::string message;
+
+        // At a byte of the code.
+        static SyntaxProblem at(const std::string& code, std::size_t offset, const std::string& message);
+        // What jitnodes::parseWrangle threw for this code; the message is its own without where it is.
+        static SyntaxProblem ofWrangle(const std::string& code, const std::string& what);
     };
 
 }

@@ -1058,7 +1058,7 @@ namespace curvy {
             solid.kind = Gradient::Kind::Solid;
             const Gradient wanted = gradient.value_or(solid);
             const std::optional<Gradient> own = document.shapeGradient(shape, kind);
-            if (!own || wanted.kind != own->kind || wanted.stops != own->stops || wanted.spread != own->spread || wanted.blend != own->blend) {
+            if (!own || wanted.kind != own->kind || wanted.stops != own->stops || wanted.function != own->function || wanted.numbers != own->numbers || wanted.spread != own->spread || wanted.blend != own->blend) {
                 swatchlinks::untie(document.node(look), swatchlinks::paintGroup);
             }
             document.writeGradient(look, wanted);

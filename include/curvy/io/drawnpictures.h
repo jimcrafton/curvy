@@ -18,7 +18,7 @@ namespace curvy {
     class DrawnPictures {
     public:
         // @reflect ignore=true
-        enum class Kind { PointGradient, ConicGradient, Splats };
+        enum class Kind { PointGradient, ConicGradient, FunctionPaint, Splats };
         // @reflect ignore=true
         enum class Part { Fill, Stroke, None };
 

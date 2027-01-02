@@ -310,7 +310,7 @@ namespace curvy {
 
     std::optional<std::size_t> ColorController::shownStop() {
         const std::optional<Gradient> shown = paint(card_.target());
-        if (!shown || shown->kind == Gradient::Kind::Solid || shown->stops.empty()) {
+        if (!shown || shown->kind == Gradient::Kind::Solid || shown->kind == Gradient::Kind::Function || shown->stops.empty()) {
             return std::nullopt;
         }
         return (std::min)(focus_.stop(), shown->stops.size() - 1);

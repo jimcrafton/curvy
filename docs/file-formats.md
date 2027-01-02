@@ -50,7 +50,7 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
 
 ## Gradients in `.curvy` and SVG (PN-11)
 
-- **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial, 3 points, 4 conic),
+- **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial, 3 points, 4 conic, 5 function),
   `spread` (pad, repeat, reflect), `axis` (0 angle, 1 box fractions, 2 the object's space), `startX` `startY` `endX` `endY`, `angle`, `aspect`,
   `skew`, `colorSpace` (sRGB, linear), `alongStroke` (strokes), `perLetter` (on a text: over each letter's box), `stops` as `offset r g b a[ @link]; ...` with numbers in 0..1, and for keyed
   stops `stopsKey` (whose values are list numbers) with `stopLists` as `1=<stops>|2=<stops>`.
@@ -67,11 +67,14 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
   PDF: a mesh shading (type 4), a fan of 360 thin triangles round the centre, so it stays vectors on fills, strokes and text; a second mesh is the
   soft mask when the stops are not equally opaque. SVG has none: a drawn picture as for point gradients, with the warning "N conic gradients, drawn
   as pictures: ...". curvy's own PDF import draws meshes into pictures until PN-16.
+- **Function paints** (PN-15): `paint` is 5, `function` the wrangle program and `functionA` to `functionD` its a, b, c, d. PDF: a shading by a function
+  (type 1) with the program as a calculator function (type 4), sharp at any zoom; one that cannot be said so is a picture, and the node says why. SVG: a
+  picture as for point gradients.
 - A text with a gradient for each letter (`perLetter`) is written to SVG as outlines, since a `<text>` has one box for all its letters.
 
 ## The export check (PN-17)
 
-An export is drawn in memory first. What had to be drawn as a picture (today point gradients, conic gradients in SVG, splats) is in
+An export is drawn in memory first. What had to be drawn as a picture (today point gradients, conic gradients and function paints in SVG, function paints PDF has no function for, splats) is in
 `IoResult::pictures` and in the warnings. The editor asks about it before it writes a file (Export, the pictures' resolution, Show on canvas, Cancel);
 `curvyCli --strict` and Python's `strict=True` fail instead and write nothing. Design: `docs/gradients-plan.md`, PN-17.
 
@@ -87,14 +90,16 @@ An export is drawn in memory first. What had to be drawn as a picture (today poi
   pattern's `Background`.
 - **PDF soft masks:** one that is only a gradient goes into the stops' alpha, on one colour or on a gradient along the same axis (how curvy and
   others write see-through gradients). Any other is dropped, with a warning.
+- **PDF shadings by a function** (type 1, PN-15) are function paints, in the object's space: the functions as wrangle code. Outside `Domain` they are clear, or
+  the pattern's `Background`. A soft mask of that kind, on a colour or on another of them, is the program's alpha.
 - **Two circles** (PDF type 3, `fr`): one inside the other is a radial gradient with a focus; the larger one may come first. Circles that do not hold
   each other come out nearly the same, with a warning; so does `fr` with a repeat.
-- **Drawn as a picture, with a warning:** PDF shadings by a function (type 1) and meshes (4 to 7), three pixels to the point and at most two
-  million, cut to the shape, until PN-15 and PN-16. Text painted with one is outlines. A stencil picture painted with a gradient is its middle colour.
+- **Drawn as a picture, with a warning:** PDF meshes (4 to 7), and shadings by a function (type 1) that wrangle code cannot say, three pixels to the point and at most two
+  million, cut to the shape, until PN-16. Text painted with one is outlines. A stencil picture painted with a gradient is its middle colour.
 - The **focus** is `focusX` and `focusY` of the Fill and Stroke nodes, from the centre along and across the axis in parts of the radius; exported as `fx`
   `fy` and as the first circle.
 
-Tests: `tests/test_gradientimport.cpp`; the round trips in `tests/test_gradients.cpp`.
+Tests: `tests/test_gradientimport.cpp`; the round trips in `tests/test_gradients.cpp`; functions in `tests/test_functionpaints.cpp`.
 
 ## PDF export in v2 (`.pdf`; FF-10, 2026-12-21)
 

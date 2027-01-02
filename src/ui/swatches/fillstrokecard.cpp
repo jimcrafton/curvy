@@ -165,13 +165,17 @@ namespace curvy {
         if (across_ != nullptr) {
             across_->setChecked(across);
         }
-        if (gradient) {
+        const bool stops = gradient && paint->kind != Gradient::Kind::Function;
+        if (reverse_ != nullptr) {
+            reverse_->setVisible(stops);
+        }
+        if (stops) {
             bar_->setStops(paint->stops, paint->blend, paint->kind == Gradient::Kind::Points);
             if (!bar_->dragging()) {
                 bar_->select(stop);
             }
         }
-        const bool rows[] = {paint.has_value(), gradient, gradient && several && paint->kind != Gradient::Kind::Points};
+        const bool rows[] = {paint.has_value(), stops, stops && several && paint->kind != Gradient::Kind::Points};
         View* const views[] = {paintRow_, barRow_, acrossRow_};
         bool changed = false;
         for (std::size_t i = 0; i < 3; ++i) {

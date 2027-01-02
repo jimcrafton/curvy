@@ -377,6 +377,12 @@ namespace curvy {
                 context_.say("A point gradient has no axis: drag its points, or Alt-click to add one");
                 return;
             }
+            if (edit_.gradient().kind == Gradient::Kind::Function) {
+                edit_.cancel();
+                drag_ = Drag::None;
+                context_.say("A function paint has no axis: its program is in the Node panel");
+                return;
+            }
             from_ = context_.canvas.toDocument(pressedAt_);
             drag_ = Drag::NewAxis;
         }

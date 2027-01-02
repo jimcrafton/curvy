@@ -48,7 +48,7 @@ namespace curvy {
                              (one.key.size() == key.size() || std::isdigit(static_cast<unsigned char>(one.key[key.size()])) == 0);
             if (own && paints.on(one.first)) {
                 const Placed& placed = paints.at(one);
-                return placed.gradient.alongStroke ? std::nullopt : std::optional<Placed>(placed);
+                return placed.gradient.alongStroke || placed.gradient.kind == Gradient::Kind::Function ? std::nullopt : std::optional<Placed>(placed);
             }
         }
         return std::nullopt;
@@ -122,7 +122,7 @@ namespace curvy {
     }
 
     void GradientEdit::setAxis(const BLPoint& start, const BLPoint& end, bool across) {
-        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points) {
+        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points || lead_.kind == Gradient::Kind::Function) {
             return;
         }
         const Placed& first = *targets_.front().placed;
@@ -227,7 +227,7 @@ namespace curvy {
     }
 
     void GradientEdit::share(bool across) {
-        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points) {
+        if (!active() || !targets_.front().placed || lead_.kind == Gradient::Kind::Points || lead_.kind == Gradient::Kind::Function) {
             return;
         }
         const Placed& first = *targets_.front().placed;

@@ -1291,7 +1291,7 @@ TEST_F(Gradients, python) {
                  "        print(e)\n");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
-              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial', 'points', 'conic'\na gradient has at least one stop\nan angle is a finite number\n");
+              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial', 'points', 'conic', 'function'\na gradient has at least one stop\nan angle is a finite number\n");
 }
 
 namespace {

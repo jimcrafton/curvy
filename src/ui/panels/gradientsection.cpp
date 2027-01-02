@@ -64,7 +64,7 @@ namespace curvy {
             field->caret().setColor(Theme::current().textColor());
         }
         auto* kinds = new StringListModel();
-        for (const char* name : {"Solid", "Linear", "Radial", "Points", "Conic"}) {
+        for (const char* name : {"Solid", "Linear", "Radial", "Points", "Conic", "Function"}) {
             kinds->addItem(name);
         }
         kind_->setModel(kinds);
@@ -155,14 +155,15 @@ namespace curvy {
             return;
         }
         const auto& look = dynamic_cast<const AppearanceNode&>(graph_->node(node_));
-        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 4));
+        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 5));
         filling_ = true;
         kind_->setSelectedIndex(std::size_t(kind));
         filling_ = false;
         const bool gradient = kind != Gradient::Kind::Solid;
-        barRow_->setVisible(gradient);
-        stopRow_->setVisible(gradient);
-        if (gradient) {
+        const bool stops = gradient && kind != Gradient::Kind::Function;   // a program makes its colours
+        barRow_->setVisible(stops);
+        stopRow_->setVisible(stops);
+        if (stops) {
             bar_->setStops(look.stopsAt(graph_->time()), look.gradientAt(graph_->time()).blend, kind == Gradient::Kind::Points);
             showKeyState(*key_, *graph_, node_, AppearanceNode::stopsKeyParam);
             showStop();

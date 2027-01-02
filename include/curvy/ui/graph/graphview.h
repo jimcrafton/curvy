@@ -49,6 +49,8 @@ namespace curvy {
         SelectionModel& selectionModel() { return *model_; }
         // @reflect ignore=true
         const NodeRef& selected() const { return model_->primary(); }
+        // What a fill or stroke says of its function paint (pdf::Calculator::noteOf); its node then has a warning triangle.
+        std::string paintNote(const NodeRef& node) const;
         // Selects just this node (an invalid ref clears the selection).
         // @reflect ignore=true
         void select(const NodeRef& node);
@@ -185,6 +187,7 @@ namespace curvy {
         newui::SyncReturn handleSizeChanged(newui::View& sender, const newui::Size& size);
         newui::SyncReturn handleMouseWheel(newui::View& sender, const newui::Point& pt, float delta);
         newui::SyncReturn handleKeyDown(newui::View& sender, std::uint32_t keyMask, int keyChar, int repeatCount, std::uint32_t vkCode);
+        mutable std::map<std::string, std::string> paintNotes_;   // by the program
         void paintNode(BLContext& ctx, const jitnodes::Network& network, const Box& box) const;
 
         GraphDocument* document_ = nullptr;

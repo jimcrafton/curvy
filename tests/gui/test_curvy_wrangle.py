@@ -82,6 +82,27 @@ class WrangleCode(CurvyCase):
         self.run_line("print('CODE', w.code)")
         self.assertIn("y = y * gain;", self.transcript())
 
+    def test_a_function_paint_is_typed_and_says_what_is_wrong_with_it(self):
+        self.new_a4()
+        if self.app.find("rightArea").w <= 0:
+            self.toggle_properties()
+        self.app.wait_until(lambda: self.app.find("rightArea").w > 0, "the right dock")
+        self.run_line("f = doc.fill_of(doc.add_layer('A').add_rect(97, 221, 400, 400, fill=(0, 0, 0, 1))); f.function = 'Cd.x = y;'; doc.selection.set(f.node)")
+        self.app.wait_until(lambda: self.app.find("wrangleCodeToggle").w > 0, "the Code row")
+        self.app.wait_idle()
+        self.open_code()
+        self.app.click("wrangleEditorText")
+        self.app.key("ctrl+a")
+        self.app.type("Cd.x = x;")       # type_code clicks first, which would drop the selection
+        self.app.key("enter")
+        self.app.type("Cd.y = min(x < 0.5, y);")
+        self.app.click("wrangleCommit")
+        self.app.wait_until(lambda: "line 2 uses a comparison as a number" in (self.app.prop("wrangleProblem", "text") or ""), "the line about PDF")
+        self.run_line("print('NOTE', f.function_note)")
+        self.assertIn("NOTE Exports to PDF as a picture: line 2", self.transcript())
+        self.run_line("print('CODE', f.function.splitlines()[0])")
+        self.assertIn("CODE Cd.x = x;", self.transcript())
+
     def test_a_cook_error_shows_under_the_editor(self):
         self.scene()
         self.open_code()

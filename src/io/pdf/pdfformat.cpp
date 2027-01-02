@@ -361,6 +361,7 @@ namespace curvy {
             newui::Color color{0.0f, 0.0f, 0.0f, 1.0f};
             std::optional<Gradient> gradient;
             pdf::Shading picture;
+            pdf::Shading function;   // what a function paint was made of
         };
 
         // A soft mask that is one gradient and nothing else.
@@ -688,6 +689,15 @@ namespace curvy {
                 }
                 Ink ink;
                 const int type = shadings_.typeOf(shading);
+                if (type == 1) {
+                    ink.gradient = shadings_.functionOf(&shading, ink.color, nullptr, reach);
+                    if (ink.gradient) {
+                        const GradientStop& first = ink.gradient->stops.front();
+                        ink.color = newui::Color(first.r, first.g, first.b, float(alpha));
+                        ink.function = shading;
+                        return masked(ink, reach);
+                    }
+                }
                 if (type == 1 || (type >= 4 && type <= 7)) {
                     ink.color.a = float(alpha);
                     ink.picture = shading;
@@ -715,7 +725,13 @@ namespace curvy {
                 shading.resources = state_.mask->resources;
                 shading.toPage = state_.mask->toPage;
                 bool exact = true;
-                std::optional<Gradient> clear = ink.picture ? std::nullopt : shadings_.gradientOf(shading, reach, exact);
+                if (!ink.picture && (!ink.gradient || ink.function) && shadings_.typeOf(shading) == 1) {
+                    if (const std::optional<Gradient> both = shadings_.functionOf(ink.function ? &ink.function : nullptr, ink.color, &shading, reach)) {
+                        ink.gradient = both;
+                        return ink;
+                    }
+                }
+                std::optional<Gradient> clear = ink.picture || ink.function ? std::nullopt : shadings_.gradientOf(shading, reach, exact);
                 if (!clear || !exact || (ink.gradient && !sameAxis(*ink.gradient, *clear))) {
                     tally_.add("mask");
                     return ink;

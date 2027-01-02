@@ -246,10 +246,10 @@ TEST_F(GradientImport, pdfAMaskOfOneGradientMakesTheStopsClear) {
     pdf("/G gs /Pattern cs /Q scn 10 60 80 30 re f", resources, mask, {"1 soft mask dropped"});
 }
 
-TEST_F(GradientImport, pdfByAFunctionAndMeshesAreDrawnAsPictures) {
+TEST_F(GradientImport, pdfByAFunctionIsAFunctionPaintAndMeshesAreDrawnAsPictures) {
     const Lines drawn = {"1 gradient by a function or a mesh, drawn as a picture"};
     pdf("10 40 80 40 re W n /S sh", "/Shading << /S << /ShadingType 1 /ColorSpace /DeviceRGB /Matrix [100 0 0 100 0 0] /Function 5 0 R >> >>",
-        object(5, "/FunctionType 4 /Domain [0 1 0 1] /Range [0 1 0 1 0 1]", "{ 0 }"), drawn);
+        object(5, "/FunctionType 4 /Domain [0 1 0 1] /Range [0 1 0 1 0 1]", "{ 0 }"));
     showsOver(kInside, [](double x, double y) { return Color3{255.0 * x / 100.0, 255.0 * (100.0 - y) / 100.0, 0.0}; }, 4.0);
     shows(5, 40, kWhite);
 

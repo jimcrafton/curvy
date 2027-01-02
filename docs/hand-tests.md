@@ -158,3 +158,11 @@ Result:
 3. Look for: the words say what happens without reading twice; the question does not get in the way when you export often.
 
 Result:
+
+**20. Function paints** (PN-15).
+1. Select a shape's Fill node, choose Function in the Node panel and write a program, such as `Cd.x = sin(x * 30) * 0.5 + 0.5; Cd.y = y; Cd.z = a;`. Key
+   `functionA` and play it. Zoom far in on a large shape: it stays sharp, and panning stays smooth.
+2. Write `Cd.x = min(x < 0.5, y);`: the line under the code and the triangle on the node in the graph are easy to see and to understand.
+3. Export shapes with function paints, one with a changing alpha, to PDF and open it in Edge, Acrobat or Illustrator: the same as on the canvas.
+
+Result:

@@ -5,6 +5,7 @@
 #include <jitnodes/geo/floatImage.h>
 
 #include <algorithm>
+#include <cctype>
 #include <charconv>
 #include <cmath>
 #include <cstdlib>
@@ -56,6 +57,27 @@ namespace curvy {
         }
 
         bool sameColor(const GradientStop& a, const GradientStop& b) { return a.r == b.r && a.g == b.g && a.b == b.b && a.a == b.a; }
+
+        // Where a program's own lines start: after its parameters declared between bars.
+        std::size_t afterDeclarations(const std::string& program) {
+            std::size_t from = 0;
+            for (std::size_t at = 0; at < program.size();) {
+                if (std::isspace(static_cast<unsigned char>(program[at])) != 0) {
+                    ++at;
+                } else if (program[at] == '#') {
+                    at = (std::min)(program.find('\n', at), program.size());
+                } else if (program[at] == '|') {
+                    bool quoted = false;
+                    for (++at; at < program.size() && (quoted || program[at] != '|'); ++at) {
+                        quoted = program[at] == '"' ? !quoted : quoted;
+                    }
+                    from = at = (std::min)(at + 1, program.size());
+                } else {
+                    break;
+                }
+            }
+            return from;
+        }
 
         GradientStop brighter(GradientStop stop, float intensity) {
             stop.r = ArtworkPainter::brightened(stop.r, intensity);
@@ -137,7 +159,18 @@ namespace curvy {
         if (focusX != 0.0 || focusY != 0.0 || perLetter) {
             out += " " + shortest(focusX) + " " + shortest(focusY) + (perLetter ? " 1" : "");
         }
-        return out + "|" + textOf(stops);
+        out += "|" + textOf(stops);
+        if (kind == Kind::Function) {
+            out += "|";
+            for (const double value : {numbers[0], numbers[1], numbers[2], numbers[3], time}) {
+                out += shortest(value) + " ";
+            }
+            for (const auto& [name, value] : inputs) {
+                out += name + "=" + shortest(value) + " ";
+            }
+            out += "|" + function;
+        }
+        return out;
     }
 
     Gradient Gradient::fromText(const std::string& text) {
@@ -166,7 +199,25 @@ namespace curvy {
             out.focusX = numbers[12];
             out.focusY = numbers[13];
         }
-        out.stops = stopsFrom(text.substr(bar + 1));
+        const std::size_t second = out.kind == Kind::Function ? text.find('|', bar + 1) : std::string::npos;
+        const std::size_t third = second != std::string::npos ? text.find('|', second + 1) : std::string::npos;
+        out.stops = stopsFrom(text.substr(bar + 1, second == std::string::npos ? second : second - bar - 1));
+        if (third != std::string::npos) {
+            out.function = text.substr(third + 1);
+            std::istringstream values(text.substr(second + 1, third - second - 1));
+            std::size_t count = 0;
+            for (std::string word; values >> word;) {
+                const std::size_t equals = word.find('=');
+                const double value = numberFrom(word.substr(equals == std::string::npos ? 0 : equals + 1)).value_or(0.0);
+                if (equals != std::string::npos) {
+                    out.inputs.emplace_back(word.substr(0, equals), float(value));
+                } else if (count < 4) {
+                    out.numbers[count++] = value;
+                } else {
+                    out.time = value;
+                }
+            }
+        }
         return out;
     }
 
@@ -282,6 +333,16 @@ namespace curvy {
 
     Gradient Gradient::through(const BLMatrix2D& m) const {
         Gradient out = *this;
+        if (kind == Kind::Function) {   // its program starts by going back
+            out.axis = Axis::User;
+            BLMatrix2D back = m;
+            if (back.invert() == BL_SUCCESS && !(back.m00 == 1.0 && back.m01 == 0.0 && back.m10 == 0.0 && back.m11 == 1.0 && back.m20 == 0.0 && back.m21 == 0.0)) {
+                const auto line = [](double x, double y, double plus) { return shortest(float(x)) + " * x + " + shortest(float(y)) + " * y + " + shortest(float(plus)) + ";\n"; };
+                const std::size_t from = afterDeclarations(function);
+                out.function.insert(from, (from > 0 ? "\n_x = " : "_x = ") + line(back.m00, back.m10, back.m20) + "y = " + line(back.m01, back.m11, back.m21) + "x = _x;\n");
+            }
+            return out;
+        }
         const BLPoint start(startX, startY), end(endX, endY);
         BLMatrix2D whole = leanOf(start, end);
         whole.post_transform(m);

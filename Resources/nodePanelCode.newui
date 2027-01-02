@@ -85,6 +85,7 @@
         },
         {
           type: "Label",
+          name: "wrangleClassLabel",
           textRole: "MutedText", text: "Run over",
           textAlignment: "Left",
           bounds: {

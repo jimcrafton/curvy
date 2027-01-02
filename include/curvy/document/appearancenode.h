@@ -31,10 +31,10 @@ namespace curvy {
         AppearanceNode(const char* type, Kind kind);
 
         jitnodes::GeometryHandle cook(jitnodes::CookContext& context, const std::vector<jitnodes::GeometryHandle>& inputs) override;
-        bool dependsOnPlayhead() const override { return !keyframes(stopsKeyParam).empty(); }
+        bool dependsOnPlayhead() const override;
 
         Kind part() const { return kind_; }
-        // Whether the paint is a gradient now.
+        // Whether the paint is a gradient, or a function paint, now.
         bool hasGradient() const { return getFloat("paint") >= 0.5f; }
         // The paint at a time, its other parameters as last evaluated; a node without stops of its own has those its colour starts with.
         Gradient gradientAt(double time) const;
@@ -46,6 +46,10 @@ namespace curvy {
         static constexpr const char* stopListsParam = "stopLists";
         static constexpr const char* stopsKeyParam = "stopsKey";
         Gradient::Stops stopsAt(double time) const;
+        // A function paint's program (FunctionPaint) and the numbers it reads as a, b, c and d. One that cannot run paints with the plain colour.
+        static constexpr const char* functionParam = "function";
+        static constexpr const char* numberParams[4] = {"functionA", "functionB", "functionC", "functionD"};
+        bool hasFunction() const { return Gradient::Kind(int(getFloat("paint") + 0.5f)) == Gradient::Kind::Function; }
         // Paints with the gradient, as plain values.
         void setGradient(const Gradient& gradient);
         // Replaces the one list that holds at all times; the keys go.
@@ -63,6 +67,9 @@ namespace curvy {
     private:
         void stamp(jitnodes::Geometry& geometry, jitnodes::CookContext& context) const;
         void stampPaint(jitnodes::Geometry& geometry, jitnodes::CookContext& context, const std::string& prefix) const;
+        void stampInputs(jitnodes::Geometry& geometry, const Gradient& paint, jitnodes::AttribArray& paints) const;
+        // A gradient, or a function paint that can run.
+        bool paintsWithMore() const;
         std::map<int, std::string> stopLists() const;
         void storeStopLists(std::map<int, std::string> lists, bool onlyUsed);
         Gradient::Stops listStops(float value) const;

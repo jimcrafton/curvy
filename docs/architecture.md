@@ -543,7 +543,9 @@ snapshot, `place` finds each shape's gradient on the page from the artwork, the 
 `cancel` puts everything back. `GradientTool` and `ColorController` (the card) both use it. `GradientFocusModel`, owned by
 `CanvasInputController`, holds what they share: fill or stroke, the chosen stop, and whether several shapes get one gradient (user space) or
 each its own (box fractions). A point gradient's points (PN-07) are its stops, each with a place; `Gradient::drawnPicture` draws them for the painter
-and the exporters, and conic ones (PN-14) for SVG, and keeps the last ones drawn. The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
+and the exporters, and conic ones (PN-14) for SVG, and keeps the last ones drawn.
+A function paint (PN-15) is a `Gradient` of the kind `Function`, which carries its program, numbers and the attributes it reads in the column's text;
+`FunctionPaint` compiles and samples it, `pdf::Calculator` and `pdf::WrangleBuilder` translate it to PDF's functions and back. The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
 with `gradient` set; `SketchDocument::applyGradientSwatch` paints with it, and a linked one ties the whole Fill or Stroke node with the group
 `swatchlinks::paintGroup`. The tie covers kind, stops, spread and blend; changing one of these by hand or keying it unties the node.
 

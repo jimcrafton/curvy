@@ -607,7 +607,7 @@ namespace curvy {
                 if (placed.flat) {
                     return svg::hexColor(stops.back().r, stops.back().g, stops.back().b);
                 }
-                if (gradient.kind == Gradient::Kind::Points || gradient.kind == Gradient::Kind::Conic) {
+                if (gradient.kind == Gradient::Kind::Points || gradient.kind == Gradient::Kind::Conic || gradient.kind == Gradient::Kind::Function) {
                     return pictureOf(shape, placed, toElement, intensity, width);
                 }
                 constexpr int kFine = 6;
@@ -669,7 +669,7 @@ namespace curvy {
                 return "url(#" + id + ")";
             }
 
-            // A point or conic gradient, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
+            // A point or conic gradient or a function paint, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
             // mean of its colours is for programs that draw no patterns.
             std::string pictureOf(const jitnodes::ShapeRange& shape, const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity,
                                   const std::optional<double>& width) {
@@ -692,6 +692,12 @@ namespace curvy {
                         mean[c] += ArtworkPainter::brightened(channels[c], intensity) / float(placed.gradient.stops.size());
                     }
                 }
+                if (placed.gradient.kind == Gradient::Kind::Function) {
+                    const GradientStop all = drawn.mean();
+                    mean[0] = all.r;
+                    mean[1] = all.g;
+                    mean[2] = all.b;
+                }
                 const std::string fallback = svg::hexColor(mean[0], mean[1], mean[2]);
                 const std::string key = "pattern" + place + matrix + " " + std::to_string(intensity) + " " + placed.gradient.text();
                 std::string& id = gradientIds_[key];
@@ -701,12 +707,14 @@ namespace curvy {
                     if (png.empty()) {
                         return fallback;
                     }
-                    id = uniqueId(placed.gradient.kind == Gradient::Kind::Conic ? "conic" : "points");
+                    id = uniqueId(placed.gradient.kind == Gradient::Kind::Conic ? "conic" : placed.gradient.kind == Gradient::Kind::Function ? "function" : "points");
                     gradients_ += "    <pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\"" + place + " patternTransform=\"matrix(" + matrix + ")\">\n      <image" + size +
                                   " preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," + encodeBase64(png) + "\"/>\n    </pattern>\n";
                 }
                 const std::string shapeKey(shape.key);
-                asPictures_.add(placed.gradient.kind == Gradient::Kind::Conic ? DrawnPictures::Kind::ConicGradient : DrawnPictures::Kind::PointGradient,
+                asPictures_.add(placed.gradient.kind == Gradient::Kind::Conic      ? DrawnPictures::Kind::ConicGradient
+                                : placed.gradient.kind == Gradient::Kind::Function ? DrawnPictures::Kind::FunctionPaint
+                                                                                   : DrawnPictures::Kind::PointGradient,
                                    width ? DrawnPictures::Part::Stroke : DrawnPictures::Part::Fill, instances_->nodesOf(shapeKey), shapeKey);
                 return "url(#" + id + ") " + fallback;
             }

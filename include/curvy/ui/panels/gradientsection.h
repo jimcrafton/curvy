@@ -26,7 +26,7 @@ namespace curvy {
         void show(GraphDocument& graph, const NodeRef& node);
         // The stops at another time.
         void followTime();
-        // Whether what is shown is a gradient.
+        // Whether what is shown has stops.
         bool gradientShown() const { return isVisible() && barRow_->isVisible(); }
 
         void chooseKind(Gradient::Kind kind);

@@ -343,7 +343,7 @@ namespace curvy {
             return;
         }
         stop = (std::min)(index, stops.size() - 1);
-        if (look->gradientAt(document.time()).kind == Gradient::Kind::Points) {
+        if (Gradient::Kind(int(std::lround(look->getFloat("paint")))) == Gradient::Kind::Points) {
             label = "Reach";
             minimum = Gradient::kLeastRadius * scale;
             maximum = Gradient::kMostRadius * scale;
@@ -574,16 +574,17 @@ namespace curvy {
             if (entry.isColor()) {
                 return !gradient;
             }
+            const Gradient::Kind kind = Gradient::Kind(int(std::lround(look->getFloat("paint"))));
             if (entry.channel == ScrubEntry::Channel::Stop) {
-                return gradient;
+                return gradient && kind != Gradient::Kind::Function;
             }
             const bool along = look->hasFloat("alongStroke") && look->getFloat("alongStroke") >= 0.5f;
             if (entry.param == "angle") {
-                return gradient && !along && Gradient::Kind(int(std::lround(look->getFloat("paint")))) != Gradient::Kind::Points &&
+                return gradient && !along && kind != Gradient::Kind::Points && kind != Gradient::Kind::Function &&
                        Gradient::Axis(int(std::lround(look->getFloat("axis")))) == Gradient::Axis::Angle;
             }
             if (entry.param == "aspect") {
-                return gradient && !along && Gradient::Kind(int(std::lround(look->getFloat("paint")))) == Gradient::Kind::Radial;
+                return gradient && !along && kind == Gradient::Kind::Radial;
             }
             return true;
         }

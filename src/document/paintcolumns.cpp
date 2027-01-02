@@ -170,8 +170,9 @@ namespace curvy {
         placed.box = space.box;
         std::tie(placed.start, placed.end) = placed.gradient.axisOver(placed.box);
         placed.lean = placed.gradient.leanOf(placed.start, placed.end);
-        placed.flat = placed.gradient.stops.size() < 2 || (placed.gradient.kind != Gradient::Kind::Points &&
-                                                            std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y) < 1e-9);
+        const bool function = placed.gradient.kind == Gradient::Kind::Function;
+        placed.flat = !function && (placed.gradient.stops.size() < 2 || (placed.gradient.kind != Gradient::Kind::Points &&
+                                                            std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y) < 1e-9));
         return placed;
     }
 

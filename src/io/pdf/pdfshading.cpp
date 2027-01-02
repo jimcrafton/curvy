@@ -1,9 +1,13 @@
 #include "curvy/io/pdf/pdfshading.h"
 
+#include "curvy/document/functionpaint.h"
+#include "curvy/io/pdf/pdfwrangle.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <stdexcept>
 
 namespace curvy::pdf {
 
@@ -242,6 +246,92 @@ namespace curvy::pdf {
             }
         }
         return gradient.through(shading.toPage);
+    }
+
+    std::optional<Gradient> ShadingReader::functionOf(const Shading* shading, const newui::Color& plain, const Shading* mask, const BLBox& reach) {
+        constexpr std::size_t kMostText = 200000;
+        WrangleBuilder builder(file_, colors_);
+        using Value = WrangleBuilder::Value;
+        // Its colour, and what of the page it paints.
+        const auto read = [&](const Shading& one) {
+            const Object& dict = dictOf(one);
+            const Object* function = dict.find("Function");
+            const Object* written = dict.find("ColorSpace");
+            BLMatrix2D back = matrixOf(numbersOf(file_, file_.get(dict, "Matrix")));
+            back.post_transform(one.toPage);
+            if (function == nullptr || written == nullptr || back.invert() != BL_SUCCESS) {
+                throw std::runtime_error("no shading");
+            }
+            const std::vector<double> domain = numbersOf(file_, file_.get(dict, "Domain"));
+            const auto [x, y] = builder.moved(back);
+            const ColorSpace space = colors_.spaceOf(*written, *one.resources);
+            WrangleBuilder::Color color = builder.colorOf(space, builder.call(*function, {x, y}));
+            Value within = builder.make("true", {});
+            const Value places[] = {x, y};
+            for (std::size_t i = 0; i < 2; ++i) {
+                const double low = at(domain, 2 * i, 0.0), high = at(domain, 2 * i + 1, 1.0), slack = (high - low) * 1e-4;
+                double least = 1e300, most = -1e300;
+                for (const BLPoint corner : {BLPoint(reach.x0, reach.y0), BLPoint(reach.x1, reach.y0), BLPoint(reach.x0, reach.y1), BLPoint(reach.x1, reach.y1)}) {
+                    const BLPoint p = back.map_point(corner);
+                    least = (std::min)(least, i == 0 ? p.x : p.y);
+                    most = (std::max)(most, i == 0 ? p.x : p.y);
+                }
+                if (least < low - slack) {
+                    within = builder.make("&&", {within, builder.make(">=", {places[i], builder.number(low)})});
+                }
+                if (most > high + slack) {
+                    within = builder.make("&&", {within, builder.make("<=", {places[i], builder.number(high)})});
+                }
+            }
+            if (const Object& background = file_.get(dict, "Background"); one.pattern && !background.a.empty()) {
+                const newui::Color ground = colors_.colorOf(space, numbersOf(file_, background));
+                const double parts[] = {ground.r, ground.g, ground.b};
+                for (std::size_t i = 0; i < 3; ++i) {
+                    color[i] = builder.make("?", {within, color[i], builder.number(parts[i])});
+                }
+                within = builder.make("true", {});
+            }
+            return std::make_pair(color, within);
+        };
+        Gradient gradient;
+        try {
+            WrangleBuilder::Color color = {builder.number(plain.r), builder.number(plain.g), builder.number(plain.b)};
+            Value alpha = builder.number(1.0);
+            if (shading != nullptr) {
+                const auto [own, within] = read(*shading);
+                color = own;
+                alpha = builder.make("?", {within, alpha, builder.number(0.0)});
+            }
+            if (mask != nullptr) {
+                const auto [light, within] = read(*mask);
+                Value opaque = light[0];
+                if (light[1] != light[0] || light[2] != light[0]) {
+                    const auto share = [&, &light = light](std::size_t i, double of) { return builder.make("*", {light[i], builder.number(of)}); };
+                    opaque = builder.make("+", {builder.make("+", {share(0, 0.3), share(1, 0.59)}), share(2, 0.11)});
+                }
+                alpha = builder.make("*", {alpha, builder.make("?", {within, opaque, builder.number(0.0)})});
+            }
+            gradient.function = builder.program(color, alpha);
+        } catch (const std::runtime_error&) {
+            return std::nullopt;
+        }
+        gradient.kind = Gradient::Kind::Function;
+        gradient.axis = Gradient::Axis::User;
+        if (gradient.function.size() > kMostText || FunctionPaint(gradient.function).problem()) {
+            return std::nullopt;
+        }
+        // Two colours for what shows a paint by its stops.
+        FunctionPaint::Sampler sampler(FunctionPaint::of(gradient.function), gradient, 2);
+        for (int i = 0; i < 2; ++i) {
+            sampler.x()[i] = float(reach.x0 + (reach.x1 - reach.x0) * (i + 0.5) / 2.0);
+            sampler.y()[i] = float(reach.y0 + (reach.y1 - reach.y0) * (i + 0.5) / 2.0);
+        }
+        sampler.run(2);
+        for (std::size_t i = 0; i < 2; ++i) {
+            const auto part = [&](std::size_t c) { return std::isfinite(sampler.channel(c)[i]) ? std::clamp(sampler.channel(c)[i], 0.0f, 1.0f) : 0.0f; };
+            gradient.stops.push_back(stopOf(double(i), newui::Color(part(0), part(1), part(2), 1.0f)));
+        }
+        return gradient;
     }
 
     bool ShadingReader::trianglesOf(const Shading& shading, const ColorSpace& space, double scale, Triangles& out) {
