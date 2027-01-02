@@ -105,6 +105,8 @@ namespace curvy {
                 linkPictures_ = options.get<std::string>("images", "embed") == "link";
                 folder_ = options.folder();
                 decimals_ = std::clamp(options.get<int>("precision", 3), 0, 8);
+                pixelsPerPoint_ = std::clamp(options.get<int>(Exporter::kPictureResolution, Exporter::kDefaultResolution), Exporter::kLeastResolution,
+                                             Exporter::kMostResolution) / 72.0;
             }
 
             // The active artboard, or `each` one in page order, a text each.
@@ -144,19 +146,12 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(strokesInPieces_) + (strokesInPieces_ == 1 ? " gradient" : " gradients") +
                                               " along a stroke written as short pieces of one colour");
                 }
-                if (!pointGradients_.empty()) {
-                    result.warnings.push_back(std::to_string(pointGradients_.size()) + (pointGradients_.size() == 1 ? " point gradient" : " point gradients") +
-                                              " drawn into a picture");
-                }
-                if (!conicGradients_.empty()) {
-                    result.warnings.push_back(std::to_string(conicGradients_.size()) + (conicGradients_.size() == 1 ? " conic gradient" : " conic gradients") +
-                                              " drawn into a picture");
+                result.pictures = asPictures_;
+                for (const std::string& line : asPictures_.warnings()) {
+                    result.warnings.push_back(line);
                 }
                 if (flattenedEffects_) {
                     result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
-                }
-                if (splatsWritten_) {
-                    result.warnings.push_back("splats drawn into a picture (<image>)");
                 }
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
@@ -565,7 +560,7 @@ namespace curvy {
                     }
                     const Matrix2D toElement = live ? live->page.inverse() : layers_ ? total.inverse() : Matrix2D();
                     if (filled) {
-                        fillText += " fill=\"" + (fillPaints.on(i) ? gradientOf(fillPaints.at(shape), toElement, stopsAt(fillStops, i), !live, 0.0)
+                        fillText += " fill=\"" + (fillPaints.on(i) ? gradientOf(shape, fillPaints.at(shape), toElement, stopsAt(fillStops, i), !live, std::nullopt)
                                                                   : hexAt(fillR, fillG, fillB, fillStops, i)) + "\"";
                         if (fillA[i] < 1.0f) {
                             fillText += " fill-opacity=\"" + svg::formatNumber(fillA[i], 3) + "\"";
@@ -577,7 +572,7 @@ namespace curvy {
                         fillText += " fill=\"none\"";
                     }
                     if (stroked) {
-                        strokeText += " stroke=\"" + (strokePaints.on(i) && !along ? gradientOf(strokePaints.at(shape), toElement, stopsAt(strokeStops, i), !live, double(strokeW[i]))
+                        strokeText += " stroke=\"" + (strokePaints.on(i) && !along ? gradientOf(shape, strokePaints.at(shape), toElement, stopsAt(strokeStops, i), !live, double(strokeW[i]))
                                                                                  : hexAt(strokeR, strokeG, strokeB, strokeStops, i)) + "\"";
                         if (strokeA[i] < 1.0f) {
                             strokeText += " stroke-opacity=\"" + svg::formatNumber(strokeA[i], 3) + "\"";
@@ -604,15 +599,16 @@ namespace curvy {
             }
 
             // What a fill or stroke with this gradient says: url(#id), its definition written when it is the first like it. `toElement` leads from
-            // the page to the element's own space; `boxed` when the element's box is the shape's; `width` is a stroke's, on the page.
-            std::string gradientOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, bool boxed, double width) {
+            // the page to the element's own space; `boxed` when the element's box is the shape's; `width` is a stroke's, on the page; a fill has none.
+            std::string gradientOf(const jitnodes::ShapeRange& shape, const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, bool boxed,
+                                   const std::optional<double>& width) {
                 const Gradient& gradient = placed.gradient;
                 const Gradient::Stops stops = gradient.drawnStops(intensity);
                 if (placed.flat) {
                     return svg::hexColor(stops.back().r, stops.back().g, stops.back().b);
                 }
                 if (gradient.kind == Gradient::Kind::Points || gradient.kind == Gradient::Kind::Conic) {
-                    return pictureOf(placed, toElement, intensity, width);
+                    return pictureOf(shape, placed, toElement, intensity, width);
                 }
                 constexpr int kFine = 6;
                 const int fine = (std::max)(decimals_, kFine);
@@ -675,10 +671,11 @@ namespace curvy {
 
             // A point or conic gradient, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
             // mean of its colours is for programs that draw no patterns.
-            std::string pictureOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, double width) {
+            std::string pictureOf(const jitnodes::ShapeRange& shape, const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity,
+                                  const std::optional<double>& width) {
                 const double scale = placed.pageScale();
                 const Gradient::DrawnPicture drawn =
-                    placed.gradient.drawnPicture(placed.box, placed.marginFor(width), 2.0 * scale, true, intensity, BL_FORMAT_PRGB32);
+                    placed.gradient.drawnPicture(placed.box, placed.marginFor(width.value_or(0.0)), pixelsPerPoint_ * scale, true, intensity, BL_FORMAT_PRGB32);
                 const auto number = [this](double value) { return svg::formatNumber(value, (std::max)(decimals_, 6)); };
                 const Matrix2D toOwn = fromBl(placed.toPage).then(toElement);
                 // What is in a tile goes by the tile's corner.
@@ -697,7 +694,6 @@ namespace curvy {
                 }
                 const std::string fallback = svg::hexColor(mean[0], mean[1], mean[2]);
                 const std::string key = "pattern" + place + matrix + " " + std::to_string(intensity) + " " + placed.gradient.text();
-                (placed.gradient.kind == Gradient::Kind::Conic ? conicGradients_ : pointGradients_).insert(key);
                 std::string& id = gradientIds_[key];
                 if (id.empty()) {
                     progress_.check();
@@ -709,6 +705,9 @@ namespace curvy {
                     gradients_ += "    <pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\"" + place + " patternTransform=\"matrix(" + matrix + ")\">\n      <image" + size +
                                   " preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," + encodeBase64(png) + "\"/>\n    </pattern>\n";
                 }
+                const std::string shapeKey(shape.key);
+                asPictures_.add(placed.gradient.kind == Gradient::Kind::Conic ? DrawnPictures::Kind::ConicGradient : DrawnPictures::Kind::PointGradient,
+                                   width ? DrawnPictures::Part::Stroke : DrawnPictures::Part::Fill, instances_->nodesOf(shapeKey), shapeKey);
                 return "url(#" + id + ") " + fallback;
             }
 
@@ -797,8 +796,8 @@ namespace curvy {
                     return;
                 }
                 progress_.check();
-                // Two pixels to the point, at most 4096 pixels a side.
-                const double scale = (std::min)(2.0, 4096.0 / (std::max)({sheet.w, sheet.h, 1.0}));
+                // At most 4096 pixels a side.
+                const double scale = (std::min)(pixelsPerPoint_, 4096.0 / (std::max)({sheet.w, sheet.h, 1.0}));
                 const int w = (std::max)(1, int(std::ceil(sheet.w * scale)));
                 const int h = (std::max)(1, int(std::ceil(sheet.h * scale)));
                 BLImage image(w, h, BL_FORMAT_PRGB32);
@@ -819,7 +818,7 @@ namespace curvy {
                 text += "  <image id=\"" + uniqueId("splats") + "\" x=\"" + svg::formatNumber(sheet.x, decimals_) + "\" y=\"" + svg::formatNumber(sheet.y, decimals_) +
                         "\" width=\"" + svg::formatNumber(sheet.w, decimals_) + "\" height=\"" + svg::formatNumber(sheet.h, decimals_) + "\" preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," +
                         encodeBase64(png) + "\"/>\n";
-                splatsWritten_ = true;
+                asPictures_.addSplats();
             }
 
             std::string metadataBlock() const {
@@ -909,8 +908,8 @@ namespace curvy {
             std::string gradients_;                          // and the gradients
             std::map<std::string, std::string> gradientIds_; // by what they say
             int strokesInPieces_ = 0;
-            std::set<std::string> conicGradients_;
-            std::set<std::string> pointGradients_;   // one for all letters of a text
+            DrawnPictures asPictures_;
+            double pixelsPerPoint_ = 2.0;            // of what is drawn as a picture
             std::set<const jitnodes::Node*> expanded_;       // the instances with values of their own
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say
             std::set<std::string> ids_;
@@ -920,7 +919,6 @@ namespace curvy {
             bool linkPictures_ = false;
             std::string folder_;                     // of the file written
             bool flattenedEffects_ = false;
-            bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;
         };
 
@@ -937,6 +935,8 @@ namespace curvy {
              OptionValue(std::string("layers")), {"layers", "flat"}, {"Keep layers and groups", "Flatten"}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {Exporter::kPictureResolution, "Picture resolution", "Pixels to the inch of what is drawn as a picture as SVG has nothing for it (36 to 1200).",
+             OptionValue(Exporter::kDefaultResolution), {}},
             {"images", "Images", "embed: every picture is in the file; link: images linked to a file stay links to it.", OptionValue(std::string("embed")),
              {"embed", "link"}, {"Put pictures in the file", "Keep links to picture files"}},
             {"text", "Text", "outlines: the letters as paths, the same everywhere; live: <text>, drawn in the viewer's own copy of the font.",

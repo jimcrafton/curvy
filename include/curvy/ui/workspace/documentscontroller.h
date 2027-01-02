@@ -1,6 +1,7 @@
 #pragma once
 
 #include "curvy/base/backgroundtask.h"
+#include "curvy/ui/dialogs/exportcheckdialog.h"
 #include "curvy/ui/graph/graphview.h"
 #include "curvy/ui/dialogs/newdocumentmodel.h"
 #include "curvy/ui/timeline/timelinecontroller.h"
@@ -11,6 +12,7 @@
 
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -69,6 +71,7 @@ namespace curvy {
         // Writes the open document to `path` in the format its extension picks, with `options`, on the worker, the document locked for the
         // whole write (SketchDocument::runLocked): the document's own file and unsaved state stay as they are. The warnings go to the
         // message log; the outcome is said. Options that make a file per artboard ask first (askReplaceFiles) when some of them exist.
+        // When it draws something as a picture that is asked about (askPictures) before a file is written.
         void exportFile(const std::string& path, const FormatOptions& options);
         void saveFile(const std::string& path = std::string());
         // Asks for a file and whether pictures go in a folder beside it, then saves there; the file is the document's from then on.
@@ -109,6 +112,10 @@ namespace curvy {
         // Asks whether an export that makes several files may replace those that exist (the question, the answer); a Yes/No message box
         // unless a listener (a test) returns Handled.
         newui::Delegate<DocumentsController, const std::string&, bool&> askReplaceFiles;
+        // Asks about what an export to the file of this name draws as a picture; the choice has the resolution it was drawn at. The export check
+        // (exportcheckdialog) unless a listener (a test) returns Handled.
+        // @reflect ignore=true
+        newui::Delegate<DocumentsController, const std::string&, const DrawnPictures&, exportcheckdialog::Choice&> askPictures;
         void showTitle();
 
         bool busy() const { return busy_; }
@@ -165,6 +172,12 @@ namespace curvy {
         // The part of importFile and placeFile after every question is answered.
         void startImport(const std::string& file, const FormatOptions& options);
         void startPlace(const std::string& file, const FormatOptions& options, BLPoint target);
+        // The part of exportFile after the question about files that exist. `pictures`: what is drawn as a picture was agreed to.
+        void startExport(const std::string& path, const FormatOptions& options, bool pictures);
+        void checkPictures(const std::string& path, const FormatOptions& options, const std::shared_ptr<PreparedExport>& prepared);
+        void reportExport(const std::string& path, const IoResult& result);
+        // Selects the object of a shape and brings it into view on the canvas; its label, empty when it is gone.
+        std::string showShape(const std::string& key);
         // Says and logs why an import failed, or says `cancelled`.
         void reportImportFailure(const IoResult& result, const std::string& cancelled, const std::string& failed);
         // The pointer in document units when it is over the page, else the middle of the canvas.

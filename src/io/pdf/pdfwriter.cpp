@@ -114,6 +114,8 @@ namespace curvy {
                 location_ = options.get<bool>("includeLocation", false);
                 shareSymbols_ = options.get<std::string>("symbols", "once") != "expand";
                 chosen_ = options.get<std::vector<int>>("artboards", {});
+                pixelsPerPoint_ = std::clamp(options.get<int>(Exporter::kPictureResolution, Exporter::kDefaultResolution), Exporter::kLeastResolution,
+                                             Exporter::kMostResolution) / 72.0;
             }
 
             IoResult write(std::string& out) {
@@ -146,9 +148,9 @@ namespace curvy {
                 resources_ = reserve();
                 if (cooked.geometry) {
                     collectShapes(*cooked.geometry, cooked.effects, cooked.artboards);
+                    instances_.emplace(copy.network(), *cooked.geometry);
                     if (shareSymbols_) {
-                        InstanceShapes instances(copy.network(), *cooked.geometry);
-                        findUses(instances, cooked.effects, 0, instances.shapes().size(), 0, double(cooked.frame), 0);
+                        findUses(*instances_, cooked.effects, 0, instances_->shapes().size(), 0, double(cooked.frame), 0);
                     }
                     leaveOutOutside();
                 }
@@ -181,8 +183,9 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(outside_) + (outside_ == 1 ? " shape" : " shapes") +
                                               (cooked.artboards.size() == 1 ? " outside the page left out" : " outside every artboard left out"));
                 }
-                if (splatsWritten_) {
-                    result.warnings.push_back("splats drawn into a picture");
+                result.pictures = asPictures_;
+                for (const std::string& line : asPictures_.warnings()) {
+                    result.warnings.push_back(line);
                 }
                 if (splatsLeftOut_) {
                     result.warnings.push_back("splats left out");
@@ -190,10 +193,6 @@ namespace curvy {
                 if (strokesInPieces_ > 0) {
                     result.warnings.push_back(std::to_string(strokesInPieces_) + (strokesInPieces_ == 1 ? " gradient" : " gradients") +
                                               " along a stroke written as short pieces of one colour");
-                }
-                if (!pointGradients_.empty()) {
-                    result.warnings.push_back(std::to_string(pointGradients_.size()) + (pointGradients_.size() == 1 ? " point gradient" : " point gradients") +
-                                              " drawn into a picture");
                 }
                 if (missingPictures_ > 0) {
                     result.warnings.push_back(std::to_string(missingPictures_) +
@@ -804,11 +803,10 @@ namespace curvy {
                 const double alpha = stroke ? shape.stroke[3] : shape.fill[3];
                 const float intensity = stroke ? shape.strokeStops : shape.fillStops;
                 const Gradient::DrawnPicture drawn =
-                    placed.gradient.drawnPicture(placed.box, placed.marginFor(stroke ? shape.width : 0.0), 2.0 * placed.pageScale(), true, intensity, BL_FORMAT_PRGB32);
+                    placed.gradient.drawnPicture(placed.box, placed.marginFor(stroke ? shape.width : 0.0), pixelsPerPoint_ * placed.pageScale(), true, intensity, BL_FORMAT_PRGB32);
                 const BLBox& area = drawn.area;
                 const std::string key = placed.gradient.text() + " " + numbersText({area.x0, area.y0, area.x1, area.y1, double(intensity)}) + " " +
                                         std::to_string(drawn.image.width()) + " " + std::to_string(drawn.image.height());
-                pointGradients_.insert(key + " " + matrixText(placed.toPage));
                 const auto [found, fresh] = pointPictures_.try_emplace(key, 0);
                 if (fresh) {
                     progress_.check();
@@ -818,6 +816,9 @@ namespace curvy {
                 if (found->second == 0) {
                     return;   // all see-through
                 }
+                const std::string shapeKey(instances_->shapes()[shape.range].key);
+                asPictures_.add(DrawnPictures::Kind::PointGradient, stroke ? DrawnPictures::Part::Stroke : DrawnPictures::Part::Fill, instances_->nodesOf(shapeKey),
+                                   shapeKey);
                 // A picture fills the unit square with its top at y = 1.
                 const BLMatrix2D square(area.x1 - area.x0, 0.0, 0.0, area.y0 - area.y1, area.x0, area.y1);
                 text += "q\n";
@@ -1015,9 +1016,9 @@ namespace curvy {
                     return;
                 }
                 progress_.check();
-                // Two pixels to the point, at most 4096 pixels a side, as the SVG writer draws them.
+                // At most 4096 pixels a side, as the SVG writer draws them.
                 const BLRect box = page_.withBleed();
-                const double scale = (std::min)(2.0, 4096.0 / (std::max)({box.w, box.h, 1.0}));
+                const double scale = (std::min)(pixelsPerPoint_, 4096.0 / (std::max)({box.w, box.h, 1.0}));
                 const int w = (std::max)(1, int(std::ceil(box.w * scale)));
                 const int h = (std::max)(1, int(std::ceil(box.h * scale)));
                 BLImage image(w, h, BL_FORMAT_PRGB32);
@@ -1038,7 +1039,7 @@ namespace curvy {
                 }
                 // A picture fills the unit square with its top at y = 1.
                 text += "q\n" + num(box.w) + " 0 0 " + num(-box.h) + " " + num(box.x) + " " + num(box.y + box.h) + " cm\n/" + addXObject(picture) + " Do\nQ\n";
-                splatsWritten_ = true;
+                asPictures_.addSplats();
             }
 
             // An image object of these pixels, with a soft mask when they are not all opaque. 0 when there are none, and with `clear` when all
@@ -1207,7 +1208,9 @@ namespace curvy {
             BLMatrix2D patternBase_{1.0, 0.0, 0.0, 1.0, 0.0, 0.0};   // from the space the shapes are in to the one patterns go by
             int maskCount_ = 0;
             std::size_t strokesInPieces_ = 0;
-            std::set<std::string> pointGradients_;       // one for all letters of a text
+            DrawnPictures asPictures_;
+            double pixelsPerPoint_ = 2.0;                // of what is drawn as a picture
+            std::optional<InstanceShapes> instances_;    // of the page's geometry
             std::map<std::string, int> pointPictures_;   // the objects of those drawn
             std::string xobjects_;
             int xobjectCount_ = 0;
@@ -1215,7 +1218,6 @@ namespace curvy {
             std::size_t outside_ = 0;
             std::map<std::pair<std::string, bool>, DrawnPicture> drawnPictures_;   // by key and smoothing
             std::size_t missingPictures_ = 0;
-            bool splatsWritten_ = false;
             bool splatsLeftOut_ = false;
         };
 
@@ -1227,6 +1229,8 @@ namespace curvy {
             {"artboards", "Artboards", "The artboards to write, a page each, such as 1,3-5 (by page order). Empty: every artboard.", std::vector<int>(), {}, {}},
             {"effects", "Splats", "image: splats drawn into a picture over the shapes; omit: left out.", OptionValue(std::string("image")),
              {"image", "omit"}, {"Draw splats as a picture", "Leave splats out"}},
+            {Exporter::kPictureResolution, "Picture resolution", "Pixels to the inch of what is drawn as a picture as PDF has nothing for it (36 to 1200).",
+             OptionValue(Exporter::kDefaultResolution), {}},
             {"symbols", "Symbols", "once: what instances of a symbol draw alike is in the file once; expand: every instance has its own copy.",
              OptionValue(std::string("once")), {"once", "expand"}, {"Write each symbol once", "Copy each instance's shapes"}},
             {"pageColor", "Page colour", "Fill each page with its artboard's background, unless that is white or see-through.", OptionValue(true), {}},

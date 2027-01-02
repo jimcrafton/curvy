@@ -635,7 +635,9 @@ scripting layer never includes `ui`. How the wrapper works and what to change wh
   way and copies the scratch document's layers on the worker, `placeDrawing` pastes them into the open document as one undo step. Scripts
   (`doc.import_file`, `doc.place`, `doc.export_file`) and `curvyCli --export` use the same functions on the main thread (IO-3). `exportFile` writes inside `runLocked` on the worker, after the export
   options dialog (`ui/dialogs/exportoptionsdialog.h`) built from the format's `FormatOption`s. An export may make several files (EX-23, an SVG
-  per artboard): `Exporter::parts` / `writeParts`, named by `FormatRegistry::exportPaths`; `askReplaceFiles` asks about those that exist.
+  per artboard): `Exporter::parts` / `writeParts`, named by `FormatRegistry::exportPaths`; `askReplaceFiles` asks about those that exist. An export is drawn
+  in memory (`prepareExport`) and written after (`writeExport`); between the two the editor asks about what was drawn as a picture (PN-17: `DrawnPictures`,
+  `askPictures`, `ui/dialogs/exportcheckdialog.h`).
 - Document metadata (DG-34, `document/documentmetadata.h`): `SketchDocument::metadata()`, setup beside the graph, written into the file's
   `meta` (empty fields left out; the reader drops what it cannot use). Each edit is one undo step through `editMetadata`, which never touches
   `created` / `modified`: `SketchDocument::save` (hiding `newui::Document::save`) stamps those in `writeToFile`, so a `saveCopy` (autosave)

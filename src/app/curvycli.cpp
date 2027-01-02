@@ -101,7 +101,7 @@ namespace curvy {
             IoResult result;
             TaskProgress progress;
             document.runLocked([&](const SketchDocument& locked) {
-                result = formats.exportFile(locked, options.exportPath, values, progress, format.info().id);
+                result = formats.exportFile(locked, options.exportPath, values, progress, format.info().id, options.strict);
             });
             if (!result.ok) {
                 err << "curvyCli: cannot export " << options.exportPath << ": " << result.problem << "\n";
@@ -148,7 +148,7 @@ namespace curvy {
         std::string text =
                "usage: curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>]\n"
                "                [--samples <n> | --no-motion-blur] [--renderer 8bit|float] [--quiet]\n"
-               "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]\n"
+               "       curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--strict] [--quiet]\n"
                "  <document> is a .curvy file or one of the readable formats below; --open <document> is the same\n"
                "  --node   the image output node to render (default: the one wired from the render node)\n"
                "  --artboard  the artboard to render, by its name (default: the render node's source)\n"
@@ -161,6 +161,7 @@ namespace curvy {
                "  --export write the document in another format instead of rendering\n"
                "  --format the format to export; default: by the extension of the path\n"
                "  --option an option of the format; may be given several times\n"
+               "  --strict export nothing, and fail, when something would be drawn as a picture instead of kept as vectors\n"
                "  --quiet  print only errors\n"
                "exit codes: 0 done, 1 the render or export failed, 2 bad command line, 3 the document cannot be opened, 4 nothing to render\n"
                "formats:\n";
@@ -215,6 +216,8 @@ namespace curvy {
                 options.help = true;
             } else if (arg == "--quiet") {
                 options.quiet = true;
+            } else if (arg == "--strict") {
+                options.strict = true;
             } else if (arg == "--no-motion-blur") {
                 options.overrides.motionBlur = false;
             } else if (arg == "--node" || arg == "--artboard" || arg == "--camera" || arg == "--range" || arg == "--out" || arg == "--open" || arg == "--export" ||
@@ -314,8 +317,8 @@ namespace curvy {
             error = "--samples does not go with --no-motion-blur";
             return false;
         }
-        if (options.exportPath.empty() && (!options.exportFormat.empty() || !options.exportOptions.empty())) {
-            error = "--format and --option need --export";
+        if (options.exportPath.empty() && (!options.exportFormat.empty() || !options.exportOptions.empty() || options.strict)) {
+            error = "--format, --option and --strict need --export";
             return false;
         }
         return true;

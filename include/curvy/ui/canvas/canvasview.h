@@ -65,6 +65,9 @@ namespace curvy {
         void zoomToFit(float largest = kMaxZoom);
         // The same for the box around every artboard.
         void zoomToFitAll(float largest = kMaxZoom);
+        // Moves the view so that `box` (document points) is in its middle, zoomed out when it is larger than the view. Nothing when all of it shows.
+        // @reflect ignore=true
+        void showBox(const BLBox& box);
         // The part of the document the view shows, in document points.
         // @reflect ignore=true
         BLRect visibleRect() const;

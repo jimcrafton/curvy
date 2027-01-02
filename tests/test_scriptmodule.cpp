@@ -3474,6 +3474,22 @@ TEST_F(ScriptFormats, exportFileWritesWithTheOptionsAndLeavesTheDocumentAlone) {
     std::filesystem::remove(out);
 }
 
+TEST_F(ScriptFormats, checkExportListsThePicturesAndStrictRefusesThem) {
+    const std::string out = scriptPath("curvyScriptStrict.svg");
+    std::filesystem::remove(out);
+    const auto result = runOn(document_, "s = doc.add_layer('L').add_rect(50, 50, 10, 10, fill=(1, 0, 0, 1), name='Halo')\n"
+                                         "doc.fill_of(s).gradient = curvy.Gradient('conic', [(0, (1, 0, 0, 1)), (1, (0, 0, 1, 1))])\n"
+                                         "found = doc.check_export('" + out + "')\n"
+                                         "print([(f['object'].name == 'Halo', f['name'], f['what'], f['part']) for f in found])\n"
+                                         "print(doc.check_export('a.pdf'))\n"
+                                         "try:\n    doc.export_file('" + out + "', strict=True)\nexcept RuntimeError as e:\n    print('Halo' in str(e))");
+    EXPECT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "[(True, 'Halo', 'conic gradient', 'fill')]\n[]\nTrue\n");
+    EXPECT_FALSE(std::filesystem::exists(out));
+    EXPECT_EQ("['1 conic gradient, drawn as a picture: Halo']\n", runOn(document_, "print(doc.export_file('" + out + "', pictureResolution=72))").output);
+    EXPECT_TRUE(std::filesystem::remove(out));
+}
+
 TEST_F(ScriptFormats, exportFileTakesTheArtboards) {
     document_.addArtboard(BLRect(500.0, 0.0, 30.0, 20.0), "Back");
     const std::string pdf = scriptPath("curvyScriptBoards.pdf");

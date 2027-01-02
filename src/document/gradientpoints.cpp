@@ -134,7 +134,7 @@ namespace curvy {
     }
 
     Gradient::DrawnPicture Gradient::drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const {
-        constexpr double kMostPixels = 2048.0;
+        const double most = exact ? 4096.0 : 2048.0;
         DrawnPicture out;
         double w = sideOf(box.x0, box.x1) + 2.0 * margin, h = sideOf(box.y0, box.y1) + 2.0 * margin;
         if (!exact && kind == Kind::Points) {
@@ -147,7 +147,7 @@ namespace curvy {
             }
             density = (std::min)(density, (std::max)(10.0 * steepest, 16.0 / (std::max)(w, h)));
         }
-        density = (std::min)(density, kMostPixels / (std::max)(w, h));
+        density = (std::min)(density, most / (std::max)(w, h));
         // Half a pixel in from its rim a stretched picture has one colour: that is kept off the box.
         const double rim = (std::max)(0.0, 1.0 / density - margin);
         margin += rim;

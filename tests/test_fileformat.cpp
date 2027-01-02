@@ -65,6 +65,9 @@ namespace {
             }
             IoResult result;
             result.ok = !failWriting;
+            if (drawsSplats) {
+                result.pictures.addSplats();
+            }
             if (failWriting) {
                 result.problem = "cannot write this";
             }
@@ -84,6 +87,7 @@ namespace {
         FormatOptions seen;
         std::vector<std::string> partNames;   // not empty: an export makes these files
         bool failWriting = false;
+        bool drawsSplats = false;
         bool throwWhileWriting = false;
         bool cancelWhileWriting = false;
 
@@ -291,6 +295,27 @@ TEST_F(FileFormats, ExportWritesTheFileAndLeavesNoTemporaryFile) {
     ASSERT_TRUE(registry_.exportFile(doc_, pathOf("out ünï.FAKE"), FormatOptions(), progress_).ok);
     EXPECT_EQ("FAKE:Sea", readFile("out ünï.FAKE")) << "an existing file is replaced";
     EXPECT_EQ(1u, filesInFolder());
+}
+
+TEST_F(FileFormats, AnExportIsPreparedWithoutAFileAndAStrictOneRefusesPictures) {
+    doc_.setName("Sky");
+    const curvy::PreparedExport prepared = registry_.prepareExport(doc_, pathOf("out.fake"), FormatOptions(), progress_);
+    ASSERT_TRUE(prepared.result.ok) << prepared.result.problem;
+    EXPECT_EQ(std::vector<std::string>{pathOf("out.fake")}, prepared.paths);
+    EXPECT_EQ(std::vector<std::string>{"FAKE:Sky"}, prepared.contents);
+    EXPECT_EQ(0u, filesInFolder());
+    EXPECT_EQ(prepared.paths, registry_.writeExport(prepared).files);
+    EXPECT_EQ("FAKE:Sky", readFile("out.fake"));
+    EXPECT_TRUE(registry_.exportFile(doc_, pathOf("out.fake"), FormatOptions(), progress_, "", true).ok) << "nothing is a picture";
+
+    fake_->drawsSplats = true;
+    writeFile("out.fake", "old");
+    const IoResult strict = registry_.exportFile(doc_, pathOf("out.fake"), FormatOptions(), progress_, "", true);
+    EXPECT_FALSE(strict.ok);
+    EXPECT_NE(std::string::npos, strict.problem.find("splats, drawn as a picture")) << strict.problem;
+    EXPECT_EQ("old", readFile("out.fake"));
+    EXPECT_TRUE(registry_.exportFile(doc_, pathOf("out.fake"), FormatOptions(), progress_).ok);
+    EXPECT_EQ("FAKE:Sky", readFile("out.fake"));
 }
 
 TEST_F(FileFormats, AFailedOrCancelledExportLeavesTheOldFile) {

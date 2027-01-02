@@ -116,7 +116,7 @@ TEST(CurvyCliOptions, theCommandLineIsParsedAndMistakesAreRefused) {
     const std::vector<std::vector<std::string>> bad = {{}, {"a.curvy", "b.curvy"}, {"a.curvy", "--range"}, {"a.curvy", "--range", "9:1"},
                                                        {"a.curvy", "--frobnicate"}, {"a.curvy", "--out", ""},
                                                        {"a.curvy", "--open", "b.curvy"}, {"a.curvy", "--export", ""},
-                                                       {"a.curvy", "--export", "a.svg", "--range", "1"}, {"a.curvy", "--format", "svg"},
+                                                       {"a.curvy", "--export", "a.svg", "--range", "1"}, {"a.curvy", "--format", "svg"}, {"a.curvy", "--strict"},
                                                        {"a.curvy", "--artboard", ""}, {"a.curvy", "--export", "a.svg", "--artboard", "Back"},
                                                        {"a.curvy", "--camera", ""}, {"a.curvy", "--export", "a.svg", "--camera", "Shot"},
                                                        {"a.curvy", "--camera", "Shot", "--artboard", "Back"},
@@ -164,6 +164,15 @@ TEST_F(CurvyCliTest, aDocumentIsExportedWithOptionsAndTheSvgOpensAgain) {
     EXPECT_EQ(run({path("a.svg"), "--export", path("b.out"), "--format", "svg", "--quiet"}), curvy::CliExit::ok) << err_.str();
     EXPECT_EQ(out_.str(), "");
     EXPECT_NE(fileText(folder_ / "b.out").find("<path"), std::string::npos);
+}
+
+TEST_F(CurvyCliTest, aStrictExportFailsWhenSomethingWouldBeAPicture) {
+    const std::string sample = (std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "dnaWave.curvy").u8string();
+    EXPECT_EQ(run({sample, "--export", path("a.svg"), "--strict"}), curvy::CliExit::renderFailed);
+    EXPECT_NE(err_.str().find("splats, drawn as a picture"), std::string::npos) << err_.str();
+    EXPECT_FALSE(std::filesystem::exists(folder_ / "a.svg"));
+    EXPECT_EQ(run({sample, "--export", path("a.svg"), "--strict", "--option", "effects=omit"}), curvy::CliExit::ok) << err_.str();
+    EXPECT_TRUE(std::filesystem::exists(folder_ / "a.svg"));
 }
 
 TEST_F(CurvyCliTest, aWrongExportIsRefusedBeforeAnythingIsWritten) {

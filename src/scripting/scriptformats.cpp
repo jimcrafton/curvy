@@ -134,19 +134,44 @@ namespace curvy {
                      "Adds a file of another format to the document: its layers go on top of the document's, as one undo step. The middle of what it "
                      "draws goes to (x, y) in points; without them it keeps its place on the page. `format` and other keywords as for import_file. "
                      "The document's page and metadata stay. Returns (layers, warnings). RuntimeError, changing nothing, when it cannot be read.")
-                .def("export_file", [](const ScriptDocument& d, const std::string& path, const std::string& format, const py::kwargs& options) {
+                .def("export_file", [](const ScriptDocument& d, const std::string& path, const std::string& format, bool strict, const py::kwargs& options) {
                          const FormatRegistry& formats = requireFormats();
                          const FormatOptions given = optionsFrom(options);
                          TaskProgress progress;
                          IoResult result;
-                         d.get().runLocked([&](const SketchDocument& locked) { result = formats.exportFile(locked, path, given, progress, format); });
+                         d.get().runLocked([&](const SketchDocument& locked) { result = formats.exportFile(locked, path, given, progress, format, strict); });
                          requireOk(result, "export", path);
                          return result.warnings;
-                     }, py::arg("path"), py::arg("format") = "",
+                     }, py::arg("path"), py::arg("format") = "", py::arg("strict") = false,
                      "Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's "
                      "options, e.g. doc.export_file('a.svg', precision=1, metadata=False). A PDF gets a page per artboard, or those of "
                      "artboards=[1, 3]; an SVG the active artboard, or with artboard='each' a file per artboard, named by fileName. "
-                     "Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.");
+                     "What the format has nothing for is drawn as a picture, pictureResolution pixels to the inch; strict=True writes nothing and raises "
+                     "RuntimeError instead (check_export lists it). "
+                     "Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.")
+                .def("check_export", [](const ScriptDocument& d, const std::string& path, const std::string& format, const py::kwargs& options) {
+                         const FormatRegistry& formats = requireFormats();
+                         const FormatOptions given = optionsFrom(options);
+                         TaskProgress progress;
+                         PreparedExport prepared;
+                         d.get().runLocked([&](const SketchDocument& locked) { prepared = formats.prepareExport(locked, path, given, progress, format); });
+                         requireOk(prepared.result, "export", path);
+                         py::list found;
+                         for (const DrawnPictures::Entry& entry : prepared.result.pictures.entries()) {
+                             const NodeRef made = entry.key.empty() ? kNoNode : d.get().nodeForShapeKey(entry.key);
+                             const NodeRef object = made.valid() ? d.get().itemOf(made) : kNoNode;
+                             py::dict line;
+                             line["object"] = object.valid() ? wrapAny(d.guard(), object) : py::object(py::none());
+                             line["name"] = entry.object;
+                             line["what"] = DrawnPictures::nameOf(entry.kind);
+                             line["part"] = entry.part == DrawnPictures::Part::Fill ? "fill" : entry.part == DrawnPictures::Part::Stroke ? "stroke" : "";
+                             found.append(line);
+                         }
+                         return found;
+                     }, py::arg("path"), py::arg("format") = "",
+                     "What export_file with the same arguments would draw as a picture because the format has nothing for it, without writing a file: a list "
+                     "of dicts with object (None for splats), name, what ('conic gradient', 'point gradient' or 'splats') and part ('fill', 'stroke' or ''). "
+                     "Empty when everything stays vectors.");
         }
 
     }

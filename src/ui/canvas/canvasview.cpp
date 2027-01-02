@@ -184,6 +184,21 @@ namespace curvy {
         style().markDirty();
     }
 
+    void CanvasView::showBox(const BLBox& box) {
+        const BLRect seen = visibleRect();
+        if (box.x0 >= seen.x && box.y0 >= seen.y && box.x1 <= seen.x + seen.w && box.y1 <= seen.y + seen.h) {
+            return;
+        }
+        constexpr double kShare = 0.8;   // of the view, at most
+        const Rect client = getClientBounds();
+        const double w = (std::max)(box.x1 - box.x0, 1e-3), h = (std::max)(box.y1 - box.y0, 1e-3);
+        const double most = (std::min)(double(client.width()) / w, double(client.height()) / h) * kShare;
+        if (most > 0.0 && most < double(zoom_)) {
+            setZoom(float(most));
+        }
+        setPan(float(client.width() * 0.5 - (box.x0 + box.x1) * 0.5 * double(zoom_)), float(client.height() * 0.5 - (box.y0 + box.y1) * 0.5 * double(zoom_)));
+    }
+
     BLRect CanvasView::fittedRect() const {
         const std::vector<NodeRef> boards = document_->artboards();
         if (!fittedAll_ || boards.empty()) {

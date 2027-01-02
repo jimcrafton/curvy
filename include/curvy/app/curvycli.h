@@ -29,6 +29,7 @@ namespace curvy {
         std::string exportPath;       // not empty: export here instead of rendering
         std::string exportFormat;     // a format id; empty: by exportPath's extension
         std::vector<std::pair<std::string, std::string>> exportOptions;   // --option key=value, as typed
+        bool strict = false;          // the export fails when something would be drawn as a picture
         bool quiet = false;
         bool help = false;
     };

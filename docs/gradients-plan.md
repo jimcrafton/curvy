@@ -262,6 +262,21 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
 - Scripts and the CLI get the same list as warnings; `--strict` (and `strict=True` in Python) fails the export instead.
 - The importers' tallies and this list use the same wording for the same things.
 
+**As built (2027-01-01).**
+
+- **How it knows:** the export is drawn in full in memory first (`FormatRegistry::prepareExport`); the writers note each thing they draw as a picture
+  (`DrawnPictures`, in `IoResult::pictures`), so the list is what the file has, not a guess. Only then are files written (`writeExport`).
+- **What is listed today:** point and conic gradients in SVG, point gradients in PDF, and splats in both (one line for the artboard). An object is
+  listed once for its fill and once for its stroke; a text, and a symbol with many instances, once. Function paints and meshes (PN-15, PN-16) add their
+  kind to `DrawnPictures::Kind`. Strokes coloured along their length stay vectors (short pieces) and are only a warning, as before.
+- **The dialog** (`docs/mockups/exportCheck.html`, `exportcheckdialog`) comes after the format's options: the list, the pixels to the inch, Export, Cancel
+  and Show on canvas, which exports nothing, selects the chosen row's object and brings it into view. Another resolution draws the export again,
+  without a second question, and is remembered for the session.
+- **The resolution** is an option of both formats, `pictureResolution` (144 pixels to the inch, 36 to 1200), so the options dialog, the CLI and Python have
+  it too; it counts for splats as well. A picture has at most 4096 pixels a side (gradients had 2048).
+- **Scripts:** the warnings name the objects (at most ten a line); `curvyCli --strict` and `export_file(strict=True)` write nothing and fail;
+  `doc.check_export` gives the list without a file.
+
 ### Later: PN-08 perspective paints
 
 With the warp node (ED-08): a paint warped with the shape's perspective, as v1's `PaintWarp`.

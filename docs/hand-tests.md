@@ -150,3 +150,11 @@ Result:
 3. Open a PDF export with a conic gradient in Acrobat, Illustrator or Affinity: no thin lines between the triangles, sharp where the turn closes.
 
 Result:
+
+**19. The export check** (PN-17).
+1. Export a drawing of your own with conic or point gradients to SVG. The list names the objects as you know them, and Show on canvas goes to the right one,
+   also for one in a group, in a symbol and far outside the view.
+2. Export it with 72 and with 600 pixels to the inch and open both in a browser, zoomed in: the difference is clear.
+3. Look for: the words say what happens without reading twice; the question does not get in the way when you export often.
+
+Result:

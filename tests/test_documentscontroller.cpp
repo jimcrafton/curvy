@@ -175,6 +175,77 @@ TEST_F(DocumentsControllerTest, anExportOfEachArtboardAsksBeforeItReplacesFiles)
     std::filesystem::remove_all(folder);
 }
 
+TEST_F(DocumentsControllerTest, anExportAsksAboutPicturesBeforeItWrites) {
+    using curvy::exportcheckdialog::Answer;
+    using curvy::exportcheckdialog::Choice;
+    window().newDocument("Sky", 200.0f, 200.0f);
+    curvy::SketchDocument& document = window().document();
+    const curvy::NodeRef layer = document.addLayer();
+    curvy::SketchDocument::PathLook look;
+    look.fill = newui::Color(1.0f, 0.0f, 0.0f, 1.0f);
+    const curvy::NodeRef halo = document.addShape(layer, "rect", {{"x", 5000.0f}, {"y", 5000.0f}, {"width", 50.0f}, {"height", 50.0f}}, look);
+    document.addArtboard(BLRect(4950.0, 4950.0, 200.0, 200.0), "Far");
+    document.renameObject(document.itemOf(halo), "Halo");
+    curvy::Gradient conic;
+    conic.stops = curvy::Gradient::startingStops(1.0f, 0.0f, 0.0f, 1.0f);
+    conic.kind = curvy::Gradient::Kind::Conic;
+    document.setShapeGradient(halo, curvy::SketchDocument::LookKind::Fill, conic);
+
+    const std::filesystem::path svg = curvytest::tempFile("curvyExportCheck.svg");
+    const std::filesystem::path pdf = curvytest::tempFile("curvyExportCheck.pdf");
+    std::filesystem::remove(svg);
+    std::vector<int> asked;
+    Choice answer;
+    newui::Connection asking = controller().askPictures.add(
+        [&](curvy::DocumentsController&, const std::string& file, const curvy::DrawnPictures& pictures, Choice& choice) {
+            EXPECT_EQ(svg.filename().u8string(), file);
+            EXPECT_EQ(std::vector<std::string>{"1 conic gradient, drawn as a picture: Halo"}, pictures.warnings());
+            EXPECT_FALSE(std::filesystem::exists(svg));
+            asked.push_back(choice.resolution);
+            const int resolution = answer.resolution;
+            choice.answer = answer.answer;
+            choice.resolution = resolution;
+            return newui::SyncReturn(newui::SyncReturn::Handled);
+        });
+    const auto exportTo = [&](const std::filesystem::path& file) {
+        curvy::FormatOptions options;
+        if (file == svg) {
+            options.set("artboard", std::string("active"));
+            document.setActiveArtboard(document.artboards().back());
+        }
+        runUntilIdle([&]() { controller().exportFile(file.u8string(), options); });
+    };
+
+    exportTo(pdf);
+    EXPECT_TRUE(asked.empty()) << "PDF keeps it";
+    EXPECT_TRUE(std::filesystem::remove(pdf));
+
+    exportTo(svg);
+    EXPECT_EQ("Export cancelled", said());
+    EXPECT_FALSE(std::filesystem::exists(svg));
+
+    answer.answer = Answer::Show;
+    exportTo(svg);
+    EXPECT_EQ("Export cancelled: Halo is selected", said());
+    EXPECT_FALSE(std::filesystem::exists(svg));
+    EXPECT_TRUE(window().graph().selectionModel().contains(document.itemOf(halo)));
+    const BLRect seen = window().canvas().visibleRect();
+    EXPECT_TRUE(seen.x <= 5000.0 && seen.y <= 5000.0 && seen.x + seen.w >= 5050.0 && seen.y + seen.h >= 5050.0) << "it is in view";
+
+    answer.answer = Answer::Export;
+    exportTo(svg);
+    ASSERT_TRUE(std::filesystem::exists(svg));
+    const auto size = std::filesystem::file_size(svg);
+    std::filesystem::remove(svg);
+    answer.resolution = 600;
+    exportTo(svg);
+    ASSERT_TRUE(std::filesystem::exists(svg));
+    EXPECT_GT(std::filesystem::file_size(svg), size) << "drawn again with more pixels";
+    EXPECT_EQ((std::vector<int>{144, 144, 144, 144}), asked) << "and not asked again";
+    asking.disconnect();
+    std::filesystem::remove(svg);
+}
+
 TEST_F(DocumentsControllerTest, aNewDocumentIsAboutToBeShownAndChangesThePage) {
     recordAll();
     window().newDocument("New", 612.0f, 792.0f);

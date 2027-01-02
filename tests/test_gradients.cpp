@@ -128,6 +128,14 @@ namespace {
             EXPECT_TRUE(result.ok) << result.problem;
             return text;
         }
+        // The objects' labels as an export's warnings list them.
+        std::string names(const std::vector<NodeRef>& shapes) {
+            std::string text;
+            for (const NodeRef& shape : shapes) {
+                text += (text.empty() ? "" : ", ") + curvy::objectLabel(document_.node(document_.itemOf(shape)));
+            }
+            return text;
+        }
         // For looking at what other programs make of an export.
         void keep(const std::string& name, const std::string& text) {
             if (const char* folder = std::getenv("CURVY_KEEP_EXPORTS")) {
@@ -929,7 +937,7 @@ TEST_F(Gradients, pointsAreExportedAsPictures) {
     EXPECT_EQ(3, countOf(svgText, "data:image/png"));
     EXPECT_EQ(3, countOf(svgText, "<image width=")) << "a tile's picture is at the tile's corner";
     EXPECT_EQ(1, countOf(svgText, "stroke=\"url(#"));
-    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "3 point gradients drawn into a picture"))) << ::testing::PrintToString(warnings);
+    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "3 point gradients, drawn as pictures: " + names({shape_, other, text})))) << ::testing::PrintToString(warnings);
     EXPECT_EQ(1, countOf(pdfText, "/PatternType 1"));
     TestOwner svgOwner;
     SketchDocument& plain = *svgOwner.make<SketchDocument>();
@@ -1029,7 +1037,7 @@ TEST_F(Gradients, aConicOneIsAMeshInPdfAndAPictureInSvg) {
     std::vector<std::string> warnings;
     const std::string svgText = svg(&warnings);
     EXPECT_EQ(2, countOf(svgText, "<pattern id="));
-    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "2 conic gradients drawn into a picture"))) << ::testing::PrintToString(warnings);
+    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "2 conic gradients, drawn as pictures: " + names({shape_, clear})))) << ::testing::PrintToString(warnings);
     keep("conic.svg", svgText);
     keep("conic.pdf", pdfText);
     if (const char* folder = std::getenv("CURVY_KEEP_EXPORTS")) {
@@ -1044,6 +1052,47 @@ TEST_F(Gradients, aConicOneIsAMeshInPdfAndAPictureInSvg) {
     curvy::PdfFormat format;
     const rendererpair::Difference off = after(pdf(), format, BLBoxI(0, 0, 0, 0), "1 gradient by a function or a mesh, drawn as a picture");
     EXPECT_LT(off.mean, 0.5) << "read in again, the worst is " << off.worst << " levels off";
+}
+
+TEST_F(Gradients, anExportListsWhatItDrawsAsAPicture) {
+    using curvy::DrawnPictures;
+    const auto drawnBy = [this](curvy::Exporter& format, int resolution, std::string& text) {
+        curvy::FormatOptions options;
+        options.set(curvy::Exporter::kPictureResolution, resolution);
+        curvy::TaskProgress progress;
+        const curvy::IoResult result = format.write(document_, options, text, progress);
+        EXPECT_TRUE(result.ok) << result.problem;
+        return result.pictures;
+    };
+    curvy::SvgFormat svgFormat;
+    curvy::PdfFormat pdfFormat;
+    std::string text;
+    paint(redToBlue());
+    EXPECT_TRUE(drawnBy(svgFormat, 144, text).empty()) << "a linear one stays as it is";
+
+    paint(roundTheMiddle());
+    document_.setShapeLook(shape_, LookKind::Stroke, {{"width", 10.0f}, {"visible", 1.0f}});
+    document_.setShapeGradient(shape_, LookKind::Stroke, roundTheMiddle());
+    const NodeRef letters = document_.addText(layer_, "HOHO", 20.0f, 115.0f, "", 26.0f, SketchDocument::PathLook(), "");
+    Gradient points = redToBlue(Gradient::Kind::Points);
+    points.perLetter = true;
+    document_.setShapeGradient(document_.itemOf(letters), LookKind::Fill, points);
+    const DrawnPictures inSvg = drawnBy(svgFormat, 144, text);
+    ASSERT_EQ(3u, inSvg.entries().size()) << "the letters of a text are one object";
+    EXPECT_EQ(2u, inSvg.objectCount());
+    EXPECT_EQ(names({shape_}) + ": conic gradient (fill)", DrawnPictures::textOf(inSvg.entries()[0]));
+    EXPECT_EQ(names({shape_}) + ": conic gradient (stroke)", DrawnPictures::textOf(inSvg.entries()[1]));
+    EXPECT_EQ(names({letters}) + ": point gradient (fill)", DrawnPictures::textOf(inSvg.entries()[2]));
+    EXPECT_EQ(document_.itemOf(shape_), document_.itemOf(document_.nodeForShapeKey(inSvg.entries()[0].key)));
+    EXPECT_EQ((std::vector<std::string>{"1 point gradient, drawn as a picture: " + names({letters}), "2 conic gradients, drawn as pictures: " + names({shape_})}),
+              inSvg.warnings());
+    std::string fine;
+    drawnBy(svgFormat, 288, fine);
+    EXPECT_GT(fine.size(), text.size() * 3 / 2) << "twice the pixels each way";
+
+    const DrawnPictures inPdf = drawnBy(pdfFormat, 144, text);
+    ASSERT_EQ(1u, inPdf.entries().size()) << "PDF keeps the conic ones";
+    EXPECT_EQ(names({letters}) + ": point gradient (fill)", DrawnPictures::textOf(inPdf.entries()[0]));
 }
 
 TEST_F(Gradients, aConicOneOnStrokesAndTextsIsExported) {

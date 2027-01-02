@@ -253,7 +253,7 @@ TEST_F(PdfExport, TheFormatOffersItsOptions) {
     for (const curvy::FormatOption& option : format_.exportOptions()) {
         keys.push_back(option.key + "=" + curvy::optionValueText(option.defaultValue));
     }
-    EXPECT_EQ((Lines{"frame=-1", "artboards=", "effects=image", "symbols=once", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
+    EXPECT_EQ((Lines{"frame=-1", "artboards=", "effects=image", "pictureResolution=144", "symbols=once", "pageColor=true", "metadata=true", "includeLocation=false"}), keys);
 }
 
 TEST_F(PdfExport, ThePageLooksTheSameReadBackAtEveryFrame) {
@@ -446,7 +446,7 @@ TEST_F(PdfExport, SplatsAreDrawnIntoAPictureOrLeftOut) {
     std::string pdf;
     IoResult written = exportOf(document_, pdf);
     ASSERT_TRUE(written.ok);
-    EXPECT_EQ(Lines{"splats drawn into a picture"}, written.warnings);
+    EXPECT_EQ(Lines{"splats, drawn as a picture"}, written.warnings);
     const Lines pictures = streamsOf(pdf, "Subtype", "Image");
     ASSERT_EQ(2u, pictures.size()) << "the mask and the colours";
     EXPECT_EQ(pictures[0].size() * 3, pictures[1].size());

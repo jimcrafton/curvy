@@ -1311,9 +1311,13 @@ thread, so a big file freezes the window while it is read or written, like `doc.
   document is untitled (`doc.path` is None) and modified. Returns the warnings.
 - `doc.place(path, x=None, y=None, format='', **options)`: adds the file's layers on top (`readDrawing`, `placeDrawing`), centred on (x, y)
   in points, or where the file has them without. One undo step. Returns `(layers, warnings)`.
-- `doc.export_file(path, format='', **options)`: writes inside `runLocked`; the document's own file and unsaved state stay. Returns the warnings.
+- `doc.export_file(path, format='', strict=False, **options)`: writes inside `runLocked`; the document's own file and unsaved state stay. Returns the warnings.
   A PDF gets a page per artboard, or those of `artboards=[1, 3]` (from 1, in page order). An SVG is the active artboard; `artboard='each'` writes a file
   per artboard beside `path`, named by `fileName` (`'{doc}-{artboard}'`), and replaces existing ones without asking.
+  What the format has nothing for is drawn as a picture (`pictureResolution=300`), with a warning that names the objects; `strict=True` raises RuntimeError
+  instead and writes nothing.
+- `doc.check_export(path, format='', **options)` (PN-17): what that would draw as a picture, without a file: dicts with `object` (None for splats), `name`,
+  `what` ('conic gradient', ...) and `part` ('fill', 'stroke' or ''). It draws the whole export to find out (`FormatRegistry::prepareExport`).
 - Options are keywords named as the format names them (`includeLocation=True`). A Python value becomes an `OptionValue` by its type (bool, int,
   float, str, list of int; TypeError for others); the registry refuses unknown keys and wrong types with RuntimeError.
   A PDF takes `pages=[1, 3]` (the pages to read, by their number in the file) in `import_file` and `place`, `text='outlines'` for no live text and

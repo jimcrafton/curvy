@@ -91,7 +91,7 @@ TEST(FormatOptionText, ValuesReadAndWriteAsTheyAreTyped) {
 
 TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     open();
-    EXPECT_EQ(11u, session_->rowCount());
+    EXPECT_EQ(12u, session_->rowCount());
     ASSERT_NE(nullptr, session_->field("fileName"));
     EXPECT_EQ(u"{doc}-{artboard}", session_->field("fileName")->text());
     EXPECT_EQ(nullptr, find<newui::View>("sampleFrame")) << "the mockup's sample rows are replaced";
@@ -108,7 +108,7 @@ TEST_F(ExportOptionsDialogTest, EveryOptionGetsARowOfItsKindShowingItsDefault) {
     EXPECT_EQ(u"3", session_->field("precision")->text());
     EXPECT_EQ(session_->toggle("metadata"), find<newui::Toggle>("option_metadata")) << "a GUI test finds a row's control by its key";
     const float grow = session_->overflow();
-    EXPECT_LT(grow, 110.0f);
+    EXPECT_LT(grow, 140.0f);
     EXPECT_FLOAT_EQ(grow + 39.0f, session_->overflow(39.0f)) << "the title bar takes its height from the rows";
     const newui::Rect bounds = dialog_.rootView().bounds();
     dialog_.rootView().setBounds(newui::Rect(bounds.left(), bounds.top(), bounds.width(), bounds.height() + grow));   // as run() grows it
@@ -157,7 +157,7 @@ TEST_F(ExportOptionsDialogTest, TheValuesGivenAreShownAndTheEditsReadBack) {
     EXPECT_TRUE(values.get<bool>("metadata", false));
     EXPECT_TRUE(values.get<bool>("includeLocation", false));
     EXPECT_EQ(5, values.get<int>("precision", 0));
-    EXPECT_EQ(11u, values.values().size()) << "every option is given, so the export does what the dialog showed";
+    EXPECT_EQ(12u, values.values().size()) << "every option is given, so the export does what the dialog showed";
 }
 
 TEST_F(ExportOptionsDialogTest, ANumberThatDoesNotReadKeepsTheDialogOpenAndSaysWhy) {

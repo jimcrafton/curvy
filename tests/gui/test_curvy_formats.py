@@ -90,7 +90,7 @@ class OpenSvg(FormatsCase):
     def test_the_warnings_go_to_the_log_and_the_hint_counts_them(self):
         self.new_a4()
         self.open_svg("inkscapeLayers.svg")
-        self.assertEqual("Opened inkscapeLayers.svg with 2 warnings: see the log", self.hint_keys())
+        self.assertEqual("Opened inkscapeLayers.svg with 1 warning: see the log", self.hint_keys())
         self.assertEqual("inkscapeLayers", self.doc_name())
 
     def test_esc_part_way_through_a_large_svg_keeps_the_open_document(self):
@@ -156,7 +156,7 @@ class PlaceSvg(FormatsCase):
         self.ring_with_file(path, "i", "l")
         self.app.wait_until(lambda: self.hint_keys().startswith("Placed inkscapeLayers.svg"), "the SVG to be placed", timeout=30)
         self.app.wait_idle()
-        self.assertEqual("Placed inkscapeLayers.svg with 2 warnings: see the log", self.hint_keys())
+        self.assertEqual("Placed inkscapeLayers.svg with 1 warning: see the log", self.hint_keys())
         self.assertEqual("A4", self.doc_name(), "the open document stays")
         self.assertEqual("curvy - A4 *", window_title())
 

@@ -1,0 +1,28 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>curvy export check (static layout for conversion)</title>
+<!-- Shown before an export writes its file when it has to draw something as a picture (docs/gradients-plan.md, PN-17). The heading, the line under
+     it and the list are filled in code from DrawnPictures: a row per object and kind ("Halo: conic gradient (fill)"). Export writes the file, drawing
+     the pictures again when the resolution was changed; Show on canvas exports nothing and selects the chosen row's object; Cancel exports nothing.
+     Convert with: html2newui.py exportCheck.html (dash dash)name exportCheck, then add defaultControl / cancelControl to the buttons and make the list's background ControlBackground. -->
+<style>
+  body { margin: 0; padding: 12px; width: 440px; height: 330px; box-sizing: border-box; background: #1E1E1E; font-family: "Segoe UI", sans-serif; font-size: 12px; color: #F0F0F0; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; flex-direction: row; align-items: center; gap: 8px; }
+  .label { width: 150px; color: #A0A0A0; }
+  .muted { color: #A0A0A0; }
+  #checkWell { display: flex; flex-direction: column; flex-grow: 1; padding: 3px; background: #151515; border: 1px solid #3A3A3A; border-radius: 4px; }
+  .buttons { display: flex; flex-direction: row; justify-content: flex-end; gap: 8px; }
+  .buttons button { width: 100px; height: 24px; }
+</style>
+</head>
+<body>
+  <span id="checkTitle" style="font-size:13px">3 objects will be pictures in drawing.svg</span>
+  <span id="checkWhy" class="muted" style="height:34px">SVG has nothing for them. They look the same, but get blurred when enlarged and cannot be edited as shapes.</span>
+  <div id="checkWell"><canvas id="checkList" data-newui-type="ListView" style="flex-grow:1"></canvas></div>
+  <div class="row"><span class="label">Pixels to the inch</span><input id="checkResolution" type="text" value="144" style="flex-grow:1"></div>
+  <span id="checkHint" class="muted">From 36 to 1200.</span>
+  <div class="buttons"><button id="checkShow" style="width:120px">Show on canvas</button><button id="checkCancel">Cancel</button><button id="checkExport">Export</button></div>
+</body>
+</html>

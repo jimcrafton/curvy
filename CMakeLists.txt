@@ -79,6 +79,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/docklayout.cpp
     src/document/paletteextract.cpp
     src/ui/dialogs/paletteimagedialog.cpp
+    src/ui/dialogs/exportcheckdialog.cpp
     src/ui/dialogs/exportoptionsdialog.cpp
     src/ui/dialogs/pdfpagesdialog.cpp
     src/ui/dialogs/paletteimagemodel.cpp
@@ -211,6 +212,7 @@ add_library(curvy_core STATIC
     src/ui/workspace/popupmenu.cpp
     src/ui/workspace/panel.cpp
     src/services/settings.cpp
+    src/io/drawnpictures.cpp
     src/io/fileformat.cpp
     src/io/drawingimport.cpp
     src/io/pathgeometry.cpp

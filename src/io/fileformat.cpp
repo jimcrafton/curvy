@@ -432,21 +432,22 @@ namespace curvy {
         }
     }
 
-    IoResult FormatRegistry::exportFile(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
-                                        const std::string& formatId) const {
+    PreparedExport FormatRegistry::prepareExport(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
+                                                 const std::string& formatId) const {
+        const auto refused = [](const std::string& problem) { return PreparedExport{failed(problem), {}, {}}; };
         FileFormat* chosen = nullptr;
         if (!formatId.empty()) {
             chosen = format(formatId);
             if (chosen == nullptr) {
-                return failed("there is no format \"" + formatId + "\"");
+                return refused("there is no format \"" + formatId + "\"");
             }
             if (chosen->exporter() == nullptr) {
-                return failed("documents cannot be written as " + chosen->info().name);
+                return refused("documents cannot be written as " + chosen->info().name);
             }
         } else {
             chosen = writerFor(path);
             if (chosen == nullptr) {
-                return failed("no format writes \"" + std::filesystem::u8path(path).extension().u8string() + "\" files");
+                return refused("no format writes \"" + std::filesystem::u8path(path).extension().u8string() + "\" files");
             }
         }
         Exporter& exporter = *chosen->exporter();
@@ -454,11 +455,12 @@ namespace curvy {
         FormatOptions checked = checkedOptions(*chosen, exporter.exportOptions(), options, problem);
         checked.setFolder(folderOf(path));
         if (!problem.empty()) {
-            return failed(problem);
+            return refused(problem);
         }
-        std::vector<std::string> out;
-        std::vector<std::string> paths;
-        IoResult result;
+        PreparedExport prepared;
+        std::vector<std::string>& out = prepared.contents;
+        std::vector<std::string>& paths = prepared.paths;
+        IoResult& result = prepared.result;
         try {
             progress.check();
             const std::vector<std::string> parts = exporter.parts(document, checked);
@@ -472,18 +474,23 @@ namespace curvy {
             }
             progress.check();
         } catch (const TaskCancelled&) {
-            return cancelledResult();
+            return PreparedExport{cancelledResult(), {}, {}};
         } catch (const std::exception& error) {
-            return failed(error.what());
+            return refused(error.what());
         }
+        if (result.ok && out.size() != paths.size()) {
+            return refused("the format did not write every file");
+        }
+        return prepared;
+    }
+
+    IoResult FormatRegistry::writeExport(const PreparedExport& prepared) const {
+        const std::vector<std::string>& out = prepared.contents;
+        const std::vector<std::string>& paths = prepared.paths;
+        IoResult result = prepared.result;
         if (!result.ok) {
             return result;
         }
-
-        if (out.size() != paths.size()) {
-            return failed("the format did not write every file");
-        }
-
         std::vector<std::filesystem::path> temporaries;
         const auto giveUp = [&temporaries](const std::string& file) {
             std::error_code ignored;
@@ -508,7 +515,22 @@ namespace curvy {
                 return giveUp(nameOf(i));
             }
         }
-        result.files = std::move(paths);
+        result.files = paths;
+        return result;
+    }
+
+    IoResult FormatRegistry::exportFile(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
+                                        const std::string& formatId, bool strict) const {
+        const PreparedExport prepared = prepareExport(document, path, options, progress, formatId);
+        if (!strict || !prepared.result.ok || prepared.result.pictures.empty()) {
+            return writeExport(prepared);
+        }
+        std::string found;
+        for (const std::string& line : prepared.result.pictures.warnings()) {
+            found += (found.empty() ? "" : "; ") + line;
+        }
+        IoResult result = failed("not everything stays vectors, and it is strict: " + found);
+        result.pictures = prepared.result.pictures;
         return result;
     }
 

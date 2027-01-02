@@ -60,14 +60,20 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
   length is short pieces, with a warning.
 
 - **Point gradients** (PN-07): `paint` is 3, and each stop has a place: `offset r g b a x y radius`, in fractions of the box and of its longer side; a
-  stop without them has its place by its offset. Neither SVG nor PDF has them: both get a drawn picture (two pixels to the point, at most 2048 a
-  side), with the warning "N point gradients drawn into a picture". SVG: a `<pattern>` with the picture as its one tile, and the mean colour after
+  stop without them has its place by its offset. Neither SVG nor PDF has them: both get a drawn picture (`pictureResolution`, 144 pixels to the inch, at most 4096
+  pixels a side), with the warning "N point gradients, drawn as pictures: " and the objects' names. SVG: a `<pattern>` with the picture as its one tile, and the mean colour after
   it (`url(#points) #555555`). PDF: the picture cut to the path of a fill, a tiling pattern for a stroke.
 - **Conic gradients** (PN-14): `paint` is 4. The axis starts at the centre and ends where the turn starts; the colours go round once, clockwise.
   PDF: a mesh shading (type 4), a fan of 360 thin triangles round the centre, so it stays vectors on fills, strokes and text; a second mesh is the
-  soft mask when the stops are not equally opaque. SVG has none: a drawn picture as for point gradients, with the warning "N conic gradients drawn into
-  a picture". curvy's own PDF import draws meshes into pictures until PN-16.
+  soft mask when the stops are not equally opaque. SVG has none: a drawn picture as for point gradients, with the warning "N conic gradients, drawn
+  as pictures: ...". curvy's own PDF import draws meshes into pictures until PN-16.
 - A text with a gradient for each letter (`perLetter`) is written to SVG as outlines, since a `<text>` has one box for all its letters.
+
+## The export check (PN-17)
+
+An export is drawn in memory first. What had to be drawn as a picture (today point gradients, conic gradients in SVG, splats) is in
+`IoResult::pictures` and in the warnings. The editor asks about it before it writes a file (Export, the pictures' resolution, Show on canvas, Cancel);
+`curvyCli --strict` and Python's `strict=True` fail instead and write nothing. Design: `docs/gradients-plan.md`, PN-17.
 
 ## Gradients in imports (PN-13)
 
@@ -103,12 +109,12 @@ Source: `src/io/pdf/pdfwriter.cpp`. Reached through `file.export`, `file.exportP
   are a soft mask (a form with the same shading in gray), the opacity a graphics state. Repeat and reflect are written out over the shape, up to
   200 lengths of the axis each way. A linear-light blend or an intensity is written as more stops, clamped at white. A stroke coloured along its
   length is short pieces of one colour, with a warning.
-- **Splats:** a picture with a soft mask over the shapes, two pixels to the point and at most 4096 pixels a side, with a warning. Additive
+- **Splats:** a picture with a soft mask over the shapes, `pictureResolution` pixels to the inch and at most 4096 pixels a side, with a warning. Additive
   splats are added to each other in it, but laid over the shapes as a normal picture.
 - **Images:** see "Pictures in PDF and SVG" below.
 - **Metadata:** title, authors, description, keywords and dates in the document information, and those plus copyright, licence and
   (only when asked) the location as XMP. Custom fields are not written.
-- **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `symbols` (`once` / `expand`), `pageColor`, `metadata`, `includeLocation`. White and see-through
+- **Options:** `frame` (-1: the current one), `artboards` (their numbers in page order, `1,3-5`; empty: all), `effects` (`image` / `omit`), `pictureResolution`, `symbols` (`once` / `expand`), `pageColor`, `metadata`, `includeLocation`. White and see-through
   page colours are never written.
 - **Not written:** object and layer names (no optional content), live text, colour profiles, PDF/A or PDF/X conformance.
 

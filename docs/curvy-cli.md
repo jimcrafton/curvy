@@ -8,7 +8,7 @@ page of a PDF is read, each an artboard, and the first is the one rendered unles
 ```
 curvyCli <document> [--node <name>] [--artboard <name> | --camera <name>] [--range a:b[:step]] [--out <path>]
          [--samples <n> | --no-motion-blur] [--renderer 8bit|float] [--quiet]
-curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--quiet]
+curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--strict] [--quiet]
 ```
 
 | Option | Meaning |
@@ -25,6 +25,7 @@ curvyCli <document> --export <path> [--format <id>] [--option key=value ...] [--
 | `--export <path>` | Write the document in another format instead of rendering. Not with `--node`, `--artboard`, `--camera`, `--range`, `--out`, `--samples`, `--no-motion-blur` or `--renderer`. A PDF has a page per artboard (`--option artboards=1,3`); an SVG is the active artboard, or a file for each with `--option artboard=each` (`--option fileName={doc}-{artboard}`). Existing files are replaced |
 | `--format <id>` | The format to export. Default: by the path's extension |
 | `--option key=value` | An option of the format (`--option frame=12 --option structure=flat`); may be repeated. Checked before the document is opened |
+| `--strict` | Write nothing and exit with 1 when the format would have to draw something as a picture instead of keeping it as vectors (`docs/gradients-plan.md`, PN-17). Only with `--export`; `--option effects=omit` leaves splats out |
 | `--quiet` | Print only errors (no import or export warnings either). Otherwise one `frame N (i/n)` line per frame and a summary |
 | `--help` | The usage text, with the formats and their options from the registry |
 

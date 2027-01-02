@@ -3,6 +3,8 @@
 #include "curvy/ui/dialogs/exportoptionsdialog.h"
 #include "curvy/ui/dialogs/newdocumentdialog.h"
 #include "curvy/ui/dialogs/pdfpagesdialog.h"
+#include "curvy/document/artworkpainter.h"
+#include "curvy/document/objectnode.h"
 #include "curvy/document/pagesnapshot.h"
 #include "curvy/document/selectionmodel.h"
 #include "curvy/document/renderjob.h"
@@ -866,31 +868,103 @@ namespace curvy {
             context_.model.say("Export cancelled");
             return;
         }
-        auto result = std::make_shared<IoResult>();
+        startExport(path, options, false);
+    }
+
+    void DocumentsController::startExport(const std::string& path, const FormatOptions& options, bool pictures) {
+        auto prepared = std::make_shared<PreparedExport>();
         const FormatRegistry& formats = context_.formats;
         TaskProgress& progress = task_.progress();
         SketchDocument& document = context_.document;
         runTask("Exporting " + fileNameOf(path),
-                [&formats, &progress, &document, path, options, result]() {
-                    document.runLocked([&](const SketchDocument& locked) { *result = formats.exportFile(locked, path, options, progress); });
-                    return result->ok;
+                [&formats, &progress, &document, path, options, pictures, prepared]() {
+                    document.runLocked([&](const SketchDocument& locked) { *prepared = formats.prepareExport(locked, path, options, progress); });
+                    if (pictures || prepared->result.pictures.empty()) {
+                        prepared->result = formats.writeExport(*prepared);
+                    }
+                    return prepared->result.ok;
                 },
-                [this, path, result](bool ok) {
-                    showTitle();
-                    if (ok) {
-                        const std::size_t count = result->files.size();
-                        reportOutcome(count > 1 ? "Exported " + std::to_string(count) + " files, " + fileNameOf(result->files.front()) + " the first"
-                                                : "Exported " + fileNameOf(count == 1 ? result->files.front() : path),
-                                      result->warnings);
-                    } else if (result->cancelled || task_.progress().cancelled()) {
-                        context_.model.say("Export cancelled");
+                [this, path, options, pictures, prepared](bool ok) {
+                    if (ok && !pictures && !prepared->result.pictures.empty()) {
+                        checkPictures(path, options, prepared);
                     } else {
-                        const std::string problem = "Could not export " + fileNameOf(path) + ": " +
-                                                    (result->problem.empty() ? std::string("the document is busy") : result->problem);
-                        context_.log.error("file", problem);
-                        context_.model.say(problem);
+                        reportExport(path, prepared->result);
                     }
                 });
+    }
+
+    void DocumentsController::checkPictures(const std::string& path, const FormatOptions& options, const std::shared_ptr<PreparedExport>& prepared) {
+        const DrawnPictures& pictures = prepared->result.pictures;
+        const FormatInfo& format = context_.formats.writerFor(path)->info();
+        const int drawnAt = options.get<int>(Exporter::kPictureResolution, Exporter::kDefaultResolution);
+        exportcheckdialog::Choice choice;
+        choice.resolution = drawnAt;
+        if (!askPictures.syncCallFirst(*this, fileNameOf(path), pictures, choice).handled()) {
+            choice = exportcheckdialog::run(context_.frame, format.name, fileNameOf(path), pictures, drawnAt);
+        }
+        if (choice.answer == exportcheckdialog::Answer::Show && choice.shown < pictures.entries().size()) {
+            const std::string shown = showShape(pictures.entries()[choice.shown].key);
+            context_.model.say(shown.empty() ? std::string("Export cancelled") : "Export cancelled: " + shown + " is selected");
+            return;
+        }
+        if (choice.answer != exportcheckdialog::Answer::Export) {
+            context_.model.say("Export cancelled");
+            return;
+        }
+        if (choice.resolution != drawnAt) {
+            exportOptions_[format.id].set(Exporter::kPictureResolution, choice.resolution);
+            FormatOptions changed = options;
+            changed.set(Exporter::kPictureResolution, choice.resolution);
+            startExport(path, changed, true);
+            return;
+        }
+        const FormatRegistry& formats = context_.formats;
+        runTask("Exporting " + fileNameOf(path),
+                [&formats, prepared]() {
+                    prepared->result = formats.writeExport(*prepared);
+                    return prepared->result.ok;
+                },
+                [this, path, prepared](bool) { reportExport(path, prepared->result); });
+    }
+
+    void DocumentsController::reportExport(const std::string& path, const IoResult& result) {
+        showTitle();
+        if (result.ok) {
+            const std::size_t count = result.files.size();
+            reportOutcome(count > 1 ? "Exported " + std::to_string(count) + " files, " + fileNameOf(result.files.front()) + " the first"
+                                    : "Exported " + fileNameOf(count == 1 ? result.files.front() : path),
+                          result.warnings);
+        } else if (result.cancelled || task_.progress().cancelled()) {
+            context_.model.say("Export cancelled");
+        } else {
+            const std::string problem = "Could not export " + fileNameOf(path) + ": " +
+                                        (result.problem.empty() ? std::string("the document is busy") : result.problem);
+            context_.log.error("file", problem);
+            context_.model.say(problem);
+        }
+    }
+
+    std::string DocumentsController::showShape(const std::string& key) {
+        SketchDocument& document = context_.document;
+        const NodeRef made = document.nodeForShapeKey(key);
+        const NodeRef object = made.valid() ? document.itemOf(made) : kNoNode;
+        SelectionModel& selection = graph_.selectionModel();
+        if (!object.valid() || !selection.reveal(object)) {
+            return std::string();
+        }
+        showGraph(*this, false);
+        if (const jitnodes::GeometryHandle artwork = document.artwork()) {
+            std::vector<jitnodes::ShapeRange> shapes;
+            for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
+                if (selection.isShapeKeySelected(std::string(shape.key))) {
+                    shapes.push_back(shape);
+                }
+            }
+            if (const std::optional<BLBox> box = ArtworkPainter::boundsOf(*artwork, shapes, 0.0, 0.0, 1.0)) {
+                context_.canvas.showBox(*box);
+            }
+        }
+        return objectLabel(document.node(object));
     }
 
     std::string DocumentsController::askSavePath() {

@@ -4,6 +4,7 @@
 // key-value map the format describes; an import always fills a new, empty document.
 
 #include "curvy/base/backgroundtask.h"
+#include "curvy/io/drawnpictures.h"
 
 #include <map>
 #include <memory>
@@ -85,6 +86,15 @@ namespace curvy {
         std::string problem;                  // when !ok: a reason the user can act on ("needs a password to open")
         std::vector<std::string> warnings;    // what was skipped or approximated ("2 Type 3 fonts skipped")
         std::vector<std::string> files;       // FormatRegistry::exportFile: the files written
+        DrawnPictures pictures;               // an export's: what it draws as a picture; the warnings say it too
+    };
+
+    // An export drawn but not written yet (FormatRegistry::prepareExport).
+    // @reflect ignore=true
+    struct PreparedExport {
+        IoResult result;
+        std::vector<std::string> paths;
+        std::vector<std::string> contents;    // a file's for each of the paths
     };
 
     // Reads a format into a document. Works on bytes, never on files: FormatRegistry does the file, the extension and the
@@ -104,10 +114,16 @@ namespace curvy {
         virtual IoResult read(std::string_view data, SketchDocument& document, const FormatOptions& options, TaskProgress& progress) = 0;
     };
 
-    // Writes a document in a format.
+    // Writes a document in a format. One that draws what the format has nothing for as a picture lists it in IoResult::pictures, and has the whole
+    // number option kPictureResolution.
     // @reflect ignore=true
     class Exporter {
     public:
+        static constexpr const char* kPictureResolution = "pictureResolution";   // pixels to the inch
+        static constexpr int kDefaultResolution = 144;
+        static constexpr int kLeastResolution = 36;
+        static constexpr int kMostResolution = 1200;
+
         virtual ~Exporter() = default;
         virtual std::vector<FormatOption> exportOptions() const { return {}; }
         // Writes `document` into `out`. Progress and cancelling as for Importer::read().
@@ -173,10 +189,16 @@ namespace curvy {
         // number) with path's extension.
         std::vector<std::string> exportPaths(const SketchDocument& document, const std::string& path, const FormatOptions& options,
                                              const std::string& formatId = std::string()) const;
-        // Writes `document` to `path` (or the files exportPaths gives) in the format writerFor() picks, or `formatId`; written to temporary
-        // files beside them that are renamed when all are complete, so a failed or cancelled export never leaves half a file.
+        // Draws `document` in the format writerFor() picks, or `formatId`, for the files exportPaths gives, without writing any: what it draws
+        // as a picture is then known before writeExport.
+        PreparedExport prepareExport(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
+                                     const std::string& formatId = std::string()) const;
+        // Writes the files of an export that went well, to temporary files beside them that are renamed when all are complete, so a failed
+        // one never leaves half a file.
+        IoResult writeExport(const PreparedExport& prepared) const;
+        // Both in one. `strict`: writes nothing and fails when something would be drawn as a picture.
         IoResult exportFile(const SketchDocument& document, const std::string& path, const FormatOptions& options, TaskProgress& progress,
-                            const std::string& formatId = std::string()) const;
+                            const std::string& formatId = std::string(), bool strict = false) const;
 
     private:
         std::vector<std::unique_ptr<FileFormat>> formats_;

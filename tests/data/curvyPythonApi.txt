@@ -315,6 +315,12 @@ class curvy.Document(pybind11_builtins.pybind11_object)
     | centre_pivot(self: curvy.Document, level: str = 'shape') -> None
     | 
     | Puts the selection's pivot (level 'shape' or 'object', as move_pivot) back at the centre of what it belongs to, without moving anything on screen. One undo step; raises when nothing is selected or it has no pivot of that level.
+  curvy.Document.check_export: instancemethod
+    | check_export(*args, **kwargs) -> object
+    | 
+    | check_export(self: curvy.Document, path: str, format: str = '', **kwargs) -> list
+    | 
+    | What export_file with the same arguments would draw as a picture because the format has nothing for it, without writing a file: a list of dicts with object (None for splats), name, what ('conic gradient', 'point gradient' or 'splats') and part ('fill', 'stroke' or ''). Empty when everything stays vectors.
   curvy.Document.clear_guides: instancemethod
     | clear_guides(*args, **kwargs) -> object
     | 
@@ -396,9 +402,9 @@ class curvy.Document(pybind11_builtins.pybind11_object)
   curvy.Document.export_file: instancemethod
     | export_file(*args, **kwargs) -> object
     | 
-    | export_file(self: curvy.Document, path: str, format: str = '', **kwargs) -> list[str]
+    | export_file(self: curvy.Document, path: str, format: str = '', strict: bool = False, **kwargs) -> list[str]
     | 
-    | Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's options, e.g. doc.export_file('a.svg', precision=1, metadata=False). A PDF gets a page per artboard, or those of artboards=[1, 3]; an SVG the active artboard, or with artboard='each' a file per artboard, named by fileName. Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.
+    | Writes the document in another format, which `format` (an id) or the path's extension picks. Other keywords are the format's options, e.g. doc.export_file('a.svg', precision=1, metadata=False). A PDF gets a page per artboard, or those of artboards=[1, 3]; an SVG the active artboard, or with artboard='each' a file per artboard, named by fileName. What the format has nothing for is drawn as a picture, pictureResolution pixels to the inch; strict=True writes nothing and raises RuntimeError instead (check_export lists it). Returns the warnings, a list of str. The document, its own file and its unsaved state stay as they are. RuntimeError for an unknown format or option, or when it cannot be written.
   curvy.Document.extract_offsets: instancemethod
     | extract_offsets(*args, **kwargs) -> object
     | 

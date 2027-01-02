@@ -262,18 +262,19 @@ TEST_F(SvgExport, TheFormatOffersItsOptionsWithThePlannedDefaults) {
     for (const curvy::FormatOption& option : options) {
         keys.push_back(option.key);
     }
-    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "images", "text", "symbols", "metadata", "includeLocation", "precision"}), keys);
+    EXPECT_EQ((std::vector<std::string>{"frame", "artboard", "fileName", "structure", "effects", "pictureResolution", "images", "text", "symbols", "metadata", "includeLocation", "precision"}), keys);
     EXPECT_EQ(-1, std::get<int>(options[0].defaultValue));
     EXPECT_EQ("active", std::get<std::string>(options[1].defaultValue));
     EXPECT_EQ("{doc}-{artboard}", std::get<std::string>(options[2].defaultValue));
     EXPECT_EQ("layers", std::get<std::string>(options[3].defaultValue));
     EXPECT_EQ("image", std::get<std::string>(options[4].defaultValue));
-    EXPECT_EQ("embed", std::get<std::string>(options[5].defaultValue));
-    EXPECT_EQ("outlines", std::get<std::string>(options[6].defaultValue));
-    EXPECT_EQ("expand", std::get<std::string>(options[7].defaultValue));
-    EXPECT_TRUE(std::get<bool>(options[8].defaultValue));
-    EXPECT_FALSE(std::get<bool>(options[9].defaultValue));
-    EXPECT_EQ(3, std::get<int>(options[10].defaultValue));
+    EXPECT_EQ(144, std::get<int>(options[5].defaultValue));
+    EXPECT_EQ("embed", std::get<std::string>(options[6].defaultValue));
+    EXPECT_EQ("outlines", std::get<std::string>(options[7].defaultValue));
+    EXPECT_EQ("expand", std::get<std::string>(options[8].defaultValue));
+    EXPECT_TRUE(std::get<bool>(options[9].defaultValue));
+    EXPECT_FALSE(std::get<bool>(options[10].defaultValue));
+    EXPECT_EQ(3, std::get<int>(options[11].defaultValue));
     EXPECT_NE(nullptr, format_.exporter());
 }
 
@@ -611,7 +612,7 @@ TEST_F(SvgExport, SplatsAreDrawnIntoAPictureOrLeftOut) {
     std::string text;
     IoResult written = exportOf(document, text);
     ASSERT_TRUE(written.ok);
-    EXPECT_EQ((std::vector<std::string>{"splats drawn into a picture (<image>)"}), written.warnings);
+    EXPECT_EQ((std::vector<std::string>{"splats, drawn as a picture"}), written.warnings);
     const std::size_t image = text.find("<image id=\"splats\"");
     ASSERT_NE(std::string::npos, image);
     const std::string prefix = "data:image/png;base64,";
