@@ -148,6 +148,10 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(pointGradients_.size()) + (pointGradients_.size() == 1 ? " point gradient" : " point gradients") +
                                               " drawn into a picture");
                 }
+                if (!conicGradients_.empty()) {
+                    result.warnings.push_back(std::to_string(conicGradients_.size()) + (conicGradients_.size() == 1 ? " conic gradient" : " conic gradients") +
+                                              " drawn into a picture");
+                }
                 if (flattenedEffects_) {
                     result.warnings.push_back("opacity and blend of layers and groups put on each shape (flat structure)");
                 }
@@ -392,7 +396,10 @@ namespace curvy {
                     jitnodes::Network* textNetwork = nullptr;
                     const bool along = !place && strokePaints.on(i) && strokeA != nullptr && strokeA[i] > 0.0f && strokeW != nullptr && strokeW[i] > 0.0f &&
                                        strokePaints.at(shape).gradient.alongStroke;
-                    const std::optional<svg::LiveText> live = liveText_ && !place && !along ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
+                    // A <text> has one box for a gradient, its letters none of their own.
+                    const bool byLetter = !place && ((fillPaints.on(i) && fillPaints.at(shape).gradient.perLetter) ||
+                                                     (strokePaints.on(i) && strokePaints.at(shape).gradient.perLetter));
+                    const std::optional<svg::LiveText> live = liveText_ && !place && !along && !byLetter ? liveText(geo, shapes, s, textNetwork) : std::nullopt;
                     if (live) {
                         for (std::size_t glyph = s + 1; glyph < s + live->shapes; ++glyph) {
                             path.add_path(shapeGeometry.path(shapes[glyph], 0.0, 0.0, 1.0));
@@ -604,8 +611,8 @@ namespace curvy {
                 if (placed.flat) {
                     return svg::hexColor(stops.back().r, stops.back().g, stops.back().b);
                 }
-                if (gradient.kind == Gradient::Kind::Points) {
-                    return pointsOf(placed, toElement, intensity, width);
+                if (gradient.kind == Gradient::Kind::Points || gradient.kind == Gradient::Kind::Conic) {
+                    return pictureOf(placed, toElement, intensity, width);
                 }
                 constexpr int kFine = 6;
                 const int fine = (std::max)(decimals_, kFine);
@@ -666,12 +673,12 @@ namespace curvy {
                 return "url(#" + id + ")";
             }
 
-            // A point gradient, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
+            // A point or conic gradient, which SVG has nothing for: a pattern of one tile, larger than what it paints, with the gradient drawn into it. The
             // mean of its colours is for programs that draw no patterns.
-            std::string pointsOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, double width) {
+            std::string pictureOf(const PaintColumns::Placed& placed, const Matrix2D& toElement, float intensity, double width) {
                 const double scale = placed.pageScale();
-                const Gradient::PointsPicture drawn =
-                    placed.gradient.pointsPicture(placed.box, placed.marginFor(width), 2.0 * scale, true, intensity, BL_FORMAT_PRGB32);
+                const Gradient::DrawnPicture drawn =
+                    placed.gradient.drawnPicture(placed.box, placed.marginFor(width), 2.0 * scale, true, intensity, BL_FORMAT_PRGB32);
                 const auto number = [this](double value) { return svg::formatNumber(value, (std::max)(decimals_, 6)); };
                 const Matrix2D toOwn = fromBl(placed.toPage).then(toElement);
                 // What is in a tile goes by the tile's corner.
@@ -690,7 +697,7 @@ namespace curvy {
                 }
                 const std::string fallback = svg::hexColor(mean[0], mean[1], mean[2]);
                 const std::string key = "pattern" + place + matrix + " " + std::to_string(intensity) + " " + placed.gradient.text();
-                pointGradients_.insert(key);
+                (placed.gradient.kind == Gradient::Kind::Conic ? conicGradients_ : pointGradients_).insert(key);
                 std::string& id = gradientIds_[key];
                 if (id.empty()) {
                     progress_.check();
@@ -698,7 +705,7 @@ namespace curvy {
                     if (png.empty()) {
                         return fallback;
                     }
-                    id = uniqueId("points");
+                    id = uniqueId(placed.gradient.kind == Gradient::Kind::Conic ? "conic" : "points");
                     gradients_ += "    <pattern id=\"" + id + "\" patternUnits=\"userSpaceOnUse\"" + place + " patternTransform=\"matrix(" + matrix + ")\">\n      <image" + size +
                                   " preserveAspectRatio=\"none\" xlink:href=\"data:image/png;base64," + encodeBase64(png) + "\"/>\n    </pattern>\n";
                 }
@@ -902,6 +909,7 @@ namespace curvy {
             std::string gradients_;                          // and the gradients
             std::map<std::string, std::string> gradientIds_; // by what they say
             int strokesInPieces_ = 0;
+            std::set<std::string> conicGradients_;
             std::set<std::string> pointGradients_;   // one for all letters of a text
             std::set<const jitnodes::Node*> expanded_;       // the instances with values of their own
             std::set<std::string> outlinedTexts_;   // shape keys of texts a <text> cannot say

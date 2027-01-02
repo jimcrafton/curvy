@@ -17,6 +17,8 @@
 #include "curvy/ui/scripting/wranglehighlight.h"
 
 #include <newui/bundle.h>
+#include "curvy/document/textnode.h"
+
 #include <newui/cursor.h>
 #include <newui/models.h>
 #include <newui/mouse_constants.h>
@@ -260,8 +262,11 @@ namespace curvy {
         });
     }
 
-    std::vector<std::string> NodePanel::shownLookNames(const jitnodes::Node& node, std::vector<std::string> names) {
+    std::vector<std::string> NodePanel::shownLookNames(const jitnodes::Node& node, bool ofText, std::vector<std::string> names) {
         std::set<std::string> hidden = {"paint"};   // the gradient section shows it
+        if (!ofText) {
+            hidden.insert("perLetter");
+        }
         if (!dynamic_cast<const AppearanceNode&>(node).hasGradient()) {
             hidden.insert(AppearanceNode::gradientParams().begin(), AppearanceNode::gradientParams().end());
         } else {
@@ -270,6 +275,9 @@ namespace curvy {
             hidden.insert(byAngle ? std::initializer_list<std::string>{"startX", "startY", "endX", "endY"} : std::initializer_list<std::string>{"angle"});
             if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Points)) {   // it has places, no axis
                 hidden.insert({"spread", "axis", "startX", "startY", "endX", "endY", "angle", "aspect", "skew", "focusX", "focusY", "alongStroke"});
+            }
+            if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Conic)) {
+                hidden.insert({"spread", "aspect", "focusX", "focusY"});
             }
             if (std::lround(node.getFloat("paint")) == long(Gradient::Kind::Linear)) {
                 hidden.insert({"aspect", "focusX", "focusY"});
@@ -688,7 +696,13 @@ namespace curvy {
                 names.erase(std::remove(names.begin(), names.end(), "renderer"), names.end());
             }
             if (dynamic_cast<const AppearanceNode*>(shown) != nullptr) {
-                names = shownLookNames(*shown, std::move(names));
+                const jitnodes::Network& net = document_.networkOf(node.scope);
+                bool ofText = false;
+                for (jitnodes::NodeId id = net.inputOf(node.id, 0); !ofText && net.hasNode(id);) {
+                    ofText = net.node(id).typeName() == glyphsNodeType;
+                    id = net.node(id).inputCount() > 0 ? net.inputOf(id, 0) : jitnodes::NodeId();
+                }
+                names = shownLookNames(*shown, ofText, std::move(names));
             }
             std::sort(names.begin(), names.end());
             for (const std::string& n : shown->rampNames()) {

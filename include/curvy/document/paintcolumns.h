@@ -26,7 +26,7 @@ namespace curvy {
             BLPoint start{0.0, 0.0}, end{0.0, 0.0};   // the axis, in the gradient's space
             BLMatrix2D lean;                 // Gradient::leanOf the axis, in that space
             BLMatrix2D toPage;               // from that space to the geometry's units
-            BLBox box{0.0, 0.0, 0.0, 0.0};   // the shape's (a letter's: the whole text's) in that space
+            BLBox box{0.0, 0.0, 0.0, 0.0};   // the shape's (a letter's: the whole text's, unless Gradient::perLetter) in that space
             bool ofText = false;
             bool flat = false;               // an axis without a length, or one stop: its last colour everywhere
 
@@ -57,7 +57,13 @@ namespace curvy {
         static std::string_view textOfLetter(std::string_view key);
 
     private:
+        // @reflect ignore=true
+        struct Space {
+            BLMatrix2D toPage;
+            BLBox box{0.0, 0.0, 0.0, 0.0};
+        };
         BLMatrix2D fit(const std::vector<jitnodes::ShapeRange>& shapes) const;
+        Space spaceOf(const std::vector<jitnodes::ShapeRange>& shapes) const;
 
         const jitnodes::Geometry& geometry_;
         const jitnodes::AttribArray* paints_ = nullptr;
@@ -66,6 +72,7 @@ namespace curvy {
         std::map<std::int32_t, Gradient> gradients_;                          // by id
         std::map<std::pair<std::uint32_t, std::int32_t>, Placed> placed_;     // by the first primitive of the shape or text, and id
         std::map<std::string_view, std::vector<jitnodes::ShapeRange>> texts_;
+        std::map<std::uint32_t, Space> textSpaces_;                           // by the first primitive: its letters may each have a paint
         bool textsRead_ = false;
     };
 

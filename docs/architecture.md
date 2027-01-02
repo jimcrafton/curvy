@@ -119,7 +119,7 @@ after (`tools/checkViewOwnership.py`, rule `layers`, fails the build otherwise).
   `pasteItems` do; `moveCopiesBy` leaves out a text copied with its curve, which moves with it; a text pasted where its curve is not becomes point text.
   **Animated text** (TX-17): `TextAnimatorNode` (`textanimator.h`) between Text and Glyphs changes the glyph points' columns (`textattribs`): `rotate`,
   `scale`, `opacity`, `shift`, `kern`, `tint`. Reveal is the Text node's and only writes `opacity`. The Glyphs node writes opacity and tint per letter for the
-  Fill, and only then are the letters more than one path. `SketchDocument::animateTexts` (`sketchtextanimation.cpp`) makes the presets.
+  Fill, and only then are the letters more than one path. A tint on a gradient moves the stops of that letter's own copy of it (PN-14). `SketchDocument::animateTexts` (`sketchtextanimation.cpp`) makes the presets.
   **Kerning overrides follow the text** (TX-18): `setGraphString` and `setGraphStringLive` write through `GraphDocument::writeString`, whose hook
   `mendAfterString` lets `SketchDocument` remap a Text node's `kerning` when its `text` changes, in the same undo step (`kerningAfterChange`: the common
   start and end of the two strings give the edit). `TextEditor` knows its edit exactly and hands it to `editTextLive`. A write straight to the jitnodes
@@ -542,8 +542,8 @@ Node panel, and untie the part from a linked swatch; a selected layer or group s
 snapshot, `place` finds each shape's gradient on the page from the artwork, the `set...` calls write live, `finish` makes one undo step and
 `cancel` puts everything back. `GradientTool` and `ColorController` (the card) both use it. `GradientFocusModel`, owned by
 `CanvasInputController`, holds what they share: fill or stroke, the chosen stop, and whether several shapes get one gradient (user space) or
-each its own (box fractions). A point gradient's points (PN-07) are its stops, each with a place; `Gradient::pointsPicture` draws them for the painter
-and the exporters and keeps the last ones drawn. The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
+each its own (box fractions). A point gradient's points (PN-07) are its stops, each with a place; `Gradient::drawnPicture` draws them for the painter
+and the exporters, and conic ones (PN-14) for SVG, and keeps the last ones drawn. The scrub of a stop (`ScrubEntry::Channel::Stop`) reads the chosen stop from it. A gradient swatch is a `Swatch`
 with `gradient` set; `SketchDocument::applyGradientSwatch` paints with it, and a linked one ties the whole Fill or Stroke node with the group
 `swatchlinks::paintGroup`. The tie covers kind, stops, spread and blend; changing one of these by hand or keying it unties the node.
 

@@ -360,7 +360,7 @@ what was changed; a test keeps it so.
   in, and before the first when none does; in right-to-left text on the left. It takes the text's fill.
 - **Animator** (`textanimator.h`): each unit has its place in the range, 0 to 100 percent or 0 to the count. Square gives the share of the unit the range
   covers, so a moving end passes over the letters smoothly; the other shapes are read at the unit's middle. Ends may be swapped. Position, rotation, baseline
-  shift and tracking add to what is there; scale and opacity multiply; the colour is mixed in over the fill (`glyph.tint`, read by the Fill node only).
+  shift and tracking add to what is there; scale and opacity multiply; the colour is mixed in over the fill (`glyph.tint`, read by the Fill node only; into every stop of a gradient, PN-14).
   Position is in points. An animator with nothing to do hands its input on as it is, so the text stays one path.
 - **On a path** x and tracking move the glyph along the curve (it turns with it), y across it.
 - **Random order** and the scrambled letters depend on the seed only, never on when they are cooked.

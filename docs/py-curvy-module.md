@@ -265,10 +265,12 @@ ValueError when it is not finite. It is the parameter `intensity` of the fill or
 Gradients (PN-11, `scriptgradients.cpp`): `fill_of(node)` and `stroke_of(node)` give a `curvy.Fill` / `curvy.Stroke`, handles on the shape
 (guarded, in `guardClass`). `gradient` is a `curvy.Gradient` or `None` (one colour, hidden or no node); setting one is one undo step
 (`SketchDocument::setShapeGradient`) and makes or shows the node, `None` paints it with its colour again. `Gradient(kind, stops, spread='pad',
-axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, space='srgb', focus=(0, 0))` and `GradientStop(offset, color, link=0)` are copies
+axis=None, axis_space='box', angle=0, aspect=1, skew=0, along_stroke=False, space='srgb', focus=(0, 0), per_letter=False)` and `GradientStop(offset, color, link=0)` are copies
 that touch no document: change one, then set it back. `Gradient('points', stops)` (PN-07) is a point gradient, whose stops are made with
 `GradientStop.point(place, color, radius=0.45, link=0)`: `place` is (x, y) in fractions of the shape's box (`None` on a stop without one), `radius` its
 reach in parts of the box's longer side. `stops` takes `GradientStop`s or `(offset, (r, g, b, a))` pairs; `color_at(offset)` blends.
+`Gradient('conic', stops, angle=0)` (PN-14) goes once round the start of its axis, clockwise from `angle` or the direction of the axis's end.
+`per_letter` gives each letter of a text the whole gradient instead of its part of the text's.
 `focus` is where a radial one's colours start, `(along, across)` its axis from the centre in parts of the radius (ValueError at 1 or more).
 `node` is the jitnodes node, to key or drive `angle`, `startX` and the others; `key_stops(time=None)` keys the list; `tie_stop(stop, link)` ties a
 stop to a linked swatch. `fill(node)` still gives the node's colour, which a gradient does not show, and `set_fill` makes the fill solid.

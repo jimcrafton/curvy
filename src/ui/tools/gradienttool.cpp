@@ -19,6 +19,7 @@ namespace curvy {
 
         constexpr double kReach = 7.0;
         constexpr double kLineReach = 4.0;
+        constexpr double kTurn = 2.0 * 3.14159265358979323846;
         constexpr double kDragPixels = 3.0;   // pointer travel under this is a click
 
         double distance(const BLPoint& a, const BLPoint& b) { return std::hypot(a.x - b.x, a.y - b.y); }
@@ -83,6 +84,10 @@ namespace curvy {
         if (shown.gradient.kind == Gradient::Kind::Radial) {
             shown.aspect = context_.canvas.toView(GradientEdit::aspectHandle(*placed_));
         }
+        if (shown.conic()) {
+            showConic(shown);
+            return shown;
+        }
         const double length = distance(shown.start, shown.end);
         const BLPoint across = length < 1e-6 ? BLPoint(0.0, -1.0) : BLPoint((shown.end.y - shown.start.y) / length, (shown.start.x - shown.end.x) / length);
         for (const GradientStop& stop : shown.gradient.stops) {
@@ -92,21 +97,52 @@ namespace curvy {
         return shown;
     }
 
+    BLMatrix2D GradientTool::viewOf(const BLMatrix2D& toPage) const {
+        const auto toView = [&](const BLPoint& p) { return context_.canvas.toView(toPage.map_point(p)); };
+        const BLPoint origin = toView(BLPoint(0.0, 0.0)), right = toView(BLPoint(1.0, 0.0)), down = toView(BLPoint(0.0, 1.0));
+        return BLMatrix2D(right.x - origin.x, right.y - origin.y, down.x - origin.x, down.y - origin.y, origin.x, origin.y);
+    }
+
+    BLPoint GradientTool::onRing(const Handles& handles, double turn) {
+        const BLPoint &from = handles.placed.start, &to = handles.placed.end;
+        const double cosine = std::cos(turn), sine = std::sin(turn), dx = to.x - from.x, dy = to.y - from.y;
+        return handles.onView.map_point(from.x + dx * cosine - dy * sine, from.y + dx * sine + dy * cosine);
+    }
+
+    double GradientTool::turnAt(const Handles& handles, const Point& view) {
+        BLMatrix2D back = handles.onView;
+        return back.invert() == BL_SUCCESS ? handles.gradient.offsetAt(handles.placed.start, handles.placed.end, back.map_point(pointOf(view))) * kTurn : 0.0;
+    }
+
+    void GradientTool::showConic(Handles& shown) const {
+        constexpr double kGapPixels = 9.0, kMostGap = 0.5;
+        shown.onView = viewOf(shown.placed.place());
+        const BLPoint& centre = shown.placed.start;
+        BLPath ring;
+        ring.add_circle(BLCircle(centre.x, centre.y, distance(centre, shown.placed.end)));
+        ring.transform(shown.onView);
+        shown.rings.push_back(std::move(ring));
+        shown.gap = (std::min)(kGapPixels / (distance(shown.start, shown.end) + kMarkerOffset), kMostGap);
+        for (const GradientStop& stop : shown.gradient.stops) {
+            const BLPoint at = onRing(shown, shown.gap + stop.offset * (kTurn - 2.0 * shown.gap));
+            const double away = distance(at, shown.start), out = away > 1e-6 ? kMarkerOffset / away : 0.0;
+            shown.stops.emplace_back(at.x + (at.x - shown.start.x) * out, at.y + (at.y - shown.start.y) * out);
+        }
+    }
+
     void GradientTool::showPoints(Handles& shown) const {
         const GradientEdit::Placed& placed = shown.placed;
-        const auto toView = [&](const BLPoint& p) { return context_.canvas.toView(placed.toPage.map_point(p)); };
-        const BLPoint origin = toView(BLPoint(0.0, 0.0)), right = toView(BLPoint(1.0, 0.0)), down = toView(BLPoint(0.0, 1.0));
-        const BLMatrix2D onView(right.x - origin.x, right.y - origin.y, down.x - origin.x, down.y - origin.y, origin.x, origin.y);
+        const BLMatrix2D onView = viewOf(placed.toPage);
         for (std::size_t i = 0; i < shown.gradient.stops.size(); ++i) {
             const BLPoint at = Gradient::placeIn(placed.box, shown.gradient.stops[i]);
             const double reach = Gradient::reachIn(placed.box, shown.gradient.stops[i]);
-            shown.stops.push_back(toView(at));
+            shown.stops.push_back(onView.map_point(at));
             BLPath ring;
             ring.add_circle(BLCircle(at.x, at.y, reach));
             ring.transform(onView);
             shown.rings.push_back(std::move(ring));
             if (i == focus_.stop()) {
-                shown.reach = toView(BLPoint(at.x + reach, at.y));
+                shown.reach = onView.map_point(at.x + reach, at.y);
             }
         }
     }
@@ -148,11 +184,17 @@ namespace curvy {
     }
 
     double GradientTool::offsetAt(const Handles& handles, const Point& view) {
+        if (handles.conic()) {
+            return std::clamp((turnAt(handles, view) - handles.gap) / (kTurn - 2.0 * handles.gap), 0.0, 1.0);
+        }
         const double dx = handles.end.x - handles.start.x, dy = handles.end.y - handles.start.y, size = dx * dx + dy * dy;
         return size < 1e-9 ? 0.0 : std::clamp(((view.x - handles.start.x) * dx + (view.y - handles.start.y) * dy) / size, 0.0, 1.0);
     }
 
     double GradientTool::distanceTo(const Handles& handles, const Point& view) {
+        if (handles.conic()) {
+            return distance(pointOf(view), onRing(handles, turnAt(handles, view)));
+        }
         const double t = offsetAt(handles, view);
         return distance(pointOf(view), BLPoint(handles.start.x + (handles.end.x - handles.start.x) * t, handles.start.y + (handles.end.y - handles.start.y) * t));
     }
@@ -345,8 +387,8 @@ namespace curvy {
                 edit_.setAxis(from_, to_, focus_.across());
                 break;
             case Drag::Start:
-                // A radial one's start is its centre: the whole gradient moves.
-                if (edit_.gradient().kind == Gradient::Kind::Radial) {
+                // A radial or conic one's start is its centre: the whole gradient moves.
+                if (edit_.gradient().kind == Gradient::Kind::Radial || edit_.gradient().kind == Gradient::Kind::Conic) {
                     const BLPoint by(event.document.x - from_.x, event.document.y - from_.y);
                     to_ = BLPoint(to_.x + by.x, to_.y + by.y);
                     from_ = event.document;
@@ -496,6 +538,12 @@ namespace curvy {
         } else {
             if (shown->aspect) {
                 line(shown->start, *shown->aspect);
+            }
+            for (const BLPath& ring : shown->rings) {
+                ctx.set_stroke_width(3.0);
+                ctx.stroke_path(ring, BLRgba32(0xA0000000u));
+                ctx.set_stroke_width(1.5);
+                ctx.stroke_path(ring, tone);
             }
             line(shown->start, shown->end);
             disc(shown->start, 5.0, white);

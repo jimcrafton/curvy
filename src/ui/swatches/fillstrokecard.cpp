@@ -94,7 +94,8 @@ namespace curvy {
         } kinds[] = {{"colorCardSolid", "icons/fill-solid.svg", "One colour"},
                      {"colorCardLinear", "icons/fill-linear.svg", "Linear gradient"},
                      {"colorCardRadial", "icons/fill-radial.svg", "Radial gradient"},
-                     {"colorCardPoints", "icons/fill-points.svg", "Point gradient"}};
+                     {"colorCardPoints", "icons/fill-points.svg", "Point gradient"},
+                     {"colorCardConic", "icons/fill-conic.svg", "Conic gradient"}};
         for (std::size_t i = 0; i < kinds_.size(); ++i) {
             kinds_[i] = iconButton(kinds[i].name, kinds[i].icon);
             if (kinds_[i] != nullptr) {

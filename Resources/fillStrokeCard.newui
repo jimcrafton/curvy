@@ -253,13 +253,24 @@
               desiredSizeOverride: true
             },
             {
+              type: "ToolbarButton",
+              bounds: {
+                type: "Rect",
+                pos: { type: "Point", x: 124, y: 3 },
+                size: { type: "Size", width: 26, height: 26 }
+              },
+              name: "colorCardConic",
+              desiredSize: { type: "Size", width: 26, height: 26 },
+              desiredSizeOverride: true
+            },
+            {
               type: "Label",
               text: "",
               textAlignment: "Left",
               bounds: {
                 type: "Rect",
-                pos: { type: "Point", x: 124, y: 7 },
-                size: { type: "Size", width: 42, height: 17 }
+                pos: { type: "Point", x: 154, y: 7 },
+                size: { type: "Size", width: 12, height: 17 }
               },
               name: "colorCardPaintSpace",
               layoutParams: { type: "FlexLayoutParams", weight: 1 },

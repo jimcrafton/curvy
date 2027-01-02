@@ -196,6 +196,23 @@ Windows bevels the corners of the gradient stroke in the PDF; MuPDF draws them s
   stops' colours per glyph.
 - Animated gradients in renders: stops, axis and colours interpolated per frame (in the same colour space as the blend).
 
+**As built (2027-01-01).**
+
+- **Conic:** a kind of its own (`paint` 4). Its axis starts at the centre and ends where the turn starts, so angle, box and user axes, skew, keys,
+  scrubs, swatches and Python work as for the others; the colours go round once, clockwise. Spread, aspect and focus do not count and are hidden.
+- **The tool:** a ring through the axis's end with the stops outside it, kept a little off the place where the turn closes, so that the first and last
+  do not cover each other. The centre moves it all, the end turns it. The card has a fifth button, the Node panel's list a fifth entry.
+- **Exports:** PDF as a mesh of 360 triangles round the centre (shading type 4), not a function: some viewers sample functions on a coarse grid,
+  which shows at the centre and the closing edge. It stays vectors, also on strokes and text. SVG as a picture, with a warning. Checked in Edge (SVG)
+  and MuPDF (PDF). curvy's import draws the mesh into a picture until PN-16.
+- **Along the stroke** was built with PN-11; it works with linear, radial and conic, whose kind does not matter there. Points have no order along
+  a path and keep their places. Pen pressure and brushes are left to the brushes plan: a brushed stroke is a filled outline.
+- **Text:** `perLetter` on the Fill and Stroke nodes ("Whole text", "Each letter"), shown in the Node panel for texts; SVG writes such a text as
+  outlines. The text animator's colour is mixed into every stop of each letter's own copy of the gradient, by how much of the range the letter gets; it has one
+  colour, not one for each stop.
+- **Animated:** keyed stops now go from key to key in the blend's colour space (they always went through sRGB); the axis and the other numbers
+  were keyed already. Linear-light gradients with keyed stops therefore look different between their keys than before.
+
 ### PN-15 Function paints (wrangle) and PDF functions
 
 - **The function paint:** a paint kind whose colour comes from a wrangle program run at each pixel of the primitive's box: inputs `x`,

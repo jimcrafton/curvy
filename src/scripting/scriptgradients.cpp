@@ -48,7 +48,7 @@ namespace curvy {
                 }
                 throw py::value_error(std::string(what) + " is one of " + all);
             }
-            const std::vector<std::string> kKinds = {"linear", "radial", "points"};
+            const std::vector<std::string> kKinds = {"linear", "radial", "points", "conic"};
             const std::vector<std::string> kSpreads = {"pad", "repeat", "reflect"};
             const std::vector<std::string> kSpaces = {"srgb", "linear"};
             const std::vector<std::string> kAxisSpaces = {"box", "user"};
@@ -213,7 +213,7 @@ namespace curvy {
                                  "doc.stroke_of(node).gradient.")
                 .def(py::init([](const std::string& kind, const py::iterable& stops, const std::string& spread, const std::optional<Axis>& axis, const std::string& axisSpace, double angle,
                                  double aspect, double skew, bool alongStroke, const std::string& space,
-                                 const std::pair<double, double>& focus) {
+                                 const std::pair<double, double>& focus, bool perLetter) {
                          Gradient g;
                          g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1);
                          g.stops = stopsOf(stops);
@@ -226,13 +226,15 @@ namespace curvy {
                          g.alongStroke = alongStroke;
                          g.blend = fromName<Gradient::Blend>(space, kSpaces, "a gradient's space");
                          setFocus(g, focus);
+                         g.perLetter = perLetter;
                          return g;
                      }),
                      py::arg("kind"), py::arg("stops"), py::arg("spread") = "pad", py::arg("axis") = py::none(), py::arg("axis_space") = "box", py::arg("angle") = 0.0,
                      py::arg("aspect") = 1.0, py::arg("skew") = 0.0, py::arg("along_stroke") = false, py::arg("space") = "srgb",
-                     py::arg("focus") = std::make_pair(0.0, 0.0), "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
+                     py::arg("focus") = std::make_pair(0.0, 0.0), py::arg("per_letter") = false, "stops: GradientStop objects or (offset, (r, g, b, a)) pairs.")
                 .def_property("kind", [](const Gradient& g) { return kKinds.at(std::size_t((std::max)(int(g.kind) - 1, 0))); },
-                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear', 'radial' or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.")
+                              [](Gradient& g, const std::string& kind) { g.kind = fromName<Gradient::Kind>(kind, kKinds, "a gradient's kind", 1); }, "'linear', 'radial', 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its "
+                              "place, and everywhere else their mean by nearness in units of their radius.")
                 .def_property("stops", [](const Gradient& g) { return g.stops; }, [](Gradient& g, const py::iterable& stops) { g.stops = stopsOf(stops); },
                               "A list of GradientStop (copies), by offset; set it to such a list or to (offset, (r, g, b, a)) pairs.")
                 .def_property("spread", [](const Gradient& g) { return kSpreads.at(std::size_t(g.spread)); },
@@ -256,6 +258,7 @@ namespace curvy {
                               "How far it leans along its axis for a step across it.")
                 .def_property("focus", [](const Gradient& g) { return std::make_pair(g.focusX, g.focusY); }, &setFocus,
                               "Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.")
+                .def_readwrite("per_letter", &Gradient::perLetter, "On a text: over the box of each letter, not of the whole text.")
                 .def_readwrite("along_stroke", &Gradient::alongStroke, "On a stroke: the colours go by the length along the path.")
                 .def_property("space", [](const Gradient& g) { return kSpaces.at(std::size_t(g.blend)); },
                               [](Gradient& g, const std::string& space) { g.blend = fromName<Gradient::Blend>(space, kSpaces, "a gradient's space"); },

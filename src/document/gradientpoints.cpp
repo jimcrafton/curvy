@@ -13,7 +13,7 @@
 #include <string>
 #include <vector>
 
-// Point gradients (docs/gradients-plan.md, PN-07).
+// The gradients drawn into a picture (docs/gradients-plan.md): point gradients (PN-07), and conic ones for SVG (PN-14).
 
 namespace curvy {
 
@@ -71,10 +71,21 @@ namespace curvy {
             bool linear_;
         };
 
+        void writePixel(void* row, int x, BLFormat format, const GradientStop& color) {
+            if (format == BL_FORMAT_PRGB32) {
+                const auto part = [&color](float value, float by) { return std::uint32_t(std::clamp(value, 0.0f, 1.0f) * by * 255.0f + 0.5f); };
+                static_cast<std::uint32_t*>(row)[x] =
+                    (part(color.a, 1.0f) << 24) | (part(color.r, color.a) << 16) | (part(color.g, color.a) << 8) | part(color.b, color.a);
+            } else {
+                const float values[4] = {color.r * color.a, color.g * color.a, color.b * color.a, color.a};
+                std::copy(values, values + 4, static_cast<float*>(row) + 4 * x);
+            }
+        }
+
         // @reflect ignore=true
         struct Kept {
             std::string key;
-            Gradient::PointsPicture picture;
+            Gradient::DrawnPicture picture;
             std::size_t bytes = 0;
         };
         std::mutex keptGuard;
@@ -116,17 +127,17 @@ namespace curvy {
         return out;
     }
 
-    BLMatrix2D Gradient::PointsPicture::place() const {
+    BLMatrix2D Gradient::DrawnPicture::place() const {
         BLMatrix2D m = BLMatrix2D::make_scaling((area.x1 - area.x0) / image.width(), (area.y1 - area.y0) / image.height());
         m.post_translate(area.x0, area.y0);
         return m;
     }
 
-    Gradient::PointsPicture Gradient::pointsPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const {
+    Gradient::DrawnPicture Gradient::drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const {
         constexpr double kMostPixels = 2048.0;
-        PointsPicture out;
+        DrawnPicture out;
         double w = sideOf(box.x0, box.x1) + 2.0 * margin, h = sideOf(box.y0, box.y1) + 2.0 * margin;
-        if (!exact) {
+        if (!exact && kind == Kind::Points) {
             // Where two points' colours meet, the share of each goes over faster the smaller their reach is: this many pixels to the unit keep a
             // straight line between two of them within half a level.
             double steepest = 0.0;
@@ -147,7 +158,7 @@ namespace curvy {
 
         std::ostringstream key;
         key.precision(9);
-        key << int(blend) << ' ' << textOf(stops) << ' ' << box.x1 - box.x0 << ' ' << box.y1 - box.y0 << ' ' << margin << ' ' << across << ' ' << down << ' ' << intensity << ' '
+        key << text() << ' ' << (kind == Kind::Points ? 0.0 : box.x0) << ' ' << (kind == Kind::Points ? 0.0 : box.y0) << ' ' << box.x1 - box.x0 << ' ' << box.y1 - box.y0 << ' ' << margin << ' ' << across << ' ' << down << ' ' << intensity << ' '
             << int(format);
         {
             const std::lock_guard<std::mutex> lock(keptGuard);
@@ -164,8 +175,38 @@ namespace curvy {
             out.image = BLImage(1, 1, format);
             return out;
         }
+        if (kind == Kind::Conic) {
+            const auto [start, end] = axisOver(box);
+            BLMatrix2D back = leanOf(start, end);
+            back.invert();
+            const Stops colors = drawnStops(intensity);
+            constexpr int kParts = 2;   // across and down a pixel, for the edge where the turn closes
+            for (int y = 0; y < down; ++y) {
+                void* row = static_cast<std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride;
+                for (int x = 0; x < across; ++x) {
+                    GradientStop sum;
+                    sum.a = 0.0f;
+                    for (int part = 0; part < kParts * kParts; ++part) {
+                        const double px = x + (part % kParts + 0.5) / kParts, py = y + (part / kParts + 0.5) / kParts;
+                        const GradientStop color =
+                            colorAt(colors, offsetAt(start, end, back.map_point(out.area.x0 + px * w / across, out.area.y0 + py * h / down)), Blend::Srgb);
+                        sum.r += color.r * color.a;
+                        sum.g += color.g * color.a;
+                        sum.b += color.b * color.a;
+                        sum.a += color.a;
+                    }
+                    if (sum.a > 0.0f) {
+                        sum.r /= sum.a;
+                        sum.g /= sum.a;
+                        sum.b /= sum.a;
+                    }
+                    sum.a /= float(kParts * kParts);
+                    writePixel(row, x, format, sum);
+                }
+            }
+        }
         PointBlend colors(*this, BLBox(margin, margin, margin + box.x1 - box.x0, margin + box.y1 - box.y0));
-        for (int y = 0; y < down; ++y) {
+        for (int y = 0; y < down && kind != Kind::Conic; ++y) {
             void* row = static_cast<std::uint8_t*>(data.pixel_data) + std::ptrdiff_t(y) * data.stride;
             for (int x = 0; x < across; ++x) {
                 GradientStop color = colors.at((x + 0.5) * w / across, (y + 0.5) * h / down);
@@ -174,14 +215,7 @@ namespace curvy {
                         *channel = ArtworkPainter::brightened(*channel, intensity);
                     }
                 }
-                if (format == BL_FORMAT_PRGB32) {
-                    const auto part = [&color](float value, float by) { return std::uint32_t(std::clamp(value, 0.0f, 1.0f) * by * 255.0f + 0.5f); };
-                    static_cast<std::uint32_t*>(row)[x] =
-                        (part(color.a, 1.0f) << 24) | (part(color.r, color.a) << 16) | (part(color.g, color.a) << 8) | part(color.b, color.a);
-                } else {
-                    const float values[4] = {color.r * color.a, color.g * color.a, color.b * color.a, color.a};
-                    std::copy(values, values + 4, static_cast<float*>(row) + 4 * x);
-                }
+                writePixel(row, x, format, color);
             }
         }
         const std::lock_guard<std::mutex> lock(keptGuard);

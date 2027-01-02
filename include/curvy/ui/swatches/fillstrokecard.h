@@ -82,7 +82,7 @@ namespace curvy {
         ColorChipTab* fillTab_ = nullptr;
         ColorChipTab* strokeTab_ = nullptr;
         newui::ToolbarButton* none_ = nullptr;
-        std::array<newui::ToolbarButton*, 4> kinds_{};   // by Gradient::Kind
+        std::array<newui::ToolbarButton*, 5> kinds_{};   // by Gradient::Kind
         newui::ToolbarButton* reverse_ = nullptr;
         newui::ToolbarButton* saveGradient_ = nullptr;
         newui::Toggle* across_ = nullptr;

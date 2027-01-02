@@ -252,7 +252,7 @@ namespace curvy {
         void buildPointsSection();
         void buildSymbolSection();
         void buildGradientSection();
-        static std::vector<std::string> shownLookNames(const jitnodes::Node& node, std::vector<std::string> names);
+        static std::vector<std::string> shownLookNames(const jitnodes::Node& node, bool ofText, std::vector<std::string> names);
         float preferredHeight() const;
         void placeAfterData(newui::SubView* section);
         // Shows the section for `node`, laying the content out again when its height changed.

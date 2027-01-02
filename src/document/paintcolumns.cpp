@@ -107,9 +107,35 @@ namespace curvy {
         return m;
     }
 
+    PaintColumns::Space PaintColumns::spaceOf(const std::vector<jitnodes::ShapeRange>& shapes) const {
+        Space space;
+        space.toPage = fit(shapes);
+        BLMatrix2D back = space.toPage;
+        if (std::fabs(back.m00 * back.m11 - back.m01 * back.m10) < 1e-12 || back.invert() != BL_SUCCESS) {
+            space.toPage.reset();
+            back.reset();
+        }
+        const ShapeGeometry paths(geometry_);
+        BLPath whole;
+        for (const jitnodes::ShapeRange& one : shapes) {
+            whole.add_path(paths.path(one, 0.0, 0.0, 1.0));
+        }
+        whole.transform(back);
+        if (whole.is_empty() || whole.get_bounding_box(&space.box) != BL_SUCCESS) {
+            space.box = BLBox(0.0, 0.0, 0.0, 0.0);
+        }
+        return space;
+    }
+
     const PaintColumns::Placed& PaintColumns::at(const jitnodes::ShapeRange& shape) {
-        std::vector<jitnodes::ShapeRange> own = {shape};
-        const std::string_view text = textOfLetter(shape.key);
+        const std::int32_t paint = id(shape.first);
+        const auto [known, unread] = gradients_.try_emplace(paint);
+        if (unread) {
+            known->second = Gradient::fromText(paints_->stringAt(shape.first));
+        }
+        const std::vector<jitnodes::ShapeRange> alone = {shape};
+        const std::vector<jitnodes::ShapeRange>* own = &alone;
+        const std::string_view text = known->second.perLetter ? std::string_view() : textOfLetter(shape.key);
         if (!text.empty()) {
             if (!textsRead_) {
                 textsRead_ = true;
@@ -120,37 +146,28 @@ namespace curvy {
                 }
             }
             if (const auto found = texts_.find(text); found != texts_.end()) {
-                own = found->second;
+                own = &found->second;
             }
         }
-        const std::int32_t paint = id(shape.first);
-        const auto [entry, fresh] = placed_.try_emplace({own.front().first, paint});
+        const auto [entry, fresh] = placed_.try_emplace({own->front().first, paint});
         Placed& placed = entry->second;
         if (!fresh) {
             return placed;
         }
-        const auto [known, unread] = gradients_.try_emplace(paint);
-        if (unread) {
-            known->second = Gradient::fromText(paints_->stringAt(shape.first));
-        }
         placed.gradient = known->second;
         placed.ofText = !text.empty();
-        placed.toPage = fit(own);
-
-        BLMatrix2D back = placed.toPage;
-        if (std::fabs(back.m00 * back.m11 - back.m01 * back.m10) < 1e-12 || back.invert() != BL_SUCCESS) {
-            placed.toPage.reset();
-            back.reset();
+        Space space;
+        if (placed.ofText) {
+            const auto [kept, unmeasured] = textSpaces_.try_emplace(own->front().first);
+            if (unmeasured) {
+                kept->second = spaceOf(*own);
+            }
+            space = kept->second;
+        } else {
+            space = spaceOf(*own);
         }
-        const ShapeGeometry paths(geometry_);
-        BLPath whole;
-        for (const jitnodes::ShapeRange& one : own) {
-            whole.add_path(paths.path(one, 0.0, 0.0, 1.0));
-        }
-        whole.transform(back);
-        if (whole.is_empty() || whole.get_bounding_box(&placed.box) != BL_SUCCESS) {
-            placed.box = BLBox(0.0, 0.0, 0.0, 0.0);
-        }
+        placed.toPage = space.toPage;
+        placed.box = space.box;
         std::tie(placed.start, placed.end) = placed.gradient.axisOver(placed.box);
         placed.lean = placed.gradient.leanOf(placed.start, placed.end);
         placed.flat = placed.gradient.stops.size() < 2 || (placed.gradient.kind != Gradient::Kind::Points &&

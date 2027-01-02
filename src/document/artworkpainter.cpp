@@ -430,8 +430,8 @@ namespace curvy {
             if (!(density > 0.0)) {
                 return;
             }
-            const Gradient::PointsPicture picture =
-                placed.gradient.pointsPicture(placed.box, width * 2.0 / density, density, false, stops, ArtworkPainter::formatOf(target));
+            const Gradient::DrawnPicture picture =
+                placed.gradient.drawnPicture(placed.box, width * 2.0 / density, density, false, stops, ArtworkPainter::formatOf(target));
             BLMatrix2D whole = picture.place();
             whole.post_transform(place);
             target.save();
@@ -455,6 +455,8 @@ namespace curvy {
         if (placed.gradient.kind == Gradient::Kind::Radial) {
             const double radius = std::hypot(placed.end.x - placed.start.x, placed.end.y - placed.start.y);
             style.create(BLRadialGradientValues(placed.start.x, placed.start.y, placed.focus().x, placed.focus().y, radius));
+        } else if (placed.gradient.kind == Gradient::Kind::Conic) {
+            style.create(BLConicGradientValues(placed.start.x, placed.start.y, std::atan2(placed.end.y - placed.start.y, placed.end.x - placed.start.x)));
         } else {
             style.create(BLLinearGradientValues(placed.start.x, placed.start.y, placed.end.x, placed.end.y));
         }

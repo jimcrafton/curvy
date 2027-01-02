@@ -50,9 +50,9 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
 
 ## Gradients in `.curvy` and SVG (PN-11)
 
-- **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial),
+- **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial, 3 points, 4 conic),
   `spread` (pad, repeat, reflect), `axis` (0 angle, 1 box fractions, 2 the object's space), `startX` `startY` `endX` `endY`, `angle`, `aspect`,
-  `skew`, `colorSpace` (sRGB, linear), `alongStroke` (strokes), `stops` as `offset r g b a[ @link]; ...` with numbers in 0..1, and for keyed
+  `skew`, `colorSpace` (sRGB, linear), `alongStroke` (strokes), `perLetter` (on a text: over each letter's box), `stops` as `offset r g b a[ @link]; ...` with numbers in 0..1, and for keyed
   stops `stopsKey` (whose values are list numbers) with `stopLists` as `1=<stops>|2=<stops>`.
 - **SVG export:** `linearGradient` and `radialGradient`, one for all shapes that need the same. In `objectBoundingBox` units when the axis is in
   the shape's box and the shape is not turned or leaned on the way to the page, else `userSpaceOnUse`; text always the latter. Aspect, skew and a turn are the
@@ -63,6 +63,11 @@ ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 
   stop without them has its place by its offset. Neither SVG nor PDF has them: both get a drawn picture (two pixels to the point, at most 2048 a
   side), with the warning "N point gradients drawn into a picture". SVG: a `<pattern>` with the picture as its one tile, and the mean colour after
   it (`url(#points) #555555`). PDF: the picture cut to the path of a fill, a tiling pattern for a stroke.
+- **Conic gradients** (PN-14): `paint` is 4. The axis starts at the centre and ends where the turn starts; the colours go round once, clockwise.
+  PDF: a mesh shading (type 4), a fan of 360 thin triangles round the centre, so it stays vectors on fills, strokes and text; a second mesh is the
+  soft mask when the stops are not equally opaque. SVG has none: a drawn picture as for point gradients, with the warning "N conic gradients drawn into
+  a picture". curvy's own PDF import draws meshes into pictures until PN-16.
+- A text with a gradient for each letter (`perLetter`) is written to SVG as outlines, since a `<text>` has one box for all its letters.
 
 ## Gradients in imports (PN-13)
 

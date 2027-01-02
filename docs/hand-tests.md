@@ -142,3 +142,11 @@ Result:
 3. Open an SVG and a PDF export in Illustrator, Inkscape or Affinity: fills, strokes and texts look as on the canvas.
 
 Result:
+
+**18. Conic gradients and gradients on text** (PN-14).
+1. Choose the conic gradient on the colour card, press G: drag the end round the centre, drag stops round the ring past each other, add one on the ring.
+   The handles are easy to tell apart and to catch with the pen.
+2. Give a text a gradient and set `perLetter` to Each letter in the Node panel; animate its colour with a text animator and play it.
+3. Open a PDF export with a conic gradient in Acrobat, Illustrator or Affinity: no thin lines between the triangles, sharp where the turn closes.
+
+Result:

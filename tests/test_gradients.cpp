@@ -3,6 +3,7 @@
 #include "curvy/document/gradient.h"
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pagecopy.h"
+#include "curvy/document/paintcolumns.h"
 #include "curvy/document/sketchdocument.h"
 #include "curvy/io/fileformat.h"
 #include "curvy/io/pdf/pdfformat.h"
@@ -193,14 +194,16 @@ namespace {
         }
 
         // How far the page is from itself after going out and in again, without what is in `except`.
-        rendererpair::Difference after(const std::string& text, curvy::FileFormat& format, const BLBoxI& except) {
+        rendererpair::Difference after(const std::string& text, curvy::FileFormat& format, const BLBoxI& except, const std::string& expected = "") {
             TestOwner owner;
             SketchDocument& back = *owner.make<SketchDocument>();
             curvy::TaskProgress progress;
             const curvy::IoResult result = format.importer()->read(text, back, curvy::FormatOptions(), progress);
             EXPECT_TRUE(result.ok) << result.problem;
             for (const std::string& warning : result.warnings) {
-                EXPECT_EQ(std::string::npos, warning.find("gradient")) << warning;
+                if (warning != expected) {
+                    EXPECT_EQ(std::string::npos, warning.find("gradient")) << warning;
+                }
             }
             jitnodes::Image one = drawn(), two = rendererpair::bytes(rendererpair::drawn(back, RenderPixels::Bits8));
             for (jitnodes::Image* image : {&one, &two}) {
@@ -780,7 +783,7 @@ TEST(GradientModel, pointsAreTextAndBack) {
     EXPECT_EQ(stops, Gradient::stopsFrom(Gradient::textOf(stops), &problem)) << Gradient::textOf(stops) << problem;
     EXPECT_EQ("0 1 0 0 1", Gradient::textOf({stop(0.0, 1.0f, 0.0f, 0.0f)})) << "a stop without a place is as before";
 
-    const Gradient::Stops between = Gradient::between(stops, {stop(0.0, 0.0f, 0.5f, 0.0f), later}, 0.5);
+    const Gradient::Stops between = Gradient::between(stops, {stop(0.0, 0.0f, 0.5f, 0.0f), later}, 0.5, Gradient::Blend::Srgb);
     ASSERT_EQ(2u, between.size());
     EXPECT_NEAR(0.25, between[0].x, 1e-9) << "one without a place has it a quarter into the box";
     EXPECT_NEAR(-0.125, between[0].y, 1e-9);
@@ -856,7 +859,7 @@ TEST_F(Gradients, aPointPictureIsKeptUntilSomethingChanges) {
     Gradient g = threePoints();
     const auto pixels = [&](const Gradient& gradient, BLFormat format) {
         BLImageData data;
-        const Gradient::PointsPicture picture = gradient.pointsPicture(BLBox(5.0, 5.0, 105.0, 65.0), 0.0, 2.0, false, 0.0f, format);
+        const Gradient::DrawnPicture picture = gradient.drawnPicture(BLBox(5.0, 5.0, 105.0, 65.0), 0.0, 2.0, false, 0.0f, format);
         EXPECT_EQ(BL_SUCCESS, picture.image.get_data(&data));
         EXPECT_LT(picture.image.width(), 200) << "soft colours need fewer pixels";
         return data.pixel_data;
@@ -945,6 +948,225 @@ TEST_F(Gradients, pointsAreExportedAsPictures) {
     }
 }
 
+TEST(GradientModel, aConicOneIsTextAndBack) {
+    Gradient g = redToBlue(Gradient::Kind::Conic);
+    EXPECT_FALSE(Gradient::fromText(g.text()).perLetter);
+    g.perLetter = true;
+    const Gradient back = Gradient::fromText(g.text());
+    EXPECT_EQ(Gradient::Kind::Conic, back.kind);
+    EXPECT_TRUE(back.perLetter);
+    EXPECT_EQ(0.0, back.focusX);
+    EXPECT_EQ(g.stops, back.stops);
+}
+
+TEST(GradientModel, stopsGoFromKeyToKeyInTheSpaceOfTheBlend) {
+    const Gradient::Stops black = {stop(0.0, 0.0f, 0.0f, 0.0f), stop(1.0, 0.0f, 0.0f, 0.0f)}, white = {stop(0.0, 1.0f, 1.0f, 1.0f), stop(1.0, 1.0f, 1.0f, 1.0f)};
+    EXPECT_NEAR(0.5f, Gradient::between(black, white, 0.5, Gradient::Blend::Srgb)[0].r, 1e-3f);
+    EXPECT_NEAR(0.735f, Gradient::between(black, white, 0.5, Gradient::Blend::Linear)[0].r, 2e-3f);
+}
+
+namespace {
+
+    // Once round the middle of a rectangle, from its right: red, green at the half turn, blue.
+    Gradient roundTheMiddle() {
+        Gradient g = redToBlue(Gradient::Kind::Conic);
+        g.stops.insert(g.stops.begin() + 1, stop(0.5, 0.0f, 1.0f, 0.0f));
+        return g;
+    }
+
+}
+
+TEST_F(Gradients, aConicOneGoesRoundItsCentreClockwise) {
+    paint(roundTheMiddle());
+    jitnodes::Image image = drawn();
+    colourNear({255, 0, 0}, at(image, 110, 51), 8, "just after the start");
+    colourNear({0, 0, 255}, at(image, 110, 48), 10, "just before it");
+    colourNear({128, 128, 0}, at(image, 70, 75), 4, "a quarter on is down");
+    colourNear({0, 255, 0}, at(image, 25, 50), 4, "half way is left");
+    colourNear({0, 128, 128}, at(image, 70, 25), 4, "three quarters is up");
+    sameInBoth("conic");
+
+    Gradient g = roundTheMiddle();
+    g.angle = 90.0;
+    paint(g);
+    image = drawn();
+    colourNear({128, 128, 0}, at(image, 25, 50), 6, "it starts at its angle, down, so a quarter on is left");
+    colourNear({0, 255, 0}, at(image, 70, 25), 6, "and half way is up");
+
+    g = roundTheMiddle();
+    g.stops[1].a = 0.3f;
+    paint(g);
+    document_.setObjectTransform(document_.itemOf(shape_), {{"px", 70.0f}, {"py", 50.0f}, {"rot", 30.0f}, {"sx", 1.2f}});
+    document_.setShapeLook(shape_, LookKind::Stroke, {{"width", 10.0f}, {"visible", 1.0f}});
+    document_.setShapeGradient(shape_, LookKind::Stroke, redToBlue(Gradient::Kind::Conic));
+    sameInBoth("turned, half clear and as a stroke");
+}
+
+TEST_F(Gradients, aConicStrokeCanGoAlongItsLength) {
+    document_.setShapesColor({shape_}, LookKind::Fill, std::nullopt);
+    document_.setShapeLook(shape_, LookKind::Stroke, {{"width", 10.0f}, {"visible", 1.0f}});
+    Gradient g = redToBlue();
+    g.alongStroke = true;
+    document_.setShapeGradient(shape_, LookKind::Stroke, g);
+    const jitnodes::Image linear = drawn();
+    for (const Gradient::Kind kind : {Gradient::Kind::Radial, Gradient::Kind::Conic}) {
+        g.kind = kind;
+        document_.setShapeGradient(shape_, LookKind::Stroke, g);
+        const rendererpair::Difference d = rendererpair::compare(linear, drawn());
+        EXPECT_EQ(0u, d.inside + d.edges) << "along a stroke the kind does not matter";
+    }
+}
+
+TEST_F(Gradients, aConicOneIsAMeshInPdfAndAPictureInSvg) {
+    paint(roundTheMiddle());
+    const NodeRef clear = rect(130.0f, 20.0f, 50.0f, 50.0f);
+    Gradient g = roundTheMiddle();
+    g.stops[1].a = 0.2f;
+    document_.setShapeGradient(clear, LookKind::Fill, g);
+    const std::string pdfText = pdf();
+    EXPECT_EQ(3, countOf(pdfText, "/ShadingType 4")) << "two of colours, one of how opaque";
+    EXPECT_EQ(0, countOf(pdfText, "/Subtype /Image"));
+    std::vector<std::string> warnings;
+    const std::string svgText = svg(&warnings);
+    EXPECT_EQ(2, countOf(svgText, "<pattern id="));
+    EXPECT_EQ(1, int(std::count(warnings.begin(), warnings.end(), "2 conic gradients drawn into a picture"))) << ::testing::PrintToString(warnings);
+    keep("conic.svg", svgText);
+    keep("conic.pdf", pdfText);
+    if (const char* folder = std::getenv("CURVY_KEEP_EXPORTS")) {
+        BLImage image(400, 240, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.fill_all(BLRgba32(0xFFFFFFFFu));
+        curvy::ArtworkPainter::paint(ctx, *artwork(), BLRect(0, 0, 200, 120), 0.0, 0.0, 2.0, curvy::ArtworkPainter::EffectMap());
+        ctx.end();
+        image.write_to_file((std::filesystem::u8path(folder) / "conic.png").u8string().c_str());
+    }
+    document_.setShapeLook(clear, LookKind::Fill, {{"visible", 0.0f}});
+    curvy::PdfFormat format;
+    const rendererpair::Difference off = after(pdf(), format, BLBoxI(0, 0, 0, 0), "1 gradient by a function or a mesh, drawn as a picture");
+    EXPECT_LT(off.mean, 0.5) << "read in again, the worst is " << off.worst << " levels off";
+}
+
+TEST_F(Gradients, aConicOneOnStrokesAndTextsIsExported) {
+    document_.setShapesColor({shape_}, LookKind::Fill, std::nullopt);
+    document_.setShapeLook(shape_, LookKind::Stroke, {{"width", 14.0f}, {"visible", 1.0f}});
+    document_.setShapeGradient(shape_, LookKind::Stroke, roundTheMiddle());
+    document_.setObjectTransform(document_.itemOf(shape_), {{"px", 70.0f}, {"py", 50.0f}, {"rot", 15.0f}});
+    const NodeRef text = document_.itemOf(document_.addText(layer_, "HO", 130.0f, 70.0f, "", 40.0f, SketchDocument::PathLook(), ""));
+    Gradient g = roundTheMiddle();
+    document_.setShapeGradient(text, LookKind::Fill, g);
+    const std::string pdfText = pdf(), svgText = svg();
+    EXPECT_EQ(2, countOf(pdfText, "/ShadingType 4")) << "the letters share one";
+    EXPECT_EQ(2, countOf(svgText, "<pattern id="));
+    keep("conicStroke.pdf", pdfText);
+    keep("conicStroke.svg", svgText);
+    g.perLetter = true;
+    document_.setShapeGradient(text, LookKind::Fill, g);
+    EXPECT_EQ(3, countOf(pdf(), "/ShadingType 4")) << "each has its own";
+    if (const char* folder = std::getenv("CURVY_KEEP_EXPORTS")) {
+        g.perLetter = false;
+        document_.setShapeGradient(text, LookKind::Fill, g);
+        BLImage image(400, 240, BL_FORMAT_PRGB32);
+        BLContext ctx(image);
+        ctx.fill_all(BLRgba32(0xFFFFFFFFu));
+        curvy::ArtworkPainter::paint(ctx, *artwork(), BLRect(0, 0, 200, 120), 0.0, 0.0, 2.0, curvy::ArtworkPainter::EffectMap());
+        ctx.end();
+        image.write_to_file((std::filesystem::u8path(folder) / "conicStroke.png").u8string().c_str());
+    }
+}
+
+TEST_F(Gradients, theConicPictureIsWhatThePainterDraws) {
+    Gradient g = roundTheMiddle();
+    g.angle = 20.0;
+    paint(g);
+    const Gradient::DrawnPicture picture = g.drawnPicture(BLBox(20.0, 20.0, 120.0, 80.0), 0.0, 1.0, true, 0.0f, BL_FORMAT_PRGB32);
+    BLImage page(200, 120, BL_FORMAT_PRGB32);
+    BLContext ctx(page);
+    ctx.fill_all(BLRgba32(0xFFFFFFFFu));
+    ctx.fill_rect(BLRect(20, 20, 100, 60), BLPattern(picture.image, BL_EXTEND_MODE_PAD, picture.place()));
+    ctx.end();
+    BLImageData data;
+    ASSERT_EQ(BL_SUCCESS, page.get_data(&data));
+    const jitnodes::Image direct = drawn();
+    for (const auto& [x, y] : {std::pair<int, int>{30, 30}, {110, 70}, {70, 25}, {30, 70}, {100, 30}}) {
+        const std::uint32_t px = reinterpret_cast<const std::uint32_t*>(static_cast<const std::uint8_t*>(data.pixel_data) + y * data.stride)[x];
+        colourNear(at(direct, x, y), {int((px >> 16) & 255u), int((px >> 8) & 255u), int(px & 255u)}, 4, "at " + std::to_string(x) + ", " + std::to_string(y));
+    }
+}
+
+TEST_F(Gradients, eachLetterCanHaveTheWholeGradient) {
+    document_.setShapesColor({shape_}, LookKind::Fill, std::nullopt);
+    const NodeRef text = document_.itemOf(document_.addText(layer_, "HHHH", 20.0f, 80.0f, "", 50.0f, SketchDocument::PathLook(), ""));
+    Gradient g = redToBlue();
+    g.angle = 90.0;
+    document_.setShapeGradient(text, LookKind::Fill, g);
+    g.angle = 0.0;
+    const auto turnsBack = [&]() {   // how often the colour jumps back to red along the crossbars
+        const jitnodes::Image image = drawn();
+        int jumps = 0, before = 0;
+        for (int x = 0; x < image.width; ++x) {
+            const Color3 c = at(image, x, 62);
+            if (c[1] < 20) {
+                jumps += before - c[2] > 100 ? 1 : 0;
+                before = c[2];
+            }
+        }
+        return jumps;
+    };
+    document_.setShapeGradient(text, LookKind::Fill, g);
+    EXPECT_EQ(0, turnsBack());
+    g.perLetter = true;
+    document_.setShapeGradient(text, LookKind::Fill, g);
+    EXPECT_TRUE(document_.shapeGradient(text, LookKind::Fill)->perLetter);
+    EXPECT_EQ(3, turnsBack());
+    sameInBoth("each letter");
+    EXPECT_EQ(0, countOf(svg(), "<text")) << "an SVG text has one box for all its letters";
+}
+
+TEST_F(Gradients, aTextAnimatorColoursTheStopsOfEachLetter) {
+    document_.setShapesColor({shape_}, LookKind::Fill, std::nullopt);
+    const NodeRef text = document_.itemOf(document_.addText(layer_, "HHHH", 20.0f, 80.0f, "", 50.0f, SketchDocument::PathLook(), ""));
+    document_.setShapeGradient(text, LookKind::Fill, redToBlue());
+    const NodeRef animator = document_.animateTexts({text}, "").front();
+    for (const auto& [name, value] : std::vector<std::pair<const char*, float>>{{"units", 1.0f}, {"start", 0.0f}, {"end", 2.0f}, {"colour", 1.0f}, {"g", 1.0f}}) {
+        document_.setGraphParam(animator, name, value);
+    }
+    const auto letterColours = [&]() {
+        const jitnodes::GeometryHandle made = artwork();
+        curvy::PaintColumns paints(*made, "fill");
+        std::vector<Gradient::Stops> all;
+        for (const jitnodes::ShapeRange& shape : made->shapes()) {
+            if (paints.on(shape.first)) {
+                all.push_back(paints.at(shape).gradient.stops);
+            }
+        }
+        return all;
+    };
+    const Gradient::Stops plain = redToBlue().stops, green = {stop(0.0, 0.0f, 1.0f, 0.0f), stop(1.0, 0.0f, 1.0f, 0.0f)};
+    EXPECT_EQ((std::vector<Gradient::Stops>{green, green, plain, plain}), letterColours());
+    document_.setGraphParam(animator, "end", 0.5f);
+    const std::vector<Gradient::Stops> half = letterColours();
+    ASSERT_EQ(4u, half.size());
+    EXPECT_NEAR(0.5f, half[0][0].r, 1e-3f);
+    EXPECT_NEAR(0.5f, half[0][0].g, 1e-3f);
+    EXPECT_NEAR(0.5f, half[0][1].b, 1e-3f);
+    sameInBoth("letters on the way to green");
+}
+
+TEST_F(Gradients, pythonConicAndEachLetter) {
+    const curvy::ScriptResult result = curvytest::sharedConsole().run(
+        "import curvy\n"
+        "fill = doc.fill_of(doc.layers[0].items[0])\n"
+        "fill.gradient = curvy.Gradient('conic', [(0, (1, 0, 0, 1)), (1, (0, 0, 1, 1))], angle=45, per_letter=True)\n"
+        "g = fill.gradient\n"
+        "print(g.kind, g.angle, g.per_letter)\n"
+        "g.per_letter = False\n"
+        "fill.gradient = g\n"
+        "print(fill.gradient.per_letter)\n",
+        &document_);
+    ASSERT_TRUE(result.ok) << result.error;
+    EXPECT_EQ(result.output, "conic 45.0 True\nFalse\n");
+}
+
 TEST_F(Gradients, pythonPoints) {
     const curvy::ScriptResult result = curvytest::sharedConsole().run(
         "import curvy\n"
@@ -1020,7 +1242,7 @@ TEST_F(Gradients, python) {
                  "        print(e)\n");
     ASSERT_TRUE(result.ok) << result.error;
     EXPECT_EQ(result.output,
-              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial', 'points'\na gradient has at least one stop\nan angle is a finite number\n");
+              "(0.5, 0.5, 1.0, 0.5) True linear True\n1\nNone\na gradient's kind is one of 'linear', 'radial', 'points', 'conic'\na gradient has at least one stop\nan angle is a finite number\n");
 }
 
 namespace {
@@ -1204,6 +1426,17 @@ TEST_F(GradientPanel, theListChoosesTheKind) {
     panel().show(curvy::kNoNode);
     section().kindList().setSelectedIndex(2);
     EXPECT_EQ(depth(), before + 3);
+}
+
+TEST_F(GradientPanel, aConicOneHasAnAngleAndOnlyATextALetterRow) {
+    section().kindList().setSelectedIndex(4);
+    EXPECT_EQ(Gradient::Kind::Conic, document().shapeGradient(shape_, LookKind::Fill)->kind);
+    EXPECT_TRUE(hasRow("angle") && hasRow("skew") && hasRow("colorSpace"));
+    EXPECT_FALSE(hasRow("spread") || hasRow("aspect") || hasRow("focusX") || hasRow("perLetter"));
+    const NodeRef text = document().itemOf(document().addText(document().addLayer(), "ab", 20.0f, 80.0f, "", 50.0f, SketchDocument::PathLook(), ""));
+    document().setShapeGradient(text, LookKind::Fill, redToBlue());
+    panel().show(document().lookNodeOf(text, LookKind::Fill));
+    EXPECT_TRUE(hasRow("perLetter"));
 }
 
 TEST_F(GradientPanel, pointsAreFieldsOfTheBarWithAReach) {

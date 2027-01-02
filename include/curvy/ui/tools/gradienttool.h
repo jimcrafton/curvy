@@ -19,6 +19,7 @@ namespace curvy {
     // Alt-drag copies a stop, a stop dragged off the line or Delete goes, a click on the line adds one, a double-click asks for its colour.
     // A point gradient (PN-07) has no axis: its points are dots with a ring at their reach, dragged, copied, deleted (off the shape's box) and
     // coloured alike; the chosen one's ring has a handle, and an Alt-click on the shape adds a point.
+    // A conic one (PN-14) has its centre, a handle where it starts, and its stops round a ring.
     // @reflect ignore=true
     class GradientTool : public Tool {
     public:
@@ -48,10 +49,13 @@ namespace curvy {
             std::optional<BLPoint> aspect;
             std::vector<BLPoint> stops;
             std::vector<BLPath> rings;
+            BLMatrix2D onView;                // from a conic one's space, before its lean
+            double gap = 0.0;                 // a conic one's stops keep this turn from where it closes, or the first would cover the last
             std::optional<BLPoint> reach;
             GradientEdit::Placed placed;
             Gradient gradient;
             bool points() const { return gradient.kind == Gradient::Kind::Points; }
+            bool conic() const { return gradient.kind == Gradient::Kind::Conic; }
         };
         std::optional<Handles> handles() const;
         // The selected shapes, the first one leading.
@@ -73,7 +77,13 @@ namespace curvy {
         bool startEdit();
         BLPoint axisPoint(const ToolEvent& event, const BLPoint& from) const;
         void moveStop(const ToolEvent& event);
+        // From the units of a matrix's source, which it leads to the page, to the view.
+        BLMatrix2D viewOf(const BLMatrix2D& toPage) const;
         void showPoints(Handles& shown) const;
+        void showConic(Handles& shown) const;
+        // Where a conic one's ring is at a turn from its axis, in the view.
+        static BLPoint onRing(const Handles& handles, double turn);
+        static double turnAt(const Handles& handles, const newui::Point& view);
         // A place on the page as fractions of the gradient's box.
         static BLPoint placeOf(const Handles& handles, const BLPoint& document);
         // Whether a dragged stop is so far from the line, or a point from the box, that it goes.

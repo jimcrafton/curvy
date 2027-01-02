@@ -29,7 +29,8 @@ namespace curvy {
     struct Gradient {
         // Points: each stop is a colour at a place in the box, and every other place has the mean of them, those near it in parts of their reach
         // counting most.
-        enum class Kind { Solid, Linear, Radial, Points };
+        // Conic: once round its start, clockwise from the direction of its end.
+        enum class Kind { Solid, Linear, Radial, Points, Conic };
         enum class Spread { Pad, Repeat, Reflect };
         // Where the axis is: by the angle across the shape's box; its start and end as fractions of the box; or in the object's own space.
         enum class Axis { Angle, Box, User };
@@ -49,6 +50,7 @@ namespace curvy {
         // Where a radial one's colours start, from its centre along and across its axis in parts of the radius; less than 1 away from it.
         double focusX = 0.0, focusY = 0.0;
         bool alongStroke = false;
+        bool perLetter = false;   // on a text: over each letter's box, not the whole text's
         Blend blend = Blend::Srgb;
 
         // "offset r g b a[ x y radius][ @link]; ...": what the parameter holds. A text that is not stops gives none, and the reason.
@@ -61,8 +63,8 @@ namespace curvy {
         static void sort(Stops& stops);
         // What a solid colour starts as: the colour fading to white.
         static Stops startingStops(float r, float g, float b, float a);
-        // `t` of the way (not clamped to 0..1) from one list to another with as many stops; the first when they have not.
-        static Stops between(const Stops& from, const Stops& to, double t);
+        // `t` of the way (not clamped to 0..1) from one list to another with as many stops, the colours by `blend`; the first when they have not.
+        static Stops between(const Stops& from, const Stops& to, double t, Blend blend);
         // The colour at an offset, by `blend`.
         static GradientStop colorAt(const Stops& stops, double offset, Blend blend);
         GradientStop colorAt(double offset) const { return colorAt(stops, offset, blend); }
@@ -76,17 +78,17 @@ namespace curvy {
         static BLPoint placeIn(const BLBox& box, const GradientStop& stop);
         static double reachIn(const BLBox& box, const GradientStop& stop);
 
-        // A point gradient drawn over `area`.
+        // A point or conic gradient drawn over `area`.
         // @reflect ignore=true
-        struct PointsPicture {
+        struct DrawnPicture {
             BLImage image;
             BLBox area{0.0, 0.0, 0.0, 0.0};
             // From the image's pixels to the box's units.
             BLMatrix2D place() const;
         };
         // Over `box` and `margin` around it, at most `density` pixels to the unit: fewer where stretching them smoothly shows the same colours,
-        // unless `exact`. The last ones drawn are kept.
-        PointsPicture pointsPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const;
+        // unless `exact`. A conic one is always exact. The last ones drawn are kept.
+        DrawnPicture drawnPicture(const BLBox& box, double margin, double density, bool exact, float intensity, BLFormat format) const;
 
         // The ends of the axis over `box`; a radial one's start is its centre and its length the radius.
         std::pair<BLPoint, BLPoint> axisOver(const BLBox& box) const;

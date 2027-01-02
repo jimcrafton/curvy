@@ -735,7 +735,8 @@ namespace curvy {
             values.insert(values.end(), {{"spread", double(int(gradient.spread))}, {"axis", double(int(gradient.axis))}, {"colorSpace", double(int(gradient.blend))},
                                          {"startX", gradient.startX}, {"startY", gradient.startY}, {"endX", gradient.endX}, {"endY", gradient.endY},
                                          {"angle", gradient.angle}, {"aspect", gradient.aspect}, {"skew", gradient.skew},
-                                         {"focusX", gradient.focusX}, {"focusY", gradient.focusY}});
+                                         {"focusX", gradient.focusX}, {"focusY", gradient.focusY},
+                                         {"perLetter", gradient.perLetter ? 1.0 : 0.0}});
             if (look->hasFloat("alongStroke")) {
                 values.emplace_back("alongStroke", gradient.alongStroke ? 1.0 : 0.0);
             }

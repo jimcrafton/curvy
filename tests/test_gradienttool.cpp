@@ -544,6 +544,42 @@ TEST_F(GradientToolTest, pointsOfATurnedShapeAndOfSeveralShapes) {
     EXPECT_EQ(was.stops[1].r, fill(first_).stops[0].r);
 }
 
+TEST_F(GradientToolTest, aConicOnesStopsAreRoundItsCentre) {
+    drag(at(70.0, 50.0), at(100.0, 50.0));
+    window().runCommand("card.color");
+    frame_.rootView().updateLayout();
+    auto& button = dynamic_cast<newui::ToolbarButton&>(*frame_.rootView().findView("colorCardConic"));
+    button.onClick.syncCall(button);
+    ASSERT_EQ(Gradient::Kind::Conic, fill(first_).kind);
+    EXPECT_FALSE(handles().aspect.has_value());
+    EXPECT_EQ(1u, handles().rings.size());
+    ASSERT_EQ(2u, handles().stops.size());
+    EXPECT_GT(handles().stops[0].y, handles().start.y) << "the first is just after the start, clockwise";
+    EXPECT_LT(handles().stops[1].y, handles().start.y) << "the last just before it";
+
+    std::size_t steps = depth();
+    drag(point(handles().end), at(70.0, 75.0), newui::kmShift);
+    EXPECT_EQ(++steps, depth());
+    expectAt(handles().start, at(70.0, 50.0));
+    EXPECT_NEAR(handles().start.x, handles().end.x, 0.05) << "it starts downwards";
+
+    // A click on the ring adds a stop there: a quarter on from down is left.
+    const double radius = std::hypot(handles().end.x - handles().start.x, handles().end.y - handles().start.y);
+    click(newui::Point(float(handles().start.x - radius), float(handles().start.y)));
+    ASSERT_EQ(3u, fill(first_).stops.size());
+    EXPECT_NEAR(0.25, fill(first_).stops[1].offset, 0.04);
+    EXPECT_EQ(++steps, depth());
+
+    // And is dragged round to the top.
+    drag(point(handles().stops[1]), newui::Point(float(handles().start.x), float(handles().start.y - radius - 5.0)));
+    EXPECT_NEAR(0.5, fill(first_).stops[1].offset, 0.02);
+    EXPECT_EQ(++steps, depth());
+
+    drag(point(handles().start), at(60.0, 45.0));
+    expectAt(handles().start, at(60.0, 45.0));
+    EXPECT_EQ(++steps, depth());
+}
+
 TEST_F(GradientToolTest, theChipScrubsAPointsReach) {
     Gradient g;
     g.kind = Gradient::Kind::Points;

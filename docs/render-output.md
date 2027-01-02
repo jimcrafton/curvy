@@ -66,7 +66,9 @@ EXR files are written with tinyexr, vendored in jitnodes (`3rdparty/jitnodes/3rd
   levels away from edges, `tests/test_gradients.cpp`). Colours blend in sRGB, or in linear light with `colorSpace` Linear.
 - `intensity` brightens every colour of it. The 8-bit renderer clamps at white; the float one keeps the light, drawing such a gradient through a
   layer of its own.
-- `alongStroke` draws the stroke in at most 400 short pieces; `spread` does not count there.
+- `alongStroke` draws the stroke in at most 400 short pieces; `spread` and the kind do not count there (a point gradient cannot go along a stroke).
+- A conic gradient (PN-14) is Blend2D's own on both renderers.
+- Keyed stops go from key to key in the space of `colorSpace`, as the colours between two stops do.
 - A solid fill goes the way it did.
 
 ## Symbols

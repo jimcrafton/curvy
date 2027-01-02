@@ -64,7 +64,7 @@ namespace curvy {
             field->caret().setColor(Theme::current().textColor());
         }
         auto* kinds = new StringListModel();
-        for (const char* name : {"Solid", "Linear", "Radial", "Points"}) {
+        for (const char* name : {"Solid", "Linear", "Radial", "Points", "Conic"}) {
             kinds->addItem(name);
         }
         kind_->setModel(kinds);
@@ -155,7 +155,7 @@ namespace curvy {
             return;
         }
         const auto& look = dynamic_cast<const AppearanceNode&>(graph_->node(node_));
-        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 3));
+        const Gradient::Kind kind = Gradient::Kind(std::clamp(int(std::lround(graph_->networkOf(node_.scope).paramValue(node_.id, "paint"))), 0, 4));
         filling_ = true;
         kind_->setSelectedIndex(std::size_t(kind));
         filling_ = false;

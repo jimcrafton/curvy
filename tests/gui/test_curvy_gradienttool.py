@@ -102,6 +102,22 @@ class GradientToolGui(CurvyCase):
         self.app.wait_idle()
         self.assertEqual("[(0.3, 0.7), (0.7, 0.5)]", self.read(places))
 
+    def test_a_conic_one_is_turned_and_gets_a_stop_on_its_ring(self):
+        self.run_line("f.gradient = curvy.Gradient('conic', [(0, (1, 0, 0, 1)), (1, (0, 0, 1, 1))], axis=(0.5, 0.5, 0.8, 0.5))")
+        self.app.wait_idle()
+        self.app.click_at(self.at(0))
+        self.app.wait_idle()
+        canvas = self.app.find("canvas")
+        ring = 120.0 * min((canvas.w - 80.0) / 595.0, (canvas.h - 80.0) / 842.0, 1.0)   # three tenths of the rectangle
+        self.app.drag(self.at(ring), self.at(0, ring), steps=12)
+        self.app.wait_idle()
+        self.assertEqual("[0.5, 0.5, 0.5, 0.8]", self.read("[round(v, 1) for v in f.gradient.axis]"))
+        # It starts downwards now and goes round clockwise: a quarter on is left.
+        self.app.click_at(self.at(-ring))
+        self.app.wait_idle()
+        self.assertEqual("True", self.read("abs(f.gradient.stops[1].offset - 0.25) < 0.05"))
+        self.assertEqual("3", self.read("len(f.gradient.stops)"))
+
 
 if __name__ == "__main__":
     newui_guitest.main()

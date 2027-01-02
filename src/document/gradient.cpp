@@ -134,8 +134,8 @@ namespace curvy {
         for (const double value : {startX, startY, endX, endY, angle, aspect, skew}) {
             out += " " + shortest(value);
         }
-        if (focusX != 0.0 || focusY != 0.0) {
-            out += " " + shortest(focusX) + " " + shortest(focusY);
+        if (focusX != 0.0 || focusY != 0.0 || perLetter) {
+            out += " " + shortest(focusX) + " " + shortest(focusY) + (perLetter ? " 1" : "");
         }
         return out + "|" + textOf(stops);
     }
@@ -148,7 +148,7 @@ namespace curvy {
         for (std::string word; in >> word;) {
             numbers.push_back(numberFrom(word).value_or(0.0));
         }
-        if (bar == std::string::npos || (numbers.size() != 12 && numbers.size() != 14)) {
+        if (bar == std::string::npos || (numbers.size() != 12 && numbers.size() != 14 && numbers.size() != 15)) {
             out.kind = Kind::Solid;
             return out;
         }
@@ -161,7 +161,8 @@ namespace curvy {
         for (std::size_t i = 0; i < 7; ++i) {
             *values[i] = numbers[5 + i];
         }
-        if (numbers.size() == 14) {
+        out.perLetter = numbers.size() == 15;
+        if (numbers.size() >= 14) {
             out.focusX = numbers[12];
             out.focusY = numbers[13];
         }
@@ -183,13 +184,13 @@ namespace curvy {
         return {first, last};
     }
 
-    Gradient::Stops Gradient::between(const Stops& from, const Stops& to, double t) {
+    Gradient::Stops Gradient::between(const Stops& from, const Stops& to, double t, Blend blend) {
         if (from.size() != to.size()) {
             return from;
         }
         Stops out;
         for (std::size_t i = 0; i < from.size(); ++i) {
-            GradientStop stop = mixed(from[i], to[i], t, Blend::Srgb);
+            GradientStop stop = mixed(from[i], to[i], t, blend);
             stop.offset = std::clamp(stop.offset, 0.0, 1.0);
             for (float* channel : {&stop.r, &stop.g, &stop.b, &stop.a}) {
                 *channel = std::clamp(*channel, 0.0f, 1.0f);
@@ -229,7 +230,7 @@ namespace curvy {
         }
         const double dx = std::cos(angle * kPi / 180.0), dy = std::sin(angle * kPi / 180.0);
         const BLPoint centre((box.x0 + box.x1) * 0.5, (box.y0 + box.y1) * 0.5);
-        if (kind == Kind::Radial) {
+        if (kind == Kind::Radial || kind == Kind::Conic) {
             const double radius = (std::max)(w, h) * 0.5;
             return {centre, BLPoint(centre.x + dx * radius, centre.y + dy * radius)};
         }
@@ -264,6 +265,10 @@ namespace curvy {
         const double dx = end.x - start.x, dy = end.y - start.y, length = dx * dx + dy * dy;
         if (!(length > 0.0)) {
             return 1.0;
+        }
+        if (kind == Kind::Conic) {
+            const double turn = std::atan2((p.y - start.y) * dx - (p.x - start.x) * dy, (p.x - start.x) * dx + (p.y - start.y) * dy) / (2.0 * kPi);
+            return turn < 0.0 ? turn + 1.0 : turn;
         }
         if (kind != Kind::Radial) {
             return ((p.x - start.x) * dx + (p.y - start.y) * dy) / length;

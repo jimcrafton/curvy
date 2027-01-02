@@ -616,7 +616,7 @@ namespace curvy {
             // only goes on with its last colours, so one that repeats is written out that often.
             static std::pair<int, int> periodsOver(const PaintColumns::Placed& placed, const BLBox& box) {
                 BLMatrix2D back = placed.place();
-                if (placed.gradient.spread == Gradient::Spread::Pad || back.invert() != BL_SUCCESS) {
+                if (placed.gradient.spread == Gradient::Spread::Pad || placed.gradient.kind == Gradient::Kind::Conic || back.invert() != BL_SUCCESS) {
                     return {0, 1};
                 }
                 constexpr double kMost = 200.0;
@@ -669,8 +669,74 @@ namespace curvy {
                            " /Encode " + numbersText(encode) + " >>");
             }
 
-            // An axial or radial shading in the gradient's own space: its colours, or how opaque it is as greys.
-            int shadingOf(const PaintColumns::Placed& placed, const Gradient::Stops& stops, const std::pair<int, int>& periods, bool alphas) {
+            // How far from its centre a conic gradient goes to cover its own box, and a stroke's width round it: the letters of a text share one.
+            static double fanReach(const PaintColumns::Placed& placed, double width) {
+                BLMatrix2D back = placed.place();
+                back.invert();
+                const double margin = placed.marginFor(width);
+                const BLBox box(placed.box.x0 - margin, placed.box.y0 - margin, placed.box.x1 + margin, placed.box.y1 + margin);
+                double reach = 0.0;
+                for (const BLPoint corner : {BLPoint(box.x0, box.y0), BLPoint(box.x1, box.y0), BLPoint(box.x0, box.y1), BLPoint(box.x1, box.y1)}) {
+                    const BLPoint p = back.map_point(placed.toPage.map_point(corner));
+                    reach = (std::max)(reach, std::hypot(p.x - placed.start.x, p.y - placed.start.y));
+                }
+                return reach * 1.01;
+            }
+
+            // A conic gradient, as a fan of thin triangles round its centre: one of PDF's meshes, which no viewer samples on a coarse grid as
+            // some do with a function of the place.
+            int fanOf(const PaintColumns::Placed& placed, Gradient::Stops stops, double reach, bool alphas) {
+                constexpr double kTurn = 2.0 * 3.14159265358979323846;
+                constexpr int kTriangles = 360;   // to the whole turn
+                const double from = std::atan2(placed.end.y - placed.start.y, placed.end.x - placed.start.x);
+                stops.insert(stops.begin(), stops.front());
+                stops.front().offset = 0.0;
+                stops.push_back(stops.back());
+                stops.back().offset = 1.0;
+                std::string data;
+                const auto number = [&data](double share, int bytes) {
+                    const auto value = std::uint64_t(std::clamp(share, 0.0, 1.0) * (bytes == 4 ? 4294967295.0 : 65535.0) + 0.5);
+                    for (int shift = (bytes - 1) * 8; shift >= 0; shift -= 8) {
+                        data += char((value >> shift) & 255u);
+                    }
+                };
+                for (std::size_t i = 1; i < stops.size(); ++i) {
+                    const GradientStop &a = stops[i - 1], &b = stops[i];
+                    const double length = b.offset - a.offset;
+                    const int count = length > 1e-9 ? int(std::ceil(length * kTriangles)) : 0;
+                    for (int k = 0; k < count; ++k) {
+                        const auto corner = [&](double share, double away) {
+                            const double turn = from + (a.offset + length * share) * kTurn;
+                            data += char(0);
+                            number(0.5 + 0.5 * away * std::cos(turn), 4);
+                            number(0.5 + 0.5 * away * std::sin(turn), 4);
+                            const auto mixed = [share](float one, float two) { return double(one) + (double(two) - double(one)) * share; };
+                            if (alphas) {
+                                number(mixed(a.a, b.a), 2);
+                            } else {
+                                number(mixed(a.r, b.r), 2);
+                                number(mixed(a.g, b.g), 2);
+                                number(mixed(a.b, b.b), 2);
+                            }
+                        };
+                        corner((k + 0.5) / count, 0.0);
+                        corner(double(k) / count, 1.0);
+                        corner(double(k + 1) / count, 1.0);
+                    }
+                }
+                return addStream(std::string("/ShadingType 4 /ColorSpace ") + (alphas ? "/DeviceGray" : "/DeviceRGB") +
+                                     " /BitsPerCoordinate 32 /BitsPerComponent 16 /BitsPerFlag 8 /Decode " +
+                                     numbersText(alphas ? std::vector<double>{placed.start.x - reach, placed.start.x + reach, placed.start.y - reach, placed.start.y + reach, 0.0, 1.0}
+                                                        : std::vector<double>{placed.start.x - reach, placed.start.x + reach, placed.start.y - reach, placed.start.y + reach, 0.0, 1.0,
+                                                                              0.0, 1.0, 0.0, 1.0}),
+                                 data);
+            }
+
+            // A shading in the gradient's own space, for a stroke of a width or a fill (0): its colours, or how opaque it is as greys.
+            int shadingOf(const PaintColumns::Placed& placed, const Gradient::Stops& stops, const std::pair<int, int>& periods, double width, bool alphas) {
+                if (placed.gradient.kind == Gradient::Kind::Conic && !placed.flat) {
+                    return fanOf(placed, stops, fanReach(placed, width), alphas);
+                }
                 const auto [first, last] = periods;
                 const auto part = [](float value) { return double(std::clamp(value, 0.0f, 1.0f)); };
                 const int function = gradientFunction(stops, placed.gradient.spread, first, last, [&](const GradientStop& stop) {
@@ -700,15 +766,17 @@ namespace curvy {
                     return;
                 }
                 const std::pair<int, int> periods = periodsOver(placed, shape.box);
+                const double width = stroke ? shape.width : 0.0;
                 BLMatrix2D matrix = placed.place();
                 matrix.post_transform(patternBase_);
                 const std::string key = placed.gradient.text() + " " + matrixText(matrix) + " " + numbersText({placed.start.x, placed.start.y, placed.end.x, placed.end.y}) + " " +
-                                        std::to_string(periods.first) + " " + std::to_string(periods.second) + " " + num(stroke ? shape.strokeStops : shape.fillStops);
+                                        std::to_string(periods.first) + " " + std::to_string(periods.second) + " " + num(stroke ? shape.strokeStops : shape.fillStops) +
+                                        (placed.gradient.kind == Gradient::Kind::Conic ? " " + num(fanReach(placed, width)) : std::string());
                 std::string& name = patternNames_[key];
                 if (name.empty()) {
                     name = "P" + std::to_string(patternNames_.size());
                     patterns_ += "/" + name + " " +
-                                 reference(add("<< /Type /Pattern /PatternType 2 /Shading " + reference(shadingOf(placed, stops, periods, false)) + " /Matrix [" + matrixText(matrix) + "] >>")) + " ";
+                                 reference(add("<< /Type /Pattern /PatternType 2 /Shading " + reference(shadingOf(placed, stops, periods, width, false)) + " /Matrix [" + matrixText(matrix) + "] >>")) + " ";
                 }
                 const bool even = std::all_of(stops.begin(), stops.end(), [&stops](const GradientStop& stop) { return stop.a == stops.front().a; });
                 text += "q\n";
@@ -716,7 +784,7 @@ namespace curvy {
                     // The mask is in the space the state is set in, which is the one the shapes are in.
                     const std::string content = matrixText(placed.place()) + " cm\n/S sh\n";
                     const int form = addStream("/Type /XObject /Subtype /Form /BBox " + boxText(shape.box) + " /Group << /S /Transparency /CS /DeviceGray >> /Resources << /Shading << /S " +
-                                                   reference(shadingOf(placed, stops, periods, true)) + " >> >>",
+                                                   reference(shadingOf(placed, stops, periods, width, true)) + " >> >>",
                                                content);
                     const std::string state = "M" + std::to_string(++maskCount_);
                     states_ += "/" + state + " " +
@@ -735,8 +803,8 @@ namespace curvy {
                 const PaintColumns::Placed& placed = stroke ? *shape.strokePaint : *shape.fillPaint;
                 const double alpha = stroke ? shape.stroke[3] : shape.fill[3];
                 const float intensity = stroke ? shape.strokeStops : shape.fillStops;
-                const Gradient::PointsPicture drawn =
-                    placed.gradient.pointsPicture(placed.box, placed.marginFor(stroke ? shape.width : 0.0), 2.0 * placed.pageScale(), true, intensity, BL_FORMAT_PRGB32);
+                const Gradient::DrawnPicture drawn =
+                    placed.gradient.drawnPicture(placed.box, placed.marginFor(stroke ? shape.width : 0.0), 2.0 * placed.pageScale(), true, intensity, BL_FORMAT_PRGB32);
                 const BLBox& area = drawn.area;
                 const std::string key = placed.gradient.text() + " " + numbersText({area.x0, area.y0, area.x1, area.y1, double(intensity)}) + " " +
                                         std::to_string(drawn.image.width()) + " " + std::to_string(drawn.image.height());

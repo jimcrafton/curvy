@@ -4,10 +4,33 @@
 #include <newui/mouse_constants.h>
 #include <newui/pen.h>
 
+#include <windows.h>
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace {
+
+    // Shift up or down for this thread, whatever is pressed on the real keyboard while the tests run; Ctrl and Alt up.
+    class KeyState {
+    public:
+        explicit KeyState(bool shift) {
+            ::GetKeyboardState(saved_.data());
+            std::array<BYTE, 256> state = saved_;
+            for (const int key : {VK_SHIFT, VK_LSHIFT, VK_RSHIFT, VK_CONTROL, VK_LCONTROL, VK_RCONTROL, VK_MENU, VK_LMENU, VK_RMENU}) {
+                state[std::size_t(key)] = 0;
+            }
+            state[VK_SHIFT] = shift ? 0x80 : 0;
+            ::SetKeyboardState(state.data());
+        }
+        ~KeyState() { ::SetKeyboardState(saved_.data()); }
+        KeyState(const KeyState&) = delete;
+        KeyState& operator=(const KeyState&) = delete;
+
+    private:
+        std::array<BYTE, 256> saved_{};
+    };
 
     class ViewTest : public curvytest::WorkspaceTest {
     protected:
@@ -56,8 +79,18 @@ TEST_F(ViewTest, ZoomStaysWithinItsLimits) {
 }
 
 TEST_F(ViewTest, TheWheelPansThePage) {
-    const float y0 = canvas().panY();
-    canvas().onMouseWheel(canvas(), newui::Point(100.0f, 100.0f), 120.0f);   // one notch away from the user, with neither Ctrl nor Shift held
+    const float x0 = canvas().panX(), y0 = canvas().panY();
+    {
+        const KeyState none(false);
+        canvas().onMouseWheel(canvas(), newui::Point(100.0f, 100.0f), 120.0f);   // one notch away from the user
+    }
+    EXPECT_EQ(x0, canvas().panX());
+    EXPECT_EQ(y0 + 40.0f, canvas().panY());
+    {
+        const KeyState shift(true);
+        canvas().onMouseWheel(canvas(), newui::Point(100.0f, 100.0f), 120.0f);
+    }
+    EXPECT_EQ(x0 + 40.0f, canvas().panX()) << "sideways with Shift";
     EXPECT_EQ(y0 + 40.0f, canvas().panY());
 }
 

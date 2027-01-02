@@ -89,7 +89,7 @@ namespace curvy {
             tagParam(name, "combine:override");
             tagParam(name, "keys:hold");
         };
-        choice("paint", "Solid,Linear,Radial,Points");
+        choice("paint", "Solid,Linear,Radial,Points,Conic");
         choice("spread", "Pad,Repeat,Reflect");
         choice("axis", "Angle,Box,User");
         choice("colorSpace", "sRGB,Linear");
@@ -107,13 +107,14 @@ namespace curvy {
         tagParam("aspect", "combine:multiply");
         declareFloat("angle", 0.0f);
         tagParam("angle", "quantity:angle");
+        choice("perLetter", "Whole text,Each letter");
         if (kind_ == Kind::Stroke) {
             choice("alongStroke", "Off,On");
         }
     }
 
     const std::vector<std::string>& AppearanceNode::gradientParams() {
-        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "focusX", "focusY", "angle", "alongStroke"};
+        static const std::vector<std::string> names = {"spread", "axis", "colorSpace", stopsKeyParam, "startX", "startY", "endX", "endY", "aspect", "skew", "focusX", "focusY", "angle", "alongStroke", "perLetter"};
         return names;
     }
 
@@ -180,7 +181,8 @@ namespace curvy {
         for (std::size_t i = 0; i < keys.size(); ++i) {
             keys[i].value = float(i);
         }
-        return Gradient::between(from, to, double(jitnodes::evaluateKeyframes(keys, time)) - double(index));
+        return Gradient::between(from, to, double(jitnodes::evaluateKeyframes(keys, time)) - double(index),
+                                 getFloat("colorSpace") >= 0.5f ? Gradient::Blend::Linear : Gradient::Blend::Srgb);
     }
 
     void AppearanceNode::setStops(const Gradient::Stops& stops) {
@@ -197,7 +199,8 @@ namespace curvy {
                                                          {"axis", double(int(gradient.axis))}, {"colorSpace", double(int(gradient.blend))},
                                                          {"startX", gradient.startX}, {"startY", gradient.startY}, {"endX", gradient.endX}, {"endY", gradient.endY},
                                                          {"angle", gradient.angle}, {"aspect", gradient.aspect}, {"skew", gradient.skew},
-                                                         {"focusX", gradient.focusX}, {"focusY", gradient.focusY}};
+                                                         {"focusX", gradient.focusX}, {"focusY", gradient.focusY},
+                                                         {"perLetter", gradient.perLetter ? 1.0 : 0.0}};
         for (const auto& [name, value] : values) {
             setFloat(name, float(value));
         }
@@ -243,7 +246,7 @@ namespace curvy {
     Gradient AppearanceNode::gradientAt(double time) const {
         const auto chosen = [this](const char* name, int most) { return std::clamp(int(std::lround(getFloat(name))), 0, most); };
         Gradient out;
-        out.kind = Gradient::Kind(chosen("paint", 3));
+        out.kind = Gradient::Kind(chosen("paint", 4));
         out.spread = Gradient::Spread(chosen("spread", 2));
         out.axis = Gradient::Axis(chosen("axis", 2));
         out.blend = Gradient::Blend(chosen("colorSpace", 1));
@@ -257,6 +260,7 @@ namespace curvy {
         out.focusX = getFloat("focusX");
         out.focusY = getFloat("focusY");
         out.alongStroke = kind_ == Kind::Stroke && getFloat("alongStroke") >= 0.5f && out.kind != Gradient::Kind::Points;
+        out.perLetter = getFloat("perLetter") >= 0.5f;
         out.stops = stopsAt(time);
         return out;
     }
@@ -322,6 +326,27 @@ namespace curvy {
         const std::int32_t id = gradient ? paints.intern(paint.text()) : 0;
         std::int32_t* ids = paints.ints().data();
         std::fill(ids, ids + geometry.primitiveCount(), id);
+        if (const jitnodes::AttribArray* tint = geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTint); gradient && kind_ == Kind::Fill && tint != nullptr) {
+            // A text animator's colour: each letter has the gradient with its stops on the way to it.
+            const jitnodes::AttribArray* const channels[] = {geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTintR),
+                                                             geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTintG),
+                                                             geometry.findAttrib(jitnodes::AttribClass::primitive, textattribs::glyphTintB)};
+            for (std::size_t i = 0; i < geometry.primitiveCount(); ++i) {
+                const float amount = tint->at(i);
+                if (amount == 0.0f) {
+                    continue;
+                }
+                Gradient own = paint;
+                for (GradientStop& stop : own.stops) {
+                    float* const values[] = {&stop.r, &stop.g, &stop.b};
+                    for (int c = 0; c < 3; ++c) {
+                        const float to = channels[c] != nullptr ? channels[c]->at(i) : 0.0f;
+                        *values[c] = std::clamp(*values[c] + (to - *values[c]) * amount, 0.0f, 1.0f);
+                    }
+                }
+                ids[i] = paints.intern(own.text());
+            }
+        }
         if (!gradient || paint.alongStroke || !geometry.hasPointAttrib("x")) {
             return;
         }

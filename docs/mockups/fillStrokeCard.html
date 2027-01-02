@@ -10,7 +10,7 @@
      place, a toggle that paints the fill disc or the stroke ring as the top bar's ColorButton does (none crossed out, a mixed selection
      split), and keeps one of them on. colorCardNone (icons/color-none.svg) and colorCardSwap (icons/swap-colors.svg) get their icons in
      code. The separator is the top bar's (shell.html .sepV). Hover text goes to the hint bar: Fill, Stroke, None, Swap fill and stroke (X).
-     PN-12: how the lit tab is painted. colorCardPaintRow (solid, linear, radial, points, save as a swatch, reverse; icons in code, one of the first four lit) shows
+     PN-12: how the lit tab is painted. colorCardPaintRow (solid, linear, radial, points, conic, save as a swatch, reverse; icons in code, one of the first five lit) shows
      for a selection; colorCardBarRow, whose host takes the GradientBar, for a gradient; colorCardAcrossRow for a gradient on several shapes, but not a point gradient.
      FillStrokeCard gives the card the height of the rows that show. -->
 <style>
@@ -28,7 +28,7 @@
   #colorCardTabSpace { flex-grow: 1; }
   #colorCardNone, #colorCardSwap { width: 26px; height: 26px; }
   #colorCardPaintRow { height: 32px; display: flex; align-items: center; gap: 4px; padding: 0 8px; }
-  #colorCardSolid, #colorCardLinear, #colorCardRadial, #colorCardPoints, #colorCardSaveGradient, #colorCardReverse { width: 26px; height: 26px; }
+  #colorCardSolid, #colorCardLinear, #colorCardRadial, #colorCardPoints, #colorCardConic, #colorCardSaveGradient, #colorCardReverse { width: 26px; height: 26px; }
   #colorCardPaintSpace { flex-grow: 1; }
   #colorCardBarRow { height: 36px; display: flex; align-items: center; padding: 0 8px; }
   #colorCardBarHost { flex-grow: 1; height: 32px; }
@@ -56,6 +56,7 @@
       <canvas id="colorCardLinear" data-newui-type="ToolbarButton" title="Linear gradient"></canvas>
       <canvas id="colorCardRadial" data-newui-type="ToolbarButton" title="Radial gradient"></canvas>
       <canvas id="colorCardPoints" data-newui-type="ToolbarButton" title="Point gradient"></canvas>
+      <canvas id="colorCardConic" data-newui-type="ToolbarButton" title="Conic gradient"></canvas>
       <span id="colorCardPaintSpace"></span>
       <canvas id="colorCardSaveGradient" data-newui-type="ToolbarButton" title="Save the gradient as a swatch"></canvas>
       <canvas id="colorCardReverse" data-newui-type="ToolbarButton" title="Reverse the gradient"></canvas>

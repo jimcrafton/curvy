@@ -1225,7 +1225,7 @@ class curvy.Fill(pybind11_builtins.pybind11_object)
 class curvy.Gradient(pybind11_builtins.pybind11_object)
     | A gradient for a shape's fill or stroke (docs/gradients-plan.md). A copy that touches no document: set it on doc.fill_of(node).gradient or doc.stroke_of(node).gradient.
   curvy.Gradient.__init__: instancemethod
-    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb', focus: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0)) -> None
+    | __init__(self: curvy.Gradient, kind: str, stops: collections.abc.Iterable, spread: str = 'pad', axis: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] | None = None, axis_space: str = 'box', angle: typing.SupportsFloat | typing.SupportsIndex = 0.0, aspect: typing.SupportsFloat | typing.SupportsIndex = 1.0, skew: typing.SupportsFloat | typing.SupportsIndex = 0.0, along_stroke: bool = False, space: str = 'srgb', focus: tuple[typing.SupportsFloat | typing.SupportsIndex, typing.SupportsFloat | typing.SupportsIndex] = (0.0, 0.0), per_letter: bool = False) -> None
     | 
     | stops: GradientStop objects or (offset, (r, g, b, a)) pairs.
   curvy.Gradient.__repr__: instancemethod
@@ -1248,7 +1248,9 @@ class curvy.Gradient(pybind11_builtins.pybind11_object)
   curvy.Gradient.focus: property(get/set)
     | Where a radial gradient's colours start: (along, across) its axis from the centre, in parts of the radius; less than 1 away.
   curvy.Gradient.kind: property(get/set)
-    | 'linear', 'radial' or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.
+    | 'linear', 'radial', 'conic' (once round the start of its axis, clockwise from the direction of its end) or 'points': each stop's colour at its place, and everywhere else their mean by nearness in units of their radius.
+  curvy.Gradient.per_letter: property(get/set)
+    | On a text: over the box of each letter, not of the whole text.
   curvy.Gradient.skew: property(get/set)
     | How far it leans along its axis for a step across it.
   curvy.Gradient.space: property(get/set)
