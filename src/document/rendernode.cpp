@@ -106,8 +106,8 @@ namespace curvy {
                 backgroundReach_ = camera.outside == CameraOutside::Background ? 0 : apertureAt(0.0).reach();
                 looks_.reserve(shapes_.size());
                 for (const jitnodes::ShapeRange& shape : shapes_) {
-                    const jitnodes::Primitive& first = geometry.primitives()[shape.first];
-                    looks_.push_back(first.count > 0 ? lookOf(first.start) : Look());
+                    const jitnodes::PrimPoints first = geometry.primPoints(geometry.primitives()[shape.first]);
+                    looks_.push_back(first.empty() ? Look() : lookOf(first.front()));
                 }
                 if (ArtworkPainter::hasSplats(geometry)) {
                     sortSplats();

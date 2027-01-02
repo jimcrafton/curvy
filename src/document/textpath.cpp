@@ -140,6 +140,7 @@ namespace curvy {
         for (const jitnodes::Primitive& contour : geometry.primitives()) {
             MeasuredCurve curve;
             curve.closed_ = contour.closed;
+            const jitnodes::PrimPoints points = geometry.primPoints(contour);
             const auto piece = [&curve](const BLPoint& from, const BLPoint& to, const BLPoint& along, const BLPoint& alongTo) {
                 const double length = std::hypot(to.x - from.x, to.y - from.y);
                 if (length <= 0.0) {
@@ -153,9 +154,8 @@ namespace curvy {
             };
             if (const std::uint32_t segments = jitnodes::cubicSegments(contour); segments > 0) {
                 for (std::uint32_t s = 0; s < segments; ++s) {
-                    const std::uint32_t first = contour.start + s * 3;
-                    const std::uint32_t last = contour.closed && s + 1 == segments ? contour.start : first + 3;
-                    const BLPoint a = point(first), b = point(first + 1), c = point(first + 2), d = point(last);
+                    const std::uint32_t first = s * 3, last = (first + 3) % points.size();
+                    const BLPoint a = point(points[first]), b = point(points[first + 1]), c = point(points[first + 2]), d = point(points[last]);
                     const auto place = [&](double t) {
                         const double u = 1.0 - t;
                         const double wa = u * u * u, wb = 3.0 * u * u * t, wc = 3.0 * u * t * t, wd = t * t * t;
@@ -171,10 +171,10 @@ namespace curvy {
                         piece(place(t0), i + 1 == kPiecesPerSegment ? d : place(t1), way(t0), way(t1));
                     }
                 }
-            } else if (contour.kind == jitnodes::PrimKind::polyline && contour.count > 1) {
-                const std::uint32_t sides = contour.closed ? contour.count : contour.count - 1;
+            } else if (contour.kind == jitnodes::PrimKind::polyline && points.size() > 1) {
+                const std::uint32_t sides = contour.closed ? points.size() : points.size() - 1;
                 const auto side = [&](std::uint32_t i) {
-                    const BLPoint a = point(contour.start + i % contour.count), b = point(contour.start + (i + 1) % contour.count);
+                    const BLPoint a = point(points[i % points.size()]), b = point(points[(i + 1) % points.size()]);
                     return unit(b.x - a.x, b.y - a.y);
                 };
                 // The way it runs through the point between two sides; at a corner, each side keeps its own.
@@ -185,7 +185,7 @@ namespace curvy {
                 for (std::uint32_t i = 0; i < sides; ++i) {
                     const BLPoint from = i > 0 || contour.closed ? through((i + sides - 1) % sides, i) : BLPoint();
                     const BLPoint to = i + 1 < sides || contour.closed ? through(i, (i + 1) % sides) : BLPoint();
-                    piece(point(contour.start + i), point(contour.start + (i + 1) % contour.count), from, to);
+                    piece(point(points[i]), point(points[(i + 1) % points.size()]), from, to);
                 }
             }
             if (curve.length_ > kLeastLength) {

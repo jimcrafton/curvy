@@ -240,6 +240,30 @@ TEST_F(PythonNodeTest, aScriptAddsPrimitivesOverItsPointsAndReadsThemBack) {
     EXPECT_EQ(result->primitives()[1].kind, jitnodes::PrimKind::cubic);
 }
 
+TEST_F(PythonNodeTest, aScriptAddsPrimitivesThatShareTheirPoints) {
+    Network network;
+    const NodeId node = addPython(network,
+        "import jitnodes\n"
+        "geo.resize_points(5)\n"
+        "geo.add_primitive(0, 2)\n"
+        "geo.add_indexed_primitive([1, 2, 3, 1, 3, 4], kind=jitnodes.PrimKind.triangles, key='mesh')\n"
+        "geo.add_indexed_primitive([4, 2, 1], closed=True)\n"
+        "assert geo.primitive(1) == (1, 6, False, jitnodes.PrimKind.triangles)\n"
+        "assert geo.primitive_points(0) == [0, 1] and geo.primitive_points(2) == [4, 2, 1]\n"
+        "assert geo.is_indexed(2) and not geo.is_indexed(0)\n"
+        "assert geo.shape_key(1) == 'mesh'\n",
+        jitnodes::invalidNodeId);
+    const GeometryHandle result = network.cook(node);
+    ASSERT_EQ(result->primitiveCount(), 3u);
+    EXPECT_EQ(result->vertices().size(), 9u);
+    for (const char* script : {"geo.resize_points(3)\ngeo.add_indexed_primitive([0, 5])",
+                               "geo.resize_points(3)\ngeo.add_indexed_primitive([])",
+                               "import jitnodes\ngeo.resize_points(4)\ngeo.add_indexed_primitive([0, 1, 2, 3], kind=jitnodes.PrimKind.triangles)",
+                               "import jitnodes\ngeo.resize_points(3)\ngeo.add_primitive(0, 3, kind=jitnodes.PrimKind.triangles)"}) {
+        EXPECT_THROW(network.cook(addPython(network, script, jitnodes::invalidNodeId)), std::exception) << script;
+    }
+}
+
 TEST_F(PythonNodeTest, primitiveAttributesGrowWithThePrimitivesAndAddingIsRefusedWhileAnArrayIsAlive) {
     Network network;
     const NodeId good = addPython(network,

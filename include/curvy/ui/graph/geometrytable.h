@@ -44,6 +44,7 @@ namespace curvy {
             int structural = -1;
         };
         static std::string number(float value);
+        static std::string kindText(const jitnodes::Primitive& prim);
         void addAttributes(jitnodes::AttribClass cls);
         void keepMatching(const std::string& filter);
 

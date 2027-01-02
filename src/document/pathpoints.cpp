@@ -1,5 +1,7 @@
 #include "curvy/document/pathpoints.h"
 
+#include <jitnodes/geo/topology.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -114,25 +116,29 @@ namespace curvy {
         contours_.reserve(primitives.size());
         for (std::size_t p = 0; p < primitives.size(); ++p) {
             const jitnodes::Primitive& prim = primitives[p];
+            if (jitnodes::cellPoints(prim.kind) != 0) {   // a mesh has no contours
+                continue;
+            }
+            const jitnodes::PrimPoints points = geometry.primPoints(prim);
             const std::uint32_t segments = jitnodes::cubicSegments(prim);
-            const auto point = [&](std::uint32_t i) { return BLPoint(double(x[prim.start + i]), double(y[prim.start + i])); };
+            const auto point = [&](std::uint32_t i) { return BLPoint(double(x[points[i]]), double(y[points[i]])); };
             PathContour contour;
             contour.closed = prim.closed;
             contour.cubic = segments > 0;
             contour.primitive = std::uint32_t(p);
-            const std::uint32_t count = segments == 0 ? prim.count : prim.closed ? segments : segments + 1;
+            const std::uint32_t count = segments == 0 ? points.size() : prim.closed ? segments : segments + 1;
             const std::uint32_t step = segments == 0 ? 1 : 3;
             contour.anchors.resize(count);
             for (std::uint32_t i = 0; i < count; ++i) {
                 PathAnchor& anchor = contour.anchors[i];
-                anchor.point = anchor.inPoint = anchor.outPoint = prim.start + i * step;
+                anchor.point = anchor.inPoint = anchor.outPoint = points[i * step];
                 anchor.at = anchor.in = anchor.out = point(i * step);
             }
             for (std::uint32_t s = 0; s < segments; ++s) {
                 PathAnchor& a = contour.anchors[s];
                 PathAnchor& b = contour.anchors[(s + 1) % count];
-                a.outPoint = prim.start + s * 3 + 1;
-                b.inPoint = prim.start + s * 3 + 2;
+                a.outPoint = points[s * 3 + 1];
+                b.inPoint = points[s * 3 + 2];
                 const BLPoint out = point(s * 3 + 1), in = point(s * 3 + 2);
                 if (!atThirds(a.at, out, in, b.at)) {
                     a.out = out;
@@ -184,9 +190,14 @@ namespace curvy {
         auto made = std::make_shared<jitnodes::Geometry>(source);
         float* x = made->x();
         float* y = made->y();
+        const float* oldX = source.x();
+        const float* oldY = source.y();
         const auto put = [&](std::uint32_t point, const BLPoint& at) {
-            x[point] = float(at.x);
-            y[point] = float(at.y);
+            // Only what moved: another contour may share the point and still have it where it was.
+            if (float(at.x) != oldX[point] || float(at.y) != oldY[point]) {
+                x[point] = float(at.x);
+                y[point] = float(at.y);
+            }
         };
         for (const PathContour& contour : contours_) {
             if (contour.cubic != (jitnodes::cubicSegments(source.primitives()[contour.primitive]) > 0)) {
@@ -219,8 +230,11 @@ namespace curvy {
     std::size_t PathPoints::anchorCount(const jitnodes::Geometry& geometry) {
         std::size_t count = 0;
         for (const jitnodes::Primitive& prim : geometry.primitives()) {
+            if (jitnodes::cellPoints(prim.kind) != 0) {
+                continue;
+            }
             const std::uint32_t segments = jitnodes::cubicSegments(prim);
-            count += segments == 0 ? prim.count : prim.closed ? segments : segments + 1;
+            count += segments == 0 ? geometry.primPoints(prim).size() : prim.closed ? segments : segments + 1;
         }
         return count;
     }
@@ -549,6 +563,7 @@ namespace curvy {
 
     jitnodes::GeometryHandle PathPoints::written(const jitnodes::Geometry& source) const {
         using jitnodes::AttribClass;
+        jitnodes::refuseMeshes(source, "a change of a path's points");
         std::vector<BLPoint> positions;
         std::vector<std::uint32_t> from, fromPrimitive;
         std::vector<int> types;
@@ -560,10 +575,7 @@ namespace curvy {
             types.push_back(int(type));
         };
         for (const PathContour& contour : contours_) {
-            jitnodes::Primitive prim;
-            prim.start = std::uint32_t(positions.size());
-            prim.closed = contour.closed;
-            prim.kind = contour.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+            const std::uint32_t start = std::uint32_t(positions.size());
             for (std::size_t i = 0; i < contour.anchors.size(); ++i) {
                 const PathAnchor& anchor = contour.anchors[i];
                 add(anchor.at, anchor.point, anchor.type);
@@ -574,15 +586,15 @@ namespace curvy {
                     add(curve[2], contour.anchors[(i + 1) % contour.anchors.size()].inPoint, PointType::Corner);
                 }
             }
-            prim.count = std::uint32_t(positions.size()) - prim.start;
             cubic = cubic || contour.cubic;
-            primitives.push_back(prim);
+            primitives.push_back({start, std::uint32_t(positions.size()) - start, contour.closed, contour.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline});
             fromPrimitive.push_back(contour.primitive);
         }
         const std::vector<jitnodes::Primitive>& old = source.primitives();
-        const bool sameLayout = positions.size() == source.pointCount() && primitives.size() == old.size() &&
-                                std::equal(primitives.begin(), primitives.end(), old.begin(), [](const jitnodes::Primitive& a, const jitnodes::Primitive& b) {
-                                    return a.start == b.start && a.count == b.count && a.closed == b.closed && a.kind == b.kind;
+        const bool sameLayout = !source.hasVertices() && positions.size() == source.pointCount() && primitives.size() == old.size() &&
+                                std::equal(primitives.begin(), primitives.end(), old.begin(), [&](const jitnodes::Primitive& a, const jitnodes::Primitive& b) {
+                                    const jitnodes::PrimPoints now = source.primPoints(a), before = source.primPoints(b);
+                                    return now.front() == before.front() && now.size() == before.size() && a.closed == b.closed && a.kind == b.kind;
                                 });
         std::shared_ptr<jitnodes::Geometry> made;
         if (sameLayout) {

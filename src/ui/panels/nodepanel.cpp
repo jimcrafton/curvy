@@ -1739,13 +1739,13 @@ namespace curvy {
             if (values == nullptr || geometry->primitiveCount() == 0) {
                 return positions;
             }
-            const jitnodes::Primitive& last = geometry->primitives().back();
-            const std::uint32_t step = std::max<std::uint32_t>(1, last.count / 200);
-            for (std::uint32_t i = 0; i < last.count; i += step) {
-                positions.push_back(double((*values)[last.start + i] - inMin) / double(inMax - inMin));
+            const jitnodes::PrimPoints last = geometry->primPoints(geometry->primitives().back());
+            const std::uint32_t step = std::max<std::uint32_t>(1, last.size() / 200);
+            for (std::uint32_t i = 0; i < last.size(); i += step) {
+                positions.push_back(double((*values)[last[i]] - inMin) / double(inMax - inMin));
             }
-            if ((last.count - 1) % step != 0) {
-                positions.push_back(double((*values)[last.start + last.count - 1] - inMin) / double(inMax - inMin));
+            if ((last.size() - 1) % step != 0) {
+                positions.push_back(double((*values)[last.back()] - inMin) / double(inMax - inMin));
             }
         } catch (const std::exception&) {
             positions.clear();

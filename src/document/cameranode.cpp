@@ -273,7 +273,8 @@ namespace curvy {
         std::vector<std::uint32_t> seen;
         std::vector<double> scales;
         for (std::size_t i = 0; i < primitives.size(); ++i) {
-            const double depth = primitives[i].count > 0 ? double((*depths)[primitives[i].start]) : 0.0;
+            const jitnodes::PrimPoints own = geometry->primPoints(primitives[i]);
+            const double depth = own.empty() ? 0.0 : double((*depths)[own.front()]);
             if (sees(camera, depth)) {
                 seen.push_back(std::uint32_t(i));
                 scales.push_back(planeScale(camera, depth));
@@ -289,6 +290,9 @@ namespace curvy {
                 all[i] = {std::uint32_t(i), std::uint32_t(i), 0.0f};
             }
             placed = std::make_shared<jitnodes::Geometry>(jitnodes::gatherPoints(*geometry, all));
+            if (geometry->hasVertices()) {
+                placed->setVertices(geometry->vertices());
+            }
             for (const std::uint32_t i : seen) {
                 placed->addPrimitive(primitives[i]);
             }

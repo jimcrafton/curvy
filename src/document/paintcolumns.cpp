@@ -47,8 +47,7 @@ namespace curvy {
         const auto each = [&](const auto& visit) {
             for (const jitnodes::ShapeRange& shape : shapes) {
                 for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
-                    const jitnodes::Primitive& primitive = geometry_.primitives()[p];
-                    for (std::uint32_t i = primitive.start; i < primitive.start + primitive.count; ++i) {
+                    for (const std::uint32_t i : geometry_.primPoints(geometry_.primitives()[p])) {
                         visit(double(u_[i]), double(v_[i]), double(x[i]), double(y[i]));
                     }
                 }

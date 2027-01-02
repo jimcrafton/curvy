@@ -81,15 +81,16 @@ namespace curvy {
             std::vector<BLPoint> out;
             for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
                 const jitnodes::Primitive& prim = geo.primitives()[p];
-                if (prim.count < 1) {
+                const jitnodes::PrimPoints points = geo.primPoints(prim);
+                if (points.empty() || jitnodes::cellPoints(prim.kind) != 0) {   // a mesh is no outline
                     continue;
                 }
-                const auto at = [&](std::uint32_t k) { return BLPoint(double(px[prim.start + k]), double(py[prim.start + k])); };
+                const auto at = [&](std::uint32_t k) { return BLPoint(double(px[points[k]]), double(py[points[k]])); };
                 if (prim.kind == jitnodes::PrimKind::cubic) {
                     const std::uint32_t segments = jitnodes::cubicSegments(prim);
                     for (std::uint32_t s = 0; s < segments; ++s) {
                         const std::uint32_t k = s * 3;
-                        const BLPoint p0 = at(k), p1 = at(k + 1), p2 = at(k + 2), p3 = at((k + 3) % prim.count);
+                        const BLPoint p0 = at(k), p1 = at(k + 1), p2 = at(k + 2), p3 = at((k + 3) % points.size());
                         for (int i = 0; i < 16; ++i) {
                             const double t = double(i) / 16.0, u = 1.0 - t;
                             out.push_back(BLPoint(u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
@@ -97,12 +98,12 @@ namespace curvy {
                         }
                     }
                     if (segments > 0 && !prim.closed) {
-                        out.push_back(at(prim.count - 1));
+                        out.push_back(at(points.size() - 1));
                     }
                 } else {
-                    const std::uint32_t last = prim.closed ? prim.count : prim.count - 1;
+                    const std::uint32_t last = prim.closed ? points.size() : points.size() - 1;
                     for (std::uint32_t k = 0; k < last; ++k) {
-                        const BLPoint a = at(k), b = at((k + 1) % prim.count);
+                        const BLPoint a = at(k), b = at((k + 1) % points.size());
                         const int cuts = std::clamp(int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 4.0)), 1, 400);
                         for (int i = 0; i < cuts; ++i) {
                             const double t = double(i) / double(cuts);
@@ -110,7 +111,7 @@ namespace curvy {
                         }
                     }
                     if (!prim.closed) {
-                        out.push_back(at(prim.count - 1));
+                        out.push_back(at(points.size() - 1));
                     }
                 }
             }
@@ -148,19 +149,20 @@ namespace curvy {
         BLPath path;
         for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
             const jitnodes::Primitive& prim = geo.primitives()[p];
-            if (prim.count < 2) {
+            const jitnodes::PrimPoints points = geo.primPoints(prim);
+            if (points.size() < 2 || jitnodes::cellPoints(prim.kind) != 0) {   // a mesh is no path
                 continue;
             }
-            const auto at = [&](std::uint32_t k) { return BLPoint(originX + double(px[prim.start + k]) * scale, originY + double(py[prim.start + k]) * scale); };
+            const auto at = [&](std::uint32_t k) { return BLPoint(originX + double(px[points[k]]) * scale, originY + double(py[points[k]]) * scale); };
             path.move_to(at(0));
             if (prim.kind == jitnodes::PrimKind::cubic) {
                 const std::uint32_t segments = jitnodes::cubicSegments(prim);
                 for (std::uint32_t s = 0; s < segments; ++s) {
                     const std::uint32_t k = s * 3;
-                    path.cubic_to(at(k + 1), at(k + 2), at((k + 3) % prim.count));
+                    path.cubic_to(at(k + 1), at(k + 2), at((k + 3) % points.size()));
                 }
             } else {
-                for (std::uint32_t k = 1; k < prim.count; ++k) {
+                for (std::uint32_t k = 1; k < points.size(); ++k) {
                     path.line_to(at(k));
                 }
             }
@@ -299,7 +301,7 @@ namespace curvy {
             const bool filled = (fillA != nullptr && fillA[i] > 0.0f) || pictures.on(i);
             const bool stroked = strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f;
             if (lights::isLight(geo, shape)) {
-                const std::uint32_t point = geo.primitives()[i].start;
+                const std::uint32_t point = geo.primPoints(geo.primitives()[i]).front();
                 if (index.contains(BLPoint(double(geo.x()[point]), double(geo.y()[point])))) {
                     keys.push_back(std::string(shape.key));
                 }

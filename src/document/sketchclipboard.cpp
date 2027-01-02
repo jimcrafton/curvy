@@ -446,7 +446,7 @@ namespace curvy {
             const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
             BLBox one;
             if (lights::isLight(*drawn, shape)) {
-                const std::uint32_t point = drawn->primitives()[shape.first].start;
+                const std::uint32_t point = drawn->primPoints(drawn->primitives()[shape.first]).front();
                 one.x0 = one.x1 = double(drawn->x()[point]);
                 one.y0 = one.y1 = double(drawn->y()[point]);
             } else if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {

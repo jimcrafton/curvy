@@ -249,8 +249,8 @@ namespace curvy {
             return std::nullopt;
         }
         const auto* depths = seen->findPointAttrib(planeDepthAttrib);
-        const jitnodes::Primitive& first = seen->primitives()[hit->first];
-        return depths != nullptr && first.count > 0 ? double((*depths)[first.start]) : 0.0;
+        const jitnodes::PrimPoints first = seen->primPoints(seen->primitives()[hit->first]);
+        return depths != nullptr && !first.empty() ? double((*depths)[first.front()]) : 0.0;
     }
 
     std::string SketchDocument::refuseCameraFraming(const NodeRef& node, const BLPoint& centre, double zoom, double rotation) {

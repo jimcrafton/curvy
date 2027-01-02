@@ -593,7 +593,8 @@ curvy itself has no Win32: what it needs from the system comes from newui (`newu
 
 A primitive of jitnodes geometry may name its points through a vertex list, so several can share one (`3rdparty/jitnodes/docs/indexedPrimitives.md`).
 Code reads points through `Geometry::primPoints(prim)` and `pointIndex(prim, i)`, never from `start`. `tools/checkPrimitiveUses.py` (run by
-`PrimitiveUsesTest` and `stepCheck.py`) fails on a new use of `start` or `count`; `tools/primitiveUses.txt` lists the old ones until DG-60.
+`PrimitiveUsesTest` and `stepCheck.py`) fails on any use of `start` or `count` outside jitnodes' geometry core. A node keeps indexed primitives, reads their points,
+or refuses meshes with an error; `indexed-primitives-plan.md` (DG-60) has the table.
 
 newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
 key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).

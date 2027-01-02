@@ -34,6 +34,16 @@ namespace curvy {
         }
     }
 
+    std::string GeometryTableModel::kindText(const jitnodes::Primitive& prim) {
+        switch (prim.kind) {
+        case jitnodes::PrimKind::triangles: return "triangles";
+        case jitnodes::PrimKind::coons: return "Coons patches";
+        case jitnodes::PrimKind::tensor: return "tensor patches";
+        case jitnodes::PrimKind::cubic: return prim.indexed ? "cubic, indexed" : "cubic";
+        default: return prim.indexed ? "polyline, indexed" : "polyline";
+        }
+    }
+
     void GeometryTableModel::addAttributes(jitnodes::AttribClass cls) {
         for (const auto& [name, array] : geometry_->attribs(cls)) {
             if (cls == jitnodes::AttribClass::point && (name == "x" || name == "y")) {
@@ -79,10 +89,10 @@ namespace curvy {
         if (kind_ == Kind::Primitives) {
             const jitnodes::Primitive& prim = geometry_->primitives()[row];
             switch (col.structural) {
-            case 0: return std::to_string(prim.start);
-            case 1: return std::to_string(prim.count);
+            case 0: return std::to_string(geometry_->primPoints(prim).front());
+            case 1: return std::to_string(geometry_->primPoints(prim).size());
             case 2: return prim.closed ? "closed" : "open";
-            default: return prim.kind == jitnodes::PrimKind::cubic ? "cubic" : "polyline";
+            default: return kindText(prim);
             }
         }
         return col.structural == 0 ? details_[row].first : number(details_[row].second);

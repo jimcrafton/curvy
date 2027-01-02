@@ -255,7 +255,7 @@ namespace curvy {
             constexpr double kFar = std::numeric_limits<double>::max();
             Entry entry{std::string(range.key), BLBox(kFar, kFar, -kFar, -kFar)};
             for (std::uint32_t p = range.first; p < range.first + range.count; ++p) {
-                for (std::uint32_t i = primitives[p].start; i < primitives[p].start + primitives[p].count; ++i) {
+                for (const std::uint32_t i : artwork_->primPoints(primitives[p])) {
                     entry.box = BLBox(std::min(entry.box.x0, double(x[i])), std::min(entry.box.y0, double(y[i])),
                                       std::max(entry.box.x1, double(x[i])), std::max(entry.box.y1, double(y[i])));
                 }

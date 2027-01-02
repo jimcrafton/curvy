@@ -114,11 +114,7 @@ namespace curvy {
             geometry->x()[i] = static_cast<float>(stroke.samples[i].x);
             geometry->y()[i] = static_cast<float>(stroke.samples[i].y);
         }
-        jitnodes::Primitive prim;
-        prim.start = 0;
-        prim.count = static_cast<std::uint32_t>(stroke.size());
-        prim.closed = stroke.closed;
-        geometry->addPrimitive(prim);
+        geometry->addPrimitive({0, static_cast<std::uint32_t>(stroke.size()), stroke.closed});
         for (const auto& calculator : calculators_) {
             calculator->compute(stroke, *geometry);
         }

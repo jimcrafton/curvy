@@ -1314,11 +1314,7 @@ namespace curvy {
         const char* const pathGeometryParam = "geometry";
 
         void checkPathPrimitive(std::size_t count, bool closed, bool cubic) {
-            jitnodes::Primitive prim;
-            prim.count = std::uint32_t(count);
-            prim.closed = closed;
-            prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
-            if (cubic && jitnodes::cubicSegments(prim) == 0) {
+            if (cubic && jitnodes::cubicSegments({0, std::uint32_t(count), closed, jitnodes::PrimKind::cubic}) == 0) {
                 throw std::runtime_error(closed ? "a closed curve needs 3n points (anchor, out handle, in handle per segment)"
                                                 : "an open curve needs 3n+1 points (anchor, out handle, in handle, anchor ...)");
             }
@@ -1373,6 +1369,15 @@ namespace curvy {
                 throw std::runtime_error("this path has several subpaths; only a change that keeps its point count is possible");
             }
             return geometry.primitives().front();
+        }
+
+        // For a change that lays the points out anew.
+        const jitnodes::Primitive& ownPrimitive(const jitnodes::Geometry& geometry) {
+            const jitnodes::Primitive& prim = onlyPrimitive(geometry);
+            if (prim.indexed) {
+                throw std::runtime_error("this path names its points (it is indexed); only a change that keeps its point count is possible");
+            }
+            return prim;
         }
 
     }
@@ -1518,10 +1523,7 @@ namespace curvy {
             throw std::runtime_error("a path goes into a layer or a group");
         }
         checkPathPrimitive(points.size(), closed, cubic);
-        jitnodes::Primitive prim;
-        prim.count = std::uint32_t(points.size());
-        prim.closed = closed;
-        prim.kind = cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+        const jitnodes::Primitive prim{0, std::uint32_t(points.size()), closed, cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline};
         return addPathGeometry(object, [&](const std::string& key) { return makePathGeometry(points, {prim}, key); }, look, name);
     }
 
@@ -1930,30 +1932,28 @@ namespace curvy {
             setGraphGeometry(pathNode, pathGeometryParam, moved);
             return;
         }
-        jitnodes::Primitive prim = onlyPrimitive(geometry);
-        checkPathPrimitive(points.size(), prim.closed, prim.kind == jitnodes::PrimKind::cubic);
-        prim.start = 0;
-        prim.count = std::uint32_t(points.size());
+        const jitnodes::Primitive& old = ownPrimitive(geometry);
+        checkPathPrimitive(points.size(), old.closed, old.kind == jitnodes::PrimKind::cubic);
+        const jitnodes::Primitive prim{0, std::uint32_t(points.size()), old.closed, old.kind};
         setGraphGeometry(pathNode, pathGeometryParam, makePathGeometry(points, {prim}, geometry.shapeKey(0)));
     }
 
     void SketchDocument::setPathClosed(const NodeRef& pathNode, bool closed) {
         const jitnodes::Geometry& geometry = pathGeometryOf(node(pathNode));
-        jitnodes::Primitive prim = onlyPrimitive(geometry);
-        if (prim.closed == closed) {
+        if (onlyPrimitive(geometry).closed == closed) {
             return;
         }
         // Closing a cubic path drops its last anchor into the first one, and opening one adds it back: the layouts differ by one point.
         std::vector<PathPoint> points = pathPoints(pathNode);
-        const bool cubic = prim.kind == jitnodes::PrimKind::cubic;
+        const jitnodes::PrimKind kind = ownPrimitive(geometry).kind;
+        const bool cubic = kind == jitnodes::PrimKind::cubic;
         if (cubic && closed && points.size() % 3 == 1) {
             points.pop_back();
         } else if (cubic && !closed && points.size() % 3 == 0) {
             points.push_back(points.front());
         }
         checkPathPrimitive(points.size(), closed, cubic);
-        prim.count = std::uint32_t(points.size());
-        prim.closed = closed;
+        const jitnodes::Primitive prim{0, std::uint32_t(points.size()), closed, kind};
         setGraphGeometry(pathNode, pathGeometryParam, makePathGeometry(points, {prim}, geometry.shapeKey(0)));
     }
 

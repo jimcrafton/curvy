@@ -6,7 +6,7 @@
     python tools/checkPrimitiveUses.py --self-test
 
 An indexed primitive's `start` is a place in the vertex list and not a point, so code reads points through Geometry::primPoints(prim) and
-pointIndex(prim, i). tools/primitiveUses.txt lists the uses that are left, as `<file> start=<n> count=<n>`; DG-60 empties it.
+pointIndex(prim, i). tools/primitiveUses.txt lists the uses a file may have, as `<file> start=<n> count=<n>`; it is empty since DG-60 and stays so.
 
 Found are `.start` and `.count` after a name declared in the same file as a Primitive, or as an element of primitives(), and after
 primitives()[...], .front() and .back(), also of a name for the whole list. Making a plain primitive, {start, count, closed}, is no use. A name that another declaration in the file uses for something else is told apart by the nearest

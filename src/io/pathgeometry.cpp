@@ -133,13 +133,9 @@ namespace curvy {
                 x[start + i] = float(subpath.points[i].x);
                 y[start + i] = float(subpath.points[i].y);
             }
-            jitnodes::Primitive prim;
-            prim.start = start;
-            prim.count = std::uint32_t(subpath.points.size());
-            prim.closed = subpath.closed;
-            prim.kind = subpath.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
-            geometry->addShapePrimitive(prim, key);
-            start += prim.count;
+            const std::uint32_t count = std::uint32_t(subpath.points.size());
+            geometry->addShapePrimitive({start, count, subpath.closed, subpath.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline}, key);
+            start += count;
         }
         PathPoints::writeTypes(*geometry);
         return geometry;

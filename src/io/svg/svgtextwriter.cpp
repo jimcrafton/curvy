@@ -106,8 +106,7 @@ namespace curvy::svg {
         std::vector<BLPoint> to;
         while (end < shapes.size() && withoutPart(shapes[end].key) == key) {
             for (std::uint32_t p = shapes[end].first; p < shapes[end].first + shapes[end].count; ++p) {
-                const jitnodes::Primitive& contour = geometry.primitives()[p];
-                for (std::uint32_t i = contour.start; i < contour.start + contour.count; ++i) {
+                for (const std::uint32_t i : geometry.primPoints(geometry.primitives()[p])) {
                     to.emplace_back(geometry.x()[i], geometry.y()[i]);
                 }
             }

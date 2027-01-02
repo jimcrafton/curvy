@@ -329,8 +329,7 @@ namespace curvy {
         for (const jitnodes::ShapeRange& shape : all) {
             float x0 = 1e30f, y0 = 1e30f, x1 = -1e30f, y1 = -1e30f;
             for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
-                const jitnodes::Primitive& prim = geo.primitives()[p];
-                for (std::uint32_t k = prim.start; k < prim.start + prim.count; ++k) {
+                for (const std::uint32_t k : geo.primPoints(geo.primitives()[p])) {
                     x0 = (std::min)(x0, px[k]);
                     y0 = (std::min)(y0, py[k]);
                     x1 = (std::max)(x1, px[k]);

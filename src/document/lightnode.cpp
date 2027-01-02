@@ -68,7 +68,7 @@ namespace curvy {
 
     bool lights::isLight(const jitnodes::Geometry& geometry, const jitnodes::ShapeRange& shape) {
         const float* on = column(geometry, lightAttrib);
-        return on != nullptr && on[shape.first] != 0.0f && geometry.primitives()[shape.first].count == 1;
+        return on != nullptr && on[shape.first] != 0.0f && geometry.primPoints(geometry.primitives()[shape.first]).size() == 1;
     }
 
     std::vector<lights::Point> lights::of(const jitnodes::Geometry& geometry) {
@@ -86,7 +86,7 @@ namespace curvy {
                 continue;
             }
             Point light;
-            light.point = geometry.primitives()[shape.first].start;
+            light.point = geometry.primPoints(geometry.primitives()[shape.first]).front();
             light.x = double(geometry.x()[light.point]);
             light.y = double(geometry.y()[light.point]);
             light.depth = depths != nullptr ? double(depths[light.point]) : 0.0;

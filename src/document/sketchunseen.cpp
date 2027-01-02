@@ -188,8 +188,7 @@ namespace curvy {
             }
             BLBox& box = unseen_.places.back().box;
             for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
-                const jitnodes::Primitive& primitive = geometry.primitives()[p];
-                for (std::uint32_t i = primitive.start; i < primitive.start + primitive.count; ++i) {
+                for (const std::uint32_t i : geometry.primPoints(geometry.primitives()[p])) {
                     box.x0 = (std::min)(box.x0, double(x[i]));
                     box.y0 = (std::min)(box.y0, double(y[i]));
                     box.x1 = (std::max)(box.x1, double(x[i]));

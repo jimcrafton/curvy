@@ -77,11 +77,7 @@ namespace curvy {
             geometry->x()[i] = static_cast<float>(points[i].first);
             geometry->y()[i] = static_cast<float>(points[i].second);
         }
-        jitnodes::Primitive prim;
-        prim.start = 0;
-        prim.count = static_cast<std::uint32_t>(points.size());
-        prim.closed = true;
-        geometry->addPrimitive(prim);
+        geometry->addPrimitive({0, static_cast<std::uint32_t>(points.size()), true});
         return geometry;
     }
 

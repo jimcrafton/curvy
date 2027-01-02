@@ -155,6 +155,69 @@ tables too): `cameranode.cpp:293`, `inputattributes.cpp:121`, `pathpoints.cpp:59
 - A test per node with an indexed input (handled correctly, passed through unchanged, or the error).
 - The check's allow list ends empty.
 
+**As built (2027-01-02).** All 335 uses are gone and `tools/primitiveUses.txt` has no entries: any new use of `start` or `count` outside the
+core fails the build's tests. What the step decided:
+
+- **Helpers** in jitnodes' `topology.h`: `hasMeshes(geo)`; `refuseMeshes(geo, name)`, which throws "`<name>`: does not take meshes (triangles or
+  patches), only lines and curves"; `withOwnPoints(geo, name)`, the same paths with points of their own.
+- **A node that makes new points** along a path reads it through `primPoints` and gives plain primitives. **A node that only moves points or
+  writes attributes** keeps the primitives and the list as they are, and a shared point moves once.
+- **Shared points where each path would want its own value:** `smooth` moves one to the mean of where its paths would put it, and leaves it where
+  an open path ends; `peak` adds up the normals of all its paths, as it does for the sides of one; `pathMotion` has to write a different arc
+  length per path, so its paths get points of their own. `springs` joins points along lines, so lines that share a point hang together.
+- `sort` changes only the order of the primitives when points are shared.
+
+The nodes of jitnodes:
+
+| What it does | Nodes |
+|---|---|
+| **Keeps them**, meshes too | adsr, attractor, attribBlur, attribCreate, attribString, biquad, blast (drops cells of a mesh), boids, colorRamp, copyToPoints, delay, edit, fbSink, fir, foreach (each piece has the points it names), groupByString, lattice, lloyd, merge, mirror, mix, noise, null, oscillator, particles, polar, relax, remap, render, shapeTransform, solver, sort (by length: refuses meshes), switch, transform, twist, voices, warp, wave, wrangle |
+| **Flattens the curves**, keeps lines and meshes | flatten |
+| **Keeps lines and curves, refuses meshes** | springs; strokeClean when it drops no points; strokeScatter (the path; the artwork can be anything) |
+| **Reads lines and curves, gives new ones with points of their own, refuses meshes** | bevel, calligraphy, curveSample, grow, join, offset, pathMotion, resample, ribbon, scatter, strokeClean when it drops points, subdivide |
+| **Keeps lines, flattens curves, refuses meshes** | smooth, peak (takes meshes with `nx` and `ny` given, or radially) |
+| **Uses the points only**, its output is its own | colonize, flow, fluid, gasField, streamlines, trail, voronoi |
+| **Guides**: reads lines and curves, refuses meshes | the guide inputs of particles (its first input is kept) |
+| **No geometry of its own to settle** | circle, ellipse, fbSource, generate, line, lsystem, polygon, reactionDiffusion, rect, star; fileCache, fileRead, fileTrail and geometry (give what the file or the parameter holds, DG-59); imageOut; instance, subnet, subnet0, subnet2 to subnet4, subnetInput (pass on what is inside); samplePlayer |
+
+The nodes of curvy:
+
+| What it does | Nodes |
+|---|---|
+| **Keeps them**, meshes too | curvyFill, curvyStroke, curvyTextAnimator, curvyObject |
+| **Draws lines and curves, leaves meshes out** (DG-61) | curvyRender, curvyProxyRender |
+| **Reads the first line or curve** | curvyGlyphs (text on a path) |
+| **Takes no geometry** | curvyArtboard, curvyCamera, curvyImage, curvyLight, curvyText; curvyBloom, curvyFlare, curvyFringe, curvyGrade, curvyGrain, curvyVignette (pictures) |
+
+There is no `fitCurve` node, which this step names: fitting is the `CurveFit` class, and the nodes that use it (calligraphy) are in the table.
+
+Elsewhere in curvy:
+
+- `ShapeGeometry::path` and the outline that region selection uses read shared points and give nothing for a mesh. So until DG-61 a mesh is not
+  drawn, hit, selected on the canvas or exported, where it was drawn as one line through its points before. Nothing says so yet.
+- Bounds (the painter's culling, scene lights, the path picker, unseen glyphs, paint fitting) and the snapper's box count a mesh's points; the
+  snapper gives it no anchors.
+- `PathPoints` has no contours for a mesh. `moved()` writes only the points that changed, so an anchor two paths share moves for both.
+  `written()`, for a change of the number of points, gives paths points of their own and refuses geometry with a mesh.
+- `setPathPoints` with another number of points and `setPathClosed` refuse a path that names its points.
+- `cameras::parallax` carries the vertex list over when it drops a plane behind the camera.
+- The node data table shows the first point as `start`, and says "triangles", "Coons patches", "tensor patches" or ", indexed".
+- jitnodes' SVG export outlines each triangle and patch; its editor's viewport does too (checked by compiling only, curvy does not build it).
+  `rasterize` fills closed primitives, so it leaves meshes out.
+- **Python**: `geo.add_indexed_primitive(points, closed, kind, key)`, `primitive_points(i)` and `is_indexed(i)` in the Python node;
+  `primitive(i)` gives the first point as `start` (`3rdparty/jitnodes/docs/python.md`).
+
+**Tests:** in jitnodes `indexedAudit()` in `testMain.cpp` holds the table above; a test cooks every node in it with shared lines and curves, and
+again with triangles and a patch, and another fails when a node type is not in it. Nodes that rebuild paths are compared with the same paths on
+points of their own. curvy's nodes, paths, camera, text on a path, data table and Python node are in `tests/test_indexedprimitives.cpp` and
+`tests/test_pythonnode.cpp`; a new `curvy...` node type without an entry fails there.
+
+**Time without indexed primitives,** jitnodes before and after this step, 4000 lines or curves of 49 points, best of two runs, in ms: smooth 3.44 /
+3.26, offset 4.15 / 4.25, bevel 6.88 / 6.63, peak 1.71 / 1.53, resample 1.20 / 1.20, subdivide 3.56 / 3.62, ribbon 3.65 / 3.60, curveSample 5.17 /
+4.99, pathMotion 4.30 / 4.59, springs 3.10 / 3.21, sort 1.19 / 1.28, scatter 1.43 / 1.52, calligraphy 304.7 / 306.0, strokeClean 10.36 / 10.44,
+flatten 1.48 / 1.49, blast 2.87 / 2.87, mirror 1.07 / 1.20. mirror's own code did not change, so differences of that size are what runs differ by.
+Every node gave the same points as before. scatter was 44 % slower at first, from copying points one by one; it copies whole runs again.
+
 ### DG-61 Indexed geometry in curvy: drawing, picking, editing, files
 
 - The artwork painter draws indexed polylines and cubics as paths (through `primPoints`); triangles and patches are drawn by the mesh

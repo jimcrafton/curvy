@@ -136,13 +136,13 @@ namespace curvy {
     }
 
     std::optional<BLMatrix2D> PictureColumns::placeOf(std::uint32_t primitive, double width, double height) const {
-        const jitnodes::Primitive& box = geometry_.primitives()[primitive];
+        const jitnodes::PrimPoints box = geometry_.primPoints(geometry_.primitives()[primitive]);
         const BLBox part = at(primitive).part;
         const double across = (part.x1 - part.x0) * width, down = (part.y1 - part.y0) * height;
-        if (box.count != 4 || !(across > 0.0) || !(down > 0.0)) {
+        if (box.size() != 4 || !(across > 0.0) || !(down > 0.0)) {
             return std::nullopt;
         }
-        const auto corner = [&](std::uint32_t i) { return BLPoint(double(geometry_.x()[box.start + i]), double(geometry_.y()[box.start + i])); };
+        const auto corner = [&](std::uint32_t i) { return BLPoint(double(geometry_.x()[box[i]]), double(geometry_.y()[box[i]])); };
         const BLPoint origin = corner(0), right = corner(1), bottom = corner(3);
         const double xx = (right.x - origin.x) / across, xy = (right.y - origin.y) / across;
         const double yx = (bottom.x - origin.x) / down, yy = (bottom.y - origin.y) / down;

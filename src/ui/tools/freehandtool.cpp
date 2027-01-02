@@ -409,9 +409,8 @@ namespace curvy {
             std::vector<float> scales;
             const jitnodes::GeometryHandle processed = session_ ? session_->preview() : jitnodes::GeometryHandle();
             if (processed && processed->primitiveCount() > 0) {
-                const jitnodes::Primitive& path = processed->primitives()[0];
                 const jitnodes::AlignedArray<float>* w = processed->findPointAttrib("w");
-                for (std::uint32_t i = path.start; i < path.start + path.count; ++i) {
+                for (const std::uint32_t i : processed->primPoints(processed->primitives()[0])) {
                     view.push_back(context_.canvas.toView(BLPoint(processed->x()[i], processed->y()[i])));
                     scales.push_back(w != nullptr && (*w)[i] > 0.0f ? (*w)[i] : 1.0f);
                 }

@@ -61,8 +61,7 @@ namespace curvy {
         for (const jitnodes::ShapeRange& shape : shapes_) {
             BLBox box(1e30, 1e30, -1e30, -1e30);
             for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
-                const jitnodes::Primitive& primitive = geometry.primitives()[p];
-                for (std::uint32_t i = primitive.start; i < primitive.start + primitive.count; ++i) {
+                for (const std::uint32_t i : geometry.primPoints(geometry.primitives()[p])) {
                     box = BLBox((std::min)(box.x0, double(x[i])), (std::min)(box.y0, double(y[i])), (std::max)(box.x1, double(x[i])),
                                 (std::max)(box.y1, double(y[i])));
                 }
@@ -120,8 +119,8 @@ namespace curvy {
 
         std::vector<jitnodes::ShapeRange> hiding;
         for (std::size_t s = first; s < last; ++s) {
-            const jitnodes::Primitive& primitive = geometry_.primitives()[shapes_[s].first];
-            const double depth = depths != nullptr && primitive.count > 0 ? double((*depths)[primitive.start]) : 0.0;
+            const jitnodes::PrimPoints points = geometry_.primPoints(geometry_.primitives()[shapes_[s].first]);
+            const double depth = depths != nullptr && !points.empty() ? double((*depths)[points.front()]) : 0.0;
             const BLBox& box = boxes_[s];
             if (hides(light, depth, s) && box.x0 < double(x + side) && box.y0 < double(y + side) && box.x1 > double(x) && box.y1 > double(y)) {
                 hiding.push_back(shapes_[s]);

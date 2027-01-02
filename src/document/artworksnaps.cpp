@@ -185,9 +185,9 @@ namespace curvy {
             BLBox box(kFar, kFar, -kFar, -kFar);
             bool outline = false;
             for (std::uint32_t p = begin; p < end; ++p) {
-                const jitnodes::Primitive& primitive = primitives[p];
-                outline = outline || primitive.count > 1;   // a light has one point
-                for (std::uint32_t i = primitive.start; i < primitive.start + primitive.count; ++i) {
+                const jitnodes::PrimPoints points = geometry.primPoints(primitives[p]);
+                outline = outline || points.size() > 1;   // a light has one point
+                for (const std::uint32_t i : points) {
                     include(box, point(i));
                 }
             }
@@ -213,16 +213,23 @@ namespace curvy {
             box = BLBox(kFar, kFar, -kFar, -kFar);
             for (std::uint32_t p = begin; p < end; ++p) {
                 const jitnodes::Primitive& primitive = primitives[p];
+                const jitnodes::PrimPoints points = geometry.primPoints(primitive);
+                if (jitnodes::cellPoints(primitive.kind) != 0) {   // a mesh has no anchors, only the box around it
+                    for (const std::uint32_t i : points) {
+                        include(box, point(i));
+                    }
+                    continue;
+                }
                 const std::uint32_t curves = jitnodes::cubicSegments(primitive);
-                if (primitive.count < 2 || (primitive.kind == jitnodes::PrimKind::cubic && curves == 0)) {
+                if (points.size() < 2 || (primitive.kind == jitnodes::PrimKind::cubic && curves == 0)) {
                     continue;
                 }
                 const std::uint32_t step = curves > 0 ? 3 : 1;
-                const std::uint32_t count = curves > 0 ? curves : (primitive.closed ? primitive.count : primitive.count - 1);
+                const std::uint32_t count = curves > 0 ? curves : (primitive.closed ? points.size() : points.size() - 1);
                 const std::uint32_t anchors = primitive.closed ? count : count + 1;
-                const auto at = [&](std::uint32_t i) { return point(primitive.start + i % primitive.count); };
+                const auto at = [&](std::uint32_t i) { return point(points[i % points.size()]); };
                 const Kind kind = pictures.on(p) ? Kind::Corner : Kind::Anchor;
-                const bool drawn = curves == 0 && primitive.count > kManyPoints;
+                const bool drawn = curves == 0 && points.size() > kManyPoints;
                 for (std::uint32_t a = 0; a < anchors; ++a) {
                     const BLPoint here = at(a * step);
                     include(box, here);
