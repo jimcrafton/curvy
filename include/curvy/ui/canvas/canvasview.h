@@ -239,6 +239,7 @@ namespace curvy {
         void paintDocument(BLContext& ctx, const newui::Rect& client);
         void paintCameraView(BLContext& ctx);
         void paintLights(BLContext& ctx);
+        void paintMeshes(BLContext& ctx) const;   // as outlines: the renderer leaves them out
         void paintGuides(BLContext& ctx, const newui::Rect& client) const;
         void paintGrid(BLContext& ctx, const newui::Rect& client);
         void updateRulers();

@@ -199,6 +199,9 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(missingPictures_) +
                                               (missingPictures_ == 1 ? " image whose picture is missing left out" : " images whose pictures are missing left out"));
                 }
+                if (meshes_ > 0) {
+                    result.warnings.push_back(std::to_string(meshes_) + (meshes_ == 1 ? " mesh left out" : " meshes left out"));
+                }
                 out = std::move(file);
                 progress_.set(1.0f);
                 return result;
@@ -385,6 +388,7 @@ namespace curvy {
                     shape.width = shape.stroked ? double(width[i]) : 0.0;
                     shape.evenOdd = evenOdd != nullptr && evenOdd[i] != 0.0f;
                     shape.path = shapeGeometry.path(ranges[s], 0.0, 0.0, 1.0);
+                    meshes_ += shapeGeometry.hasMesh(ranges[s]) ? 1 : 0;
                     if ((!shape.filled && !shape.stroked && shape.picture == nullptr) || shape.path.is_empty() || shape.path.get_bounding_box(&shape.box) != BL_SUCCESS) {
                         continue;
                     }
@@ -1252,6 +1256,7 @@ namespace curvy {
             std::map<std::pair<std::string, bool>, DrawnPicture> drawnPictures_;   // by key and smoothing
             std::size_t missingPictures_ = 0;
             bool splatsLeftOut_ = false;
+            std::size_t meshes_ = 0;   // left out
         };
 
     }

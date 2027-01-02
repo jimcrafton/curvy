@@ -57,6 +57,8 @@ Code a script put into a node is not code you typed, so the first cook asks.
    cooks with 12 rows. This is the rule that keeps arrays from pointing at freed memory.
 4. Replace that last line with `geo.add_primitive(0, 99)`. Expected: a clear error ("a primitive of 99 points from point 0 does not fit the 10 points"). Remove it.
 
+5. Run `pythonNodeNetwork`, answer Yes. Expected: three lines that meet in the middle of the page. Press A and drag the middle: all three ends follow.
+
 ## 4. Errors
 1. Run `pythonNodeError`, answer Yes. Expected: the line under the editor shows `ValueError: this node always fails` (one line, no traceback); the Data table is empty.
 2. Change the text to `x = 1` and Commit. Expected: the error clears and the node cooks.

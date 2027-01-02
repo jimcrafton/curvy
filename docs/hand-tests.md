@@ -166,3 +166,11 @@ Result:
 3. Export shapes with function paints, one with a changing alpha, to PDF and open it in Edge, Acrobat or Illustrator: the same as on the canvas.
 
 Result:
+
+**21. Shared points and mesh outlines** (DG-61).
+1. Run the sample script `pythonNodeNetwork`, press A and drag the middle with the pen: it feels like one point, and the card says "1 point selected".
+2. Make Path, then add, convert and delete points with the Pen near the middle: what stays together and what comes apart is what you expect.
+3. In the sample's code, replace the three lines by `geo.add_indexed_primitive([0, 1, 2, 0, 2, 3], kind=jitnodes.PrimKind.triangles)`: the grey outline
+   is easy to see on a light and a dark page, and it is clear that the mesh is not rendered.
+
+Result:

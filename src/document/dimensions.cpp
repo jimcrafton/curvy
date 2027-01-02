@@ -161,7 +161,7 @@ namespace curvy {
             if (shape.key.empty() || !selection_.isShapeKeySelected(std::string(shape.key))) {
                 continue;
             }
-            const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+            const BLPath path = shapeGeometry.outline(shape, 0.0, 0.0, 1.0);
             BLBox one;
             if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
                 continue;
@@ -222,7 +222,9 @@ namespace curvy {
                 length += pathLength(shapeGeometry.path(shape, 0.0, 0.0, 1.0));
             }
         }
-        items.push_back({DimensionItem::Kind::CurveLength, length, BLPoint(box.x0, box.y0), false});
+        if (length > 0.0) {   // a mesh has no curve
+            items.push_back({DimensionItem::Kind::CurveLength, length, BLPoint(box.x0, box.y0), false});
+        }
         return items;
     }
 

@@ -230,6 +230,42 @@ Every node gave the same points as before. scatter was 44 % slower at first, fro
 - A small example: a "network" of three lines meeting at one point, built from Python; dragging the shared point moves all three ends.
 - Tests for each.
 
+**As built (2027-01-02).** Only curvy changed; jitnodes and newui did not.
+
+- **A shared point is one point in `PathPoints`**, so Direct Select, the Pen, the path commands, the edit node and Python's `Path` need no rules of
+  their own. Each contour still has its own anchor there, counted as before; `withShared` gives the anchors on the same points and `onePerPoint` one for
+  each point.
+  - Moving, converting, typing and deleting one does it to all of them. The selection holds all of them, and counts ("1 point selected") count points.
+  - A handle two curves share is one handle. When it turns, the handle opposite turns on each curve by that curve's type.
+  - The point type is stored once per point. A contour whose own two handles do not show that type reads as the one they show, so breaking a handle on
+    one curve leaves the others smooth.
+  - A point several contours share has no handle lengths on the card: there is no one pair.
+- **Adding and removing points keeps the rest shared** (in DG-60 the paths got points of their own). `written()` joins what comes from one point and is
+  still in one place. When only places and types change, the points keep their numbers, so point edits and a mesh in the same geometry stay right.
+  - An added point is the contour's own, also on an edge that two paths share: only the path that was clicked gets it.
+  - Cutting at a shared point separates the piece after the cut; the piece before keeps sharing. Closing or joining with two ends that become one halfway
+    leaves others that were on them behind, unless the ends were in one place.
+  - Simplify keeps shared points. Average counts each once.
+  - Points cannot be added to or removed from a geometry that also has a mesh ("does not take meshes"); they can be moved. The Pen, the path commands and
+    Python say so.
+- **Meshes** until PN-16:
+  - The canvas outlines each triangle and patch in a thin grey line over the artwork (`CanvasView::paintMeshes`), also with the parallax shown. Camera view,
+    the Preview panel, renders and exports leave them out: `ShapeGeometry::path` is empty for a mesh, and what is drawn goes by it.
+  - `ShapeGeometry::outline` has the cells too. Picking, the region selection, the selection outline, dimensions, the pivot and the boxes of items go by it. A mesh is hit
+    without a fill or stroke.
+  - The snapper has each corner of a mesh once. Its points are not edited yet: no anchors.
+  - The note: selecting a shape with a mesh says "... has a mesh: it shows as an outline here, and renders and exports leave it out"
+    (`SketchDocument::meshHint`). SVG and PDF exports warn "1 mesh left out".
+- **SVG and PDF** write every indexed line and curve as a subpath of its shape, as they do for plain ones. They read `ShapeGeometry::path`, so the writers
+  changed only for the warning.
+- **The example:** `Resources/samples/scripts/pythonNodeNetwork.py`, a Python node with three lines that name one point. Dragging the middle moves all three
+  ends through an edit node; Make Path bakes it into a path that still shares the point.
+
+**Tests:** `SharedPointsTest` and `SharedPointsToolTest` in `tests/test_indexedprimitives.cpp`, `PythonNodeSampleTest.theNetworkScriptMakesThreeLinesThatShareAPoint`.
+
+**Time without indexed primitives:** `ShapeGeometry::path`, 4000 shapes of 49 points, old and new in one run, in ms: lines 0.512 / 0.508, curves 0.411 /
+0.406. A first version that read meshes and paths by the same code was 15 to 28 % slower; plain paths have their own loop again.
+
 ## 5. Order
 
 DG-59 → DG-60 → DG-61 → PN-16 (docs/gradients-plan.md, rewritten for meshes as indexed geometry when it starts).

@@ -4,6 +4,8 @@
 #include "curvy/document/shapegeometry.h"
 #include "curvy/document/sketchdocument.h"
 
+#include <jitnodes/geo/topology.h>
+
 #include <newui/undostack.h>
 
 #include <algorithm>
@@ -228,9 +230,9 @@ namespace curvy {
     std::set<std::size_t> PathHit::anchors() const {
         if (kind == Kind::Segment) {
             const auto [first, second] = shape->points.ends(place.first, segment);
-            return {first, second};
+            return shape->points.withShared({first, second});
         }
-        return kind == Kind::None ? std::set<std::size_t>() : std::set<std::size_t>{shape->points.numberOf(place)};
+        return kind == Kind::None ? std::set<std::size_t>() : shape->points.withShared({shape->points.numberOf(place)});
     }
 
     // ---- What is under the pointer ----
@@ -529,10 +531,18 @@ namespace curvy {
             edit(path.shape, path.edited);
             if (path.edit.valid()) {
                 writeOffsets(path);
-            } else if (path.rest) {
-                writeRest(path, edit);
-            } else {
-                document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.edited.written(*path.geometry));
+                continue;
+            }
+            try {
+                if (path.rest) {
+                    writeRest(path, edit);
+                } else {
+                    document_.node(path.shape.node).setGeometryParam(kGeometryParam, path.edited.written(*path.geometry));
+                }
+            } catch (const std::runtime_error& problem) {   // points that come or go in a geometry with a mesh
+                refusal_ = problem.what();
+                path.onRest = false;
+                path.edited = path.shape.points;
             }
         }
         document_.graphReplaced();
@@ -685,14 +695,16 @@ namespace curvy {
         if (!shape) {
             return 0;
         }
-        std::size_t count = 0;
+        std::set<std::uint32_t> edited;   // by point, which several contours may share
         for (const PathContour& contour : shape->points.contours()) {
-            count += std::size_t(std::count_if(contour.anchors.begin(), contour.anchors.end(), [&moved](const PathAnchor& anchor) {
-                return moved.count(anchor.point) != 0 || (anchor.hasIn() && moved.count(anchor.inPoint) != 0) ||
-                       (anchor.hasOut() && moved.count(anchor.outPoint) != 0);
-            }));
+            for (const PathAnchor& anchor : contour.anchors) {
+                if (moved.count(anchor.point) != 0 || (anchor.hasIn() && moved.count(anchor.inPoint) != 0) ||
+                    (anchor.hasOut() && moved.count(anchor.outPoint) != 0)) {
+                    edited.insert(anchor.point);
+                }
+            }
         }
-        return count;
+        return edited.size();
     }
 
     std::string pointEditHint(SketchDocument& document, const NodeRef& node) {
@@ -733,14 +745,16 @@ namespace curvy {
             if (!shape || !shape->stored || document.itemLocked(shape->item)) {
                 continue;
             }
-            const std::size_t count = shape->points.anchorCount();
-            const std::size_t gone = std::size_t(std::count_if(part.anchors.begin(), part.anchors.end(), [count](std::size_t number) { return number < count; }));
+            std::set<std::size_t> there = part.anchors;
+            there.erase(there.lower_bound(shape->points.anchorCount()), there.end());
+            const std::size_t gone = shape->points.onePerPoint(there).size();
             if (gone == 0) {
                 continue;
             }
             removed += gone;
             shape->points.remove(part.anchors);
-            (shape->points.contours().empty() ? emptied : kept).push_back(shape->node);
+            const bool nothingLeft = shape->points.contours().empty() && !jitnodes::hasMeshes(*geometryOf(document, shape->node));
+            (nothingLeft ? emptied : kept).push_back(shape->node);
         }
         if (removed == 0) {
             return 0;
@@ -750,7 +764,9 @@ namespace curvy {
         PathEditSession session(document);
         if (session.begin(kept)) {
             session.preview([&points](const PathShape& shape, PathPoints& edited) { edited.remove(*selectedOn(points, shape.node)); });
-            session.commit(step);
+            if (!session.commit(step) && !session.refusal().empty()) {
+                throw std::runtime_error(session.refusal());
+            }
         }
         if (!emptied.empty()) {
             document.removeItems(emptied);

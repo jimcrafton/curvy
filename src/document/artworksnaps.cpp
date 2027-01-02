@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <set>
 #include <string>
 #include <string_view>
 
@@ -214,9 +215,16 @@ namespace curvy {
             for (std::uint32_t p = begin; p < end; ++p) {
                 const jitnodes::Primitive& primitive = primitives[p];
                 const jitnodes::PrimPoints points = geometry.primPoints(primitive);
-                if (jitnodes::cellPoints(primitive.kind) != 0) {   // a mesh has no anchors, only the box around it
-                    for (const std::uint32_t i : points) {
-                        include(box, point(i));
+                if (const std::uint32_t cell = jitnodes::cellPoints(primitive.kind); cell != 0) {   // the corners of a mesh, each once
+                    std::set<std::uint32_t> corners;
+                    for (std::uint32_t i = 0; i < points.size(); ++i) {
+                        include(box, point(points[i]));
+                        if (cell == 3 || (i % cell < 12 && i % cell % 3 == 0)) {
+                            corners.insert(points[i]);
+                        }
+                    }
+                    for (const std::uint32_t corner : corners) {
+                        addTarget(point(corner), Kind::Anchor);
                     }
                     continue;
                 }

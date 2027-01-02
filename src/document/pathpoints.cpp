@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <iterator>
 #include <memory>
 
 namespace curvy {
@@ -32,6 +33,7 @@ namespace curvy {
             made.in = before.hasIn() ? moved(before, before.in) : made.at;
             made.out = after.hasOut() ? moved(after, after.out) : made.at;
             made.outPoint = after.outPoint;
+            made.made = before.made || after.made;
             made.type = PathPoints::typeOf(made);
             return made;
         }
@@ -93,6 +95,82 @@ namespace curvy {
         target.point = was.point;
         target.inPoint = was.inPoint;
         target.outPoint = was.outPoint;
+        target.made = was.made;
+    }
+
+    // ---- Shared points ----
+
+    void PathPoints::findShared() {
+        if (!indexed_) {
+            return;
+        }
+        sharedAnchors_.clear();
+        sharedHandles_.clear();
+        for (std::size_t c = 0; c < contours_.size(); ++c) {
+            const PathContour& contour = contours_[c];
+            const std::size_t count = contour.anchors.size();
+            for (std::size_t i = 0; i < count; ++i) {
+                if (!contour.anchors[i].made) {
+                    sharedAnchors_[contour.anchors[i].point].push_back(Place(c, i));
+                }
+            }
+            for (std::size_t s = 0; s < contour.segmentCount(); ++s) {
+                for (const Handle& handle : {Handle(Place(c, s), true), Handle(Place(c, (s + 1) % count), false)}) {
+                    const std::uint32_t point = handlePoint(handle.first, handle.second);
+                    if (point != anchor(handle.first).point) {   // a handle the geometry has
+                        sharedHandles_[point].push_back(handle);
+                    }
+                }
+            }
+        }
+        const auto dropSingle = [](auto& shared) {
+            for (auto one = shared.begin(); one != shared.end();) {
+                one = one->second.size() < 2 ? shared.erase(one) : std::next(one);
+            }
+        };
+        dropSingle(sharedAnchors_);
+        dropSingle(sharedHandles_);
+    }
+
+    std::vector<PathPoints::Place> PathPoints::samePoint(const Place& place) const {
+        const PathAnchor& one = anchor(place);
+        const auto shared = one.made ? sharedAnchors_.end() : sharedAnchors_.find(one.point);
+        return shared == sharedAnchors_.end() ? std::vector<Place>{place} : shared->second;
+    }
+
+    const std::vector<PathPoints::Handle>* PathPoints::sameHandle(const Place& place, bool out) const {
+        const std::uint32_t point = handlePoint(place, out);
+        const auto shared = point == anchor(place).point ? sharedHandles_.end() : sharedHandles_.find(point);
+        return shared == sharedHandles_.end() ? nullptr : &shared->second;
+    }
+
+    std::set<std::size_t> PathPoints::withShared(const std::set<std::size_t>& anchors) const {
+        std::set<std::size_t> all = anchors;
+        if (!sharedAnchors_.empty()) {
+            for (const std::size_t number : anchors) {
+                if (const std::optional<Place> place = find(number)) {
+                    for (const Place& other : samePoint(*place)) {
+                        all.insert(numberOf(other));
+                    }
+                }
+            }
+        }
+        return all;
+    }
+
+    std::set<std::size_t> PathPoints::onePerPoint(const std::set<std::size_t>& anchors) const {
+        if (sharedAnchors_.empty()) {
+            return anchors;
+        }
+        std::set<std::size_t> first;
+        std::set<std::uint32_t> seen;
+        for (const std::size_t number : anchors) {
+            const std::optional<Place> place = find(number);
+            if (!place || anchor(*place).made || seen.insert(anchor(*place).point).second) {
+                first.insert(number);
+            }
+        }
+        return first;
     }
 
     PointType PathPoints::typeOf(const PathAnchor& anchor) {
@@ -114,6 +192,7 @@ namespace curvy {
         const jitnodes::AttribArray* types = geometry.findAttrib(jitnodes::AttribClass::point, pointTypeAttrib);
         const std::vector<jitnodes::Primitive>& primitives = geometry.primitives();
         contours_.reserve(primitives.size());
+        indexed_ = geometry.hasVertices();
         for (std::size_t p = 0; p < primitives.size(); ++p) {
             const jitnodes::Primitive& prim = primitives[p];
             if (jitnodes::cellPoints(prim.kind) != 0) {   // a mesh has no contours
@@ -150,6 +229,16 @@ namespace curvy {
             }
             contours_.push_back(std::move(contour));
         }
+        findShared();
+        // The type stored is the point's; of several contours there, one may have its handles otherwise.
+        for (const auto& [point, places] : sharedAnchors_) {
+            for (const Place& place : places) {
+                PathAnchor& shared = at(place);
+                if (shared.hasIn() && shared.hasOut()) {
+                    shared.type = std::min(shared.type, typeOf(shared));
+                }
+            }
+        }
     }
 
     PathPoints PathPoints::welded(const jitnodes::Geometry& geometry) {
@@ -183,6 +272,7 @@ namespace curvy {
                 contour.anchors = std::move(kept);
             }
         }
+        points.findShared();
         return points;
     }
 
@@ -263,19 +353,30 @@ namespace curvy {
     }
 
     void PathPoints::moveTo(const Place& place, const BLPoint& to) {
-        PathAnchor& anchor = at(place);
+        const PathAnchor& anchor = at(place);
         const double dx = to.x - anchor.at.x, dy = to.y - anchor.at.y;
-        const bool in = anchor.hasIn(), out = anchor.hasOut();
-        anchor.at = to;
-        anchor.in = in ? BLPoint(anchor.in.x + dx, anchor.in.y + dy) : to;
-        anchor.out = out ? BLPoint(anchor.out.x + dx, anchor.out.y + dy) : to;
+        const auto shift = [&](PathAnchor& one) {
+            const bool in = one.hasIn(), out = one.hasOut();
+            one.at = to;
+            one.in = in ? BLPoint(one.in.x + dx, one.in.y + dy) : to;
+            one.out = out ? BLPoint(one.out.x + dx, one.out.y + dy) : to;
+        };
+        if (sharedAnchors_.empty()) {
+            shift(at(place));
+            return;
+        }
+        for (const Place& each : samePoint(place)) {
+            shift(at(each));
+        }
     }
 
     void PathPoints::move(const std::set<std::size_t>& anchors, double dx, double dy) {
+        const std::set<std::size_t> ones = sharedAnchors_.empty() ? std::set<std::size_t>() : onePerPoint(anchors);
+        const std::set<std::size_t>& moving = sharedAnchors_.empty() ? anchors : ones;   // moveTo takes the others on a point along
         std::size_t number = 0;
         for (std::size_t c = 0; c < contours_.size(); ++c) {
             for (std::size_t i = 0; i < contours_[c].anchors.size(); ++i, ++number) {
-                if (anchors.count(number) != 0) {
+                if (moving.count(number) != 0) {
                     const BLPoint from = contours_[c].anchors[i].at;
                     moveTo(Place(c, i), BLPoint(from.x + dx, from.y + dy));
                 }
@@ -284,20 +385,52 @@ namespace curvy {
     }
 
     // The handle opposite the one that moved (`out`) takes the anchor's type into account.
-    void PathPoints::follow(PathAnchor& anchor, bool out) {
+    bool PathPoints::follow(PathAnchor& anchor, bool out) {
         const BLPoint& moved = out ? anchor.out : anchor.in;
         BLPoint& other = out ? anchor.in : anchor.out;
         const double reach = length(anchor.at, moved);
         const double kept = anchor.type == PointType::Symmetric ? reach : length(anchor.at, other);
         if (anchor.type == PointType::Corner || reach <= 0.0 || kept <= 0.0) {
-            return;
+            return false;
         }
         other = BLPoint(anchor.at.x - (moved.x - anchor.at.x) * kept / reach, anchor.at.y - (moved.y - anchor.at.y) * kept / reach);
+        return true;
+    }
+
+    void PathPoints::followAll(const Place& place, bool out) {
+        if (sharedHandles_.empty()) {
+            follow(at(place), out);
+            return;
+        }
+        std::vector<Handle> moved = {{place, out}};
+        std::set<std::uint32_t> seen;
+        if (sameHandle(place, out) != nullptr) {
+            seen.insert(handlePoint(place, out));
+        }
+        while (!moved.empty()) {
+            const Handle one = moved.back();
+            moved.pop_back();
+            const std::vector<Handle>* shared = sameHandle(one.first, one.second);
+            for (const Handle& each : shared == nullptr ? std::vector<Handle>{one} : *shared) {
+                const bool opposite = sameHandle(each.first, !each.second) != nullptr;
+                if ((opposite && seen.count(handlePoint(each.first, !each.second)) != 0) || !follow(at(each.first), each.second) || !opposite) {
+                    continue;
+                }
+                seen.insert(handlePoint(each.first, !each.second));
+                setHandle(each.first, !each.second, each.second ? anchor(each.first).in : anchor(each.first).out);
+                moved.push_back({each.first, !each.second});
+            }
+        }
     }
 
     void PathPoints::setHandle(const Place& place, bool out, const BLPoint& to) {
         (out ? at(place).out : at(place).in) = to;
         contours_[place.first].cubic = true;
+        if (const std::vector<Handle>* shared = sameHandle(place, out)) {
+            for (const auto& [other, otherOut] : *shared) {
+                (otherOut ? at(other).out : at(other).in) = to;
+            }
+        }
     }
 
     void PathPoints::moveHandle(const Place& place, bool out, const BLPoint& to, bool breaks) {
@@ -306,7 +439,7 @@ namespace curvy {
             anchor.type = PointType::Corner;
         }
         setHandle(place, out, to);
-        follow(anchor, out);
+        followAll(place, out);
     }
 
     void PathPoints::setHandleLength(const Place& place, bool out, double wanted) {
@@ -339,12 +472,18 @@ namespace curvy {
         setHandle(Place(index, next), false, BLPoint(points[2].x + dx * second, points[2].y + dy * second));
         // Only a handle the bend is not itself moving follows (a closed contour of one anchor would turn on itself).
         if (next != segment) {
-            follow(contour.anchors[segment], true);
-            follow(contour.anchors[next], false);
+            followAll(Place(index, segment), true);
+            followAll(Place(index, next), false);
         }
     }
 
     void PathPoints::setType(const Place& place, PointType type) {
+        for (const Place& each : samePoint(place)) {
+            setTypeAt(each, type);
+        }
+    }
+
+    void PathPoints::setTypeAt(const Place& place, PointType type) {
         PathContour& contour = contours_[place.first];
         PathAnchor& anchor = at(place);
         anchor.type = type;
@@ -385,10 +524,16 @@ namespace curvy {
     void PathPoints::smoothen(const Place& place) {
         PathAnchor& anchor = at(place);
         anchor.in = anchor.out = anchor.at;
-        setType(place, PointType::Smooth);
+        setTypeAt(place, PointType::Smooth);
     }
 
     void PathPoints::convert(const Place& place, PointType type) {
+        for (const Place& each : samePoint(place)) {
+            convertAt(each, type);
+        }
+    }
+
+    void PathPoints::convertAt(const Place& place, PointType type) {
         PathAnchor& anchor = at(place);
         if (type == PointType::Corner) {
             anchor.in = anchor.out = anchor.at;
@@ -421,6 +566,7 @@ namespace curvy {
         PathAnchor& b = contour.anchors[(segment + 1) % contour.anchors.size()];
         PathAnchor made;
         made.point = made.inPoint = made.outPoint = (t < 0.5 ? a : b).point;
+        made.made = true;
         if (!a.hasOut() && !b.hasIn()) {
             made.at = made.in = made.out = between(a.at, b.at, t);
         } else {
@@ -431,6 +577,11 @@ namespace curvy {
             made.type = PointType::Smooth;
             a.out = first;
             b.in = last;
+            for (std::uint32_t* handle : {&a.outPoint, &b.inPoint}) {   // the other contours along it keep the longer ones
+                if (sharedHandles_.count(*handle) != 0) {
+                    *handle = (handle == &a.outPoint ? a : b).point;
+                }
+            }
             for (PathAnchor* side : {&a, &b}) {
                 if (side->type == PointType::Symmetric) {
                     side->type = PointType::Smooth;
@@ -438,6 +589,7 @@ namespace curvy {
             }
         }
         contour.anchors.insert(contour.anchors.begin() + std::ptrdiff_t(segment) + 1, made);
+        findShared();
         return Place(index, segment + 1);
     }
 
@@ -455,12 +607,14 @@ namespace curvy {
         const std::uint32_t source = (last ? contour.anchors.back() : contour.anchors.front()).point;
         for (PathAnchor& anchor : added) {
             anchor.point = anchor.inPoint = anchor.outPoint = source;
+            anchor.made = true;
             contour.cubic = contour.cubic || anchor.hasIn() || anchor.hasOut();
         }
         if (!last) {
             reverse(added);
         }
         contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
+        findShared();
     }
 
     void PathPoints::close(std::size_t index, bool merge) {
@@ -470,6 +624,7 @@ namespace curvy {
             contour.anchors.front() = merged(contour.anchors.back(), contour.anchors.front());
             contour.anchors.pop_back();
         }
+        findShared();
     }
 
     void PathPoints::open(std::size_t index, std::size_t anchor) {
@@ -478,6 +633,7 @@ namespace curvy {
         contour.closed = false;
         endAt(contour.anchors.front(), false);
         endAt(contour.anchors.back(), true);
+        findShared();
     }
 
     std::vector<PathContour> PathPoints::cut(std::size_t index, const std::set<std::size_t>& anchors) {
@@ -487,6 +643,7 @@ namespace curvy {
             const std::size_t first = *cuts.begin();
             std::rotate(contour.anchors.begin(), contour.anchors.begin() + std::ptrdiff_t(first), contour.anchors.end());
             contour.anchors.push_back(contour.anchors.front());
+            contour.anchors.back().made = true;
             contour.closed = false;
             endAt(contour.anchors.front(), false);
             endAt(contour.anchors.back(), true);
@@ -506,6 +663,7 @@ namespace curvy {
             made.anchors.assign(all.begin() + std::ptrdiff_t(from), all.begin() + std::ptrdiff_t(to) + 1);
             if (from > 0) {
                 endAt(made.anchors.front(), false);
+                made.anchors.front().made = true;
             }
             if (to + 1 < all.size()) {
                 endAt(made.anchors.back(), true);
@@ -519,15 +677,20 @@ namespace curvy {
             }
         }
         if (pieces.empty()) {
+            findShared();
             return {};
         }
         piece(all.size() - 1);
         contour = std::move(pieces.front());
         pieces.erase(pieces.begin());
+        findShared();
         return pieces;
     }
 
-    void PathPoints::reverse(std::size_t index) { reverse(contours_[index].anchors); }
+    void PathPoints::reverse(std::size_t index) {
+        reverse(contours_[index].anchors);
+        findShared();
+    }
 
     void PathPoints::join(std::size_t index, bool last, std::size_t other, bool otherLast, bool merge) {
         PathContour& contour = contours_[index];
@@ -545,9 +708,11 @@ namespace curvy {
         }
         contour.anchors.insert(last ? contour.anchors.end() : contour.anchors.begin(), added.begin(), added.end());
         contours_.erase(contours_.begin() + std::ptrdiff_t(other));
+        findShared();
     }
 
-    void PathPoints::remove(const std::set<std::size_t>& anchors) {
+    void PathPoints::remove(const std::set<std::size_t>& chosen) {
+        const std::set<std::size_t> anchors = withShared(chosen);
         std::size_t number = 0;
         for (PathContour& contour : contours_) {
             std::vector<PathAnchor> kept;
@@ -559,11 +724,149 @@ namespace curvy {
             contour.anchors = std::move(kept);
         }
         contours_.erase(std::remove_if(contours_.begin(), contours_.end(), [](const PathContour& contour) { return contour.anchors.size() < 2; }), contours_.end());
+        findShared();
+    }
+
+    std::shared_ptr<jitnodes::Geometry> PathPoints::writtenIndexed(const jitnodes::Geometry& source) const {
+        using jitnodes::AttribClass;
+        struct Made {
+            BLPoint at;
+            std::uint32_t from = 0;
+            int type = 0;
+        };
+        struct Line {
+            std::uint32_t from = 0;
+            bool closed = false;
+            jitnodes::PrimKind kind = jitnodes::PrimKind::polyline;
+            bool indexed = false;
+            std::vector<std::uint32_t> points;
+        };
+        // A straight segment read from its two ends has its thirds in the last digit apart.
+        const auto together = [](double a, double b) { return std::fabs(a - b) <= 1e-6 * std::max(1.0, std::fabs(a)); };
+        const std::vector<jitnodes::Primitive>& old = source.primitives();
+        std::vector<Made> points;
+        std::multimap<std::uint32_t, std::uint32_t> madeFrom;   // the points made of each point read
+        std::vector<Line> lines(contours_.size());
+        bool cubic = false;
+        // Plain primitives first: theirs are points of their own, in a row.
+        for (const bool indexed : {false, true}) {
+            for (std::size_t c = 0; c < contours_.size(); ++c) {
+                const PathContour& contour = contours_[c];
+                if (old[contour.primitive].indexed != indexed) {
+                    continue;
+                }
+                Line& line = lines[c];
+                line.from = contour.primitive;
+                line.closed = contour.closed;
+                line.kind = contour.cubic ? jitnodes::PrimKind::cubic : jitnodes::PrimKind::polyline;
+                line.indexed = indexed;
+                cubic = cubic || contour.cubic;
+                const auto add = [&](const BLPoint& at, std::uint32_t from, PointType type, bool fresh) {
+                    if (indexed && !fresh) {
+                        const auto [first, last] = madeFrom.equal_range(from);
+                        for (auto one = first; one != last; ++one) {
+                            Made& there = points[one->second];
+                            if (together(there.at.x, at.x) && together(there.at.y, at.y)) {
+                                there.type = std::max(there.type, int(type));
+                                line.points.push_back(one->second);
+                                return;
+                            }
+                        }
+                    }
+                    line.points.push_back(std::uint32_t(points.size()));
+                    if (!fresh) {
+                        madeFrom.emplace(from, std::uint32_t(points.size()));
+                    }
+                    points.push_back(Made{at, from, int(type)});
+                };
+                for (std::size_t i = 0; i < contour.anchors.size(); ++i) {
+                    const PathAnchor& anchor = contour.anchors[i];
+                    add(anchor.at, anchor.point, anchor.type, anchor.made);
+                    if (contour.cubic && i < contour.segmentCount()) {
+                        const PathAnchor& next = contour.anchors[(i + 1) % contour.anchors.size()];
+                        BLPoint curve[4];
+                        contour.curve(i, curve);
+                        add(curve[1], anchor.outPoint, PointType::Corner, anchor.outPoint == anchor.point);
+                        add(curve[2], next.inPoint, PointType::Corner, next.inPoint == next.point);
+                    }
+                }
+            }
+        }
+        // The same lines on the same points: only their places and types are written, so what names the points by number (a point edit, a mesh)
+        // goes on naming them.
+        bool same = true;
+        std::size_t line = 0;
+        for (std::size_t p = 0; p < old.size() && same; ++p) {
+            if (jitnodes::cellPoints(old[p].kind) != 0) {
+                continue;
+            }
+            same = line < lines.size() && lines[line].from == p && lines[line].closed == old[p].closed && lines[line].kind == old[p].kind;
+            if (same) {
+                const jitnodes::PrimPoints before = source.primPoints(old[p]);
+                same = std::equal(before.begin(), before.end(), lines[line].points.begin(), lines[line].points.end(),
+                                  [&points](std::uint32_t was, std::uint32_t now) { return points[now].from == was; });
+            }
+            ++line;
+        }
+        same = same && line == lines.size();
+        std::set<std::uint32_t> taken;
+        for (const Made& point : points) {
+            same = same && taken.insert(point.from).second;
+        }
+        std::vector<std::uint32_t> target(points.size());
+        std::shared_ptr<jitnodes::Geometry> made;
+        if (same) {
+            made = std::make_shared<jitnodes::Geometry>(source);
+            for (std::size_t i = 0; i < points.size(); ++i) {
+                target[i] = points[i].from;
+            }
+        } else {
+            jitnodes::refuseMeshes(source, "Adding or removing points");
+            made = std::make_shared<jitnodes::Geometry>();
+            made->resizePoints(points.size());
+            std::vector<std::uint32_t> from, fromPrimitive;
+            for (std::size_t i = 0; i < points.size(); ++i) {
+                target[i] = std::uint32_t(i);
+                from.push_back(points[i].from);
+            }
+            for (const Line& one : lines) {
+                fromPrimitive.push_back(one.from);
+                if (one.indexed) {
+                    made->addIndexedPrimitive(one.kind, one.points, one.closed);
+                } else {
+                    made->addPrimitive({one.points.front(), std::uint32_t(one.points.size()), one.closed, one.kind});
+                }
+            }
+            for (const auto& [name, values] : source.attribs(AttribClass::point)) {
+                gather(values, from, made->attribLike(AttribClass::point, name, values));
+            }
+            for (const auto& [name, values] : source.attribs(AttribClass::primitive)) {
+                gather(values, fromPrimitive, made->attribLike(AttribClass::primitive, name, values));
+            }
+            for (const auto& [name, value] : source.details()) {
+                made->setDetail(name, value);
+            }
+        }
+        float* x = made->x();
+        float* y = made->y();
+        for (std::size_t i = 0; i < points.size(); ++i) {
+            x[target[i]] = float(points[i].at.x);
+            y[target[i]] = float(points[i].at.y);
+        }
+        if (cubic) {
+            auto& stored = made->attrib(AttribClass::point, pointTypeAttrib, jitnodes::AttribType::int32).ints();
+            for (std::size_t i = 0; i < points.size(); ++i) {
+                stored[target[i]] = points[i].type;
+            }
+        }
+        return made;
     }
 
     jitnodes::GeometryHandle PathPoints::written(const jitnodes::Geometry& source) const {
         using jitnodes::AttribClass;
-        jitnodes::refuseMeshes(source, "a change of a path's points");
+        if (source.hasVertices()) {
+            return writtenIndexed(source);
+        }
         std::vector<BLPoint> positions;
         std::vector<std::uint32_t> from, fromPrimitive;
         std::vector<int> types;
@@ -591,7 +894,7 @@ namespace curvy {
             fromPrimitive.push_back(contour.primitive);
         }
         const std::vector<jitnodes::Primitive>& old = source.primitives();
-        const bool sameLayout = !source.hasVertices() && positions.size() == source.pointCount() && primitives.size() == old.size() &&
+        const bool sameLayout = positions.size() == source.pointCount() && primitives.size() == old.size() &&
                                 std::equal(primitives.begin(), primitives.end(), old.begin(), [&](const jitnodes::Primitive& a, const jitnodes::Primitive& b) {
                                     const jitnodes::PrimPoints now = source.primPoints(a), before = source.primPoints(b);
                                     return now.front() == before.front() && now.size() == before.size() && a.closed == b.closed && a.kind == b.kind;
@@ -642,7 +945,7 @@ namespace curvy {
         auto& stored = geometry.attrib(jitnodes::AttribClass::point, pointTypeAttrib, jitnodes::AttribType::int32).ints();
         for (const PathContour& contour : points.contours()) {
             for (const PathAnchor& anchor : contour.anchors) {
-                stored[anchor.point] = int(anchor.type);
+                stored[anchor.point] = std::max(stored[anchor.point], int(anchor.type));
             }
         }
     }

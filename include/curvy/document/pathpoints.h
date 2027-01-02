@@ -6,6 +6,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <map>
 #include <memory>
 #include <optional>
 #include <set>
@@ -28,6 +29,7 @@ namespace curvy {
         std::uint32_t point = 0;   // its index in the geometry it was read from, and those of its handles (its own when it has none)
         std::uint32_t inPoint = 0;
         std::uint32_t outPoint = 0;
+        bool made = false;         // added by an edit: `point` only says whose attributes it takes
 
         bool hasIn() const { return in.x != at.x || in.y != at.y; }
         bool hasOut() const { return out.x != at.x || out.y != at.y; }
@@ -50,6 +52,8 @@ namespace curvy {
     // in the path's own space. An anchor is named by its number, counted through the contours in order: it stays the same when straight lines
     // become curves, which the point indices of the geometry do not. A straight segment of a cubic primitive has handles at its thirds in
     // the geometry and none here; it stays straight when its ends move.
+    // Contours of indexed primitives can share points (docs/indexed-primitives-plan.md, DG-61). Each has an anchor there, and those anchors are one
+    // point: what moves, converts or removes one does it to all of them, and a handle two contours share is one handle.
     // @reflect ignore=true
     class PathPoints {
     public:
@@ -68,6 +72,12 @@ namespace curvy {
         const std::vector<PathContour>& contours() const { return contours_; }
         const PathAnchor& anchor(const Place& place) const { return contours_[place.first].anchors[place.second]; }
         std::size_t anchorCount() const;
+        bool sharesPoints() const { return !sharedAnchors_.empty() || !sharedHandles_.empty(); }
+        // These anchors and those that are the same points.
+        std::set<std::size_t> withShared(const std::set<std::size_t>& anchors) const;
+        bool isShared(const Place& place) const { return !sharedAnchors_.empty() && samePoint(place).size() > 1; }
+        // The first anchor of each point among these: as many as there are points.
+        std::set<std::size_t> onePerPoint(const std::set<std::size_t>& anchors) const;
         // Replaces an anchor as it is; its point indices stay.
         void set(const Place& place, const PathAnchor& anchor);
         std::optional<Place> find(std::size_t number) const;
@@ -95,12 +105,14 @@ namespace curvy {
         // Corner takes the handles away. Smooth lays them along the line between the neighbours, a third of the way to each; an anchor whose
         // handles are in one line already keeps them, and so does an end with its one handle. Symmetric makes them equally long as well.
         void convert(const Place& place, PointType type);
-        // Lays the handles along the line between the neighbours, a third of the way to each, whatever they were; the anchor is smooth.
+        // Lays the handles along the line between the neighbours, a third of the way to each, whatever they were; the anchor is smooth. Only
+        // this anchor, not the others on its point.
         void smoothen(const Place& place);
         // Sets one handle; the anchor becomes the type its handles then show.
         void placeHandle(const Place& place, bool out, const BLPoint& to);
         // Adds an anchor at `t` (0 to 1) of a segment and returns where it is. The curve stays as it is: the handles beside it get shorter, so
-        // a symmetric neighbour becomes smooth. The new anchor is smooth, or a corner on a straight segment.
+        // a symmetric neighbour becomes smooth. The new anchor is smooth, or a corner on a straight segment. Another contour along the same
+        // points keeps its segment as it was.
         Place insert(std::size_t contour, std::size_t segment, double t);
         // Adds anchors after the last anchor of an open contour, or before its first. They are in the order they were drawn, away from that
         // end: the first is next to it, and `in` is the handle towards it.
@@ -123,7 +135,9 @@ namespace curvy {
         void remove(const std::set<std::size_t>& anchors);
 
         // The geometry with these anchors: `source`, the one read, with the points moved, or made again when anchors are gone or a contour of
-        // straight lines has got handles. Every other attribute stays with its points; `ptype` is written when a contour is cubic.
+        // straight lines has got handles. Every other attribute stays with its points; `ptype` is written when a contour is cubic. Contours of
+        // indexed primitives go on sharing the points they shared, where they still have them in one place. Throws std::runtime_error when it
+        // would have to make geometry with a mesh anew.
         jitnodes::GeometryHandle written(const jitnodes::Geometry& source) const;
 
         // `source`, the geometry read, with its points where the anchors and handles are now: as many as before, for anchors that only moved. Null
@@ -139,9 +153,24 @@ namespace curvy {
 
     private:
         PathAnchor& at(const Place& place) { return contours_[place.first].anchors[place.second]; }
-        void follow(PathAnchor& anchor, bool out);
+        using Handle = std::pair<Place, bool>;   // true for the out handle
+
+        static bool follow(PathAnchor& anchor, bool out);
+        // follow() for the handle moved and for every other one that moves with it.
+        void followAll(const Place& place, bool out);
+        void setTypeAt(const Place& place, PointType type);
+        void convertAt(const Place& place, PointType type);
+        std::vector<Place> samePoint(const Place& place) const;
+        // The handles that are one point with this one, itself among them; null for a handle of its own.
+        const std::vector<Handle>* sameHandle(const Place& place, bool out) const;
+        std::uint32_t handlePoint(const Place& place, bool out) const { return out ? anchor(place).outPoint : anchor(place).inPoint; }
+        void findShared();
+        std::shared_ptr<jitnodes::Geometry> writtenIndexed(const jitnodes::Geometry& source) const;
 
         std::vector<PathContour> contours_;
+        bool indexed_ = false;                                          // the geometry read has indexed primitives
+        std::map<std::uint32_t, std::vector<Place>> sharedAnchors_;     // by point, those with more than one
+        std::map<std::uint32_t, std::vector<Handle>> sharedHandles_;
         std::vector<std::pair<std::uint32_t, Place>> welds_;   // the points of the geometry read that lie on an anchor besides its own
     };
 

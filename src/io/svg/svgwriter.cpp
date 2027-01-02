@@ -164,6 +164,9 @@ namespace curvy {
                     result.warnings.push_back(std::to_string(missingPictures_.size()) +
                                               (missingPictures_.size() == 1 ? " image whose picture is missing left out" : " images whose pictures are missing left out"));
                 }
+                if (meshes_ > 0) {
+                    result.warnings.push_back(std::to_string(meshes_) + (meshes_ == 1 ? " mesh left out" : " meshes left out"));
+                }
                 out = std::move(texts);
                 progress_.set(1.0f);
                 return result;
@@ -400,6 +403,12 @@ namespace curvy {
                             path.add_path(shapeGeometry.path(shapes[glyph], 0.0, 0.0, 1.0));
                         }
                         s += live->shapes - 1;
+                    }
+                    if (!place && shapeGeometry.hasMesh(shape)) {
+                        ++meshes_;
+                        if (path.is_empty()) {
+                            continue;
+                        }
                     }
                     if (!place && leaveOutOutside_ && !onSheet(path, strokeW != nullptr ? double(strokeW[i]) : 0.0)) {
                         continue;
@@ -928,6 +937,7 @@ namespace curvy {
             std::string folder_;                     // of the file written
             bool flattenedEffects_ = false;
             bool splatsLeftOut_ = false;
+            std::size_t meshes_ = 0;   // left out
         };
 
     }

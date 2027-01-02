@@ -1599,7 +1599,7 @@ namespace curvy {
                 const ShapeGeometry shapeGeometry(*artwork);
                 for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
                     if (!shape.key.empty() && selection.isShapeKeySelected(std::string(shape.key))) {
-                        ctx.stroke_path(shapeGeometry.path(shape, origin.x, origin.y, double(canvas_->zoom())), rgb(Theme::current().accent));
+                        ctx.stroke_path(shapeGeometry.outline(shape, origin.x, origin.y, double(canvas_->zoom())), rgb(Theme::current().accent));
                     }
                 }
             }

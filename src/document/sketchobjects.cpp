@@ -15,6 +15,7 @@
 #include "curvy/document/swatchpalettes.h"
 #include "curvy/document/textnode.h"
 
+#include <jitnodes/geo/topology.h>
 #include <jitnodes/graph/editNode.h>
 #include <jitnodes/graph/network.h>
 #include <jitnodes/graph/serialize.h>
@@ -607,7 +608,7 @@ namespace curvy {
             BLBox box;
             const ShapeGeometry shapeGeometry(*geometry);
             for (const jitnodes::ShapeRange& shape : geometry->shapes()) {
-                const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+                const BLPath path = shapeGeometry.outline(shape, 0.0, 0.0, 1.0);
                 BLBox one;
                 if (path.is_empty() || path.get_bounding_box(&one) != BL_SUCCESS) {
                     continue;
@@ -1757,7 +1758,7 @@ namespace curvy {
             PathPoints::writeTypes(*outline);
         }
         const PathPoints welded = PathPoints::welded(*outline);
-        if (welded.hasWelds()) {
+        if (welded.hasWelds() && !jitnodes::hasMeshes(*outline)) {
             auto fewer = std::make_shared<jitnodes::Geometry>(*welded.written(*outline));
             for (std::size_t i = 0; i < fewer->primitiveCount(); ++i) {
                 fewer->setShapeKey(i, outline->shapeKey(i));

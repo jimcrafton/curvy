@@ -55,6 +55,7 @@ namespace curvy {
                         target.anchors.insert(anchor);
                     }
                 }
+                target.anchors = shape->points.withShared(target.anchors);
                 target.shape = std::move(*shape);
                 found.push_back(std::move(target));
             }
@@ -64,7 +65,16 @@ namespace curvy {
             return found;
         }
 
+        // How many points: anchors that several contours share count once.
         std::size_t chosenCount(const std::vector<Target>& targets) {
+            std::size_t count = 0;
+            for (const Target& target : targets) {
+                count += target.shape.points.onePerPoint(target.anchors).size();
+            }
+            return count;
+        }
+
+        std::size_t anchorCount(const std::vector<Target>& targets) {
             std::size_t count = 0;
             for (const Target& target : targets) {
                 count += target.anchors.size();
@@ -152,7 +162,7 @@ namespace curvy {
                     return anyAnchor(targets, [&](const PathContour& contour, std::size_t index) { return !isEnd(contour, index); })
                                ? "" : "An open path cannot be cut at its end";
                 case PathOperation::Join:
-                    return chosen == 2 && chosenEnds(targets).size() == 2 ? "" : "Select two end points of open paths to join them";
+                    return anchorCount(targets) == 2 && chosenEnds(targets).size() == 2 ? "" : "Select two end points of open paths to join them";
                 case PathOperation::Average:
                 case PathOperation::AlignH:
                 case PathOperation::AlignV:
@@ -194,15 +204,21 @@ namespace curvy {
                     }
                 }
             });
-            return session.commit(step);
+            const bool changed = session.commit(step);
+            if (!changed && !session.refusal().empty()) {
+                throw std::runtime_error(session.refusal());
+            }
+            return changed;
         }
 
         bool alignPoints(SketchDocument& document, const std::vector<Target>& targets, const char* step, bool x, bool y, bool animating) {
             BLPoint mean(0.0, 0.0);
-            eachAnchor(targets, [&mean](const PathShape& shape, const PathPoints::Place& place) {
-                const BLPoint at = shape.shown(shape.points.anchor(place).at);
-                mean = BLPoint(mean.x + at.x, mean.y + at.y);
-            });
+            for (const Target& target : targets) {
+                for (const std::size_t anchor : target.shape.points.onePerPoint(target.anchors)) {
+                    const BLPoint at = target.shape.shown(target.shape.points.anchor(*target.shape.points.find(anchor)).at);
+                    mean = BLPoint(mean.x + at.x, mean.y + at.y);
+                }
+            }
             const double count = double(chosenCount(targets));
             mean = BLPoint(mean.x / count, mean.y / count);
             return edit(document, targets, step, [&](const Target& target, PathPoints& points) {
@@ -390,7 +406,7 @@ namespace curvy {
         const std::size_t chosen = chosenCount(found);
         const auto convert = [&](const char* step, PointType type) {
             result.changed = edit(document, found, step, [type](const Target& target, PathPoints& points) {
-                for (const std::size_t anchor : target.anchors) {
+                for (const std::size_t anchor : points.onePerPoint(target.anchors)) {
                     points.convert(*points.find(anchor), type);
                 }
             });

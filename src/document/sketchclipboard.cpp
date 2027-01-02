@@ -443,7 +443,7 @@ namespace curvy {
             if (in.empty()) {
                 continue;
             }
-            const BLPath path = shapeGeometry.path(shape, 0.0, 0.0, 1.0);
+            const BLPath path = shapeGeometry.outline(shape, 0.0, 0.0, 1.0);
             BLBox one;
             if (lights::isLight(*drawn, shape)) {
                 const std::uint32_t point = drawn->primPoints(drawn->primitives()[shape.first]).front();

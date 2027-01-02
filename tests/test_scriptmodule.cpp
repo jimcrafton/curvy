@@ -23,6 +23,7 @@
 #include <jitnodes/geo/exrFile.h>
 #include <jitnodes/geo/floatImage.h>
 #include <jitnodes/graph/assetLibrary.h>
+#include <pyPythonNode.h>
 
 #include <algorithm>
 #include <filesystem>
@@ -132,6 +133,7 @@ TEST(ScriptModule, snapSaysWhatThePointerWouldSnapTo) {
 
 TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
     const std::filesystem::path folder = std::filesystem::path(__FILE__).parent_path().parent_path() / "Resources" / "samples" / "scripts";
+    jitnodes::python::setPythonNodePolicy([](const jitnodes::Node&) { return true; });   // as after a Yes: a sample may draw with a Python node
     int count = 0;
     for (const auto& entry : std::filesystem::directory_iterator(folder)) {
         // longRunning.py sleeps for 40 seconds on purpose (it is for trying the background run by hand).
@@ -150,6 +152,7 @@ TEST(ScriptModule, everySampleScriptRunsAndDrawsSomething) {
         EXPECT_NE(document.artwork(), nullptr) << entry.path().filename().string();
         ++count;
     }
+    jitnodes::python::setPythonNodePolicy(nullptr);
     EXPECT_GE(count, 4);
 }
 

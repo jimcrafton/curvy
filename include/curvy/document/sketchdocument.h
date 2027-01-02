@@ -740,7 +740,9 @@ namespace curvy {
         std::string missingPictureOf(const NodeRef& object) const;
         // A sentence saying so, for the image `ref` is or is in; empty when it has its picture.
         std::string missingPictureHint(const NodeRef& ref);
-        // missingFontHint, missingPictureHint or pointEditHint (pathediting.h), whichever has something to say.
+        // A sentence saying that the shape `ref` is or is in is a mesh, which only the canvas shows; empty when it is none.
+        std::string meshHint(const NodeRef& ref);
+        // missingFontHint, missingPictureHint, pointEditHint (pathediting.h) or meshHint, whichever has something to say.
         std::string missingHint(const NodeRef& ref);
         // The linked files that are gone, sorted, each once.
         std::vector<std::string> missingPictures() const;

@@ -37,20 +37,27 @@ namespace curvy {
         const jitnodes::Geometry& geometry() const { return geometry_; }
 
         // The path of one shape (all its primitives), with the points mapped to origin + point * scale.
+        // A mesh (triangles, patches) has none: it is not drawn, rendered or exported before PN-16.
         BLPath path(const jitnodes::ShapeRange& shape, double originX, double originY, double scale) const;
+        bool hasMesh(const jitnodes::ShapeRange& shape) const;
+        // The outlines of a mesh's triangles and patches, which the canvas shows it by.
+        BLPath meshOutline(const jitnodes::ShapeRange& shape, double originX, double originY, double scale) const;
+        // path() and meshOutline(): what the shape is seen, picked and measured by on the canvas.
+        BLPath outline(const jitnodes::ShapeRange& shape, double originX, double originY, double scale) const;
 
         // The topmost shape (drawn last) that covers (x, y), in the geometry's own units: inside its fill, or within `tolerance` of its stroke
-        // (a stroke thinner than twice the tolerance counts as that wide). A shape with neither a fill nor a stroke is not hit. A picture is hit
+        // (a stroke thinner than twice the tolerance counts as that wide). A shape with neither a fill nor a stroke is not hit, but a mesh is,
+        // inside its cells or that near their edges. A picture is hit
         // anywhere in its box, or with `throughClear` only where it is not transparent.
         std::optional<ShapeHit> hitAt(float x, float y, float tolerance, bool throughClear = false) const;
         // Which part of shape `shape` (an ordinal in geometry.shapes()) lies under (x, y): the outline when it has a stroke and the point is within
         // half the stroke's width plus `tolerance` of it; otherwise the fill when the shape is closed, has a fill and the point is inside it by its
-        // fill rule (even-odd or non-zero), or when it is a picture's box; else None.
+        // fill rule (even-odd or non-zero), or when it is a picture's box or a mesh's cell; else None.
         ShapePart partAt(std::size_t shape, float x, float y, float tolerance) const;
 
         // The keys of the shapes a region takes, in drawing order, each once. `polygon` is the region in the geometry's units (a rectangle, an
         // ellipse, a freehand loop and a polygon are all this), filled with the even-odd rule and closed by itself. A shape with neither a fill,
-        // a picture nor a stroke (nothing to see) and an anonymous shape are skipped; a light is taken when its point is in the region.
+        // a picture, a stroke nor a mesh (nothing to see) and an anonymous shape are skipped; a light is taken when its point is in the region.
         // With RegionMode::Inside the parts of one node's shapes ("#..." keys, a text's letters) are taken together or not at all.
         std::vector<std::string> keysInRegion(const std::vector<BLPoint>& polygon, RegionMode mode) const;
 

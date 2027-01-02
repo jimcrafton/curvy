@@ -140,7 +140,7 @@ namespace curvy {
                         continue;
                     }
                     BLBox box;
-                    if (shapes.path(shape, 0.0, 0.0, 1.0).get_bounding_box(&box) == BL_SUCCESS) {
+                    if (shapes.outline(shape, 0.0, 0.0, 1.0).get_bounding_box(&box) == BL_SUCCESS) {
                         around.x0 = (std::min)(around.x0, box.x0);
                         around.y0 = (std::min)(around.y0, box.y0);
                         around.x1 = (std::max)(around.x1, box.x1);
@@ -271,7 +271,7 @@ namespace curvy {
             ctx.set_stroke_width(1.5);
             for (const jitnodes::ShapeRange& shape : seen->shapes()) {
                 if (!shape.key.empty() && selection_.isShapeKeySelected(std::string(shape.key))) {
-                    BLPath path = shapes.path(shape, 0.0, 0.0, 1.0);
+                    BLPath path = shapes.outline(shape, 0.0, 0.0, 1.0);
                     path.transform(matrix);
                     ctx.stroke_path(path);
                 }

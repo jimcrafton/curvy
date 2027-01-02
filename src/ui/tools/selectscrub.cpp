@@ -525,7 +525,7 @@ namespace curvy {
             return;
         }
         const BLPoint origin = context_.canvas.toView(BLPoint(0.0, 0.0));
-        const BLPath path = ShapeGeometry(*artwork).path(artwork->shapes()[shape_], origin.x, origin.y, double(context_.canvas.zoom()));
+        const BLPath path = ShapeGeometry(*artwork).outline(artwork->shapes()[shape_], origin.x, origin.y, double(context_.canvas.zoom()));
         const std::uint32_t amber = Theme::current().highlight;
         if (part_ == ShapePart::Fill) {
             ctx.fill_path(path, rgb(amber, 0x22));

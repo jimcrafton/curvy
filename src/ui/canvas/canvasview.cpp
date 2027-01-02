@@ -137,6 +137,21 @@ namespace curvy {
         }
     }
 
+    void CanvasView::paintMeshes(BLContext& ctx) const {
+        const jitnodes::GeometryHandle artwork = shownArtwork();
+        if (artwork == nullptr || !artwork->hasVertices()) {
+            return;
+        }
+        const ShapeGeometry shapes(*artwork);
+        const BLPoint origin = toView(BLPoint(0.0, 0.0));
+        ctx.set_stroke_width(1.0);
+        for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
+            if (shapes.hasMesh(shape)) {
+                ctx.stroke_path(shapes.meshOutline(shape, origin.x, origin.y, double(zoom_)), BLRgba32(Theme::argb(Theme::current().textMuted)));
+            }
+        }
+    }
+
     ShapePart CanvasView::partAt(const ShapeHit& hit, const Point& viewPoint, float tolerancePx) const {
         const jitnodes::GeometryHandle artwork = this->artwork();
         if (artwork == nullptr) {
@@ -863,6 +878,7 @@ namespace curvy {
             paintSheet(ctx, board);
         }
         paintRender(ctx, client);
+        paintMeshes(ctx);
         for (const Artboard& board : boards) {
             paintArtboardFrame(ctx, board, client);
         }

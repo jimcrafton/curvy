@@ -222,6 +222,10 @@ first two are bound in `bindPath`, on the `Object` class. Test: `PointEditsPytho
 `doc.point_selection` is what Direct Select has selected: `[(object, [indices]), ...]`; setting it selects those shapes as well, and is not an
 undo step. RuntimeError in a run without an editor. Tests: `PathPointsTest.pythonReadsAndEditsThePoints`, `ScriptModule.pointSelection`.
 
+Paths whose pieces share points (`geo.add_indexed_primitive` in a Python node, then `make_path`): `Path.points` has an anchor for each piece on such a
+point, and `set_point`, `edit_points` and `delete_points` change all of them when given one; `delete_points` counts the point once. `point_selection`
+selects them all. Sample: `Resources/samples/scripts/pythonNodeNetwork.py`.
+
 ## Object transforms
 
 A layer's or group's transform is the object node's own parameters (jitnodes' subnet object transform, DG-36), so the whole object, shapes and subgroups, moves with it.

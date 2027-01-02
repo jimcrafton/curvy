@@ -381,8 +381,9 @@ namespace curvy {
             complete(press_);
         } else if (ended == Gesture::Converting) {
             if (moved_) {
-                if (session_.commit("Pull Handles")) {
-                    context_.say("Pull Handles");
+                const bool pulled = session_.commit("Pull Handles");
+                if (pulled || !session_.refusal().empty()) {
+                    context_.say(pulled ? "Pull Handles" : session_.refusal());
                 }
             } else {
                 convert(press_.hit);
@@ -404,7 +405,10 @@ namespace curvy {
         }
         std::size_t added = 0;
         session_.preview([&](const PathShape&, PathPoints& points) { added = points.numberOf(points.insert(hit.place.first, hit.segment, hit.t)); });
-        session_.commit("Add Point");
+        if (!session_.commit("Add Point") && !session_.refusal().empty()) {
+            context_.say(session_.refusal());
+            return;
+        }
         context_.selection.setPoints({{hit.shape->node, {added}}});
         context_.say("Add Point");
     }
@@ -426,7 +430,10 @@ namespace curvy {
         session_.preview([&](const PathShape&, PathPoints& points) {
             points.convert(hit.place, points.anchor(hit.place).type == PointType::Corner ? PointType::Smooth : PointType::Corner);
         });
-        session_.commit("Convert Point");
+        if (!session_.commit("Convert Point") && !session_.refusal().empty()) {
+            context_.say(session_.refusal());
+            return;
+        }
         context_.selection.selectNodes({hit.shape->item}, SelectionModel::Combine::Replace);
         context_.selection.setPoints({{hit.shape->node, hit.anchors()}});
         context_.say("Convert Point");

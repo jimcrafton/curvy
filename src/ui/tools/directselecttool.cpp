@@ -142,9 +142,11 @@ namespace curvy {
     }
 
     std::size_t DirectSelectTool::selectedCount() const {
+        look();
         std::size_t count = 0;
         for (const PointSelection& part : context_.selection.points()) {
-            count += part.anchors.size();
+            const std::shared_ptr<const PathShape> shape = picker_.shape(part.node);
+            count += shape ? shape->points.onePerPoint(part.anchors).size() : part.anchors.size();
         }
         return count;
     }
@@ -165,7 +167,8 @@ namespace curvy {
     }
 
     std::optional<std::pair<std::shared_ptr<const PathShape>, PathPoints::Place>> DirectSelectTool::single() const {
-        if (selectedCount() != 1) {
+        // A point of several contours has the handles of each: no one pair to show.
+        if (context_.selection.points().size() != 1 || context_.selection.points().front().anchors.size() != 1) {
             return std::nullopt;
         }
         look();
@@ -200,7 +203,7 @@ namespace curvy {
             const bool already = chosen != nullptr && std::includes(chosen->begin(), chosen->end(), anchors.begin(), anchors.end());
             if (already) {
                 deselectOnUp_ = shift;
-                aloneOnUp_ = !shift && selectedCount() > anchors.size();
+                aloneOnUp_ = !shift && (chosen->size() > anchors.size() || context_.selection.points().size() > 1);
             } else {
                 choose(shift ? with(press_.shape->node, anchors, true) : std::vector<PointSelection>{{press_.shape->node, anchors}});
             }
@@ -263,7 +266,7 @@ namespace curvy {
             }
         }
         if (next == Drag::Handle || next == Drag::Pulling) {
-            holdSnaps({{press_.shape->node, {press_.shape->points.numberOf(press_.place)}}});
+            holdSnaps({{press_.shape->node, press_.anchors()}});
         }
         if (!begin(nodes)) {
             cancel();

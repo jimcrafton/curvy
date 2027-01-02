@@ -547,6 +547,30 @@ TEST_F(PythonNodeSampleTest, theShapesScriptBuildsAKeyedStarWithLabels) {
     EXPECT_EQ(document_.network().cook(node("star"))->pointCount(), 6u) << "changing a recooks it";
 }
 
+TEST_F(PythonNodeSampleTest, theNetworkScriptMakesThreeLinesThatShareAPoint) {
+    runSample("pythonNodeNetwork.py");
+    ASSERT_TRUE(curvytest::sharedConsole().run("shape = doc.layers[0].items[0]\n"
+                                               "assert shape.edit_points([0], 10, 20)\n", &document_).ok);
+    const auto ends = [this]() {
+        const GeometryHandle artwork = document_.artwork();
+        EXPECT_EQ(artwork->primitiveCount(), 3u);
+        EXPECT_EQ(artwork->pointCount(), 4u);
+        for (const jitnodes::Primitive& line : artwork->primitives()) {
+            const std::uint32_t point = artwork->primPoints(line).front();
+            EXPECT_FLOAT_EQ(artwork->x()[point], 316.0f);
+            EXPECT_FLOAT_EQ(artwork->y()[point], 416.0f);
+        }
+    };
+    ends();
+    const auto made = curvytest::sharedConsole().run("path = doc.layers[0].items[0].make_path()\n"
+                                                     "assert len(path.points) == 6\n"
+                                                     "path.set_point(2, 306, 396)\n"
+                                                     "assert [(p.x, p.y) for p in path.points[::2]] == [(306, 396)] * 3\n"
+                                                     "path.set_point(0, 316, 416)\n", &document_);
+    ASSERT_TRUE(made.ok) << made.error;
+    ends();
+}
+
 TEST_F(PythonNodeSampleTest, theErrorScriptFailsWithTheMessageThePanelShows) {
     runSample("pythonNodeError.py");
     try {

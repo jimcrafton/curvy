@@ -4,6 +4,8 @@
 #include "curvy/document/objectnode.h"
 #include "curvy/document/pathediting.h"
 
+#include <jitnodes/geo/topology.h>
+
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -243,8 +245,22 @@ namespace curvy {
 
     std::string SketchDocument::missingHint(const NodeRef& ref) {
         const std::string font = missingFontHint(ref);
-        const std::string found = font.empty() ? missingPictureHint(ref) : font;
-        return found.empty() ? pointEditHint(*this, ref) : found;
+        std::string found = font.empty() ? missingPictureHint(ref) : font;
+        found = found.empty() ? pointEditHint(*this, ref) : found;
+        return found.empty() ? meshHint(ref) : found;
+    }
+
+    std::string SketchDocument::meshHint(const NodeRef& ref) {
+        const NodeRef shape = ref.valid() && hasNode(ref) ? pointsNodeOf(*this, ref) : kNoNode;
+        try {
+            const jitnodes::GeometryHandle made = shape.valid() ? cook(shape) : nullptr;
+            if (made != nullptr && jitnodes::hasMeshes(*made)) {
+                return itemLabel(ref) + " has a mesh: it shows as an outline here, and renders and exports leave it out";
+            }
+        } catch (const std::exception&) {
+            return std::string();   // the node that fails says so itself
+        }
+        return std::string();
     }
 
     std::vector<std::string> SketchDocument::missingPictures() const {

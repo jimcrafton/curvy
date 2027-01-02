@@ -120,7 +120,9 @@ namespace curvy {
                     throw std::runtime_error("the path is locked");
                 }
                 session.preview([&change](const PathShape&, PathPoints& points) { change(points); });
-                session.commit(step);
+                if (!session.commit(step) && !session.refusal().empty()) {
+                    throw std::runtime_error(session.refusal());
+                }
             }
 
             std::size_t appendPoint(const ScriptPath& path, double x, double y, const std::optional<Pair>& in, const std::optional<Pair>& out,
@@ -380,6 +382,7 @@ namespace curvy {
                 for (const long index : indices) {
                     part.anchors.insert(pointIndex(shape->points.anchorCount(), index));
                 }
+                part.anchors = shape->points.withShared(part.anchors);
                 chosen.push_back(std::move(part));
                 items.push_back(shape->item);
             }

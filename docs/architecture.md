@@ -596,6 +596,10 @@ Code reads points through `Geometry::primPoints(prim)` and `pointIndex(prim, i)`
 `PrimitiveUsesTest` and `stepCheck.py`) fails on any use of `start` or `count` outside jitnodes' geometry core. A node keeps indexed primitives, reads their points,
 or refuses meshes with an error; `indexed-primitives-plan.md` (DG-60) has the table.
 
+`PathPoints` treats a point that several contours share as one: what moves, converts or deletes one of its anchors does it to all of them, and a selection
+holds them all (`withShared`; `onePerPoint` to count points). A mesh (triangles, patches) is not drawn before PN-16: `ShapeGeometry::path`, which the
+painter and the exporters use, is empty for it, and `ShapeGeometry::outline`, which picking, selection and measuring use, has its cells (DG-61).
+
 newui's Win32 calls name their W form: `3rdparty/newui/tools/checkWin32Wide.py` fails its build otherwise. Every window is a Unicode window, a
 key press carries a whole code point, and text fields move and delete by whole characters (`unicode-text-plan.md`).
 Input methods compose inside the focused text field, and are off while anything else has the focus, so the canvas keeps its letter shortcuts.

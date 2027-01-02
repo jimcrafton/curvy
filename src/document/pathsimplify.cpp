@@ -303,10 +303,11 @@ namespace curvy {
     PathPoints simplified(const PathPoints& points, const std::set<std::size_t>& anchors, const SimplifyOptions& options) {
         std::vector<PathContour> contours;
         std::size_t number = 0;
-        for (const PathContour& contour : points.contours()) {
+        for (std::size_t c = 0; c < points.contours().size(); ++c) {
+            const PathContour& contour = points.contours()[c];
             std::vector<bool> removable;
             for (std::size_t i = 0; i < contour.anchors.size(); ++i, ++number) {
-                removable.push_back(anchors.empty() || anchors.count(number) != 0);
+                removable.push_back((anchors.empty() || anchors.count(number) != 0) && !points.isShared({c, i}));   // another contour needs it there
             }
             const bool can = contour.anchors.size() > 2 && options.tolerance > 0.0 && options.space.invertible();
             contours.push_back(can ? simplifiedContour(contour, removable, options) : contour);

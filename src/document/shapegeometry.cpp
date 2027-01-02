@@ -73,46 +73,57 @@ namespace curvy {
             double minX_ = 0.0, maxX_ = 0.0, minY_ = 0.0, maxY_ = 0.0, height_ = 1.0;
         };
 
+        // The outline of each cell of a mesh, a triangle or the four curves round a patch (its first 12 points); nothing for a line or a curve.
+        // Calls use(at, count, closed, curves): at(i) is the i-th point, `curves` how many cubic segments there are.
+        template <typename Use>
+        void eachCell(const jitnodes::Geometry& geo, const jitnodes::Primitive& prim, const Use& use) {
+            const jitnodes::PrimPoints points = geo.primPoints(prim);
+            const float* px = geo.x();
+            const float* py = geo.y();
+            const std::uint32_t cell = jitnodes::cellPoints(prim.kind), ring = std::min(cell, 12u);
+            for (std::uint32_t from = 0; cell != 0 && from + cell <= points.size(); from += cell) {
+                use([&](std::uint32_t i) { return BLPoint(double(px[points[from + i]]), double(py[points[from + i]])); }, ring, true, ring == 12u ? 4u : 0u);
+            }
+        }
+
         // Points along the shape's outline: polylines are cut every few units (a concave region can leave between two vertices), cubic
         // segments are sampled.
         std::vector<BLPoint> outlinePoints(const jitnodes::Geometry& geo, const jitnodes::ShapeRange& shape) {
-            const float* px = geo.x();
-            const float* py = geo.y();
             std::vector<BLPoint> out;
+            const auto add = [&out](const auto& at, std::uint32_t count, bool closed, std::uint32_t curves) {
+                if (count == 0) {
+                    return;
+                }
+                for (std::uint32_t s = 0; s < curves; ++s) {
+                    const std::uint32_t k = s * 3;
+                    const BLPoint p0 = at(k), p1 = at(k + 1), p2 = at(k + 2), p3 = at((k + 3) % count);
+                    for (int i = 0; i < 16; ++i) {
+                        const double t = double(i) / 16.0, u = 1.0 - t;
+                        out.push_back(BLPoint(u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
+                                              u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y));
+                    }
+                }
+                const std::uint32_t lines = curves > 0 ? 0 : closed ? count : count - 1;
+                for (std::uint32_t k = 0; k < lines; ++k) {
+                    const BLPoint a = at(k), b = at((k + 1) % count);
+                    const int cuts = std::clamp(int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 4.0)), 1, 400);
+                    for (int i = 0; i < cuts; ++i) {
+                        const double t = double(i) / double(cuts);
+                        out.push_back(BLPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
+                    }
+                }
+                if (!closed) {
+                    out.push_back(at(count - 1));
+                }
+            };
             for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
                 const jitnodes::Primitive& prim = geo.primitives()[p];
-                const jitnodes::PrimPoints points = geo.primPoints(prim);
-                if (points.empty() || jitnodes::cellPoints(prim.kind) != 0) {   // a mesh is no outline
-                    continue;
-                }
-                const auto at = [&](std::uint32_t k) { return BLPoint(double(px[points[k]]), double(py[points[k]])); };
-                if (prim.kind == jitnodes::PrimKind::cubic) {
-                    const std::uint32_t segments = jitnodes::cubicSegments(prim);
-                    for (std::uint32_t s = 0; s < segments; ++s) {
-                        const std::uint32_t k = s * 3;
-                        const BLPoint p0 = at(k), p1 = at(k + 1), p2 = at(k + 2), p3 = at((k + 3) % points.size());
-                        for (int i = 0; i < 16; ++i) {
-                            const double t = double(i) / 16.0, u = 1.0 - t;
-                            out.push_back(BLPoint(u * u * u * p0.x + 3 * u * u * t * p1.x + 3 * u * t * t * p2.x + t * t * t * p3.x,
-                                                  u * u * u * p0.y + 3 * u * u * t * p1.y + 3 * u * t * t * p2.y + t * t * t * p3.y));
-                        }
-                    }
-                    if (segments > 0 && !prim.closed) {
-                        out.push_back(at(points.size() - 1));
-                    }
-                } else {
-                    const std::uint32_t last = prim.closed ? points.size() : points.size() - 1;
-                    for (std::uint32_t k = 0; k < last; ++k) {
-                        const BLPoint a = at(k), b = at((k + 1) % points.size());
-                        const int cuts = std::clamp(int(std::ceil(std::hypot(b.x - a.x, b.y - a.y) / 4.0)), 1, 400);
-                        for (int i = 0; i < cuts; ++i) {
-                            const double t = double(i) / double(cuts);
-                            out.push_back(BLPoint(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t));
-                        }
-                    }
-                    if (!prim.closed) {
-                        out.push_back(at(points.size() - 1));
-                    }
+                const std::uint32_t curves = jitnodes::cubicSegments(prim);
+                if (jitnodes::cellPoints(prim.kind) != 0) {
+                    eachCell(geo, prim, add);
+                } else if (prim.kind != jitnodes::PrimKind::cubic || curves > 0) {
+                    const jitnodes::PrimPoints points = geo.primPoints(prim);
+                    add([&](std::uint32_t k) { return BLPoint(double(geo.x()[points[k]]), double(geo.y()[points[k]])); }, points.size(), prim.closed, curves);
                 }
             }
             return out;
@@ -173,6 +184,44 @@ namespace curvy {
         return path;
     }
 
+    bool ShapeGeometry::hasMesh(const jitnodes::ShapeRange& shape) const {
+        const std::vector<jitnodes::Primitive>& primitives = geometry_.primitives();
+        return geometry_.hasVertices() && std::any_of(primitives.begin() + shape.first, primitives.begin() + shape.first + shape.count,
+                                                      [](const jitnodes::Primitive& prim) { return jitnodes::cellPoints(prim.kind) != 0; });
+    }
+
+    BLPath ShapeGeometry::meshOutline(const jitnodes::ShapeRange& shape, double originX, double originY, double scale) const {
+        BLPath path;
+        if (!hasMesh(shape)) {
+            return path;
+        }
+        for (std::uint32_t p = shape.first; p < shape.first + shape.count; ++p) {
+            eachCell(geometry_, geometry_.primitives()[p], [&](const auto& point, std::uint32_t count, bool, std::uint32_t curves) {
+                const auto at = [&](std::uint32_t k) {
+                    const BLPoint p = point(k % count);
+                    return BLPoint(originX + p.x * scale, originY + p.y * scale);
+                };
+                path.move_to(at(0));
+                for (std::uint32_t k = 0; k < curves * 3; k += 3) {
+                    path.cubic_to(at(k + 1), at(k + 2), at(k + 3));
+                }
+                for (std::uint32_t k = 1; curves == 0 && k < count; ++k) {
+                    path.line_to(at(k));
+                }
+                path.close();
+            });
+        }
+        return path;
+    }
+
+    BLPath ShapeGeometry::outline(const jitnodes::ShapeRange& shape, double originX, double originY, double scale) const {
+        BLPath whole = path(shape, originX, originY, scale);
+        if (hasMesh(shape)) {
+            whole.add_path(meshOutline(shape, originX, originY, scale));
+        }
+        return whole;
+    }
+
     std::optional<ShapeHit> ShapeGeometry::hitAt(float x, float y, float tolerance, bool throughClear) const {
         const jitnodes::Geometry& geo = geometry_;
         if (geo.primitiveCount() == 0 || !geo.hasPointAttrib("x")) {
@@ -197,15 +246,23 @@ namespace curvy {
             const bool filled = fillA != nullptr && fillA[i] > 0.0f;
             const bool stroked = strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f;
             const bool pictured = pictures.on(i);
-            if (!filled && !stroked && !pictured) {
+            const BLPath cells = meshOutline(shape, 0.0, 0.0, 1.0);
+            if (!filled && !stroked && !pictured && cells.is_empty()) {
                 continue;
             }
             const BLPath outlinePath = path(shape, 0.0, 0.0, 1.0);
-            if (outlinePath.is_empty()) {
+            if (outlinePath.is_empty() && cells.is_empty()) {
                 continue;
             }
             bool hit = false;
-            if (filled) {
+            if (!cells.is_empty()) {
+                BLStrokeOptions options;
+                options.width = 2.0 * double(tolerance);
+                BLPath edges;
+                edges.add_stroked_path(cells, options, bl_default_approximation_options);
+                hit = cells.hit_test(at, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN || edges.hit_test(at, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN;
+            }
+            if (!hit && filled) {
                 const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
                 hit = outlinePath.hit_test(at, rule) == BL_HIT_TEST_IN;
             }
@@ -247,10 +304,13 @@ namespace curvy {
         const jitnodes::ShapeRange& shape = shapes[shapeIndex];
         const std::uint32_t i = shape.first;
         const BLPath outlinePath = path(shape, 0.0, 0.0, 1.0);
+        const BLPoint at = BLPoint(double(x), double(y) + 1.0 / 8192.0);
+        if (meshOutline(shape, 0.0, 0.0, 1.0).hit_test(at, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN) {
+            return ShapePart::Fill;
+        }
         if (outlinePath.is_empty()) {
             return ShapePart::None;
         }
-        const BLPoint at = BLPoint(double(x), double(y) + 1.0 / 8192.0);
         if (strokeA != nullptr && strokeW != nullptr && strokeA[i] > 0.0f && strokeW[i] > 0.0f) {
             BLStrokeOptions options;
             options.width = double(strokeW[i]) + 2.0 * double(tolerance);
@@ -307,7 +367,8 @@ namespace curvy {
                 }
                 continue;
             }
-            if (!filled && !stroked) {
+            const bool mesh = hasMesh(shape);
+            if (!filled && !stroked && !mesh) {
                 continue;
             }
             const std::vector<BLPoint> outline = outlinePoints(geo, shape);
@@ -320,7 +381,7 @@ namespace curvy {
             } else {
                 taken = std::any_of(outline.begin(), outline.end(), [&](const BLPoint& p) { return insidePolygon(p, polygon); });
                 if (!taken) {
-                    const BLPath shapePath = path(shape, 0.0, 0.0, 1.0);
+                    const BLPath shapePath = path(shape, 0.0, 0.0, 1.0), cells = meshOutline(shape, 0.0, 0.0, 1.0);
                     BLPath strokeOutline;
                     if (stroked) {
                         BLStrokeOptions options;
@@ -329,7 +390,7 @@ namespace curvy {
                     }
                     const BLFillRule rule = evenOdd != nullptr && evenOdd[i] != 0.0f ? BL_FILL_RULE_EVEN_ODD : BL_FILL_RULE_NON_ZERO;
                     for (const BLPoint& p : edge) {
-                        if ((filled && shapePath.hit_test(p, rule) == BL_HIT_TEST_IN) || (stroked && strokeOutline.hit_test(p, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN)) {
+                        if ((mesh && cells.hit_test(p, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN) || (filled && shapePath.hit_test(p, rule) == BL_HIT_TEST_IN) || (stroked && strokeOutline.hit_test(p, BL_FILL_RULE_NON_ZERO) == BL_HIT_TEST_IN)) {
                             taken = true;
                             break;
                         }

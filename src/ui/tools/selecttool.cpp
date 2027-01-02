@@ -1125,7 +1125,7 @@ namespace curvy {
         const ShapeGeometry shapeGeometry(*artwork);
         for (const jitnodes::ShapeRange& shape : artwork->shapes()) {
             if (std::find(marqueeHits_.begin(), marqueeHits_.end(), std::string(shape.key)) != marqueeHits_.end()) {
-                ctx.stroke_path(shapeGeometry.path(shape, origin.x, origin.y, double(context_.canvas.zoom())), rgb(tone));
+                ctx.stroke_path(shapeGeometry.outline(shape, origin.x, origin.y, double(context_.canvas.zoom())), rgb(tone));
             }
         }
         const std::vector<Point> outline = marquee_.outline();
