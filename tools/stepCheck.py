@@ -5,7 +5,7 @@
     python tools/stepCheck.py --self-test
 
 What it checks:
-- checkViewOwnership, checkNoWin32, newui's checkWin32Wide and projectTracker check pass;
+- checkViewOwnership, checkNoWin32, checkPrimitiveUses, newui's checkWin32Wide and projectTracker check pass;
 - every #include of a curvy, newui or jitnodes header in src, include and tests names a file that is there, spelled the same; every
   loadView("x") and dialog loaded by its name has Resources/x.newui; every .cpp under src is built by a CMakeLists.txt (a glob counts only
   when a target uses it);
@@ -224,6 +224,7 @@ def toolProblems(root):
         "checkViewOwnership": [os.path.join(root, "tools", "checkViewOwnership.py"), "--newui", os.path.join(newui, "include", "newui"),
                                "--headers", os.path.join(root, "include", "curvy"), "--sources", os.path.join(root, "src")],
         "checkNoWin32": [os.path.join(root, "tools", "checkNoWin32.py")],
+        "checkPrimitiveUses": [os.path.join(root, "tools", "checkPrimitiveUses.py")],
         "checkWin32Wide": [os.path.join(newui, "tools", "checkWin32Wide.py")],
         "projectTracker check": [os.path.join(root, "tools", "projectTracker.py"), "check"],
     }

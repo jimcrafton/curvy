@@ -48,6 +48,18 @@ the pages and the mapping to the document). Reached through Open, `file.import`,
 Tests: `tests/test_pdf.cpp`, on files written in the test. By hand with `curvyCli`: the two papers in `docs/` (one a scan of
 ten fax pictures, one of 10 pages with some thousands of drawn strokes, about 4 s to read and write as SVG).
 
+## Shared points in `.curvy` (DG-59)
+
+Geometry a node keeps (`geometries`, and `frozen` of a frozen node) has its primitives in `prims` as `[start, count, closed,
+kind]`, `start` and `count` being places in the points. When primitives share points (indexed primitives, jitnodes'
+`docs/indexedPrimitives.md`), the geometry also has `vertices: [point indices]`, and the entry of an indexed primitive has a fifth number, 1: its
+`start` and `count` are places in `vertices`. The kinds are 0 polyline, 1 cubic, and, always indexed, 2 triangles (3 points each), 3 Coons patches
+(12 each) and 4 tensor patches (16 each). Example, two triangles on a square: `points: 4, prims: [[0, 6, 0, 2, 1]], vertices: [0, 1, 2, 0, 2, 3]`.
+
+The file version stays 5: a file without indexed primitives is written as before. A curvy from before DG-59 refuses a file that has them
+("primitive must be an array of 4 numbers"). Reading refuses an index that is no point and a count the kind cannot have. Tests:
+`tests/test_indexedprimitives.cpp`, jitnodes `graphsKeepIndexedPrimitivesAndSnapshotsShareTheirList`.
+
 ## Gradients in `.curvy` and SVG (PN-11)
 
 - **`.curvy`:** the parameters of the Fill and Stroke nodes, written when they are not at their defaults: `paint` (0 solid, 1 linear, 2 radial, 3 points, 4 conic, 5 function),
